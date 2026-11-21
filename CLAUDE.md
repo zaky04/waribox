@@ -271,7 +271,8 @@ progressivement page par page plutôt qu'en un seul passage sur tout le code.
   mouvements de stock et demandes d'approbation sont répliqués ; le reste est bloqué ou reste local sur
   l'appareil relié (bandeau). Se relier REMPLACE les données de l'appareil (`resetBusinessData`, copie de
   sécurité d'abord) ; la progression de synchro est liée à l'identité du Maître (`getHelloSeq`).
-  Jamais testé sur deux appareils physiques. Voir `packages/core/src/sync/` et
+  Échanges **chiffrés** (protocole 2 : défi + preuve HMAC du jeton, AES-256-GCM, voir `frameCrypto.ts`) ; un
+  appareil perdu se **révoque** depuis le Maître. Jamais testé sur deux appareils physiques. Voir `packages/core/src/sync/` et
   les entrées du 2026-09-04 à 2026-10-31 du journal.
 - **Caisse simplifiée** : troisième mode de la page Ventes ([SimpleCashScreen.tsx](apps/web/src/features/sales/SimpleCashScreen.tsx))
   qui ne fait qu'afficher le panier de `SalesPage` ; un employé peut y être verrouillé (`users.simple_cash_only`).

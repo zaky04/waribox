@@ -527,7 +527,12 @@
       "manualHeading": "Manual entry (no camera on the other device)",
       "manualHint": "If scanning the QR code doesn't work, copy these 3 values into the \"Manual connection\" form on the linked device.",
       "copyManualInfo": "Copy this information",
-      "copied": "Copied!"
+      "copied": "Copied!",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke \"{{name}}\"? It will no longer be able to connect and will erase its data as soon as it reconnects. Do this for a lost or stolen device.",
+      "revokedTitle": "Revoked devices",
+      "revokedAt": "revoked on {{date}}",
+      "allowAgain": "Allow again"
     },
     "worker": {
       "status": "Status",
@@ -554,7 +559,10 @@
         "timeout": "The Master did not respond in time.",
         "rejected": "Connection rejected by the Master.",
         "searchFailed": "Master not found on this network — rescan its QR code or enter its address manually.",
-        "connectionClosed": "The connection closed before even reaching the Master — likely the address/port, a firewall, or the two devices not being on the same Wi-Fi network."
+        "connectionClosed": "The connection closed before even reaching the Master — likely the address/port, a firewall, or the two devices not being on the same Wi-Fi network.",
+        "insecure": "Insecure connection refused: the Master is too old (update it) or the communication was tampered with.",
+        "noCrypto": "This device cannot encrypt exchanges (insecure page): open WariBox over https or use the installed app.",
+        "revoked": "This device was revoked by the Master: its data has been erased."
       },
       "manualEntryHint": "Find these 3 values on the Master's screen (Advanced settings → Network mode), under the QR code — \"Copy this information\" button.",
       "rejectedTitle": "Events refused by the Master",
@@ -1754,7 +1762,8 @@
       "syncRequesterUnknown": "Synchronization decision: unknown requester.",
       "syncRequesterCannotDecide": "Synchronization decision: the requester cannot decide their own request.",
       "syncApproverNotAllowed": "Synchronization decision refused: approver not allowed.",
-      "saleNumberTaken": "Sale number already used: {{number}}."
+      "saleNumberTaken": "Sale number already used: {{number}}.",
+      "deviceRevoked": "This device was revoked by the Master: its data has been erased. Link it again if that is intended."
     }
   },
   "whatsapp": {

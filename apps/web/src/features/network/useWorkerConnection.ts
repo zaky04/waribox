@@ -12,11 +12,12 @@ import {
   onSyncEvent,
   retryRejectedOutbox,
   setRemotePinVerifier,
+  wipeRelayedDevice,
   type RejectedOutboxEntry,
   type SyncEvent,
 } from "@gestion-boutique/core";
 import type { Database } from "@gestion-boutique/database";
-import { MasterPairingPayload, WsMessage, WsMessageTypes } from "@gestion-boutique/network";
+import { hasFrameCrypto, MasterPairingPayload, WsMessage, WsMessageTypes, SecureSocket } from "@gestion-boutique/network";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -79,7 +80,7 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
   // Un événement reçu du Maître qu'on n'a pas pu appliquer ici.
   const [applyError, setApplyError] = useState<string | null>(null);
 
-  const socketRef = useRef<WebSocket | null>(null);
+  const socketRef = useRef<SecureSocket | null>(null);
   // Requêtes vers le Maître (vérifier un PIN, trancher une demande) : le PIN
   // saisi ne quitte jamais l'appareil, seule une preuve liée à un défi part.
   const rpc = useMemo(
@@ -133,7 +134,7 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
   // par un syncAck avant la dernière coupure) — appelé juste après un
   // helloAck accepté.
   const flushOutbox = useCallback(
-    async (socket: WebSocket) => {
+    async (socket: SecureSocket) => {
       const pending = await listPendingOutbox(db);
       for (const { id, event } of pending) {
         const message = new WsMessage({ type: WsMessageTypes.sync, payload: { event } });
@@ -143,6 +144,30 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
     },
     [db],
   );
+
+  // Le Maître a révoqué cet appareil (perdu, volé) : on efface les données métier, la file d'envoi et l'appairage, puis
+  // l'application repart de zéro. Appelé une seule fois : l'état « fatal » empêche toute reconnexion.
+  const revokedRef = useRef(false);
+  const handleRevoked = useCallback(async () => {
+    if (revokedRef.current) return;
+    revokedRef.current = true;
+    fatalRef.current = true;
+    clearHandshakeTimeout();
+    setStatus("error");
+    setError(t("network.worker.errors.revoked"));
+    try {
+      await wipeRelayedDevice(db);
+    } finally {
+      try {
+        localStorage.removeItem(PAIRING_STORAGE_KEY);
+        localStorage.removeItem("waribox-device-role");
+      } catch {
+        // stockage indisponible
+      }
+      // Les données ont disparu : un rechargement évite d'afficher un état périmé.
+      setTimeout(() => window.location.reload(), 2500);
+    }
+  }, [db, t]);
 
   const autoConnectedRef = useRef(false);
   const connect = useCallback(
@@ -157,12 +182,13 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
       fatalRef.current = false;
       setStatus("connecting");
 
-      let socket: WebSocket;
+      let socket: SecureSocket;
       try {
-        socket = new WebSocket(`ws://${payload.host}:${payload.port}`);
+        // Les échanges sont chiffrés avec le jeton : sans WebCrypto (page non sécurisée), pas de connexion possible.
+        socket = new SecureSocket(`ws://${payload.host}:${payload.port}`, payload.token);
       } catch {
         setStatus("error");
-        setError(t("network.worker.errors.connectionFailed"));
+        setError(t(hasFrameCrypto() ? "network.worker.errors.connectionFailed" : "network.worker.errors.noCrypto"));
         return;
       }
       socketRef.current = socket;
@@ -184,8 +210,7 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
                 deviceId,
                 deviceName,
                 role: "worker",
-                protocolVersion: 1,
-                token: payload.token,
+                protocolVersion: 2,
                 // `undefined` (jamais synchronisé) déclenche l'instantané
                 // initial côté Master plutôt qu'un rattrapage — voir
                 // CLAUDE.md, mode réseau Phase 2.
@@ -221,6 +246,9 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
               // stockage indisponible : la reconnexion automatique après redémarrage sera simplement absente
             }
             void flushOutbox(socket);
+          } else if (message.payload.revoked === true) {
+            void handleRevoked();
+            socket.close();
           } else {
             fatalRef.current = true;
             setStatus("error");
@@ -231,6 +259,8 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
             );
             socket.close();
           }
+        } else if (message.type === WsMessageTypes.disconnect && message.payload.revoked === true) {
+          void handleRevoked();
         } else if (message.type === WsMessageTypes.ping) {
           socket.send(new WsMessage({ type: WsMessageTypes.pong, correlationId: message.correlationId }).encode());
         } else if (message.type === WsMessageTypes.error) {
@@ -260,6 +290,16 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
         }
       };
 
+      socket.onerror = (reason) => {
+        // Trame invalide ou protocole non reconnu : le Maître est trop ancien, ou quelqu'un tente de s'interposer.
+        if (reason && socketRef.current === socket) {
+          clearHandshakeTimeout();
+          fatalRef.current = true;
+          setStatus("error");
+          setError(t("network.worker.errors.insecure"));
+        }
+      };
+
       socket.onclose = () => {
         // Un ancien socket fermé par une reconnexion ne doit ni effacer le nouveau ni
         // changer l'état affiché : seul le socket courant compte.
@@ -286,7 +326,7 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
         }
       };
     },
-    [db, deviceId, deviceName, flushOutbox, refreshRejected, rpc, sync, t],
+    [db, deviceId, deviceName, flushOutbox, handleRevoked, refreshRejected, rpc, sync, t],
   );
 
   // Toute vente/mouvement/dépense créé localement (hors ligne ou non) part

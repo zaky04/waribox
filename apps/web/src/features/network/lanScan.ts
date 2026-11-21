@@ -1,4 +1,4 @@
-import { WsMessage, WsMessageTypes } from "@gestion-boutique/network";
+import { WsMessage, WsMessageTypes, SecureSocket } from "@gestion-boutique/network";
 
 // Balayage réseau — voir CLAUDE.md, mode réseau Phase 1b. Pur JS/DOM, aucune
 // dépendance native : fonctionne identiquement sur PWA, Tauri desktop et
@@ -72,7 +72,7 @@ export function probeHost(
 ): Promise<boolean> {
   return new Promise((resolve) => {
     let settled = false;
-    let socket: WebSocket;
+    let socket: SecureSocket;
 
     const finish = (ok: boolean) => {
       if (settled) return;
@@ -87,7 +87,7 @@ export function probeHost(
     };
 
     try {
-      socket = new WebSocket(`ws://${host}:${port}`);
+      socket = new SecureSocket(`ws://${host}:${port}`, token);
     } catch {
       resolve(false);
       return;
@@ -174,7 +174,7 @@ export function identifyMaster(
   timeoutMs = 5000,
 ): Promise<{ masterId: string; masterName: string } | null> {
   return new Promise((resolve) => {
-    let socket: WebSocket;
+    let socket: SecureSocket;
     let settled = false;
     const finish = (value: { masterId: string; masterName: string } | null) => {
       if (settled) return;
@@ -188,7 +188,7 @@ export function identifyMaster(
       resolve(value);
     };
     try {
-      socket = new WebSocket(`ws://${host}:${port}`);
+      socket = new SecureSocket(`ws://${host}:${port}`, token);
     } catch {
       resolve(null);
       return;

@@ -527,7 +527,12 @@
       "manualHeading": "Saisie manuelle (pas de caméra sur l'autre appareil)",
       "manualHint": "Si le scan du QR ne fonctionne pas, recopie ces 3 valeurs dans le formulaire « Connexion manuelle » de l'appareil relié.",
       "copyManualInfo": "Copier ces informations",
-      "copied": "Copié !"
+      "copied": "Copié !",
+      "revoke": "Révoquer",
+      "revokeConfirm": "Révoquer « {{name}} » ? Il ne pourra plus se connecter et effacera ses données dès qu'il reprendra contact. À faire pour un appareil perdu ou volé.",
+      "revokedTitle": "Appareils révoqués",
+      "revokedAt": "révoqué le {{date}}",
+      "allowAgain": "Autoriser de nouveau"
     },
     "worker": {
       "status": "État",
@@ -554,7 +559,10 @@
         "timeout": "Le Maître n'a pas répondu à temps.",
         "rejected": "Connexion refusée par le Maître.",
         "searchFailed": "Maître introuvable sur ce réseau — rescannez son QR ou saisissez son adresse manuellement.",
-        "connectionClosed": "La connexion s'est fermée avant même d'atteindre le Maître — probablement l'adresse/le port, un pare-feu, ou le fait que les deux appareils ne sont pas sur le même réseau Wi-Fi."
+        "connectionClosed": "La connexion s'est fermée avant même d'atteindre le Maître — probablement l'adresse/le port, un pare-feu, ou le fait que les deux appareils ne sont pas sur le même réseau Wi-Fi.",
+        "insecure": "Connexion non sécurisée refusée : le Maître est trop ancien (mettez-le à jour) ou la communication a été altérée.",
+        "noCrypto": "Cet appareil ne peut pas chiffrer les échanges (page non sécurisée) : ouvrez WariBox en https ou utilisez l'application installée.",
+        "revoked": "Cet appareil a été révoqué par le Maître : ses données ont été effacées."
       },
       "manualEntryHint": "Trouve ces 3 valeurs sur l'écran du Maître (Configuration avancée → Mode réseau), sous le QR code — bouton « Copier ces informations ».",
       "rejectedTitle": "Événements refusés par le Maître",
@@ -1754,7 +1762,8 @@
       "syncRequesterUnknown": "Décision de synchronisation : demandeur inconnu.",
       "syncRequesterCannotDecide": "Décision de synchronisation : le demandeur ne peut pas trancher sa propre demande.",
       "syncApproverNotAllowed": "Décision de synchronisation refusée : approbateur non autorisé.",
-      "saleNumberTaken": "Numéro de vente déjà utilisé : {{number}}."
+      "saleNumberTaken": "Numéro de vente déjà utilisé : {{number}}.",
+      "deviceRevoked": "Cet appareil a été révoqué par le Maître : ses données ont été effacées. Reliez-le de nouveau si c'est voulu."
     }
   },
   "whatsapp": {

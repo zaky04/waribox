@@ -173,3 +173,53 @@ export async function getHelloSeq(db: Database, masterId: string): Promise<numbe
 export async function clearOutbox(db: Database): Promise<void> {
   await db.delete(schema.syncOutbox).run();
 }
+
+// --- appareils révoqués (Maître) ---
+// Un appareil relié perdu ou volé : le patron le révoque depuis l'écran du Maître. Il ne peut plus se reconnecter, et
+// l'efface de ses propres données dès qu'il reprend contact (voir wipeRelayedDevice). La liste reste sur le Maître.
+
+const REVOKED_KEY = "revokedDevices";
+
+export interface RevokedDevice {
+  deviceId: string;
+  name: string;
+  revokedAt: string;
+}
+
+async function readRevoked(db: Database): Promise<Record<string, { name: string; revokedAt: string }>> {
+  const row = await db.select().from(schema.syncState).where(eq(schema.syncState.key, REVOKED_KEY)).get();
+  if (!row) return {};
+  try {
+    return JSON.parse(row.value) as Record<string, { name: string; revokedAt: string }>;
+  } catch {
+    return {};
+  }
+}
+
+async function writeRevoked(db: Database, value: Record<string, { name: string; revokedAt: string }>): Promise<void> {
+  const json = JSON.stringify(value);
+  const existing = await db.select().from(schema.syncState).where(eq(schema.syncState.key, REVOKED_KEY)).get();
+  if (existing) await db.update(schema.syncState).set({ value: json }).where(eq(schema.syncState.key, REVOKED_KEY)).run();
+  else await db.insert(schema.syncState).values({ key: REVOKED_KEY, value: json }).run();
+}
+
+export async function listRevokedDevices(db: Database): Promise<RevokedDevice[]> {
+  return Object.entries(await readRevoked(db)).map(([deviceId, v]) => ({ deviceId, ...v }));
+}
+
+export async function isDeviceRevoked(db: Database, deviceId: string): Promise<boolean> {
+  return deviceId in (await readRevoked(db));
+}
+
+export async function revokeDevice(db: Database, deviceId: string, name: string): Promise<void> {
+  const all = await readRevoked(db);
+  all[deviceId] = { name, revokedAt: new Date().toISOString().replace("T", " ").slice(0, 19) };
+  await writeRevoked(db, all);
+}
+
+/** Autorise de nouveau un appareil révoqué (il devra se relier de nouveau : ses données ont été effacées). */
+export async function unrevokeDevice(db: Database, deviceId: string): Promise<void> {
+  const all = await readRevoked(db);
+  delete all[deviceId];
+  await writeRevoked(db, all);
+}

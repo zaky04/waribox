@@ -7,7 +7,7 @@ import { logAction } from "../services/AuditService";
 import { createGrantStore } from "./approvalGrants";
 import { applyRemoteSyncEvent } from "./applyRemoteEvents";
 import { buildCatalogSnapshot } from "./snapshot";
-import { appendToSyncLog, getMaxSyncSeq, listSyncLogSince } from "./syncStore";
+import { appendToSyncLog, getMaxSyncSeq, isDeviceRevoked, listSyncLogSince, revokeDevice as revokeDeviceInStore } from "./syncStore";
 import type { SyncEvent } from "./syncEvents";
 import { t } from "@gestion-boutique/i18n";
 
@@ -96,6 +96,18 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
         payload: { masterId, masterName, protocolVersion: 1, accepted: true },
         correlationId: message.correlationId,
       });
+    // Appareil révoqué : plus de connexion, et il apprend sa révocation (il s'efface alors lui-même).
+    if (await isDeviceRevoked(db, deviceId)) {
+      await send(
+        connectionId,
+        new WsMessage({
+          type: WsMessageTypes.helloAck,
+          payload: { masterId, masterName, protocolVersion: 1, accepted: false, revoked: true, reason: t("coreErrors.network.deviceRevoked") },
+          correlationId: message.correlationId,
+        }),
+      );
+      return;
+    }
     // Sonde (balayage du réseau, saisie manuelle) : elle veut seulement savoir QUEL Maître répond. Elle n'est pas
     // enregistrée comme appareil relié et ne reçoit ni instantané ni événements.
     if (message.payload.probe === true) {
@@ -283,6 +295,22 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
     },
 
     getWorkers: (): ConnectedWorker[] => [...workers.values()],
+
+    /**
+     * Révoque un appareil relié : mémorisé (il ne pourra plus se connecter), et s'il est connecté en ce moment il en est
+     * informé (`disconnect` + `revoked`) puis retiré. Renvoie les connexions à couper côté serveur.
+     */
+    async revokeDevice(deviceId: string): Promise<string[]> {
+      const targets = [...workers.values()].filter((w) => w.deviceId === deviceId);
+      const name = targets[0]?.deviceName ?? deviceId;
+      await revokeDeviceInStore(db, deviceId, name);
+      for (const w of targets) {
+        await send(w.connectionId, new WsMessage({ type: WsMessageTypes.disconnect, payload: { revoked: true, reason: t("coreErrors.network.deviceRevoked") } }));
+        workers.delete(w.connectionId);
+      }
+      if (targets.length > 0) notifyWorkers();
+      return targets.map((w) => w.connectionId);
+    },
 
     /**
      * À appeler de temps en temps (ex. chaque minute) : si le catalogue du Maître a changé depuis la

@@ -75,7 +75,7 @@ function MasterView() {
   const db = useDatabase();
   const { deviceId, deviceName } = useDeviceIdentityStore();
   const { setRole } = useDeviceRoleStore();
-  const { running, starting, pairingPayload, workers, error, start, stop } = useNetwork().master;
+  const { running, starting, pairingPayload, workers, revoked, error, start, stop, revokeWorker, allowDeviceAgain } = useNetwork().master;
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -168,22 +168,52 @@ function MasterView() {
                 <thead>
                   <tr>
                     <th style={thStyle}>{t("network.master.workerName")}</th>
+                    <th style={thStyle}></th>
                   </tr>
                 </thead>
                 <tbody>
                   {workers.map((w) => (
                     <tr key={w.connectionId}>
                       <td style={tdStyle}>{w.deviceName}</td>
+                      <td style={tdStyle}>
+                        <button
+                          style={{ ...secondaryButtonStyle, padding: "4px 10px", fontSize: 12.5, color: "var(--color-danger)" }}
+                          onClick={() => {
+                            if (window.confirm(t("network.master.revokeConfirm", { name: w.deviceName }))) void revokeWorker(w.deviceId);
+                          }}
+                        >
+                          {t("network.master.revoke")}
+                        </button>
+                      </td>
                     </tr>
                   ))}
                   {workers.length === 0 && (
                     <tr>
-                      <td style={tdStyle}>{t("network.master.noWorkers")}</td>
+                      <td style={tdStyle} colSpan={2}>
+                        {t("network.master.noWorkers")}
+                      </td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>
+            {revoked.length > 0 && (
+              <div style={{ marginTop: 12 }}>
+                <strong style={{ fontSize: 14 }}>{t("network.master.revokedTitle")}</strong>
+                <ul style={{ margin: "4px 0 0", padding: 0, listStyle: "none", display: "grid", gap: 6 }}>
+                  {revoked.map((d) => (
+                    <li key={d.deviceId} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+                      <span>
+                        {d.name} — {t("network.master.revokedAt", { date: d.revokedAt })}
+                      </span>
+                      <button style={{ ...secondaryButtonStyle, padding: "2px 8px", fontSize: 12 }} onClick={() => void allowDeviceAgain(d.deviceId)}>
+                        {t("network.master.allowAgain")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
       )}

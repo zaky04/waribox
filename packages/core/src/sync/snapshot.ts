@@ -1,5 +1,5 @@
 import type { Database } from "@gestion-boutique/database";
-import { schema } from "@gestion-boutique/database";
+import { schema, withTransaction } from "@gestion-boutique/database";
 import { eq, getTableName, inArray, is, sql } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { REMOTE_PIN_HASH } from "../auth/pin";
@@ -304,3 +304,17 @@ export async function applyCatalogSnapshot(db: Database, snapshot: CatalogSnapsh
 }
 
 export const SNAPSHOT_TABLE_NAMES: readonly string[] = [...REPLACED_TABLES, ...MERGED_TABLES, "businessSettings"];
+
+/**
+ * Appareil relié REVOQUÉ par le Maître (perdu, volé) : efface toutes les données métier reçues et la file d'envoi, et
+ * oublie le Maître. Les réglages propres à l'appareil et les sauvegardes sont gardés. Appelée dès que l'appareil
+ * apprend sa révocation ; un appareil volé qui ne se reconnecte jamais garde ses données (le chiffrement de la base au
+ * repos reste à faire).
+ */
+export async function wipeRelayedDevice(db: Database): Promise<void> {
+  await withTransaction(async () => {
+    await resetBusinessData(db);
+    await db.delete(schema.syncOutbox).run();
+    await db.delete(schema.syncState).run();
+  });
+}

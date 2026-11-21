@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use futures_util::{SinkExt, StreamExt};
 use mdns_sd::{ServiceDaemon, ServiceInfo};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, State};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, Mutex};
@@ -145,7 +146,7 @@ pub struct MasterServerState {
 #[serde(tag = "kind", rename_all_fields = "camelCase")]
 enum MasterEvent {
     #[serde(rename = "connected")]
-    Connected { connection_id: String },
+    Connected { connection_id: String, nonce: String },
     #[serde(rename = "message")]
     Message { connection_id: String, raw: String },
     #[serde(rename = "disconnected")]
@@ -165,7 +166,43 @@ struct HelloEnvelope {
 
 #[derive(Deserialize)]
 struct HelloPayload {
-    token: Option<String>,
+    #[serde(rename = "deviceId")]
+    device_id: Option<String>,
+    cnonce: Option<String>,
+    proof: Option<String>,
+}
+
+// HMAC-SHA256 (RFC 2104) écrit sur sha2 : évite une dépendance de plus pour 15 lignes. Vérifié contre le vecteur
+// de test RFC 4231 (voir les tests) et contre l'implémentation WebCrypto de l'application (même vecteur).
+fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
+    const BLOCK: usize = 64;
+    let mut k = [0u8; BLOCK];
+    if key.len() > BLOCK {
+        k[..32].copy_from_slice(&Sha256::digest(key));
+    } else {
+        k[..key.len()].copy_from_slice(key);
+    }
+    let mut inner = Sha256::new();
+    inner.update(k.map(|b| b ^ 0x36));
+    inner.update(message);
+    let mut outer = Sha256::new();
+    outer.update(k.map(|b| b ^ 0x5c));
+    outer.update(inner.finalize());
+    outer.finalize().into()
+}
+
+fn to_hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Nonce aléatoire du défi, à usage unique (une par connexion).
+fn new_nonce() -> String {
+    to_hex(&rand::random::<[u8; 16]>())
+}
+
+/// Preuve attendue pour ce défi : HMAC-SHA256(jeton, « waribox-hello|défi|nonce du client|appareil »).
+fn expected_proof(token: &str, server_nonce: &str, client_nonce: &str, device_id: &str) -> String {
+    to_hex(&hmac_sha256(token.as_bytes(), format!("waribox-hello|{server_nonce}|{client_nonce}|{device_id}").as_bytes()))
 }
 
 // Comparaison en temps constant : ne révèle pas, par la durée de réponse, combien
@@ -181,17 +218,27 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
-fn is_valid_hello(raw: &str, expected_token: &str) -> bool {
+/// Le jeton ne circule jamais : le hello porte une PREUVE liée au défi de CETTE connexion (voir
+/// packages/network/src/protocol/frameCrypto.ts). Un hello enregistré ne se rejoue donc pas sur une autre connexion,
+/// et un hello qui porterait encore le jeton en clair (ancien protocole) est refusé.
+fn is_valid_hello(raw: &str, expected_token: &str, server_nonce: &str) -> bool {
     let Ok(envelope) = serde_json::from_str::<HelloEnvelope>(raw) else {
         return false;
     };
     if envelope.kind != "hello" {
         return false;
     }
-    match envelope.payload.and_then(|p| p.token) {
-        Some(token) => constant_time_eq(token.as_bytes(), expected_token.as_bytes()),
-        None => false,
+    let Some(payload) = envelope.payload else {
+        return false;
+    };
+    let (Some(device_id), Some(cnonce), Some(proof)) = (payload.device_id, payload.cnonce, payload.proof) else {
+        return false;
+    };
+    // Une nonce de 16 octets en hexadécimal : tout le reste est refusé avant de calculer quoi que ce soit.
+    if cnonce.len() != 32 || !cnonce.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return false;
     }
+    constant_time_eq(proof.as_bytes(), expected_proof(expected_token, server_nonce, &cnonce, &device_id).as_bytes())
 }
 
 /// Démarre le serveur Master. Idempotent : si déjà démarré, renvoie le port
@@ -324,6 +371,9 @@ async fn handle_connection(
     };
 
     let (tx, mut rx) = mpsc::unbounded_channel::<String>();
+    // Défi envoyé dès l'ouverture : la preuve du hello doit en dépendre (voir is_valid_hello).
+    let server_nonce = new_nonce();
+    let _ = tx.send(format!(r#"{{"type":"challenge","payload":{{"nonce":"{server_nonce}","protocolVersion":2}}}}"#));
     {
         let mut inner = state_arc.lock().await;
         inner
@@ -392,13 +442,13 @@ async fn handle_connection(
             // événement applicatif ne soit émis au frontend (voir CLAUDE.md,
             // sécurité réseau local : c'est ce jeton, pas un certificat
             // TLS, qui protège la connexion).
-            if text.len() > MAX_HELLO_BYTES || !is_valid_hello(&text, &expected_token) {
+            if text.len() > MAX_HELLO_BYTES || !is_valid_hello(&text, &expected_token, &server_nonce) {
                 state_arc.lock().await.failures.register_failure(addr.ip(), Instant::now());
                 break;
             }
             state_arc.lock().await.failures.register_success(addr.ip());
             authenticated = true;
-            emit(MasterEvent::Connected { connection_id: connection_id.clone(), });
+            emit(MasterEvent::Connected { connection_id: connection_id.clone(), nonce: server_nonce.clone() });
         }
 
         emit(MasterEvent::Message { connection_id: connection_id.clone(), raw: text, });
@@ -462,6 +512,14 @@ pub async fn network_send_to_worker(
     }
 }
 
+/// Coupe une connexion précise (trame invalide, appareil révoqué). Retirer son émetteur de la table termine son
+/// écrivain, et la boucle de lecture s'arrête avec lui (voir handle_connection). Renvoie `false` si elle n'existe plus.
+#[tauri::command]
+pub async fn network_close_connection(state: State<'_, MasterServerState>, connection_id: String) -> Result<bool, String> {
+    let mut inner = state.inner.lock().await;
+    Ok(inner.connections.remove(&connection_id).is_some())
+}
+
 /// Diffuse une trame déjà encodée (JSON) à tous les Workers connectés.
 #[tauri::command]
 pub async fn network_broadcast(state: State<'_, MasterServerState>, raw: String) -> Result<(), String> {
@@ -498,15 +556,47 @@ mod tests {
     }
 
     #[test]
-    fn hello_needs_the_right_token_and_type() {
-        let ok = r#"{"type":"hello","payload":{"token":"secret"}}"#;
-        assert!(is_valid_hello(ok, "secret"));
-        assert!(!is_valid_hello(ok, "autre"));
-        assert!(!is_valid_hello(r#"{"type":"sync","payload":{"token":"secret"}}"#, "secret"));
-        assert!(!is_valid_hello(r#"{"type":"hello","payload":{}}"#, "secret"));
-        assert!(!is_valid_hello(r#"{"type":"hello"}"#, "secret"));
-        assert!(!is_valid_hello("pas du json", "secret"));
-        assert!(!is_valid_hello("", "secret"));
+    fn hmac_matches_the_rfc_4231_test_vector() {
+        // Même vecteur que le test du canal chiffré côté JavaScript : les deux implémentations s'accordent.
+        let mac = hmac_sha256(b"Jefe", b"what do ya want for nothing?");
+        assert_eq!(to_hex(&mac), "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+        // Clé plus longue que le bloc : hachée d'abord (RFC 4231, cas 6).
+        let long = hmac_sha256(&[0xaa; 131], b"Test Using Larger Than Block-Size Key - Hash Key First");
+        assert_eq!(to_hex(&long), "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54");
+    }
+
+    fn proof_hello(token: &str, server_nonce: &str, cnonce: &str, device: &str) -> String {
+        let proof = expected_proof(token, server_nonce, cnonce, device);
+        format!(r#"{{"type":"hello","payload":{{"deviceId":"{device}","cnonce":"{cnonce}","proof":"{proof}"}}}}"#)
+    }
+
+    #[test]
+    fn hello_needs_a_proof_of_the_token_for_this_challenge() {
+        let nonce = "aa".repeat(16);
+        let cnonce = "bb".repeat(16);
+        let ok = proof_hello("secret", &nonce, &cnonce, "tel-1");
+        assert!(is_valid_hello(&ok, "secret", &nonce));
+        // Mauvais jeton, autre défi (rejeu d'un hello enregistré sur une autre connexion), autre appareil.
+        assert!(!is_valid_hello(&ok, "autre", &nonce));
+        assert!(!is_valid_hello(&ok, "secret", &"cc".repeat(16)));
+        assert!(!is_valid_hello(&ok.replace("tel-1", "tel-2"), "secret", &nonce));
+        // Ancien protocole : le jeton en clair ne suffit plus.
+        assert!(!is_valid_hello(r#"{"type":"hello","payload":{"token":"secret"}}"#, "secret", &nonce));
+        // Mauvais type, champs manquants, nonce mal formée, n'importe quoi.
+        assert!(!is_valid_hello(&ok.replace("\"hello\"", "\"sync\""), "secret", &nonce));
+        assert!(!is_valid_hello(r#"{"type":"hello","payload":{}}"#, "secret", &nonce));
+        assert!(!is_valid_hello(r#"{"type":"hello"}"#, "secret", &nonce));
+        assert!(!is_valid_hello(&proof_hello("secret", &nonce, "zz", "d"), "secret", &nonce));
+        assert!(!is_valid_hello("pas du json", "secret", &nonce));
+        assert!(!is_valid_hello("", "secret", &nonce));
+    }
+
+    #[test]
+    fn nonces_are_32_hex_chars_and_never_repeat() {
+        let a = new_nonce();
+        assert_eq!(a.len(), 32);
+        assert!(a.bytes().all(|b| b.is_ascii_hexdigit()));
+        assert_ne!(a, new_nonce());
     }
 
     #[test]
@@ -583,8 +673,28 @@ mod integration {
         format!("ws://127.0.0.1:{}", h.port)
     }
 
-    fn hello(token: &str) -> String {
-        format!(r#"{{"type":"hello","payload":{{"token":"{token}","deviceId":"d","deviceName":"n"}},"correlationId":"c"}}"#)
+    const CNONCE: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+    // Lit le défi (premier message du serveur) et renvoie sa nonce.
+    async fn read_challenge(ws: &mut Client) -> String {
+        let first = tokio::time::timeout(Duration::from_secs(2), ws.next()).await.expect("defi").unwrap().unwrap();
+        let Message::Text(text) = first else { panic!("defi attendu, recu {first:?}") };
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(v["type"], "challenge");
+        assert_eq!(v["payload"]["protocolVersion"], 2);
+        v["payload"]["nonce"].as_str().unwrap().to_string()
+    }
+
+    // Poignée de main complète : lit le défi, envoie un hello dont la preuve dépend de `token`. Renvoie la nonce du défi.
+    async fn send_hello(ws: &mut Client, token: &str) -> String {
+        let nonce = read_challenge(ws).await;
+        let proof = expected_proof(token, &nonce, CNONCE, "d");
+        ws.send(Message::Text(format!(
+            r#"{{"type":"hello","payload":{{"deviceId":"d","cnonce":"{CNONCE}","proof":"{proof}","deviceName":"n"}},"correlationId":"c"}}"#
+        )))
+        .await
+        .unwrap();
+        nonce
     }
 
     // Vrai si le serveur ferme (ou coupe) la connexion dans le délai donné.
@@ -613,7 +723,7 @@ mod integration {
         tauri::async_runtime::block_on(async {
             for _ in 0..BAN_AFTER_FAILURES {
                 let (mut ws, _) = connect_async(url(&h)).await.expect("connexion");
-                ws.send(Message::Text(hello("mauvais-jeton"))).await.unwrap();
+                send_hello(&mut ws, "mauvais-jeton").await;
                 assert!(closed_within(&mut ws, 3000).await, "un mauvais jeton doit couper la connexion");
             }
             // Adresse écartée : la connexion est coupée avant même la poignée de main WebSocket.
@@ -627,11 +737,11 @@ mod integration {
         let h = harness();
         tauri::async_runtime::block_on(async {
             let (mut ws, _) = connect_async(url(&h)).await.unwrap();
-            ws.send(Message::Text(hello(TOKEN))).await.unwrap();
+            let nonce = send_hello(&mut ws, TOKEN).await;
             tokio::time::sleep(Duration::from_millis(400)).await;
             {
                 let got = h.seen.lock().unwrap();
-                assert!(got.iter().any(|e| e.contains("connected")), "evenement connected attendu : {got:?}");
+                assert!(got.iter().any(|e| e.contains("connected") && e.contains(&nonce)), "evenement connected (avec la nonce du defi) attendu : {got:?}");
                 assert!(got.iter().any(|e| e.contains("message") && e.contains("hello")), "le hello doit etre relaye : {got:?}");
             }
             // Serveur -> client : network_send_to_worker passe par la table des connexions.
@@ -647,11 +757,45 @@ mod integration {
     }
 
     #[test]
+    fn the_challenge_comes_first_and_differs_on_every_connection() {
+        let h = harness();
+        tauri::async_runtime::block_on(async {
+            let (mut a, _) = connect_async(url(&h)).await.unwrap();
+            let (mut b, _) = connect_async(url(&h)).await.unwrap();
+            let (na, nb) = (read_challenge(&mut a).await, read_challenge(&mut b).await);
+            assert_eq!(na.len(), 32);
+            assert_ne!(na, nb, "chaque connexion recoit son propre defi");
+        });
+    }
+
+    #[test]
+    fn a_clear_token_hello_and_a_replayed_proof_are_refused() {
+        let h = harness();
+        tauri::async_runtime::block_on(async {
+            // Ancien protocole : le jeton en clair ne donne plus accès.
+            let (mut old, _) = connect_async(url(&h)).await.unwrap();
+            let _ = read_challenge(&mut old).await;
+            old.send(Message::Text(format!(r#"{{"type":"hello","payload":{{"token":"{TOKEN}","deviceId":"d"}}}}"#))).await.unwrap();
+            assert!(closed_within(&mut old, 3000).await, "un hello avec le jeton en clair doit etre refuse");
+
+            // Rejeu : une preuve valide pour la connexion A ne vaut rien sur la connexion B.
+            let (mut a, _) = connect_async(url(&h)).await.unwrap();
+            let nonce_a = read_challenge(&mut a).await;
+            let proof_a = expected_proof(TOKEN, &nonce_a, CNONCE, "d");
+            let (mut b, _) = connect_async(url(&h)).await.unwrap();
+            let _ = read_challenge(&mut b).await;
+            b.send(Message::Text(format!(r#"{{"type":"hello","payload":{{"deviceId":"d","cnonce":"{CNONCE}","proof":"{proof_a}"}}}}"#))).await.unwrap();
+            assert!(closed_within(&mut b, 3000).await, "une preuve rejouee sur une autre connexion doit etre refusee");
+        });
+        assert!(h.seen.lock().unwrap().is_empty(), "aucun evenement ne doit atteindre l'application");
+    }
+
+    #[test]
     fn an_oversized_message_closes_the_connection() {
         let h = harness();
         tauri::async_runtime::block_on(async {
             let (mut ws, _) = connect_async(url(&h)).await.unwrap();
-            ws.send(Message::Text(hello(TOKEN))).await.unwrap();
+            send_hello(&mut ws, TOKEN).await;
             tokio::time::sleep(Duration::from_millis(300)).await;
             let huge = format!(r#"{{"type":"sync","payload":{{"x":"{}"}}}}"#, "a".repeat(3 * 1024 * 1024));
             let _ = ws.send(Message::Text(huge)).await;
@@ -681,12 +825,14 @@ mod integration {
     }
 
     #[test]
-    fn an_oversized_first_message_is_refused_even_with_the_right_token() {
+    fn an_oversized_first_message_is_refused_even_with_a_valid_proof() {
         let h = harness();
         tauri::async_runtime::block_on(async {
             let (mut ws, _) = connect_async(url(&h)).await.unwrap();
+            let nonce = read_challenge(&mut ws).await;
+            let proof = expected_proof(TOKEN, &nonce, CNONCE, "d");
             let padded = format!(
-                r#"{{"type":"hello","payload":{{"token":"{TOKEN}","pad":"{}"}}}}"#,
+                r#"{{"type":"hello","payload":{{"deviceId":"d","cnonce":"{CNONCE}","proof":"{proof}","pad":"{}"}}}}"#,
                 "p".repeat(MAX_HELLO_BYTES + 100)
             );
             ws.send(Message::Text(padded)).await.unwrap();
@@ -702,7 +848,7 @@ mod integration {
             let mut open = Vec::new();
             for _ in 0..MAX_CONNECTIONS {
                 let (mut ws, _) = connect_async(url(&h)).await.expect("sous le plafond");
-                ws.send(Message::Text(hello(TOKEN))).await.unwrap();
+                send_hello(&mut ws, TOKEN).await;
                 open.push(ws);
             }
             tokio::time::sleep(Duration::from_millis(500)).await;
@@ -716,7 +862,7 @@ mod integration {
         let h = harness();
         tauri::async_runtime::block_on(async {
             let (mut ws, _) = connect_async(url(&h)).await.unwrap();
-            ws.send(Message::Text(hello(TOKEN))).await.unwrap();
+            send_hello(&mut ws, TOKEN).await;
             tokio::time::sleep(Duration::from_millis(300)).await;
             stop_server(&h.state).await;
             tokio::time::sleep(Duration::from_millis(300)).await;

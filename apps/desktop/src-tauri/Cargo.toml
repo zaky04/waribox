@@ -32,6 +32,7 @@ tokio = { version = "1", features = ["net", "rt", "sync", "macros", "time"] }
 tokio-tungstenite = "0.24"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 rand = "0.8"
+sha2 = "0.10"
 local-ip-address = "0.6"
 # Découverte automatique (annonce côté Master, recherche côté Worker) — voir
 # CLAUDE.md, mode réseau Phase 1b. Pure Rust, cross-platform, testé en
