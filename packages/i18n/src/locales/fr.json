@@ -3294,5 +3294,67 @@
       "newYear": "Nouvel An",
       "backToSchool": "Rentrée scolaire"
     }
+  },
+  "ai": {
+    "settings": {
+      "title": "Assistant IA (facultatif)",
+      "hint": "Pose des questions sur ton commerce en langage courant et fais lire un bon de livraison par photo. Désactivé par défaut : tant que tu ne l'actives pas et ne saisis pas ta propre clé, rien ne quitte l'appareil.",
+      "enable": "Activer l'assistant IA",
+      "apiKey": "Clé API Anthropic",
+      "showKey": "Afficher",
+      "hideKey": "Masquer",
+      "keyHint": "La clé reste sur cet appareil : elle n'est ni dans la base, ni dans les sauvegardes, ni envoyée aux autres appareils. L'usage est facturé par Anthropic sur TON compte (quelques centimes par question).",
+      "model": "Modèle",
+      "privacyTitle": "Ce qui est envoyé à Anthropic, et seulement quand tu cliques :",
+      "privacyAssistant": "• Question : ta question + un résumé chiffré (totaux de ventes, noms et quantités de produits, stock bas, total des créances).",
+      "privacyScan": "• Bon de livraison : la photo que tu choisis.",
+      "privacyNever": "• Jamais : noms de clients, téléphones, noms d'employés, mots de passe, ni le reste de ta base.",
+      "test": "Tester la connexion",
+      "testing": "Test…",
+      "testOk": "Connexion réussie : la clé et le modèle fonctionnent.",
+      "forgetKey": "Oublier la clé"
+    },
+    "models": {
+      "opus": "Claude Opus 5.5 — le plus précis",
+      "sonnet": "Claude Sonnet 5.5 — plus économique",
+      "haiku": "Claude Haiku 5.5 — le moins cher"
+    },
+    "assistant": {
+      "title": "Demande à ton assistant",
+      "placeholder": "Ex. : combien ai-je vendu cette semaine ?",
+      "ask": "Demander",
+      "thinking": "Réflexion…",
+      "clear": "Effacer la réponse",
+      "footer": "Réponse générée d'après un résumé chiffré de ton commerce ; vérifie les chiffres importants dans Rapports.",
+      "s1": "Combien ai-je vendu hier ?",
+      "s2": "Quels produits se vendent le mieux ?",
+      "s3": "Que dois-je racheter ?"
+    },
+    "scan": {
+      "title": "Bon de livraison par photo",
+      "open": "Lire un bon de livraison",
+      "close": "Fermer",
+      "hint": "Prends en photo le bon de livraison ou la facture du fournisseur : l'IA propose les lignes, tu corriges puis tu les ajoutes au panier d'achat. Rien n'entre en stock avant que tu valides l'achat.",
+      "choose": "Prendre ou choisir une photo",
+      "reading": "Lecture du document…",
+      "readAs": "Lu sur le bon",
+      "product": "Produit",
+      "qty": "Quantité",
+      "cost": "Prix d'achat",
+      "ignore": "— Ignorer cette ligne —",
+      "add": "Ajouter {{count}} ligne(s) au panier",
+      "cancel": "Annuler",
+      "noLines": "Aucune ligne de produit n'a pu être lue sur cette photo."
+    },
+    "errors": {
+      "auth": "Clé API refusée : vérifie-la dans Configuration → Assistant IA.",
+      "rateLimit": "Trop de demandes pour le moment : réessaie dans une minute.",
+      "network": "Impossible de joindre le service : vérifie la connexion internet.",
+      "model": "Modèle introuvable pour cette clé : choisis un autre modèle.",
+      "api": "Le service a répondu avec une erreur ({{status}}).",
+      "refused": "Le service a refusé de répondre à cette demande.",
+      "empty": "Aucune réponse reçue.",
+      "unreadable": "La réponse n'a pas pu être lue : réessaie avec une photo plus nette."
+    }
   }
 }

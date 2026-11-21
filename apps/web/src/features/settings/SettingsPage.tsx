@@ -1,3 +1,4 @@
+import { AiSettingsCard } from "../ai/AiSettingsCard";
 import { BackToHomeButton } from "../../components/BackToHomeButton";
 import { hasGenericPack, SectorPackBlock } from "./SectorPackBlock";
 import { AlertsSettingsCard } from "../alerts/AlertsSettingsCard";
@@ -1410,6 +1411,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
 
       <div style={vis("config")}>
       <AlertsSettingsCard />
+      <AiSettingsCard />
       </div>
 
       <div style={vis("config")}>

@@ -1,3 +1,4 @@
+import { AssistantCard } from "../ai/AssistantCard";
 import { formatAmount, formatMoney } from "../../lib/format";
 import {
   canApproveAnything,
@@ -327,6 +328,8 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (tab: NavTab) => vo
           </label>
         )}
       </div>
+
+      <AssistantCard />
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, marginTop: 22, alignItems: "flex-start" }}>
         <div style={{ flex: "1 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 22 }}>

@@ -4225,6 +4225,14 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
 - Déjà conformes (vérifiés) : étape Payer de la caisse simplifiée (Modifier), scanner caméra, import de catalogue (✕), formulaires Produits/Clients/Fournisseurs/Dépenses/Utilisateurs/Créances/Dettes, panneau de réception des achats, conversion des devis, modales (mot de passe, remboursements, approbation, code du mode focus), écran PIN (Se déconnecter), mode réseau (Quitter le rôle). Écrans de premier démarrage (création du compte, modules) : rien en amont où revenir, volontairement inchangés.
 - Vérifié dans le navigateur : retour depuis l'ouverture de caisse, retour depuis la porte avancée (code défini), abandon d'un inventaire, fermeture de l'éditeur de rôle Admin. Convention ajoutée à CLAUDE.md.
 
+### 2026-11-22 — Écrans IA facultatifs (assistant et bon de livraison par photo)
+
+- **Réglages** ([AiSettingsCard](apps/web/src/features/ai/AiSettingsCard.tsx), Configuration) : désactivé par défaut ; il faut activer ET saisir sa propre clé Anthropic. La clé et le modèle (Opus 5.5 par défaut, Sonnet 5.5 ou Haiku 5.5 plus économiques) restent dans le `localStorage` de l'appareil : jamais dans la base, les sauvegardes ni l'instantané réseau. La carte dit précisément ce qui part et quand.
+- **Assistant** ([AssistantCard](apps/web/src/features/ai/AssistantCard.tsx), Accueil, droit `view_reports`) : question en langage courant ; l'IA ne reçoit QUE le résumé chiffré de `buildAssistantContext` (totaux, noms/quantités de produits, stock bas, total des créances — aucun nom de client, d'employé ni téléphone, testé) et ne peut rien modifier.
+- **Bon de livraison** ([DeliveryNoteScanner](apps/web/src/features/ai/DeliveryNoteScanner.tsx), Achats) : photo réduite à 1600 px, lignes lues en sortie structurée (JSON schema), rapprochées des produits ; l'utilisateur corrige/décoche chaque ligne avant de les ajouter au panier d'achat — rien n'entre en stock sans valider l'achat. Bouton Fermer/Annuler partout.
+- Appels via le SDK officiel `@anthropic-ai/sdk` (côté navigateur avec la clé du commerçant ; sous Tauri via le plugin HTTP, CSP `https://api.anthropic.com` ajoutée). Effort `low`, pas de streaming (réponses courtes). **Pas de repli serveur sur refus** (`fallbacks`) : un refus affiche simplement un message.
+- **Vérifié dans le navigateur avec un faux serveur** (`fetch` intercepté, aucune vraie requête) : test de connexion, question → réponse, requête sans donnée personnelle, photo → lignes rapprochées (une ligne inconnue décochée) → panier d'achat (quantité 20, coût 600). **Jamais essayé contre la vraie API** (pas de clé dans cet environnement) : à tester avec une vraie clé avant de s'y fier.
+
 ## Prochaines pistes suggérées
 
 1. Décider d'installer ESLint ou de retirer le script `lint` du

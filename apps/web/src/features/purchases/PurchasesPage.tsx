@@ -1,3 +1,4 @@
+import { DeliveryNoteScanner } from "../ai/DeliveryNoteScanner";
 import { formatAmount, formatMoney } from "../../lib/format";
 import {
   createPurchase,
@@ -206,7 +207,7 @@ export function PurchasesPage() {
     }
   };
 
-  const addToCart = (product: Product, quantity = 1) => {
+  const addToCart = (product: Product, quantity = 1, unitCost?: number) => {
     const variant = variants.find((v) => v.productId === product.id);
     if (!variant) return;
     setCart((prev) => {
@@ -222,7 +223,7 @@ export function PurchasesPage() {
           variantId: variant.id,
           productName: product.name,
           quantity,
-          unitCost: product.purchasePrice,
+          unitCost: unitCost ?? product.purchasePrice,
         },
       ];
     });
@@ -406,6 +407,16 @@ export function PurchasesPage() {
         </div>
       )}
       {labelsError && <p style={{ color: "var(--color-danger)" }}>{labelsError}</p>}
+
+      <DeliveryNoteScanner
+        products={products.map((p) => ({ id: p.id, name: p.name }))}
+        onAdd={(lines) => {
+          for (const line of lines) {
+            const product = products.find((p) => p.id === line.productId);
+            if (product) addToCart(product, line.quantity, line.unitCost ?? undefined);
+          }
+        }}
+      />
 
       {lowStockEntries.length > 0 && (
         <div style={{ ...cardStyle, borderLeft: "4px solid #fbbf24", marginTop: 24 }}>

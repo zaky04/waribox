@@ -3294,5 +3294,67 @@
       "newYear": "New Year",
       "backToSchool": "Back to school"
     }
+  },
+  "ai": {
+    "settings": {
+      "title": "AI assistant (optional)",
+      "hint": "Ask questions about your business in plain words and have a delivery note read from a photo. Off by default: until you turn it on and enter your own key, nothing leaves the device.",
+      "enable": "Turn on the AI assistant",
+      "apiKey": "Anthropic API key",
+      "showKey": "Show",
+      "hideKey": "Hide",
+      "keyHint": "The key stays on this device: not in the database, not in backups, not sent to other devices. Usage is billed by Anthropic to YOUR account (a few cents per question).",
+      "model": "Model",
+      "privacyTitle": "What is sent to Anthropic, only when you click:",
+      "privacyAssistant": "• Question: your question + a numbers summary (sales totals, product names and quantities, low stock, credits total).",
+      "privacyScan": "• Delivery note: the photo you pick.",
+      "privacyNever": "• Never: customer names, phone numbers, employee names, passwords, or the rest of your database.",
+      "test": "Test the connection",
+      "testing": "Testing…",
+      "testOk": "Connected: the key and model work.",
+      "forgetKey": "Forget the key"
+    },
+    "models": {
+      "opus": "Claude Opus 5.5 — most accurate",
+      "sonnet": "Claude Sonnet 5.5 — cheaper",
+      "haiku": "Claude Haiku 5.5 — cheapest"
+    },
+    "assistant": {
+      "title": "Ask your assistant",
+      "placeholder": "E.g.: how much did I sell this week?",
+      "ask": "Ask",
+      "thinking": "Thinking…",
+      "clear": "Clear the answer",
+      "footer": "Answer generated from a numbers summary of your business; check important figures in Reports.",
+      "s1": "How much did I sell yesterday?",
+      "s2": "Which products sell best?",
+      "s3": "What should I restock?"
+    },
+    "scan": {
+      "title": "Delivery note by photo",
+      "open": "Read a delivery note",
+      "close": "Close",
+      "hint": "Take a photo of the delivery note or supplier invoice: the AI proposes the lines, you fix them and add them to the purchase cart. Nothing enters stock until you confirm the purchase.",
+      "choose": "Take or choose a photo",
+      "reading": "Reading the document…",
+      "readAs": "Read on the note",
+      "product": "Product",
+      "qty": "Quantity",
+      "cost": "Purchase price",
+      "ignore": "— Skip this line —",
+      "add": "Add {{count}} line(s) to the cart",
+      "cancel": "Cancel",
+      "noLines": "No product line could be read from this photo."
+    },
+    "errors": {
+      "auth": "API key rejected: check it in Configuration → AI assistant.",
+      "rateLimit": "Too many requests right now: try again in a minute.",
+      "network": "Cannot reach the service: check the internet connection.",
+      "model": "Model not found for this key: choose another model.",
+      "api": "The service answered with an error ({{status}}).",
+      "refused": "The service declined to answer this request.",
+      "empty": "No answer received.",
+      "unreadable": "The answer could not be read: try again with a sharper photo."
+    }
   }
 }
