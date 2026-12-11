@@ -41,6 +41,11 @@ export const businessSettings = sqliteTable("business_settings", {
   // valeur personnalisée pour du matériel non standard.
   receiptColumns: integer("receipt_columns").notNull().default(32),
   enableServiceOrders: integer("enable_service_orders", { mode: "boolean" }).notNull().default(false),
+  // Modules du quotidien (onglets Clients, Devis, Dépenses, Contrôles) : actifs par défaut, un client existant ne perd rien.
+  enableCustomers: integer("enable_customers", { mode: "boolean" }).notNull().default(true),
+  enableQuotes: integer("enable_quotes", { mode: "boolean" }).notNull().default(true),
+  enableExpenses: integer("enable_expenses", { mode: "boolean" }).notNull().default(true),
+  enableControls: integer("enable_controls", { mode: "boolean" }).notNull().default(true),
   printPromisedDateOnTicket: integer("print_promised_date_on_ticket", { mode: "boolean" })
     .notNull()
     .default(true),

@@ -62,6 +62,10 @@ const DEFAULT_ENABLED_MODULES: Record<ModuleTab, boolean> = {
   purchases: true,
   service_orders: false,
   promotions: false,
+  customers: true,
+  quotes: true,
+  expenses: true,
+  controls: true,
 };
 
 function MainContent() {
@@ -114,6 +118,10 @@ function MainContent() {
         purchases: settings.enablePurchases,
         service_orders: settings.enableServiceOrders,
         promotions: settings.enablePromotions,
+        customers: settings.enableCustomers,
+        quotes: settings.enableQuotes,
+        expenses: settings.enableExpenses,
+        controls: settings.enableControls,
       });
       setMultiStoreEnabled(settings.multiStoreEnabled);
       setStores(storeRows);

@@ -8,6 +8,7 @@ import { logAction } from "./AuditService";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { assertValidAmount } from "../domain/validation";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
+import { getPaymentKind } from "../domain/paymentKinds";
 
 // Une session est scopée par (utilisateur, boutique) — un même caissier peut
 // avoir une session ouverte par boutique s'il opère sur plusieurs.
@@ -99,11 +100,8 @@ export async function getExpectedCashAmount(
     // caissier — credit_repayments n'a ni utilisateur ni boutique — donc exclus.)
     if (payment.referenceType === "sale" || payment.referenceType === "service_order") net += payment.amount;
     else if (payment.referenceType === "refund") net -= payment.amount;
-    // Consigne de bouteille de gaz : encaissée à la vente avec consigne, rendue au retour de la bouteille.
-    else if (payment.referenceType === "gas_deposit") net += payment.amount;
-    else if (payment.referenceType === "gas_deposit_refund") net -= payment.amount;
-    // Espèces remises par un livreur à ce caissier (les encaissements du livreur ne sont pas dans son tiroir).
-    else if (payment.referenceType === "gas_driver_settlement") net += payment.amount;
+    // Types de paiement déclarés par un module (consigne, remise d'espèces d'un livreur…) : voir domain/paymentKinds.ts.
+    else net += (getPaymentKind(payment.referenceType)?.drawer ?? 0) * payment.amount;
   }
 
   // Espèces SORTIES du tiroir par ce caissier depuis l'ouverture : achats payés comptant et dépenses payées

@@ -22,7 +22,11 @@ export type GenericModuleKey =
   | "purchases"
   | "service_orders"
   | "promotions"
-  | "multi_store";
+  | "multi_store"
+  | "customers"
+  | "quotes"
+  | "expenses"
+  | "controls";
 
 /**
  * Ce qu'une activité propose parmi les modules génériques :

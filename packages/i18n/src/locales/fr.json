@@ -317,6 +317,10 @@
       "serviceOrders": "Tickets de service (dépôt/retrait différé — pressing, cordonnerie, couture, réparation...)",
       "printPromisedDate": "Imprimer la date de retrait prévue sur le ticket",
       "promotions": "Remises programmées (promotions appliquées automatiquement aux ventes)",
+      "customers": "Clients (fichier clients, fidélité)",
+      "quotes": "Devis",
+      "expenses": "Dépenses",
+      "controls": "Contrôles (anomalies à surveiller)",
       "showAll": "Afficher aussi les modules qui ne font pas partie de cette activité"
     },
     "serviceDesk": {

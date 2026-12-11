@@ -4,6 +4,7 @@ import { t } from "@gestion-boutique/i18n";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly } from "../../domain/relayGuard";
+import "./GasPaymentKinds";
 import { logAction } from "../../services/AuditService";
 import { getStockLevels } from "../../services/StockService";
 

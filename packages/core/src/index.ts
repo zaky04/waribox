@@ -72,4 +72,5 @@ export * from "./modules/gas";
 export * from "./modules/bakery";
 export type { ActivityModuleManifest, ActivityProfile, GenericModuleKey } from "./modules/types";
 export * from "./modules/activities";
+export * from "./domain/paymentKinds";
 export * from "./services/saleExtensions";

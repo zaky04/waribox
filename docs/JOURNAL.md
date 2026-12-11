@@ -4309,6 +4309,20 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
 - Limites : ignore invendus passés (une boulangerie qui jette 20 % chaque jour sur-produit si la demande est mesurée sur
   les ventes) ; pas de saisonnalité ni jours fériés.
 
+### 2026-12-11 — Étape 3 : cœur plus neutre
+
+- Fait : (1) registre des types de paiement (`registerPaymentKind`) — le tiroir-caisse et la trésorerie n'ont plus de
+  `gas_deposit*` en dur ; (2) interrupteurs Clients / Devis / Dépenses / Contrôles (migration 29, défaut actif, profils :
+  cochés d'avance sauf Devis, Clients obligatoire pour le gaz, Devis n'est plus lié au module Ventes) ; ils masquent l'onglet.
+- Vérifié : build + 477+ tests (les 2 tests de profils mis à jour + 1 nouveau), base existante migrée sans rien perdre,
+  décocher Devis/Dépenses dans Configuration avancée les retire du menu (après changement d'onglet), Clients/Contrôles restent.
+- Volontairement pas fait : les rappels de l'accueil « via les modules » — le code pressing/pharmacie de l'accueil
+  repose sur des modules GÉNÉRIQUES (bons de service, péremption), pas sur une activité : le déplacer n'apportait rien.
+  Pas fait non plus : hooks de remboursement / de clôture de journée (aucun besoin concret aujourd'hui : le remboursement ne
+  rend pas la consigne gaz — c'est la vraie limite connue), plusieurs activités à la fois (`sectorType` reste unique).
+- Piège : une modification des interrupteurs ne se voit dans le menu qu'au changement d'onglet suivant (rechargement des
+  réglages à chaque changement de `tab`).
+
 ## Prochaines pistes suggérées
 
 1. Décider d'installer ESLint ou de retirer le script `lint` du

@@ -10,4 +10,8 @@ export const GENERIC_MODULE_LABEL_KEY: Record<GenericModuleKey, string> = {
   service_orders: "settings.modules.serviceOrders",
   promotions: "settings.modules.promotions",
   multi_store: "settings.multiStore.enable",
+  customers: "settings.modules.customers",
+  quotes: "settings.modules.quotes",
+  expenses: "settings.modules.expenses",
+  controls: "settings.modules.controls",
 };

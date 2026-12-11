@@ -184,6 +184,10 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
   const [customColumns, setCustomColumns] = useState("32");
   const [enableServiceOrders, setEnableServiceOrders] = useState(false);
   const [enablePromotions, setEnablePromotions] = useState(false);
+  const [enableCustomers, setEnableCustomers] = useState(true);
+  const [enableQuotes, setEnableQuotes] = useState(true);
+  const [enableExpenses, setEnableExpenses] = useState(true);
+  const [enableControls, setEnableControls] = useState(true);
   const [printPromisedDateOnTicket, setPrintPromisedDateOnTicket] = useState(true);
   const [expressSurchargePercent, setExpressSurchargePercent] = useState("0");
   const [serviceReminderDays, setServiceReminderDays] = useState("3");
@@ -347,6 +351,10 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
     setLogoDataUrl(settings.logoDataUrl ?? null);
     setEnableServiceOrders(settings.enableServiceOrders);
     setEnablePromotions(settings.enablePromotions);
+    setEnableCustomers(settings.enableCustomers);
+    setEnableQuotes(settings.enableQuotes);
+    setEnableExpenses(settings.enableExpenses);
+    setEnableControls(settings.enableControls);
     setPrintPromisedDateOnTicket(settings.printPromisedDateOnTicket);
     setExpressSurchargePercent(String(settings.expressSurchargePercent));
     setServiceReminderDays(String(settings.serviceReminderDays));
@@ -365,6 +373,10 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
       service_orders: settings.enableServiceOrders,
       promotions: settings.enablePromotions,
       multi_store: settings.multiStoreEnabled,
+      customers: settings.enableCustomers,
+      quotes: settings.enableQuotes,
+      expenses: settings.enableExpenses,
+      controls: settings.enableControls,
     });
     setEnableSyscohada(settings.enableSyscohada);
     setAutoLockMinutes(String(settings.autoLockMinutes));
@@ -549,6 +561,10 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
           receiptColumns,
           enableServiceOrders,
           enablePromotions,
+          enableCustomers,
+          enableQuotes,
+          enableExpenses,
+          enableControls,
           printPromisedDateOnTicket,
           expressSurchargePercent: Number(expressSurchargePercent) || 0,
           serviceReminderDays: Math.round(Number(serviceReminderDays) || 0),
@@ -1367,6 +1383,10 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
             ["suppliers", enableSuppliers, setEnableSuppliers],
             ["purchases", enablePurchases, setEnablePurchases],
             ["service_orders", enableServiceOrders, setEnableServiceOrders],
+            ["customers", enableCustomers, setEnableCustomers],
+            ["quotes", enableQuotes, setEnableQuotes],
+            ["expenses", enableExpenses, setEnableExpenses],
+            ["controls", enableControls, setEnableControls],
           ] as const
         )
           .filter(([key]) => visibleModules.includes(key))

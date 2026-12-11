@@ -67,7 +67,7 @@ type NavGroup = "sales" | "relations" | "finance" | "system";
 // permission: null — onglet toujours visible, indépendant du rôle (comme un
 // écran d'accueil universel). moduleKey — rattache l'onglet au module d'un
 // autre onglet quand il n'a pas son propre interrupteur dans Paramètres
-// (Devis partage le module Ventes).
+// (Inventaire partage le module Stock).
 // label vient de la traduction (clé `nav.<key>`, voir packages/i18n) — pas
 // stocké ici pour ne jamais désynchroniser les deux. "dashboard"/"reports"
 // restent hors groupe (accueil isolé, rapports rattachés au bloc Finances
@@ -77,7 +77,7 @@ const TABS: TabDef[] = [
   { key: "dashboard", permission: null, icon: IconDashboard },
   { key: "sales", permission: "manage_sales", icon: IconCart, group: "sales" },
   { key: "sales_history", permission: "view_reports", moduleKey: "sales", icon: IconClock, group: "sales" },
-  { key: "quotes", permission: "manage_quotes", moduleKey: "sales", icon: IconFileText, group: "sales" },
+  { key: "quotes", permission: "manage_quotes", icon: IconFileText, group: "sales" },
   { key: "service_orders", permission: "manage_service_orders", icon: IconTicket, group: "sales" },
   { key: "promotions", permission: "manage_promotions", icon: IconPercent, group: "sales" },
   { key: "products", permission: "manage_products", icon: IconBox, group: "sales" },
@@ -102,7 +102,7 @@ const TABS: TabDef[] = [
 ];
 
 // Onglets rattachés à un module optionnel choisi à l'installation (voir
-// ModuleSetupScreen) — Clients/Créances/Dettes/Rapports/Paramètres/
+// ModuleSetupScreen) — Créances/Dettes/Rapports/Paramètres/
 // Utilisateurs/Journaux restent toujours actifs, hors de ce système.
 export type ModuleTab =
   | "sales"
@@ -111,7 +111,11 @@ export type ModuleTab =
   | "suppliers"
   | "purchases"
   | "service_orders"
-  | "promotions";
+  | "promotions"
+  | "customers"
+  | "quotes"
+  | "expenses"
+  | "controls";
 const MODULE_TABS: ModuleTab[] = [
   "sales",
   "products",
@@ -120,6 +124,10 @@ const MODULE_TABS: ModuleTab[] = [
   "purchases",
   "service_orders",
   "promotions",
+  "customers",
+  "quotes",
+  "expenses",
+  "controls",
 ];
 
 // Deux initiales pour la tuile du commerce quand aucun logo n'est chargé.

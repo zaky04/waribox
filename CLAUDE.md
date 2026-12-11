@@ -213,9 +213,14 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   proposé. L'installation (`ModuleSetupScreen`) demande l'activité puis ne montre que ces modules ; Paramètres
   (`getVisibleModules`) masque les modules hors activité SAUF ceux déjà activés (un client existant ne perd jamais un
   interrupteur) ou si « Afficher aussi les modules hors activité » est coché. Activité inconnue/vide = tout proposé.
-  Nouveau métier = une entrée dans `ACTIVITY_PROFILES` + une dans le registre web. Limite actuelle : seuls les modules
-  qui ont déjà un interrupteur (ventes, produits, stock, fournisseurs, achats, bons de service, promotions, multi-boutique)
-  sont pilotés ; Clients/Créances/Dettes/Devis/Dépenses/Comptabilité/Contrôles restent toujours visibles.
+  Nouveau métier = une entrée dans `ACTIVITY_PROFILES` + une dans le registre web. Modules pilotés : ventes, produits, stock,
+  fournisseurs, achats, bons de service, promotions, multi-boutique, **Clients, Devis, Dépenses, Contrôles** (migration 29,
+  actifs par défaut : une base existante ne perd rien ; ces quatre-là ne masquent que l'onglet du menu, les données et
+  les ventes à crédit restent). Créances/Dettes/Comptabilité restent toujours visibles.
+- **Types de paiement d'un module** : un module qui encaisse/décaisse sans faire de chiffre d'affaires (consigne, acompte…)
+  déclare ses `referenceType` via `registerPaymentKind` ([paymentKinds.ts](packages/core/src/domain/paymentKinds.ts) : effet
+  sur le tiroir et sur la trésorerie) ; `CashSessionService` et `ReportsService.getCashFlow` ne connaissent plus « gaz ».
+  L'enregistrement est un effet de bord d'import (`modules/gas/GasPaymentKinds.ts`, importé par les services gaz).
 - **Pressing** (bons de service, pas de dossier `modules/pressing/` : la logique vit dans `ServiceOrdersService`) :
   chaque pièce a un **code** (`<n° de ticket>-<rang>`, `service_order_items.tag_code`) et un **état à la réception**
   (`condition_notes`) imprimés sur le ticket ; `findServiceOrderByCode` retrouve une pièce ou un ticket. **Express** :

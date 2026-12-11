@@ -12,6 +12,10 @@ export const ALL_GENERIC_MODULES: readonly GenericModuleKey[] = [
   "service_orders",
   "promotions",
   "multi_store",
+  "customers",
+  "quotes",
+  "expenses",
+  "controls",
 ];
 
 /** Réglage `business_settings` qui porte chaque module générique. */
@@ -24,6 +28,10 @@ export const MODULE_SETTING_KEY = {
   service_orders: "enableServiceOrders",
   promotions: "enablePromotions",
   multi_store: "multiStoreEnabled",
+  customers: "enableCustomers",
+  quotes: "enableQuotes",
+  expenses: "enableExpenses",
+  controls: "enableControls",
 } as const satisfies Record<GenericModuleKey, string>;
 
 export type ModuleSettingKey = (typeof MODULE_SETTING_KEY)[GenericModuleKey];
@@ -31,53 +39,57 @@ export type ModuleFlags = Record<GenericModuleKey, boolean>;
 
 // Commerce de vente de biens : Ventes et Produits restent toujours actifs.
 const RETAIL_CORE = ["sales", "products"] as const;
+// Modules du quotidien d'un commerce, proposés partout et cochés d'avance (le devis, plus rare, est seulement proposé).
+// Ils ne masquent que l'onglet du menu : les données restent, et les ventes à crédit gardent leur client.
+const EVERYDAY = ["customers", "expenses", "controls"] as const;
 
 export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
   {
     id: "boutique",
     required: RETAIL_CORE,
-    suggested: ["stock", "suppliers", "purchases", "promotions"],
-    optional: ["multi_store"],
+    suggested: ["stock", "suppliers", "purchases", "promotions", ...EVERYDAY],
+    optional: ["multi_store", "quotes"],
   },
   {
     id: "pharmacie",
     required: RETAIL_CORE,
-    suggested: ["stock", "suppliers", "purchases"],
-    optional: ["multi_store"],
+    suggested: ["stock", "suppliers", "purchases", ...EVERYDAY],
+    optional: ["multi_store", "quotes"],
   },
   {
     id: "restaurant",
     required: RETAIL_CORE,
-    suggested: ["stock", "suppliers", "purchases", "promotions"],
-    optional: ["multi_store"],
+    suggested: ["stock", "suppliers", "purchases", "promotions", ...EVERYDAY],
+    optional: ["multi_store", "quotes"],
   },
   {
     // Un pressing vit des tickets de service (dépôt/retrait différé), pas du catalogue : Ventes et Produits restent
     // proposés (vente de produits d'entretien, par exemple) mais ne sont pas cochés d'avance.
     id: "pressing",
     required: ["service_orders"],
-    suggested: [],
-    optional: ["sales", "products", "multi_store"],
+    suggested: [...EVERYDAY],
+    optional: ["sales", "products", "multi_store", "quotes"],
   },
   {
     id: "boulangerie",
     // La production sort les ingrédients et entre le pain en stock : le stock n'est pas facultatif ici.
     required: [...RETAIL_CORE, "stock"],
-    suggested: ["suppliers", "purchases"],
-    optional: ["multi_store"],
+    suggested: ["suppliers", "purchases", ...EVERYDAY],
+    optional: ["multi_store", "quotes"],
   },
   {
     id: "quincaillerie",
     required: RETAIL_CORE,
-    suggested: ["stock", "suppliers", "purchases"],
-    optional: ["multi_store"],
+    suggested: ["stock", "suppliers", "purchases", ...EVERYDAY],
+    optional: ["multi_store", "quotes"],
   },
   {
     // Le gaz suit des bouteilles (pleines = stock, vides = grand livre) et se réapprovisionne chez un fournisseur.
     id: "gaz",
-    required: [...RETAIL_CORE, "stock", "suppliers", "purchases"],
-    suggested: [],
-    optional: ["multi_store"],
+    // Les consignes appartiennent à un client : le module Clients est obligatoire.
+    required: [...RETAIL_CORE, "stock", "suppliers", "purchases", "customers"],
+    suggested: ["expenses", "controls"],
+    optional: ["multi_store", "quotes"],
   },
 ];
 
@@ -99,7 +111,7 @@ export function getInitialModuleFlags(sectorType: string | null | undefined): Mo
   const on = new Set<GenericModuleKey>(
     profile
       ? [...profile.required, ...profile.suggested]
-      : ["sales", "products", "stock", "suppliers", "purchases"],
+      : ["sales", "products", "stock", "suppliers", "purchases", "customers", "quotes", "expenses", "controls"],
   );
   return Object.fromEntries(ALL_GENERIC_MODULES.map((m) => [m, on.has(m)])) as ModuleFlags;
 }

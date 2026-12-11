@@ -317,6 +317,10 @@
       "serviceOrders": "Service tickets (deferred drop-off/pickup — dry cleaning, cobbler, tailoring, repair...)",
       "printPromisedDate": "Print the expected pickup date on the ticket",
       "promotions": "Scheduled discounts (promotions automatically applied to sales)",
+      "customers": "Customers (customer file, loyalty)",
+      "quotes": "Quotes",
+      "expenses": "Expenses",
+      "controls": "Controls (anomalies to watch)",
       "showAll": "Also show modules that are not part of this activity"
     },
     "serviceDesk": {

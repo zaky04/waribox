@@ -61,6 +61,10 @@ export interface UpdateSettingsInput {
   country?: string;
   receiptColumns?: number;
   enableServiceOrders?: boolean;
+  enableCustomers?: boolean;
+  enableQuotes?: boolean;
+  enableExpenses?: boolean;
+  enableControls?: boolean;
   printPromisedDateOnTicket?: boolean;
   // Pressing : majoration du service express (% ; 0 = pas d'express) et délai de relance d'une pièce prête.
   expressSurchargePercent?: number;
@@ -145,6 +149,10 @@ export const ADVANCED_SETTING_KEYS = [
   "enableSuppliers",
   "enablePurchases",
   "enableServiceOrders",
+  "enableCustomers",
+  "enableQuotes",
+  "enableExpenses",
+  "enableControls",
   "printPromisedDateOnTicket",
   "multiStoreEnabled",
 ] as const;

@@ -19,7 +19,7 @@ describe("profils d'activité", () => {
   });
 
   it("pressing : bons de service obligatoires, ni stock ni achats proposés, ventes/produits proposés mais décochés", () => {
-    expect(getOfferedModules("pressing")).toEqual(["sales", "products", "service_orders", "multi_store"]);
+    expect(getOfferedModules("pressing")).toEqual(["sales", "products", "service_orders", "multi_store", "customers", "quotes", "expenses", "controls"]);
     const flags = getInitialModuleFlags("pressing");
     expect(flags.service_orders).toBe(true);
     expect(flags.sales).toBe(false);
@@ -70,6 +70,24 @@ describe("profils d'activité", () => {
       enableServiceOrders: true,
       enablePromotions: false,
       multiStoreEnabled: false,
+      enableCustomers: true,
+      enableQuotes: false,
+      enableExpenses: true,
+      enableControls: true,
     });
+  });
+
+  it("modules du quotidien : cochés d'avance partout sauf le devis ; un client de gaz est obligatoire ; jamais perdus sur une base existante", () => {
+    for (const a of ["boutique", "pharmacie", "restaurant", "pressing", "boulangerie", "quincaillerie", "gaz"]) {
+      const f = getInitialModuleFlags(a);
+      expect(f.customers, a).toBe(true);
+      expect(f.expenses, a).toBe(true);
+      expect(f.controls, a).toBe(true);
+      expect(f.quotes, a).toBe(false);
+      expect(getOfferedModules(a), a).toContain("quotes");
+    }
+    expect(isModuleRequired("gaz", "customers")).toBe(true);
+    // activité inconnue : l'historique (tout visible, devis compris)
+    expect(getInitialModuleFlags("cordonnerie")).toMatchObject({ customers: true, quotes: true, expenses: true, controls: true });
   });
 });

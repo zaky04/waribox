@@ -648,6 +648,16 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_bakery_productions_status ON bakery_productions(status, planned_for)",
     ],
   },
+  // Interrupteurs des modules du quotidien : tous actifs pour les bases existantes.
+  {
+    id: 29,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN enable_customers INTEGER NOT NULL DEFAULT 1",
+      "ALTER TABLE business_settings ADD COLUMN enable_quotes INTEGER NOT NULL DEFAULT 1",
+      "ALTER TABLE business_settings ADD COLUMN enable_expenses INTEGER NOT NULL DEFAULT 1",
+      "ALTER TABLE business_settings ADD COLUMN enable_controls INTEGER NOT NULL DEFAULT 1",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
