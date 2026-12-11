@@ -3454,7 +3454,8 @@
       "productionNotPlanned": "This batch is already done or cancelled.",
       "producedInvalid": "The number of pieces made must be greater than zero.",
       "shortageLine": "{{name}}: {{needed}} needed, {{available}} left",
-      "shortage": "Ingredients are missing from the store room — {{lines}}."
+      "shortage": "Ingredients are missing from the store room — {{lines}}.",
+      "cycle": "Recipe loop: a product cannot depend on itself, even through a sub-recipe."
     },
     "recipes": {
       "title": "Recipes",
@@ -3481,7 +3482,11 @@
       "disable": "Disable",
       "enable": "Enable",
       "inactive": "disabled",
-      "estimateHint": "Cost estimated from product purchase prices; the real cost of a batch comes from the lots taken out of stock."
+      "estimateHint": "Cost estimated from product purchase prices; the real cost of a batch comes from the lots taken out of stock.",
+      "intermediate": "Intermediate product (dough, cream… not sold, kept in the store room)",
+      "intermediateHint": "Another recipe can use it as an ingredient; if there is not enough, it is made automatically.",
+      "intermediateBadge": "intermediate",
+      "subRecipeBadge": "sub-recipe"
     },
     "production": {
       "title": "Production",
@@ -3513,7 +3518,9 @@
       "suggestPlan": "Plan {{batches}} batch(es)",
       "suggestEnough": "Nothing to make: stock and planned batches are enough.",
       "suggestShort": "Short in store room: {{lines}}",
-      "suggestPlanAll": "Plan all"
+      "suggestPlanAll": "Plan all",
+      "subBatch": "Made automatically for \"{{parent}}\"",
+      "autoHint": "If an ingredient is itself a recipe (dough…), the missing amount is made automatically."
     },
     "endOfDay": {
       "title": "End of day",

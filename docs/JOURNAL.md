@@ -4323,6 +4323,17 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
 - Piège : une modification des interrupteurs ne se voit dans le menu qu'au changement d'onglet suivant (rechargement des
   réglages à chaque changement de `tab`).
 
+### 2026-12-11 — Boulangerie : sous-recettes
+
+- Fait : migration 30 (`is_intermediate`, `parent_production_id`) ; `completeInTx` (cascade récursive, tout ou rien) ;
+  détection de boucle ; coût estimé cumulé (`listRecipes`) ; `explodeRawNeeds` pour les manques du plan suggéré ;
+  case « Produit intermédiaire », badges, historique avec les fournées automatiques rattachées.
+- Vérifié : 7 tests (coût cumulé 430/kg → 117,5/pièce, cascade, intermédiaire déjà en réserve, retour arrière si une matière
+  manque en profondeur, boucles, filtres) + mutation (cascade désactivée → 3 tests échouent), build + tous les tests, formulaire
+  à l'écran sur une base migrée. Pas vérifié à l'écran : une fournée avec cascade.
+- Limites : l'intermédiaire fabriqué automatiquement l'est par demi-fournée entière (le surplus reste en réserve, il peut
+  périmer) ; pas de rendement par taille ; l'intermédiaire n'a pas d'écran de stock dédié (il se voit dans Stock).
+
 ## Prochaines pistes suggérées
 
 1. Décider d'installer ESLint ou de retirer le script `lint` du
