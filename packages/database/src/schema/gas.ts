@@ -1,0 +1,109 @@
+import { sql } from "drizzle-orm";
+import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { customers } from "./customers";
+import { products } from "./products";
+import { stores } from "./stores";
+import { users } from "./users";
+
+// Module « Dépôt de gaz » (voir packages/core/src/modules/gas). Le stock de bouteilles PLEINES reste celui de
+// WariBox (stock_movements) ; ces tables ne portent que ce qui est propre au gaz.
+
+// Fiche gaz d'un produit existant : marque, contenance et consigne par bouteille.
+export const gasProfiles = sqliteTable("gas_profiles", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  productId: integer("product_id")
+    .notNull()
+    .unique()
+    .references(() => products.id),
+  brand: text("brand").notNull().default(""),
+  sizeKg: real("size_kg").notNull().default(0),
+  depositAmount: real("deposit_amount").notNull().default(0),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Grand livre des bouteilles VIDES en magasin (jamais de solde stocké : SUM(quantity_delta)).
+export const gasEmptyMovements = sqliteTable("gas_empty_movements", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  productId: integer("product_id")
+    .notNull()
+    .references(() => products.id),
+  storeId: integer("store_id")
+    .notNull()
+    .references(() => stores.id),
+  quantityDelta: integer("quantity_delta").notNull(),
+  // 'exchange' | 'customer_return' | 'supplier_return' | 'adjustment'
+  movementType: text("movement_type").notNull(),
+  referenceType: text("reference_type"),
+  referenceId: integer("reference_id"),
+  note: text("note"),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Grand livre des consignes : bouteilles que des clients détiennent contre une consigne versée.
+export const gasDepositMovements = sqliteTable("gas_deposit_movements", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  customerId: integer("customer_id")
+    .notNull()
+    .references(() => customers.id),
+  productId: integer("product_id")
+    .notNull()
+    .references(() => products.id),
+  bottlesDelta: integer("bottles_delta").notNull(),
+  amountDelta: real("amount_delta").notNull(),
+  // 'deposit_sale' | 'bottle_returned' | 'adjustment'
+  movementType: text("movement_type").notNull(),
+  referenceType: text("reference_type"),
+  referenceId: integer("reference_id"),
+  note: text("note"),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Livraison de gaz à domicile. Aucun stock n'est bougé tant que la livraison n'est pas validée (« réservé »).
+export const gasDeliveries = sqliteTable("gas_deliveries", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id")
+    .notNull()
+    .references(() => stores.id),
+  customerId: integer("customer_id")
+    .notNull()
+    .references(() => customers.id),
+  address: text("address"),
+  area: text("area"),
+  slot: text("slot").notNull().default("any"), // 'any' | 'morning' | 'afternoon' | 'evening'
+  note: text("note"),
+  // 'pending' | 'delivering' (en cours de validation) | 'delivered' | 'failed' | 'cancelled'
+  status: text("status").notNull().default("pending"),
+  mode: text("mode").notNull(), // 'exchange' | 'deposit'
+  paymentMethod: text("payment_method").notNull().default("cash"),
+  driverId: integer("driver_id").references(() => users.id),
+  // JSON : [{ productId, variantId, quantity }]
+  items: text("items").notNull(),
+  saleId: integer("sale_id"),
+  // Espèces que le livreur doit remettre à la caisse (gaz payé en espèces + consigne).
+  collectedCash: real("collected_cash").notNull().default(0),
+  deliveredAt: text("delivered_at"),
+  settlementId: integer("settlement_id"),
+  failedReason: text("failed_reason"),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Remise des espèces d'un livreur à la caisse : attendu, compté, écart.
+export const gasDriverSettlements = sqliteTable("gas_driver_settlements", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  driverId: integer("driver_id")
+    .notNull()
+    .references(() => users.id),
+  storeId: integer("store_id")
+    .notNull()
+    .references(() => stores.id),
+  expected: real("expected").notNull(),
+  counted: real("counted").notNull(),
+  difference: real("difference").notNull(),
+  deliveriesCount: integer("deliveries_count").notNull(),
+  note: text("note"),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});

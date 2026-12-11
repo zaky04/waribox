@@ -1,0 +1,378 @@
+import type { Database } from "@gestion-boutique/database";
+import { schema, withTransaction } from "@gestion-boutique/database";
+import { t } from "@gestion-boutique/i18n";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { requirePermission, type PermissionSet } from "../../domain/permissions";
+import { assertMasterOnly } from "../../domain/relayGuard";
+import { logAction } from "../../services/AuditService";
+import { getStockLevels } from "../../services/StockService";
+
+// Module « Dépôt de gaz » — lot 2 : bouteilles vides et consignes.
+//
+// - Les bouteilles PLEINES sont le stock normal de WariBox (produit + variantes) : rien n'est dupliqué.
+// - Les bouteilles VIDES en magasin et les consignes détenues par les clients ont chacune un grand livre
+//   (gas_empty_movements, gas_deposit_movements) : le solde se calcule toujours par SUM, jamais stocké.
+// - Ces écritures ne sont pas répliquées vers un appareil relié : réservées au Maître (assertMasterOnly).
+// - Les fonctions `…InTx` n'ouvrent PAS de transaction : elles sont faites pour être appelées depuis une
+//   opération plus large (la vente, au lot 3). withTransaction n'est pas réentrante.
+
+export interface GasProfileInput {
+  productId: number;
+  brand: string;
+  sizeKg: number;
+  depositAmount: number;
+  userId?: number;
+}
+
+export async function upsertGasProfile(db: Database, input: GasProfileInput, actingPermissions: PermissionSet) {
+  assertMasterOnly("catalog");
+  requirePermission(actingPermissions, "manage_products");
+  if (!Number.isFinite(input.sizeKg) || input.sizeKg <= 0) throw new Error(t("gas.errors.sizeInvalid"));
+  if (!Number.isFinite(input.depositAmount) || input.depositAmount < 0) throw new Error(t("gas.errors.depositInvalid"));
+  const product = await db.select().from(schema.products).where(eq(schema.products.id, input.productId)).get();
+  if (!product) throw new Error(t("gas.errors.productNotFound"));
+
+  const values = { productId: input.productId, brand: input.brand.trim(), sizeKg: input.sizeKg, depositAmount: input.depositAmount };
+  const profile = await db
+    .insert(schema.gasProfiles)
+    .values(values)
+    .onConflictDoUpdate({ target: schema.gasProfiles.productId, set: { brand: values.brand, sizeKg: values.sizeKg, depositAmount: values.depositAmount } })
+    .returning()
+    .get();
+  await logAction(db, { userId: input.userId, action: "upsert_gas_profile", entity: "gas_profile", entityId: profile.id, metadata: values });
+  return profile;
+}
+
+export async function removeGasProfile(db: Database, productId: number, actingPermissions: PermissionSet) {
+  assertMasterOnly("catalog");
+  requirePermission(actingPermissions, "manage_products");
+  const hasHistory =
+    (await db.select({ id: schema.gasEmptyMovements.id }).from(schema.gasEmptyMovements).where(eq(schema.gasEmptyMovements.productId, productId)).get()) ||
+    (await db.select({ id: schema.gasDepositMovements.id }).from(schema.gasDepositMovements).where(eq(schema.gasDepositMovements.productId, productId)).get());
+  if (hasHistory) throw new Error(t("gas.errors.profileHasHistory"));
+  await db.delete(schema.gasProfiles).where(eq(schema.gasProfiles.productId, productId)).run();
+}
+
+export async function getEmptyBalance(db: Database, productId: number, storeId: number): Promise<number> {
+  const row = await db
+    .select({ total: sql<number>`COALESCE(SUM(${schema.gasEmptyMovements.quantityDelta}), 0)` })
+    .from(schema.gasEmptyMovements)
+    .where(and(eq(schema.gasEmptyMovements.productId, productId), eq(schema.gasEmptyMovements.storeId, storeId)))
+    .get();
+  return Number(row?.total ?? 0);
+}
+
+export interface GasStockRow {
+  productId: number;
+  name: string;
+  brand: string;
+  sizeKg: number;
+  depositAmount: number;
+  /** Variante vendue au comptoir (la variante de base) et son prix de vente TTC. */
+  variantId: number | null;
+  salePrice: number;
+  full: number;
+  empty: number;
+  lowStockThreshold: number;
+}
+
+/** Bouteilles pleines (stock WariBox) et vides (grand livre gaz) de chaque produit gaz d'une boutique. */
+export async function listGasStock(db: Database, storeId: number): Promise<GasStockRow[]> {
+  const profiles = await db.select().from(schema.gasProfiles);
+  if (profiles.length === 0) return [];
+  const productIds = profiles.map((p) => p.productId);
+  const [products, variants, levels, empties] = await Promise.all([
+    db.select().from(schema.products).where(inArray(schema.products.id, productIds)),
+    db.select().from(schema.productVariants).where(inArray(schema.productVariants.productId, productIds)),
+    getStockLevels(db, storeId),
+    db
+      .select({ productId: schema.gasEmptyMovements.productId, total: sql<number>`SUM(${schema.gasEmptyMovements.quantityDelta})` })
+      .from(schema.gasEmptyMovements)
+      .where(eq(schema.gasEmptyMovements.storeId, storeId))
+      .groupBy(schema.gasEmptyMovements.productId),
+  ]);
+  const productOfVariant = new Map(variants.map((v) => [v.id, v.productId]));
+  const fullByProduct = new Map<number, number>();
+  for (const level of levels) {
+    const productId = productOfVariant.get(level.variantId);
+    if (productId !== undefined) fullByProduct.set(productId, (fullByProduct.get(productId) ?? 0) + level.quantity);
+  }
+  const emptyByProduct = new Map(empties.map((e) => [e.productId, Number(e.total)]));
+  const productById = new Map(products.map((p) => [p.id, p]));
+
+  return profiles
+    .map((profile) => {
+      const product = productById.get(profile.productId);
+      return {
+        productId: profile.productId,
+        name: product?.name ?? "",
+        brand: profile.brand,
+        sizeKg: profile.sizeKg,
+        depositAmount: profile.depositAmount,
+        variantId: variants.filter((v) => v.productId === profile.productId).sort((a, b) => a.id - b.id)[0]?.id ?? null,
+        salePrice: variants.filter((v) => v.productId === profile.productId).sort((a, b) => a.id - b.id)[0]?.priceOverride ?? product?.salePrice ?? 0,
+        full: fullByProduct.get(profile.productId) ?? 0,
+        empty: emptyByProduct.get(profile.productId) ?? 0,
+        lowStockThreshold: product?.lowStockThreshold ?? 0,
+      };
+    })
+    .sort((a, b) => a.brand.localeCompare(b.brand) || a.sizeKg - b.sizeKg);
+}
+
+async function requireGasProfile(db: Database, productId: number) {
+  const profile = await db.select().from(schema.gasProfiles).where(eq(schema.gasProfiles.productId, productId)).get();
+  if (!profile) throw new Error(t("gas.errors.notGasProduct"));
+  return profile;
+}
+
+function assertPositiveInt(quantity: number): void {
+  if (!Number.isInteger(quantity) || quantity <= 0) throw new Error(t("gas.errors.quantityPositive"));
+}
+
+export interface EmptyMovementInput {
+  productId: number;
+  storeId: number;
+  /** Positif = des vides entrent en magasin, négatif = ils en sortent. */
+  delta: number;
+  movementType: "exchange" | "customer_return" | "supplier_return" | "adjustment";
+  referenceType?: string;
+  referenceId?: number;
+  note?: string;
+  userId?: number;
+}
+
+/** Écrit un mouvement de vides SANS transaction ni contrôle de droit (à appeler depuis une opération déjà gardée). */
+export async function recordEmptyMovementInTx(db: Database, input: EmptyMovementInput): Promise<void> {
+  if (!Number.isInteger(input.delta) || input.delta === 0) throw new Error(t("gas.errors.quantityPositive"));
+  if (input.delta < 0) {
+    const balance = await getEmptyBalance(db, input.productId, input.storeId);
+    if (balance + input.delta < 0) throw new Error(t("gas.errors.notEnoughEmpties", { available: balance }));
+  }
+  await db
+    .insert(schema.gasEmptyMovements)
+    .values({
+      productId: input.productId,
+      storeId: input.storeId,
+      quantityDelta: input.delta,
+      movementType: input.movementType,
+      referenceType: input.referenceType ?? null,
+      referenceId: input.referenceId ?? null,
+      note: input.note ?? null,
+      createdBy: input.userId ?? null,
+    })
+    .run();
+}
+
+export async function getCustomerHolding(db: Database, customerId: number, productId: number): Promise<{ bottles: number; deposit: number }> {
+  const row = await db
+    .select({
+      bottles: sql<number>`COALESCE(SUM(${schema.gasDepositMovements.bottlesDelta}), 0)`,
+      deposit: sql<number>`COALESCE(SUM(${schema.gasDepositMovements.amountDelta}), 0)`,
+    })
+    .from(schema.gasDepositMovements)
+    .where(and(eq(schema.gasDepositMovements.customerId, customerId), eq(schema.gasDepositMovements.productId, productId)))
+    .get();
+  return { bottles: Number(row?.bottles ?? 0), deposit: Number(row?.deposit ?? 0) };
+}
+
+export interface DepositIssuedInput {
+  customerId: number;
+  productId: number;
+  quantity: number;
+  referenceType?: string;
+  referenceId?: number;
+  userId?: number;
+  /** Encaissement de la consigne au tiroir (méthode de paiement du client, jamais « crédit »). */
+  collect?: { method: string; userId: number; storeId: number };
+}
+
+/** Vente « avec consigne » : le client repart avec la bouteille, la consigne est due pour chacune. */
+export async function recordDepositIssuedInTx(db: Database, input: DepositIssuedInput): Promise<{ depositAmount: number }> {
+  assertPositiveInt(input.quantity);
+  const profile = await requireGasProfile(db, input.productId);
+  const amount = profile.depositAmount * input.quantity;
+  const movement = await db
+    .insert(schema.gasDepositMovements)
+    .values({
+      customerId: input.customerId,
+      productId: input.productId,
+      bottlesDelta: input.quantity,
+      amountDelta: amount,
+      movementType: "deposit_sale",
+      referenceType: input.referenceType ?? null,
+      referenceId: input.referenceId ?? null,
+      createdBy: input.userId ?? null,
+    })
+    .returning()
+    .get();
+  // La consigne n'est PAS du chiffre d'affaires : elle a sa propre ligne de paiement (voir CashSessionService).
+  if (input.collect && amount > 0) {
+    await db.insert(schema.payments).values({
+      referenceType: "gas_deposit",
+      referenceId: movement.id,
+      method: input.collect.method,
+      amount,
+      receivedBy: input.collect.userId,
+      storeId: input.collect.storeId,
+    });
+  }
+  return { depositAmount: amount };
+}
+
+export interface ReturnBottlesInput {
+  customerId: number;
+  productId: number;
+  storeId: number;
+  quantity: number;
+  userId: number;
+}
+
+/**
+ * Le client rend des bouteilles vides : sa consigne diminue au prorata, les vides rentrent en magasin.
+ * Renvoie la consigne remboursée, sortie du tiroir en espèces.
+ */
+export async function recordCustomerReturnInTx(db: Database, input: ReturnBottlesInput): Promise<{ refundAmount: number }> {
+  assertPositiveInt(input.quantity);
+  await requireGasProfile(db, input.productId);
+  const held = await getCustomerHolding(db, input.customerId, input.productId);
+  if (input.quantity > held.bottles) throw new Error(t("gas.errors.returnExceedsHeld", { held: held.bottles }));
+  // Consigne moyenne réellement versée par ce client pour ce modèle (le prix de la consigne a pu changer).
+  const refundAmount = Math.round((held.deposit / held.bottles) * input.quantity * 100) / 100;
+  const movement = await db
+    .insert(schema.gasDepositMovements)
+    .values({
+      customerId: input.customerId,
+      productId: input.productId,
+      bottlesDelta: -input.quantity,
+      amountDelta: -refundAmount,
+      movementType: "bottle_returned",
+      createdBy: input.userId,
+    })
+    .returning()
+    .get();
+  // La consigne rendue sort du tiroir en espèces (voir CashSessionService).
+  if (refundAmount > 0) {
+    await db.insert(schema.payments).values({
+      referenceType: "gas_deposit_refund",
+      referenceId: movement.id,
+      method: "cash",
+      amount: refundAmount,
+      receivedBy: input.userId,
+      storeId: input.storeId,
+    });
+  }
+  await recordEmptyMovementInTx(db, {
+    productId: input.productId,
+    storeId: input.storeId,
+    delta: input.quantity,
+    movementType: "customer_return",
+    userId: input.userId,
+  });
+  return { refundAmount };
+}
+
+export async function recordCustomerReturn(db: Database, input: ReturnBottlesInput, actingPermissions: PermissionSet) {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_stock");
+  // Tout est relu et écrit dans la même transaction : un retour concurrent ne peut pas dépasser la consigne.
+  const result = await withTransaction(() => recordCustomerReturnInTx(db, input));
+  await logAction(db, { userId: input.userId, action: "gas_customer_return", entity: "customer", entityId: input.customerId, metadata: { ...input, ...result } });
+  return result;
+}
+
+/** Échange : le client rapporte une vide contre une pleine ; la vide entre en stock. */
+export async function recordExchangeInTx(db: Database, input: { productId: number; storeId: number; quantity: number; referenceType?: string; referenceId?: number; userId?: number }) {
+  assertPositiveInt(input.quantity);
+  await requireGasProfile(db, input.productId);
+  await recordEmptyMovementInTx(db, {
+    productId: input.productId,
+    storeId: input.storeId,
+    delta: input.quantity,
+    movementType: "exchange",
+    referenceType: input.referenceType,
+    referenceId: input.referenceId,
+    userId: input.userId,
+  });
+}
+
+export interface AdjustEmptiesInput {
+  productId: number;
+  storeId: number;
+  delta: number;
+  reason: string;
+  userId?: number;
+}
+
+export async function adjustEmpties(db: Database, input: AdjustEmptiesInput, actingPermissions: PermissionSet) {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_stock");
+  if (!input.reason.trim()) throw new Error(t("gas.errors.reasonRequired"));
+  await requireGasProfile(db, input.productId);
+  await withTransaction(() => recordEmptyMovementInTx(db, { ...input, movementType: "adjustment", note: input.reason.trim() }));
+  await logAction(db, { userId: input.userId, action: "gas_adjust_empties", entity: "product", entityId: input.productId, metadata: { delta: input.delta, reason: input.reason } });
+}
+
+/** Des vides repartent chez le fournisseur (échange contre des pleines, enregistrées à part en achat). */
+export async function returnEmptiesToSupplier(db: Database, input: { productId: number; storeId: number; quantity: number; supplierName?: string; userId?: number }, actingPermissions: PermissionSet) {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_stock");
+  assertPositiveInt(input.quantity);
+  await requireGasProfile(db, input.productId);
+  await withTransaction(() =>
+    recordEmptyMovementInTx(db, { productId: input.productId, storeId: input.storeId, delta: -input.quantity, movementType: "supplier_return", note: input.supplierName, userId: input.userId }),
+  );
+  await logAction(db, { userId: input.userId, action: "gas_return_empties_to_supplier", entity: "product", entityId: input.productId, metadata: { quantity: input.quantity, supplier: input.supplierName } });
+}
+
+export interface CustomerHoldingRow {
+  customerId: number;
+  customerName: string;
+  productId: number;
+  productName: string;
+  bottles: number;
+  deposit: number;
+}
+
+/** Qui détient quoi : une ligne par client et modèle ayant au moins une bouteille consignée. */
+export async function listCustomerHoldings(db: Database, customerId?: number): Promise<CustomerHoldingRow[]> {
+  const rows = await db
+    .select({
+      customerId: schema.gasDepositMovements.customerId,
+      productId: schema.gasDepositMovements.productId,
+      bottles: sql<number>`SUM(${schema.gasDepositMovements.bottlesDelta})`,
+      deposit: sql<number>`SUM(${schema.gasDepositMovements.amountDelta})`,
+    })
+    .from(schema.gasDepositMovements)
+    .where(customerId === undefined ? undefined : eq(schema.gasDepositMovements.customerId, customerId))
+    .groupBy(schema.gasDepositMovements.customerId, schema.gasDepositMovements.productId);
+  const held = rows.filter((r) => Number(r.bottles) > 0);
+  if (held.length === 0) return [];
+  const [customers, products] = await Promise.all([
+    db.select({ id: schema.customers.id, fullName: schema.customers.fullName }).from(schema.customers),
+    db.select({ id: schema.products.id, name: schema.products.name }).from(schema.products),
+  ]);
+  const customerName = new Map(customers.map((c) => [c.id, c.fullName]));
+  const productName = new Map(products.map((p) => [p.id, p.name]));
+  return held
+    .map((r) => ({
+      customerId: r.customerId,
+      customerName: customerName.get(r.customerId) ?? "",
+      productId: r.productId,
+      productName: productName.get(r.productId) ?? "",
+      bottles: Number(r.bottles),
+      deposit: Number(r.deposit),
+    }))
+    .sort((a, b) => a.customerName.localeCompare(b.customerName) || a.productName.localeCompare(b.productName));
+}
+
+/** Total des consignes encaissées et non remboursées : une dette envers les clients. */
+export async function getDepositLiability(db: Database): Promise<{ bottles: number; amount: number }> {
+  const row = await db
+    .select({
+      bottles: sql<number>`COALESCE(SUM(${schema.gasDepositMovements.bottlesDelta}), 0)`,
+      amount: sql<number>`COALESCE(SUM(${schema.gasDepositMovements.amountDelta}), 0)`,
+    })
+    .from(schema.gasDepositMovements)
+    .get();
+  return { bottles: Number(row?.bottles ?? 0), amount: Number(row?.amount ?? 0) };
+}

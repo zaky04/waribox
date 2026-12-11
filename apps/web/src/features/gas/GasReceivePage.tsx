@@ -1,0 +1,98 @@
+import { createPurchase, listGasStock, listSuppliers, type GasPurchaseData, type GasStockRow } from "@gestion-boutique/core";
+import { schema } from "@gestion-boutique/database";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useDatabase } from "../../app/DatabaseProvider";
+import { cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
+import { useAuth } from "../auth/useAuth";
+
+type Supplier = typeof schema.suppliers.$inferSelect;
+
+// Réception de gaz chez le fournisseur : pleines reçues, vides rendues en échange, payées comptant ou à crédit.
+export function GasReceivePage() {
+  const { t } = useTranslation();
+  const db = useDatabase();
+  const { user, currentStoreId } = useAuth();
+  const [rows, setRows] = useState<GasStockRow[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [supplierId, setSupplierId] = useState("");
+  const [productId, setProductId] = useState("");
+  const [qty, setQty] = useState("1");
+  const [cost, setCost] = useState("");
+  const [empties, setEmpties] = useState("0");
+  const [method, setMethod] = useState<"cash" | "card" | "mobile_money" | "credit">("cash");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (currentStoreId == null) return;
+    const [stock, sup] = await Promise.all([listGasStock(db, currentStoreId), listSuppliers(db)]);
+    setRows(stock.filter((r) => r.variantId != null));
+    setSuppliers(sup);
+  }, [db, currentStoreId]);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const row = rows.find((r) => String(r.productId) === productId);
+  const returned = Math.max(0, Math.floor(Number(empties) || 0));
+
+  const submit = async () => {
+    if (!row || row.variantId == null || !user || currentStoreId == null) return;
+    setError(null);
+    setNotice(null);
+    try {
+      const gas: GasPurchaseData = { lines: [{ variantId: row.variantId, emptiesReturned: returned }] };
+      await createPurchase(
+        db,
+        {
+          userId: user.id,
+          supplierId: Number(supplierId),
+          items: [{ variantId: row.variantId, quantity: Number(qty), unitCost: Number(cost) }],
+          paymentMethod: method,
+          amountPaid: method === "credit" ? 0 : undefined,
+          storeId: currentStoreId,
+          extensions: { gaz: gas },
+        },
+        user.permissions,
+      );
+      setNotice(t("gas.receive.done", { full: qty, empty: returned }));
+      setQty("1");
+      setEmpties("0");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  return (
+    <div style={pageStyle}>
+      <h2 style={{ margin: 0 }}>{t("gas.receive.title")}</h2>
+      <p style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("gas.receive.hint")}</p>
+      {rows.length === 0 ? (
+        <p>{t("gas.sale.noProducts")}</p>
+      ) : (
+        <form style={{ ...cardStyle, flexDirection: "column", alignItems: "stretch", gap: 10 }} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+          <select style={inputStyle} value={supplierId} onChange={(e) => setSupplierId(e.target.value)} required>
+            <option value="">{t("gas.receive.pickSupplier")}</option>
+            {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <select style={inputStyle} value={productId} onChange={(e) => setProductId(e.target.value)} required>
+            <option value="">{t("gas.sale.pickBottle")}</option>
+            {rows.map((r) => <option key={r.productId} value={r.productId}>{`${r.brand || r.name} ${r.sizeKg} kg — ${t("gas.receive.emptiesHeld", { count: r.empty })}`}</option>)}
+          </select>
+          <label>{t("gas.receive.fullReceived")}<input style={inputStyle} type="number" min="1" step="1" value={qty} onChange={(e) => setQty(e.target.value)} required /></label>
+          <label>{t("gas.receive.unitCost")}<input style={inputStyle} type="number" min="0" step="1" value={cost} onChange={(e) => setCost(e.target.value)} required /></label>
+          <label>{t("gas.receive.emptiesReturned")}<input style={inputStyle} type="number" min="0" max={row?.empty ?? 0} step="1" value={empties} onChange={(e) => setEmpties(e.target.value)} /></label>
+          <select style={inputStyle} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+            <option value="cash">{t("gas.sale.cash")}</option>
+            <option value="mobile_money">{t("gas.sale.mobileMoney")}</option>
+            <option value="card">{t("gas.sale.card")}</option>
+            <option value="credit">{t("gas.sale.credit")}</option>
+          </select>
+          {error && <p role="alert" style={{ color: "var(--color-danger, #b00020)", margin: 0 }}>{error}</p>}
+          {notice && <p style={{ margin: 0 }}>{notice}</p>}
+          <button type="submit" style={primaryButtonStyle} disabled={!row}>{t("gas.receive.submit")}</button>
+        </form>
+      )}
+    </div>
+  );
+}

@@ -9,7 +9,7 @@
 // l'instant. Aucune option "Autre" : une valeur vide/`null` équivaut déjà à
 // "pas de secteur choisi" et garde l'icône/libellé par défaut — pas besoin
 // de la lister explicitement.
-export type SectorType = "boutique" | "pharmacie" | "restaurant" | "pressing" | "boulangerie" | "quincaillerie";
+export type SectorType = "boutique" | "pharmacie" | "restaurant" | "pressing" | "boulangerie" | "quincaillerie" | "gaz";
 
 export const SECTOR_OPTIONS: { value: SectorType; labelKey: string }[] = [
   { value: "boutique", labelKey: "settings.business.sectorBoutique" },
@@ -18,6 +18,7 @@ export const SECTOR_OPTIONS: { value: SectorType; labelKey: string }[] = [
   { value: "pressing", labelKey: "settings.business.sectorPressing" },
   { value: "boulangerie", labelKey: "settings.business.sectorBoulangerie" },
   { value: "quincaillerie", labelKey: "settings.business.sectorQuincaillerie" },
+  { value: "gaz", labelKey: "settings.business.sectorGaz" },
 ];
 
 export function isSectorType(value: string | null | undefined): value is SectorType {

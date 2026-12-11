@@ -68,3 +68,6 @@ export * from "./domain/roleTemplates";
 export * from "./sync/masterProtocol";
 export * from "./sync/workerRpc";
 export * from "./sync/workerSync";
+export * from "./modules/gas";
+export type { ActivityModuleManifest } from "./modules/types";
+export * from "./services/saleExtensions";

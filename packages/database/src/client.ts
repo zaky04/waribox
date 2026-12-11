@@ -511,6 +511,87 @@ export const MIGRATIONS: Migration[] = [
       "CREATE UNIQUE INDEX IF NOT EXISTS uq_credit_reminders ON __credit_reminders(credit_id, step)",
     ],
   },
+  // Module « Dépôt de gaz » : fiche gaz d'un produit, bouteilles vides en magasin, consignes détenues par les clients.
+  {
+    id: 25,
+    statements: [
+      `CREATE TABLE gas_profiles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_id INTEGER NOT NULL UNIQUE REFERENCES products(id),
+        brand TEXT NOT NULL DEFAULT '',
+        size_kg REAL NOT NULL DEFAULT 0,
+        deposit_amount REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE gas_empty_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_id INTEGER NOT NULL REFERENCES products(id),
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        quantity_delta INTEGER NOT NULL,
+        movement_type TEXT NOT NULL,
+        reference_type TEXT,
+        reference_id INTEGER,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_empty_product_store ON gas_empty_movements(product_id, store_id)",
+      `CREATE TABLE gas_deposit_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL REFERENCES customers(id),
+        product_id INTEGER NOT NULL REFERENCES products(id),
+        bottles_delta INTEGER NOT NULL,
+        amount_delta REAL NOT NULL,
+        movement_type TEXT NOT NULL,
+        reference_type TEXT,
+        reference_id INTEGER,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_deposit_customer ON gas_deposit_movements(customer_id)",
+    ],
+  },
+  // Module « Dépôt de gaz » : livraisons à domicile et remise des espèces des livreurs.
+  {
+    id: 26,
+    statements: [
+      `CREATE TABLE gas_deliveries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        customer_id INTEGER NOT NULL REFERENCES customers(id),
+        address TEXT,
+        area TEXT,
+        slot TEXT NOT NULL DEFAULT 'any',
+        note TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        mode TEXT NOT NULL,
+        payment_method TEXT NOT NULL DEFAULT 'cash',
+        driver_id INTEGER REFERENCES users(id),
+        items TEXT NOT NULL,
+        sale_id INTEGER,
+        collected_cash REAL NOT NULL DEFAULT 0,
+        delivered_at TEXT,
+        settlement_id INTEGER,
+        failed_reason TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_deliveries_status ON gas_deliveries(status)",
+      `CREATE TABLE gas_driver_settlements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        driver_id INTEGER NOT NULL REFERENCES users(id),
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        expected REAL NOT NULL,
+        counted REAL NOT NULL,
+        difference REAL NOT NULL,
+        deliveries_count INTEGER NOT NULL,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

@@ -275,7 +275,8 @@
       "country": "Business country (dialling code added to phone numbers)",
       "countryNone": "— Choose a country —",
       "sectorBoulangerie": "Bakery / pastry",
-      "sectorQuincaillerie": "Hardware / building materials"
+      "sectorQuincaillerie": "Hardware / building materials",
+      "sectorGaz": "Gas depot"
     },
     "appearance": {
       "heading": "Appearance",
@@ -1666,7 +1667,8 @@
       "insufficientStock": "Insufficient stock on the sales floor for this item (available: {{available}}).",
       "loyaltyRequiresCustomer": "Cannot use loyalty points without an identified customer.",
       "discountExceedsTotal": "The discount (including points used) exceeds the sale amount.",
-      "customerIdRequiredCredit": "Enter at least the customer's name for a credit sale or partial payment (no need for an existing customer account)."
+      "customerIdRequiredCredit": "Enter at least the customer's name for a credit sale or partial payment (no need for an existing customer account).",
+      "unknownExtension": "Unknown activity module: {{module}}."
     },
     "serviceOrders": {
       "itemRequired": "The ticket must contain at least one item.",
@@ -3364,6 +3366,141 @@
       "refused": "The service declined to answer this request.",
       "empty": "No answer received.",
       "unreadable": "The answer could not be read: try again with a sharper photo."
+    }
+  },
+  "gas": {
+    "errors": {
+      "sizeInvalid": "Capacity (kg) must be greater than zero.",
+      "depositInvalid": "The deposit amount cannot be negative.",
+      "productNotFound": "Product not found.",
+      "profileHasHistory": "This product already has bottle movements: its gas profile can no longer be removed.",
+      "notGasProduct": "This product has no gas profile.",
+      "quantityPositive": "Quantity must be a whole number greater than zero.",
+      "notEnoughEmpties": "Not enough empty bottles in store (available: {{available}}).",
+      "returnExceedsHeld": "This customer only holds {{held}} bottle(s) of this model.",
+      "reasonRequired": "Enter the reason for the adjustment.",
+      "customerRequired": "Pick the customer: a deposit bottle must be linked to a customer.",
+      "lineNotInSale": "This gas line matches no item in the sale.",
+      "deliveryStock": "Not enough full bottles available for this delivery (available: {{available}}).",
+      "deliveryNotPending": "This delivery is no longer pending.",
+      "countedInvalid": "The counted amount cannot be negative.",
+      "nothingToSettle": "This driver has no cash to hand over."
+    },
+    "nav": {
+      "stock": "Bottles",
+      "deposits": "Deposits",
+      "sale": "Gas sale",
+      "deliveries": "Deliveries",
+      "receive": "Gas receiving"
+    },
+    "common": {
+      "close": "Close",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "remove": "Remove"
+    },
+    "stock": {
+      "title": "Gas bottles",
+      "hint": "Full: regular WariBox stock. Empty: bottles brought back by customers or waiting to go back to the supplier.",
+      "addProduct": "Add a gas product",
+      "pickProduct": "Pick an existing product",
+      "brand": "Brand (e.g. PETROCI)",
+      "sizeKg": "Capacity (kg)",
+      "deposit": "Deposit",
+      "formHint": "The product must first exist in Products (prices, purchases and sales stay managed there).",
+      "empty": "No gas product yet. Add an existing product to track its full and empty bottles.",
+      "product": "Model",
+      "full": "Full",
+      "emptyCol": "Empty",
+      "adjust": "Adjust empties",
+      "toSupplier": "Return to supplier",
+      "adjustTitle": "Adjust empties — {{name}}",
+      "toSupplierTitle": "Empties returned to supplier — {{name}}",
+      "plus": "Add empties",
+      "minus": "Remove empties",
+      "reason": "Reason (required)",
+      "supplierName": "Supplier (optional)"
+    },
+    "deposits": {
+      "title": "Deposits in circulation",
+      "hint": "Bottles customers keep against a deposit. The deposit is owed back to them when they return the bottle.",
+      "liability": "Deposits owed to customers: {{amount}}",
+      "bottlesOut": "{{count}} bottle(s) with customers",
+      "empty": "No deposit outstanding.",
+      "customer": "Customer",
+      "model": "Model",
+      "bottles": "Bottles",
+      "amount": "Deposit paid",
+      "recordReturn": "Record a return",
+      "returnTitle": "Return from {{customer}} — {{product}}",
+      "refundHint": "Deposit to refund: {{amount}}",
+      "returned": "Return recorded for {{customer}}. Deposit to refund: {{amount}}."
+    },
+    "sale": {
+      "title": "Gas sale",
+      "hint": "Exchange: the customer brings back an empty bottle. With deposit: they keep the bottle and pay a deposit, refunded when they return it.",
+      "noProducts": "No gas product. Add some in the Bottles tab.",
+      "pickBottle": "Pick the bottle",
+      "inStock": "{{count}} in stock",
+      "modeExchange": "Exchange (empty brought back)",
+      "modeDeposit": "With deposit",
+      "customerRequired": "Customer (required)",
+      "customerOptional": "Customer (optional)",
+      "cash": "Cash",
+      "mobileMoney": "Mobile money",
+      "card": "Card",
+      "credit": "On credit",
+      "gasLine": "Gas: {{amount}}",
+      "depositLine": "Deposit: {{amount}}",
+      "toCollect": "To collect: {{amount}}",
+      "creditNote": "The gas ({{amount}}) goes on the customer's account; the deposit is paid now.",
+      "submit": "Record the sale",
+      "done": "Sale recorded. Gas: {{gas}}, deposit: {{deposit}}."
+    },
+    "receive": {
+      "title": "Gas receiving",
+      "hint": "Full bottles received from the supplier, and empties handed back in exchange. The empty stock drops in the same operation.",
+      "pickSupplier": "Pick the supplier",
+      "emptiesHeld": "{{count}} empty in store",
+      "fullReceived": "Full bottles received",
+      "unitCost": "Unit purchase price",
+      "emptiesReturned": "Empties returned to supplier",
+      "submit": "Record the receipt",
+      "done": "Receipt recorded: {{full}} full received, {{empty}} empty returned."
+    },
+    "deliveries": {
+      "title": "Home deliveries",
+      "hint": "An order reserves bottles without touching stock. On validation the sale is created and the driver must hand the cash over to the till.",
+      "new": "New delivery",
+      "pickCustomer": "Pick the customer",
+      "noDriver": "Driver (optional)",
+      "address": "Address (defaults to the customer's)",
+      "create": "Save the order",
+      "empty": "No deliveries.",
+      "items": "Bottles",
+      "status": "Status",
+      "complete": "Delivered",
+      "fail": "Failed",
+      "failReason": "Reason for the failure?",
+      "completed": "Delivery validated, sale recorded.",
+      "driverCash": "Cash held by drivers",
+      "driverDue": "{{name}}: {{count}} delivery(ies), {{amount}} to hand over",
+      "settle": "Receive the cash",
+      "settled": "Cash handed over. Difference: {{diff}}.",
+      "slot": {
+        "any": "Any time",
+        "morning": "Morning",
+        "afternoon": "Afternoon",
+        "evening": "Evening"
+      },
+      "state": {
+        "pending": "Pending",
+        "delivering": "In progress",
+        "delivered": "Delivered",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      }
     }
   }
 }

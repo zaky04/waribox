@@ -33,8 +33,9 @@ import {
   type IconProps,
 } from "../components/icons";
 import { isSectorType } from "../features/settings/sectorTypes";
+import { getModuleTabs } from "../modules/registry";
 
-export type NavTab =
+export type CoreNavTab =
   | "dashboard"
   | "sales"
   | "sales_history"
@@ -60,6 +61,9 @@ export type NavTab =
   | "users"
   | "journals";
 
+// Les onglets d'un module d'activité (voir modules/registry.ts) ont une clé `module:<id>:<page>`.
+export type NavTab = CoreNavTab | `module:${string}`;
+
 // Regroupement purement visuel (menu déroulant mobile, voir plus bas) — ne
 // touche à aucune logique de permission/module, seulement à la présentation.
 type NavGroup = "sales" | "relations" | "finance" | "system";
@@ -72,7 +76,8 @@ type NavGroup = "sales" | "relations" | "finance" | "system";
 // stocké ici pour ne jamais désynchroniser les deux. "dashboard"/"reports"
 // restent hors groupe (accueil isolé, rapports rattachés au bloc Finances
 // ci-dessous plutôt qu'un groupe à eux seuls).
-const TABS: { key: NavTab; permission: Permission | null; moduleKey?: ModuleTab; icon: ComponentType<IconProps>; group?: NavGroup }[] = [
+type TabDef = { key: NavTab; permission: Permission | null; moduleKey?: ModuleTab; icon: ComponentType<IconProps>; group?: NavGroup; labelKey?: string };
+const TABS: TabDef[] = [
   { key: "dashboard", permission: null, icon: IconDashboard },
   { key: "sales", permission: "manage_sales", icon: IconCart, group: "sales" },
   { key: "sales_history", permission: "view_reports", moduleKey: "sales", icon: IconClock, group: "sales" },
@@ -169,7 +174,12 @@ export function Nav({
   const [menuOpen, setMenuOpen] = useState(false);
   if (!user) return null;
 
-  const visibleTabs = TABS.filter((tab) => {
+  // Les onglets du module d'activité choisi s'insèrent à la suite du bloc Vente (après l'inventaire).
+  const moduleTabs: TabDef[] = getModuleTabs(sectorType).map((m) => ({ key: m.key, permission: m.permission, icon: m.icon, group: "sales", labelKey: m.labelKey }));
+  const insertAt = TABS.findIndex((tab) => tab.key === "inventory") + 1;
+  const allTabs = [...TABS.slice(0, insertAt), ...moduleTabs, ...TABS.slice(insertAt)];
+
+  const visibleTabs = allTabs.filter((tab) => {
     if (tab.permission && !hasPermission(user.permissions, tab.permission)) return false;
     const moduleKey = tab.moduleKey ?? (tab.key as ModuleTab);
     if ((MODULE_TABS as readonly string[]).includes(moduleKey)) {
@@ -185,7 +195,7 @@ export function Nav({
     tab.key === "products" && productsOverride ? productsOverride.icon : tab.icon;
 
   const resolveLabel = (tab: (typeof visibleTabs)[number]): string =>
-    tab.key === "products" && productsOverride ? t(productsOverride.labelKey) : t(`nav.${tab.key}`);
+    tab.labelKey ? t(tab.labelKey) : tab.key === "products" && productsOverride ? t(productsOverride.labelKey) : t(`nav.${tab.key}`);
 
   const tabButtonStyle = (tab: (typeof visibleTabs)[number]): CSSProperties => ({
     flex: "none",

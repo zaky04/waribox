@@ -1,3 +1,4 @@
+import { runSaleExtensions } from "./saleExtensions";
 import { roundMoney } from "../domain/money";
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
@@ -53,6 +54,8 @@ export interface CreateSaleInput {
   // Ordonnance : obligatoire si la vente contient un produit « sur ordonnance ».
   prescriptionRef?: string;
   prescriber?: string;
+  // Données propres à un module d'activité (clé = identifiant du module, voir saleExtensions.ts).
+  extensions?: Record<string, unknown>;
 }
 
 // Les prix saisis sont TTC (taxe déjà incluse, comme affiché en surface de
@@ -404,6 +407,16 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
       });
       creditEvent = { syncId: creditSyncId, originalAmount: roundMoney(total - amountPaid), remainingBalance: roundMoney(total - amountPaid), storeId: input.storeId };
     }
+
+    await runSaleExtensions(input.extensions, {
+      db,
+      saleId: sale.id,
+      customerId,
+      storeId: input.storeId,
+      userId: input.userId,
+      items: input.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
+      paymentMethod: input.paymentMethod,
+    });
 
     let loyaltyRedeemEvent: SaleCreatedEventPayload["loyaltyRedeem"];
     if (input.redeemPoints && customerId) {

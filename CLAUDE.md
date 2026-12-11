@@ -201,6 +201,29 @@ progressivement page par page plutôt qu'en un seul passage sur tout le code.
   Un test vérifie que FR et EN ont exactement les mêmes clés et que chaque `t("…")` littéral existe.
   Détail historique du chantier : [docs/JOURNAL.md](docs/JOURNAL.md) (entrées des 2026-08-15 à 2026-08-17).
 
+## Modules d'activité (gaz, puis pressing, supermarché…)
+
+Un métier = un **module** ; le cœur reste neutre. Activé par `business_settings.sectorType` (ex. `"gaz"`).
+- **Core** : `packages/core/src/modules/<id>/` (services + tests), tables dans `packages/database/src/schema/` + migration.
+- **Web** : onglets déclarés dans [registry.ts](apps/web/src/modules/registry.ts) (clé `module:<id>:<page>`) ; `Nav`/`App` ne
+  connaissent aucun métier. Nouveau secteur : l'ajouter aussi dans `features/settings/sectorTypes.ts`.
+- **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
+  `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
+  Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un
+  test, importer explicitement le fichier).
+- **Gaz** : pleines = stock WariBox ; vides et consignes = grands livres `gas_empty_movements` / `gas_deposit_movements`.
+  La consigne n'est **pas du chiffre d'affaires** : paiement séparé (`referenceType` `gas_deposit` / `gas_deposit_refund`),
+  compté dans le tiroir (`CashSessionService`) et la trésorerie (`getCashFlow`). Limites : écritures réservées au Maître
+  (non répliquées), un remboursement de vente (`createRefund`) ne rend pas encore la consigne, pas de ticket gaz dédié,
+  export comptable sans lignes de consigne.
+  **Livraisons** ([GasDeliveryService.ts](packages/core/src/modules/gas/GasDeliveryService.ts)) : une commande « en attente »
+  réserve sans toucher au stock ; `completeDelivery` crée la vente via `createSale` (sa propre transaction, non réentrante :
+  on « prend » d'abord la commande en `delivering`, et un échec la remet en `pending`), attribuée au LIVREUR — ses espèces
+  ne sont pas dans le tiroir de la caisse tant que `settleDriverCash` (`gas_driver_settlement`, ignoré par `getCashFlow` pour
+  ne pas compter deux fois) ne les a pas remises. Une commande restée en `delivering` après un plantage n'a pas d'outil de
+  reprise. **Achats** : `createPurchase(..., extensions: { gaz: { lines: [{ variantId, emptiesReturned }] } })` sort les vides
+  rendues dans la même transaction. Pas de frais de livraison, ni tournées multi-arrêts, ni acompte à la commande.
+
 ## Environnement de dev (spécifique à cette machine)
 
 - Le projet a été renommé depuis `C:\Users\djaka\APPLI GESTION BOUT` vers

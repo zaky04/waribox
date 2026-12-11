@@ -275,7 +275,8 @@
       "country": "Pays du commerce (indicatif ajouté aux numéros de téléphone)",
       "countryNone": "— Choisir un pays —",
       "sectorBoulangerie": "Boulangerie / pâtisserie",
-      "sectorQuincaillerie": "Quincaillerie / matériaux"
+      "sectorQuincaillerie": "Quincaillerie / matériaux",
+      "sectorGaz": "Dépôt de gaz"
     },
     "appearance": {
       "heading": "Apparence",
@@ -1666,7 +1667,8 @@
       "insufficientStock": "Stock insuffisant en surface de vente pour cet article (disponible : {{available}}).",
       "loyaltyRequiresCustomer": "Impossible d'utiliser des points de fidélité sans client identifié.",
       "discountExceedsTotal": "La réduction (y compris les points utilisés) dépasse le montant de la vente.",
-      "customerIdRequiredCredit": "Indique au moins le nom du client pour une vente à crédit ou un paiement partiel (pas besoin d'un compte client existant)."
+      "customerIdRequiredCredit": "Indique au moins le nom du client pour une vente à crédit ou un paiement partiel (pas besoin d'un compte client existant).",
+      "unknownExtension": "Module d'activité inconnu : {{module}}."
     },
     "serviceOrders": {
       "itemRequired": "Le ticket doit contenir au moins un article.",
@@ -3364,6 +3366,141 @@
       "refused": "Le service a refusé de répondre à cette demande.",
       "empty": "Aucune réponse reçue.",
       "unreadable": "La réponse n'a pas pu être lue : réessaie avec une photo plus nette."
+    }
+  },
+  "gas": {
+    "errors": {
+      "sizeInvalid": "La contenance (kg) doit être supérieure à zéro.",
+      "depositInvalid": "Le montant de la consigne ne peut pas être négatif.",
+      "productNotFound": "Produit introuvable.",
+      "profileHasHistory": "Ce produit a déjà des mouvements de bouteilles : sa fiche gaz ne peut plus être retirée.",
+      "notGasProduct": "Ce produit n'a pas de fiche gaz.",
+      "quantityPositive": "La quantité doit être un nombre entier supérieur à zéro.",
+      "notEnoughEmpties": "Pas assez de bouteilles vides en magasin (disponible : {{available}}).",
+      "returnExceedsHeld": "Ce client ne détient que {{held}} bouteille(s) de ce modèle.",
+      "reasonRequired": "Indiquez le motif de l'ajustement.",
+      "customerRequired": "Choisissez le client : une bouteille consignée doit être rattachée à un client.",
+      "lineNotInSale": "Cette ligne gaz ne correspond à aucun article de la vente.",
+      "deliveryStock": "Pas assez de bouteilles pleines disponibles pour cette livraison (disponible : {{available}}).",
+      "deliveryNotPending": "Cette livraison n'est plus en attente.",
+      "countedInvalid": "Le montant compté ne peut pas être négatif.",
+      "nothingToSettle": "Ce livreur n'a aucune espèce à remettre."
+    },
+    "nav": {
+      "stock": "Bouteilles",
+      "deposits": "Consignes",
+      "sale": "Vente gaz",
+      "deliveries": "Livraisons",
+      "receive": "Réception gaz"
+    },
+    "common": {
+      "close": "Fermer",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "edit": "Modifier",
+      "remove": "Retirer"
+    },
+    "stock": {
+      "title": "Bouteilles de gaz",
+      "hint": "Pleines : stock normal de WariBox. Vides : bouteilles rapportées par les clients ou en attente de retour au fournisseur.",
+      "addProduct": "Ajouter un produit gaz",
+      "pickProduct": "Choisir un produit existant",
+      "brand": "Marque (ex : PETROCI)",
+      "sizeKg": "Contenance (kg)",
+      "deposit": "Consigne",
+      "formHint": "Le produit doit d'abord exister dans Produits (prix, achats et ventes y restent gérés).",
+      "empty": "Aucun produit gaz. Ajoutez un produit existant pour suivre ses bouteilles pleines et vides.",
+      "product": "Modèle",
+      "full": "Pleines",
+      "emptyCol": "Vides",
+      "adjust": "Ajuster les vides",
+      "toSupplier": "Rendre au fournisseur",
+      "adjustTitle": "Ajuster les vides — {{name}}",
+      "toSupplierTitle": "Vides rendues au fournisseur — {{name}}",
+      "plus": "Ajouter des vides",
+      "minus": "Retirer des vides",
+      "reason": "Motif (obligatoire)",
+      "supplierName": "Fournisseur (facultatif)"
+    },
+    "deposits": {
+      "title": "Consignes en circulation",
+      "hint": "Bouteilles que des clients gardent contre une consigne. La consigne est une dette envers eux, remboursable au retour de la bouteille.",
+      "liability": "Consignes dues aux clients : {{amount}}",
+      "bottlesOut": "{{count}} bouteille(s) chez les clients",
+      "empty": "Aucune consigne en cours.",
+      "customer": "Client",
+      "model": "Modèle",
+      "bottles": "Bouteilles",
+      "amount": "Consigne versée",
+      "recordReturn": "Enregistrer un retour",
+      "returnTitle": "Retour de {{customer}} — {{product}}",
+      "refundHint": "Consigne à rembourser : {{amount}}",
+      "returned": "Retour enregistré pour {{customer}}. Consigne à rembourser : {{amount}}."
+    },
+    "sale": {
+      "title": "Vente de gaz",
+      "hint": "Échange : le client rapporte une bouteille vide. Avec consigne : il garde la bouteille et verse une consigne, qui lui sera rendue au retour.",
+      "noProducts": "Aucun produit gaz. Ajoutez-en dans l'onglet Bouteilles.",
+      "pickBottle": "Choisir la bouteille",
+      "inStock": "{{count}} en stock",
+      "modeExchange": "Échange (vide rapportée)",
+      "modeDeposit": "Avec consigne",
+      "customerRequired": "Client (obligatoire)",
+      "customerOptional": "Client (facultatif)",
+      "cash": "Espèces",
+      "mobileMoney": "Mobile money",
+      "card": "Carte",
+      "credit": "À crédit",
+      "gasLine": "Gaz : {{amount}}",
+      "depositLine": "Consigne : {{amount}}",
+      "toCollect": "À encaisser : {{amount}}",
+      "creditNote": "Le gaz ({{amount}}) est mis sur le compte du client ; la consigne est payée tout de suite.",
+      "submit": "Enregistrer la vente",
+      "done": "Vente enregistrée. Gaz : {{gas}}, consigne : {{deposit}}."
+    },
+    "receive": {
+      "title": "Réception de gaz",
+      "hint": "Bouteilles pleines reçues du fournisseur, et vides rendues en échange. Le stock de vides baisse dans la même opération.",
+      "pickSupplier": "Choisir le fournisseur",
+      "emptiesHeld": "{{count}} vide(s) en magasin",
+      "fullReceived": "Pleines reçues",
+      "unitCost": "Prix d'achat unitaire",
+      "emptiesReturned": "Vides rendues au fournisseur",
+      "submit": "Enregistrer la réception",
+      "done": "Réception enregistrée : {{full}} pleine(s) reçue(s), {{empty}} vide(s) rendue(s)."
+    },
+    "deliveries": {
+      "title": "Livraisons à domicile",
+      "hint": "Une commande réserve des bouteilles sans toucher au stock. À la validation, la vente est créée et le livreur doit remettre les espèces à la caisse.",
+      "new": "Nouvelle livraison",
+      "pickCustomer": "Choisir le client",
+      "noDriver": "Livreur (facultatif)",
+      "address": "Adresse (sinon celle du client)",
+      "create": "Enregistrer la commande",
+      "empty": "Aucune livraison.",
+      "items": "Bouteilles",
+      "status": "État",
+      "complete": "Livré",
+      "fail": "Échec",
+      "failReason": "Motif de l'échec ?",
+      "completed": "Livraison validée, vente enregistrée.",
+      "driverCash": "Espèces détenues par les livreurs",
+      "driverDue": "{{name}} : {{count}} livraison(s), {{amount}} à remettre",
+      "settle": "Recevoir la remise",
+      "settled": "Remise enregistrée. Écart : {{diff}}.",
+      "slot": {
+        "any": "Créneau libre",
+        "morning": "Matin",
+        "afternoon": "Après-midi",
+        "evening": "Soir"
+      },
+      "state": {
+        "pending": "En attente",
+        "delivering": "En cours",
+        "delivered": "Livrée",
+        "failed": "Échec",
+        "cancelled": "Annulée"
+      }
     }
   }
 }

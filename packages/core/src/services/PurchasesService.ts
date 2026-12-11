@@ -1,3 +1,4 @@
+import { runPurchaseExtensions } from "./saleExtensions";
 import { assertValidAmount } from "../domain/validation";
 import { nextDocumentNumber } from "./documentNumber";
 import { roundMoney } from "../domain/money";
@@ -105,6 +106,8 @@ export interface CreatePurchaseInput {
   // Approbation d'un responsable : de la marchandise qui entre en stock doit
   // être validée (au-delà du plafond « mouvement de stock »).
   approval?: ApprovalInput;
+  // Données propres à un module d'activité (voir saleExtensions.ts).
+  extensions?: Record<string, unknown>;
 }
 
 export async function createPurchase(
@@ -268,6 +271,14 @@ export async function createPurchase(
         status: "open",
       });
     }
+
+    await runPurchaseExtensions(input.extensions, {
+      db,
+      purchaseId: purchase.id,
+      storeId: input.storeId,
+      userId: input.userId,
+      items: input.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
+    });
 
     await logAction(db, {
       userId: input.userId,

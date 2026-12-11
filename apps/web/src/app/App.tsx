@@ -23,6 +23,7 @@ import { useFneQueue } from "../features/fne/useFneQueue";
 import { useAlertDispatcher } from "../features/alerts/useAlertDispatcher";
 import { DatabaseProvider, useDatabase } from "./DatabaseProvider";
 import { Nav, type ModuleTab, type NavTab } from "./Nav";
+import { getModuleTabs } from "../modules/registry";
 import { NavigationContext } from "./NavigationContext";
 
 // Chaque page est chargée à la demande : le premier affichage n'embarque plus
@@ -178,6 +179,7 @@ function MainContent() {
         <div className="app-content">
       <ErrorBoundary resetKey={tab}>
       <Suspense fallback={<div style={{ padding: 24 }}>{t("app.pageLoading")}</div>}>
+      {getModuleTabs(sectorType).map((m) => tab === m.key && <m.Page key={m.key} />)}
       {tab === "dashboard" && <DashboardPage onNavigate={setTab} />}
       {tab === "sales" && enabledModules.sales && <SalesPage />}
       {tab === "sales_history" && enabledModules.sales && <SalesHistoryPage />}

@@ -585,6 +585,9 @@ export async function getCashFlow(db: Database, range: DateRange, storeId?: numb
     // Remboursement client : argent rendu, donc sortie de trésorerie (déjà déduit
     // du tiroir-caisse par CashSessionService, mais absent de ce flux avant).
     else if (p.referenceType === "refund") bump(p.createdAt, 0, p.amount);
+    // Consignes de gaz : de l'argent réel qui entre/sort, sans être du chiffre d'affaires.
+    else if (p.referenceType === "gas_deposit") bump(p.createdAt, p.amount, 0);
+    else if (p.referenceType === "gas_deposit_refund") bump(p.createdAt, 0, p.amount);
   }
   // Remboursements de créances/dettes : pas de storeId propre, hérité de la
   // créance/dette d'origine (voir CreditsService/DebtsService).

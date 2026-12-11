@@ -1,0 +1,122 @@
+import { createSale, ensureLocationsForStore, listCustomers, listGasStock, type GasSaleData, type GasStockRow } from "@gestion-boutique/core";
+import { schema } from "@gestion-boutique/database";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useDatabase } from "../../app/DatabaseProvider";
+import { cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
+import { useAuth } from "../auth/useAuth";
+
+type Customer = typeof schema.customers.$inferSelect;
+type Mode = "exchange" | "deposit";
+
+// Vente de gaz au comptoir : échange (le client rapporte une vide) ou avec consigne (il garde la bouteille).
+// Le prix du gaz est la vente ; la consigne est encaissée à part et reste une dette envers le client.
+export function GasSalePage() {
+  const { t } = useTranslation();
+  const db = useDatabase();
+  const { user, currentStoreId } = useAuth();
+  const [rows, setRows] = useState<GasStockRow[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [productId, setProductId] = useState("");
+  const [mode, setMode] = useState<Mode>("exchange");
+  const [qty, setQty] = useState("1");
+  const [customerId, setCustomerId] = useState("");
+  const [method, setMethod] = useState("cash");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (currentStoreId == null) return;
+    const [stock, people] = await Promise.all([listGasStock(db, currentStoreId), listCustomers(db)]);
+    setRows(stock.filter((r) => r.variantId != null));
+    setCustomers(people);
+  }, [db, currentStoreId]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const row = rows.find((r) => String(r.productId) === productId);
+  const quantity = Math.max(0, Math.floor(Number(qty) || 0));
+  const gasTotal = row ? row.salePrice * quantity : 0;
+  const depositTotal = row && mode === "deposit" ? row.depositAmount * quantity : 0;
+
+  const submit = async () => {
+    if (!row || row.variantId == null || !user || currentStoreId == null) return;
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const locations = await ensureLocationsForStore(db, currentStoreId);
+      const gas: GasSaleData = { lines: [{ variantId: row.variantId, mode }] };
+      await createSale(
+        db,
+        {
+          userId: user.id,
+          saleMode: "pos",
+          customerId: customerId ? Number(customerId) : null,
+          items: [{ variantId: row.variantId, quantity, unitPrice: row.salePrice }],
+          paymentMethod: method as "cash" | "card" | "mobile_money" | "credit",
+          amountPaid: method === "credit" ? 0 : undefined,
+          surfaceLocationId: locations.surface_vente,
+          storeId: currentStoreId,
+          extensions: { gaz: gas },
+        },
+        user.permissions,
+      );
+      setNotice(t("gas.sale.done", { gas: gasTotal, deposit: depositTotal }));
+      setQty("1");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div style={pageStyle}>
+      <h2 style={{ margin: 0 }}>{t("gas.sale.title")}</h2>
+      <p style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("gas.sale.hint")}</p>
+      {rows.length === 0 ? (
+        <p>{t("gas.sale.noProducts")}</p>
+      ) : (
+        <form style={{ ...cardStyle, flexDirection: "column", alignItems: "stretch", gap: 10 }} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+          <select style={inputStyle} value={productId} onChange={(e) => setProductId(e.target.value)} required>
+            <option value="">{t("gas.sale.pickBottle")}</option>
+            {rows.map((r) => (
+              <option key={r.productId} value={r.productId}>{`${r.brand || r.name} ${r.sizeKg} kg — ${r.salePrice} (${t("gas.sale.inStock", { count: r.full })})`}</option>
+            ))}
+          </select>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <label><input type="radio" checked={mode === "exchange"} onChange={() => setMode("exchange")} /> {t("gas.sale.modeExchange")}</label>
+            <label><input type="radio" checked={mode === "deposit"} onChange={() => setMode("deposit")} /> {t("gas.sale.modeDeposit")}</label>
+          </div>
+          <input style={inputStyle} type="number" min="1" step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
+          <select style={inputStyle} value={customerId} onChange={(e) => setCustomerId(e.target.value)} required={mode === "deposit" || method === "credit"}>
+            <option value="">{mode === "deposit" ? t("gas.sale.customerRequired") : t("gas.sale.customerOptional")}</option>
+            {customers.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
+          </select>
+          <select style={inputStyle} value={method} onChange={(e) => setMethod(e.target.value)}>
+            <option value="cash">{t("gas.sale.cash")}</option>
+            <option value="mobile_money">{t("gas.sale.mobileMoney")}</option>
+            <option value="card">{t("gas.sale.card")}</option>
+            <option value="credit">{t("gas.sale.credit")}</option>
+          </select>
+          {row && (
+            <div style={{ borderTop: "1px solid var(--color-border)", paddingTop: 8 }}>
+              <div>{t("gas.sale.gasLine", { amount: gasTotal })}</div>
+              {mode === "deposit" && <div>{t("gas.sale.depositLine", { amount: depositTotal })}</div>}
+              <strong>{t("gas.sale.toCollect", { amount: method === "credit" ? depositTotal : gasTotal + depositTotal })}</strong>
+              {method === "credit" && <div style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("gas.sale.creditNote", { amount: gasTotal })}</div>}
+            </div>
+          )}
+          {error && <p role="alert" style={{ color: "var(--color-danger, #b00020)", margin: 0 }}>{error}</p>}
+          {notice && <p style={{ margin: 0 }}>{notice}</p>}
+          <button type="submit" style={primaryButtonStyle} disabled={busy || !row || quantity < 1}>{t("gas.sale.submit")}</button>
+        </form>
+      )}
+    </div>
+  );
+}
