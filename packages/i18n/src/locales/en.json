@@ -18,7 +18,10 @@
       "settled": "Settled"
     },
     "noChartData": "No data for this period.",
-    "noResults": "No results"
+    "noResults": "No results",
+    "backHome": "Back to home",
+    "close": "Close",
+    "cancel": "Cancel"
   },
   "nav": {
     "dashboard": "Home",
@@ -203,7 +206,8 @@
     "stampPaid": "PAID",
     "exactAmount": "Exact",
     "removeOne": "Remove one",
-    "addOne": "Add one"
+    "addOne": "Add one",
+    "modeSimple": "Simple"
   },
   "salesHistory": {
     "title": "Sales History",
@@ -269,7 +273,10 @@
         "GBP": "Pound sterling"
       },
       "country": "Business country (dialling code added to phone numbers)",
-      "countryNone": "— Choose a country —"
+      "countryNone": "— Choose a country —",
+      "sectorBoulangerie": "Bakery / pastry",
+      "sectorQuincaillerie": "Hardware / building materials",
+      "sectorGaz": "Gas depot"
     },
     "appearance": {
       "heading": "Appearance",
@@ -309,7 +316,18 @@
       "purchases": "Purchases",
       "serviceOrders": "Service tickets (deferred drop-off/pickup — dry cleaning, cobbler, tailoring, repair...)",
       "printPromisedDate": "Print the expected pickup date on the ticket",
-      "promotions": "Scheduled discounts (promotions automatically applied to sales)"
+      "promotions": "Scheduled discounts (promotions automatically applied to sales)",
+      "customers": "Customers (customer file, loyalty)",
+      "quotes": "Quotes",
+      "expenses": "Expenses",
+      "controls": "Controls (anomalies to watch)",
+      "showAll": "Also show modules that are not part of this activity"
+    },
+    "serviceDesk": {
+      "expressPercent": "Express service surcharge (%)",
+      "expressPercentHint": "Added to the ticket when the customer asks for express. 0 = no express service offered.",
+      "reminderDays": "Follow up a ready item left uncollected after (days)",
+      "reminderDaysHint": "After this delay the item shows up under \"To follow up\" in ticket tracking."
     },
     "multiStore": {
       "heading": "Multi-store",
@@ -393,6 +411,16 @@
         "importPassphrase": "This backup is encrypted. Password",
         "decryptAndRestore": "Decrypt and restore",
         "wrongPassphrase": "Wrong password, or the file is damaged."
+      },
+      "verified": "Verified (restorable)",
+      "verifyFailed": "Written, but NOT restorable",
+      "verifyReasons": {
+        "integrity": "damaged file",
+        "noUsers": "no account in the backup",
+        "missing": "missing table: {{table}}",
+        "decrypt": "cannot be decrypted",
+        "reread": "the written file is not identical",
+        "probe": "cannot be reopened"
       }
     },
     "maintenance": {
@@ -488,7 +516,7 @@
   "network": {
     "heading": "Network mode",
     "description": "Share this database with other devices on the same local network (Master/Worker), or stay in Solo mode — a single device, as today.",
-    "intro": "Choose a role for this device: Master (hosts the network) or Worker (joins a Master that's already running). Sales, stock movements, expenses and approval requests are shared between linked devices; a linked device keeps working offline and resyncs afterwards.",
+    "intro": "Choose a role for this device: Master (hosts the network) or Linked device (joins a Master that is already running). Sales, stock movements, expenses and approval requests are shared between linked devices; a linked device keeps working offline and catches up afterwards. The Master is the reference for the catalog (products, prices, customers, users, settings) and the stock level: the linked device receives them automatically and does not edit them. Purchases, refunds, stock counts, write-offs, expense corrections and manual points adjustments are done on the Master.",
     "deviceName": "This device's name",
     "deviceNamePlaceholder": "E.g.: Manager's phone",
     "defaultMasterName": "WariBox Master",
@@ -511,7 +539,12 @@
       "manualHeading": "Manual entry (no camera on the other device)",
       "manualHint": "If scanning the QR code doesn't work, copy these 3 values into the \"Manual connection\" form on the linked device.",
       "copyManualInfo": "Copy this information",
-      "copied": "Copied!"
+      "copied": "Copied!",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke \"{{name}}\"? It will no longer be able to connect and will erase its data as soon as it reconnects. Do this for a lost or stolen device.",
+      "revokedTitle": "Revoked devices",
+      "revokedAt": "revoked on {{date}}",
+      "allowAgain": "Allow again"
     },
     "worker": {
       "status": "Status",
@@ -538,7 +571,10 @@
         "timeout": "The Master did not respond in time.",
         "rejected": "Connection rejected by the Master.",
         "searchFailed": "Master not found on this network — rescan its QR code or enter its address manually.",
-        "connectionClosed": "The connection closed before even reaching the Master — likely the address/port, a firewall, or the two devices not being on the same Wi-Fi network."
+        "connectionClosed": "The connection closed before even reaching the Master — likely the address/port, a firewall, or the two devices not being on the same Wi-Fi network.",
+        "insecure": "Insecure connection refused: the Master is too old (update it) or the communication was tampered with.",
+        "noCrypto": "This device cannot encrypt exchanges (insecure page): open WariBox over https or use the installed app.",
+        "revoked": "This device was revoked by the Master: its data has been erased."
       },
       "manualEntryHint": "Find these 3 values on the Master's screen (Advanced settings → Network mode), under the QR code — \"Copy this information\" button.",
       "rejectedTitle": "Events refused by the Master",
@@ -546,8 +582,18 @@
       "retry": "Retry",
       "retryAll": "Retry all",
       "discard": "Discard",
-      "applyError": "An event received from the Master could not be applied here: {{message}}"
-    }
+      "applyError": "An event received from the Master could not be applied here: {{message}}",
+      "manualIdentifyError": "Could not reach this Master with this information (wrong address, port or token)."
+    },
+    "banner": {
+      "connected": "Linked device — connected to Master “{{master}}”",
+      "offline": "Linked device — offline: your sales are kept and will be sent when the network is back",
+      "rules": "The catalog and stock come from the Master. Purchases, refunds, stock counts and corrections are done on the Master. Credit and debt payments, service tickets, quotes and the cash drawer stay on this device (not shared yet).",
+      "applyError": "A change from the Master could not be applied: {{reason}}"
+    },
+    "joinConfirm": "Joining a network replaces ALL the data on this device (products, customers, sales, stock...) with the Master's. A safety copy will be saved first. Continue?",
+    "switchMasterConfirm": "This device was linked to another Master. Linking to this one replaces all of its data with this Master's. A safety copy will be saved first. Continue?",
+    "joinBackupFailed": "The safety copy could not be saved. Replace this device's data anyway?"
   },
   "storesSection": {
     "heading": "Stores",
@@ -624,6 +670,7 @@
     },
     "lossReasons": {
       "expiry": "Expiry",
+      "unsold": "Unsold",
       "damage": "Damage / Destruction",
       "theft": "Theft",
       "other": "Other"
@@ -1024,7 +1071,12 @@
       "saveFailed": "Could not save the product.",
       "labelsQuantityRequired": "Enter a label quantity for at least one product.",
       "labelsFailed": "Could not generate the labels."
-    }
+    },
+    "photo": "Product photo",
+    "photoChoose": "Take or choose a photo",
+    "photoRemove": "Remove photo",
+    "photoHint": "It appears on the simple till's tile.",
+    "photoError": "This image could not be read."
   },
   "debts": {
     "title": "Debts",
@@ -1199,7 +1251,9 @@
       "limitFormat": "A limit must be empty or a positive number.",
       "pinsDiffer": "The unlock PIN and the approval PIN must be different."
     },
-    "approvalPin": "Approval PIN (6 to 8 digits, different from the unlock PIN, optional)"
+    "approvalPin": "Approval PIN (6 to 8 digits, different from the unlock PIN, optional)",
+    "simpleCashOnly": "Simple till (assisted employee)",
+    "simpleCashOnlyHint": "Their till is locked on the simple screen: big tiles, cash or mobile only, no discount, credit or points."
   },
   "quotes": {
     "title": "Quotes",
@@ -1389,6 +1443,27 @@
     "unitPrice": "Unit price",
     "total": "Total",
     "promisedDate": "Expected pickup date (optional)",
+    "condition": "Condition at drop-off",
+    "conditionPlaceholder": "Condition at drop-off (stain, tear, colour…)",
+    "express": "Express service (+{{percent}}%)",
+    "expressLine": "Express surcharge ({{percent}}%):",
+    "tagLabel": "Item code:",
+    "lookup": "Find an item or a ticket",
+    "lookupPlaceholder": "Code on the garment or ticket number",
+    "lookupButton": "Search",
+    "labels": {
+      "print": "Print labels ({{count}})",
+      "reprint": "Reprint labels",
+      "pdf": "Labels as PDF"
+    },
+    "lookupNotFound": "No item or ticket with this code.",
+    "reminders": {
+      "title": "To follow up ({{count}})",
+      "readyWaiting": "Ready for {{days}} d",
+      "overdue": "{{days}} d late",
+      "items": "{{count}} item(s)",
+      "noPhone": "This customer has no phone number."
+    },
     "notes": "Notes",
     "customerAndPayment": "Customer & payment",
     "subtotal": "Subtotal:",
@@ -1509,7 +1584,15 @@
       "title": "Modules to activate",
       "hint": "Choose the features useful to your business — changeable at any time later in Advanced settings.",
       "saving": "Saving...",
-      "continue": "Continue"
+      "continue": "Continue",
+      "next": "Next",
+      "back": "Back",
+      "required": "(always on)",
+      "hintForActivity": "These are the features useful for: {{activity}}. You can change them at any time later in Advanced settings.",
+      "activityTitle": "What is your business?",
+      "activityHint": "We will only offer the features useful to your trade, so the app stays uncluttered.",
+      "activityOther": "Other / general",
+      "activityOtherHint": "All features are offered."
     },
     "pinLock": {
       "title": "Session locked",
@@ -1586,7 +1669,8 @@
     },
     "products": {
       "notFound": "Product not found.",
-      "variantNotFound": "Variant not found."
+      "variantNotFound": "Variant not found.",
+      "imageInvalid": "The product photo is not valid (image too large or unsupported format)."
     },
     "promotions": {
       "nameRequired": "The promotion name is required.",
@@ -1624,7 +1708,8 @@
       "insufficientStock": "Insufficient stock on the sales floor for this item (available: {{available}}).",
       "loyaltyRequiresCustomer": "Cannot use loyalty points without an identified customer.",
       "discountExceedsTotal": "The discount (including points used) exceeds the sale amount.",
-      "customerIdRequiredCredit": "Enter at least the customer's name for a credit sale or partial payment (no need for an existing customer account)."
+      "customerIdRequiredCredit": "Enter at least the customer's name for a credit sale or partial payment (no need for an existing customer account).",
+      "unknownExtension": "Unknown activity module: {{module}}."
     },
     "serviceOrders": {
       "itemRequired": "The ticket must contain at least one item.",
@@ -1633,6 +1718,7 @@
       "cancelled": "This ticket is cancelled: it can no longer be changed.",
       "cancelReasonRequired": "A cancellation reason is required.",
       "cancelPickedUp": "Cannot cancel: at least one item has already been picked up.",
+      "expressUnavailable": "Express service is not offered: set its surcharge in Advanced settings first.",
       "notFound": "Service ticket not found.",
       "customerRequiredAtPickup": "This ticket isn't paid: set the customer (History → edit ticket) so the balance becomes a credit, or collect it before pickup.",
       "customerRequired": "The customer's name is required: no anonymous drop-offs (traceability)."
@@ -1642,7 +1728,16 @@
     },
     "settings": {
       "advancedCodeRequired": "The maintenance code is required to change these settings.",
-      "advancedCodeWrong": "Incorrect maintenance code."
+      "advancedCodeWrong": "Incorrect maintenance code.",
+      "expressPercent": "The express surcharge must be between 0 and 300%.",
+      "reminderDays": "The reminder delay must be a whole number of days between 0 and 90.",
+      "alertUrl": {
+        "notHttps": "The alert address must start with https:// (the text must not travel in clear).",
+        "noTextPlaceholder": "The alert address must contain {text} where the message is inserted.",
+        "invalid": "The alert address is not valid."
+      },
+      "summaryTime": "The daily summary time must be in HH:MM format (24 h).",
+      "alertSeverity": "Unknown alert severity."
     },
     "approval": {
       "required": "This action ({{kind}} of {{amount}}) exceeds the limit of {{threshold}}: a manager's approval is required.",
@@ -1689,6 +1784,7 @@
     "serviceTariffs": {
       "nameRequired": "The service name is required.",
       "priceInvalid": "The price must be zero or a positive number.",
+      "unitInvalid": "The tariff unit must be \"piece\" or \"kg\".",
       "notFound": "This service rate could not be found."
     },
     "focus": {
@@ -1697,6 +1793,24 @@
       "currentCodeRequired": "Enter the current focus mode code (or the maintenance code if it is forgotten) to change it.",
       "wrongCurrentCode": "Incorrect current focus mode code.",
       "wrongMaintenanceCode": "Incorrect maintenance code."
+    },
+    "network": {
+      "masterOnlyCatalog": "This device is linked to a Master: the catalog (products, prices, customers, suppliers, users, settings) is edited on the Master and arrives here automatically.",
+      "masterOnlyOperation": "This operation is not shared between devices yet: do it on the Master (otherwise its effect on stock would be undone at the next alignment).",
+      "noReply": "The Master did not answer.",
+      "notConnected": "Not connected to the Master.",
+      "challengeRefused": "Challenge refused.",
+      "decisionRefused": "Decision refused.",
+      "invalidSyncEvent": "Invalid synchronization event.",
+      "invalidRequest": "Invalid request.",
+      "invalidApprover": "Invalid approver.",
+      "syncCustomerMissing": "Customer not found for identity {{syncId}} — event received out of order?",
+      "syncBatchMissing": "Stock batch not found for identity {{syncId}} — event received out of order?",
+      "syncRequesterUnknown": "Synchronization decision: unknown requester.",
+      "syncRequesterCannotDecide": "Synchronization decision: the requester cannot decide their own request.",
+      "syncApproverNotAllowed": "Synchronization decision refused: approver not allowed.",
+      "saleNumberTaken": "Sale number already used: {{number}}.",
+      "deviceRevoked": "This device was revoked by the Master: its data has been erased. Link it again if that is intended."
     }
   },
   "whatsapp": {
@@ -1717,6 +1831,8 @@
     "expiringLine": "- {{name}} (batch {{lot}}): expires {{date}}",
     "overdueDebt": "Hello {{customerName}}, you have an overdue balance of {{amount}} since {{dueDate}} at {{business}} (ref. {{reference}}). Please settle it as soon as possible.",
     "serviceOrderReady": "Hello {{customerName}}, your ticket {{orderNumber}} is ready for pickup at {{business}}.",
+    "serviceOrderReminder": "Hello {{customerName}}, your ticket {{orderNumber}} has been ready for {{days}} day(s) at {{business}}. Please drop by to pick it up.",
+    "serviceOrderLate": "Hello {{customerName}}, we are sorry: your ticket {{orderNumber}} is not ready yet although the promised date has passed. We are working on it — {{business}}.",
     "verifyMessage": "Hello {{name}}, could you confirm your {{kind}} no. {{number}} of {{date}} for {{amount}}? Thank you!",
     "countryRequired": "This number can't be completed: first choose the business country in Settings → Company, or save the number with its dialling code (+225…)."
   },
@@ -1739,12 +1855,19 @@
       "fnePending": "Awaiting FNE certification",
       "fneFailed": "FNE certification pending (automatic retry)"
     },
+    "garmentLabel": {
+      "promised": "Pickup: {{date}}",
+      "condition": "Condition: {{notes}}"
+    },
     "serviceTicket": {
       "title": "DROP-OFF SLIP",
       "customerPhone": "Customer phone: {{phone}}",
       "promisedDate": "Expected pickup: {{date}}",
       "paid": "Paid: {{amount}}",
       "balanceDue": "BALANCE DUE: {{amount}}",
+      "tag": "Item code: {{tag}}",
+      "condition": "Condition: {{notes}}",
+      "express": "Express surcharge: {{amount}}",
       "keepTicket": "Keep this ticket, it will be requested at pickup."
     },
     "quote": {
@@ -2080,7 +2203,10 @@
     "viewReport": "View report",
     "errors": {
       "generic": "The stock count operation failed."
-    }
+    },
+    "cancelCount": "Abandon this stock count",
+    "cancelCountConfirm": "Abandon this stock count? The counted quantities will be lost; stock is not changed.",
+    "closeReport": "Close the report"
   },
   "controls": {
     "title": "Management controls",
@@ -2428,6 +2554,10 @@
     "hint": "Record your usual services so the price is checked: a price below the rate or a discount needs your approval. Without rates, ticket entry stays fully manual.",
     "name": "Service",
     "price": "Price",
+    "unit": "Unit",
+    "unitPiece": "Per item",
+    "unitKg": "Per kg",
+    "unitKgShort": "kg",
     "add": "Add rate",
     "disable": "Disable",
     "enable": "Enable",
@@ -2553,6 +2683,988 @@
       "saving": "Saving...",
       "save": "Save code",
       "saveFailed": "Could not save the code."
+    }
+  },
+  "syncChecks": {
+    "rejected": "Event rejected — {{message}}",
+    "userMissing": "user {{userId}} not found locally",
+    "storeMissing": "store {{storeId}} not found locally",
+    "variantMissing": "variant {{variantId}} not found locally",
+    "locationMissing": "stock location {{locationId}} not found locally",
+    "saleUserInvalid": "sale user id missing/invalid",
+    "saleNoLine": "sale without lines",
+    "quantityInvalid": "invalid quantity for variant {{variantId}}",
+    "unitPriceInvalid": "invalid unit price for variant {{variantId}}",
+    "lineDiscountInvalid": "invalid line discount for variant {{variantId}}",
+    "lineTotalMismatch": "line total does not match for variant {{variantId}}",
+    "subtotalMismatch": "subtotal does not match the lines",
+    "taxMismatch": "VAT does not match the lines",
+    "discountNegative": "negative overall discount",
+    "discountTooHigh": "discount higher than the lines total",
+    "saleTotalMismatch": "sale total does not match the lines",
+    "saleNoMovement": "sale without an associated stock movement",
+    "saleMovementType": "unexpected movement type for a sale",
+    "saleMovementSign": "a sale movement must decrease stock",
+    "paymentAmountInvalid": "invalid payment amount",
+    "creditNoCustomer": "credit without a resolved customer",
+    "creditAmountInvalid": "invalid credit amount",
+    "creditBalanceNegative": "negative credit balance",
+    "creditBalanceTooHigh": "credit balance higher than the original amount",
+    "creditAmountMismatch": "credit amount does not match the amount paid",
+    "earnNoCustomer": "points earned without a resolved customer",
+    "earnNotPositive": "points earned are not positive",
+    "earnUnrelated": "points earned unrelated to the sale amount",
+    "redeemNoCustomer": "points redeemed without a resolved customer",
+    "redeemMustReduce": "points redeemed must reduce the balance",
+    "entryMovementType": "unexpected movement type for a stock entry",
+    "entryReference": "unexpected reference for a manual stock entry",
+    "entrySign": "a stock entry must increase stock",
+    "batchQuantityInvalid": "invalid batch quantity",
+    "batchQuantityMismatch": "batch quantity does not match the movement",
+    "batchVariantMismatch": "batch variant does not match the movement",
+    "batchLocationMismatch": "batch location does not match the movement",
+    "lossMovementType": "unexpected movement type for a stock loss",
+    "lossSign": "a stock loss must decrease stock",
+    "transferSourceType": "unexpected movement type for a transfer source",
+    "transferDestType": "unexpected movement type for a transfer destination",
+    "transferSourceSign": "a transfer source must decrease stock",
+    "transferDestSign": "a transfer destination must increase stock",
+    "transferVariantMismatch": "variant mismatch between transfer source and destination",
+    "transferSameLocation": "a transfer must change location",
+    "transferBatchQuantity": "destination batch quantity does not match the movement",
+    "transferBatchVariant": "destination batch variant mismatch",
+    "transferBatchLocation": "destination batch location mismatch",
+    "packUnitsInvalid": "invalid pack size for a pack breakdown",
+    "packMovementType": "unexpected movement type for a pack breakdown",
+    "packSourceSign": "the opened pack must decrease stock",
+    "packDestSign": "the broken-down units must increase stock",
+    "packSameLocation": "a pack breakdown stays in the same location",
+    "packTwoVariants": "the pack and its breakdown must be two different variants",
+    "packBatchQuantity": "broken-down batch quantity does not match the movement",
+    "packBatchMismatch": "broken-down batch does not match the movement",
+    "expenseAmountInvalid": "invalid expense amount",
+    "expensePaymentMismatch": "mirror payment does not match the expense",
+    "stockVsQuantity": "stock decrease ({{moved}}) does not match the quantity sold ({{quantity}}) for variant {{variantId}}",
+    "redeemOverBalance": "points redeemed exceed the customer's current balance",
+    "transferQuantities": "transfer quantities differ between source and destination",
+    "packQuantities": "quantities differ between opened packs and broken-down units",
+    "packChildUnknown": "broken-down presentation unknown or different locally"
+  },
+  "simpleCash": {
+    "pay": "Pay",
+    "back": "Edit",
+    "total": "Total",
+    "empty": "Tap a product",
+    "remove": "Remove",
+    "clientGives": "Customer gives",
+    "otherAmount": "Other amount",
+    "notEnough": "The customer must give at least the total.",
+    "changeToGive": "Change to give",
+    "rest": "+ {{amount}}",
+    "mobileHint": "Check that the money has arrived on the phone, then confirm.",
+    "confirm": "Confirm sale",
+    "prescription": "This product needs a prescription: use the standard till or call the manager.",
+    "voiceOn": "Turn voice on",
+    "voiceOff": "Turn voice off",
+    "hear": "Listen",
+    "sayTotal": "Total: {{amount}}",
+    "sayChange": "Change to give: {{amount}}",
+    "sayExact": "Exact amount",
+    "thanks": "Thank you",
+    "voiceOnPhrase": "Voice is on"
+  },
+  "alerts": {
+    "someone": "someone",
+    "subject": {
+      "employee": "employee",
+      "supplier": "supplier",
+      "shop": "shop"
+    },
+    "aggregate": "Signal — {{subject}} {{name}}: {{flag}}",
+    "aggregateShop": "Signal — {{flag}}",
+    "event": {
+      "discount": "Off-promotion discount of {{amount}} on {{number}} by {{who}}.",
+      "discountApproved": "Off-promotion discount of {{amount}} on {{number}} by {{who}}, approved by {{approver}}.",
+      "ticketCancelled": "Ticket {{number}} cancelled ({{amount}}) by {{who}}. Reason: {{reason}}.",
+      "refund": "Refund of {{amount}} on {{number}} by {{who}}. Reason: {{reason}}.",
+      "cashVariance": "Cash variance of {{difference}} (expected {{expected}}, counted {{counted}}) — {{who}}.",
+      "stockLoss": "Stock loss of {{value}} ({{reason}}) declared by {{who}}."
+    },
+    "test": "WariBox alert test: if you read this message, automatic sending works.",
+    "backupNotRestorable": "WARNING: backup {{file}} was written but the restore test failed ({{reason}}). Do not rely on it; run another backup."
+  },
+  "alertsSettings": {
+    "title": "Owner alerts",
+    "hint": "When you are away from the counter, WariBox can message you as soon as an off-promotion discount, refund, cancellation, stock loss or cash variance is found, and send you the daily summary. Messages are sent while the app is open on the shop's computer.",
+    "url": "Automatic sending address (optional)",
+    "urlHint": "An https address containing {text} where the message goes. Example with a (free) Telegram bot: https://api.telegram.org/bot<key>/sendMessage?chat_id=<id>&text={text}. The alert text is sent to the service you choose; with no address, alerts stay in Controls and can be sent by WhatsApp in one tap (phone to notify, in Business).",
+    "severity": "Alerts to send",
+    "severityInfo": "Everything",
+    "severityWarning": "Warnings and serious ones",
+    "severityDanger": "Serious only",
+    "summaryTime": "Daily summary time (empty = no summary)",
+    "summaryHint": "The summary is sent once a day, from this time, if the app is open.",
+    "save": "Save alerts",
+    "test": "Send a test message",
+    "saved": "Alert settings saved.",
+    "testSent": "Message sent to the address. Check that it arrived (a browser cannot confirm delivery).",
+    "testFailed": "Sending failed: {{error}}"
+  },
+  "alertsPanel": {
+    "title": "Owner alerts ({{count}} waiting)",
+    "hintAuto": "They are sent automatically while the app is open; if sending fails, you can send them by WhatsApp.",
+    "hintManual": "No automatic sending set up: send them by WhatsApp in one tap, or set an address in Configuration.",
+    "none": "No alerts yet.",
+    "sentAuto": "Sent",
+    "sentWhatsApp": "Sent (WhatsApp)",
+    "waiting": "Waiting",
+    "failed": "Failed",
+    "sendWhatsApp": "WhatsApp",
+    "sendAll": "Send all by WhatsApp ({{count}})",
+    "retry": "Retry automatic sending",
+    "noPhone": "Set the \"Phone to notify\" in Configuration → Business to send by WhatsApp."
+  },
+  "reminders": {
+    "gentle": "Hello {{customerName}}, a friendly reminder from {{business}}: {{amount}} is still due for {{reference}} (due {{dueDate}}). Please drop by when you can.",
+    "firm": "Hello {{customerName}}, {{business}} is following up: {{amount}} is still due for {{reference}}, overdue by {{daysLate}} days. Please settle soon or contact us.",
+    "final": "Hello {{customerName}}, final notice from {{business}}: {{amount}} is still due for {{reference}}, unpaid for {{daysLate}} days. Please pay this week, or call us to agree on a plan.",
+    "digest": "{{count}} credit reminder(s) to send today, {{total}} in total."
+  },
+  "remindersPanel": {
+    "title": "Reminders to send ({{count}})",
+    "hint": "WariBox suggests each reminder at the right time (1, 7, 15 and 30 days after the due date); once sent, the next one only appears when its time comes.",
+    "send": "Remind by WhatsApp",
+    "noPhone": "No phone number",
+    "late": "{{days}} day(s) late",
+    "tone_gentle": "Friendly reminder",
+    "tone_firm": "Follow-up",
+    "tone_final": "Final notice",
+    "none": "No reminders to send today."
+  },
+  "sectorPacks": {
+    "boutique": {
+      "categories": [
+        "Drinks",
+        "Groceries",
+        "Fresh food",
+        "Hygiene and cleaning",
+        "Snacks",
+        "Phones and accessories"
+      ],
+      "products": [
+        {
+          "name": "Mineral water 1.5 L",
+          "category": "Drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Soda 33 cl",
+          "category": "Drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Fruit juice 1 L",
+          "category": "Drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Rice 1 kg",
+          "category": "Groceries",
+          "unit": "kg"
+        },
+        {
+          "name": "Sugar 1 kg",
+          "category": "Groceries",
+          "unit": "kg"
+        },
+        {
+          "name": "Vegetable oil 1 L",
+          "category": "Groceries",
+          "unit": "litre"
+        },
+        {
+          "name": "Pasta 500 g",
+          "category": "Groceries",
+          "unit": "unit"
+        },
+        {
+          "name": "Tomato paste",
+          "category": "Groceries",
+          "unit": "unit"
+        },
+        {
+          "name": "Fine salt 1 kg",
+          "category": "Groceries",
+          "unit": "unit"
+        },
+        {
+          "name": "Powdered milk 400 g",
+          "category": "Groceries",
+          "unit": "unit"
+        },
+        {
+          "name": "Eggs (tray of 30)",
+          "category": "Fresh food",
+          "unit": "unit"
+        },
+        {
+          "name": "Bath soap",
+          "category": "Hygiene and cleaning",
+          "unit": "unit"
+        },
+        {
+          "name": "Laundry detergent 1 kg",
+          "category": "Hygiene and cleaning",
+          "unit": "unit"
+        },
+        {
+          "name": "Toilet paper (4 rolls)",
+          "category": "Hygiene and cleaning",
+          "unit": "unit"
+        },
+        {
+          "name": "Biscuits",
+          "category": "Snacks",
+          "unit": "unit"
+        },
+        {
+          "name": "Candies (bag)",
+          "category": "Snacks",
+          "unit": "unit"
+        },
+        {
+          "name": "Phone credit",
+          "category": "Phones and accessories",
+          "unit": "unit"
+        },
+        {
+          "name": "Phone charger",
+          "category": "Phones and accessories",
+          "unit": "unit"
+        }
+      ]
+    },
+    "boulangerie": {
+      "categories": [
+        "Bread",
+        "Pastries",
+        "Cakes",
+        "Drinks",
+        "Sandwiches and snacks",
+        "Ingredients"
+      ],
+      "products": [
+        {
+          "name": "Baguette",
+          "category": "Bread",
+          "unit": "unit"
+        },
+        {
+          "name": "Sliced bread",
+          "category": "Bread",
+          "unit": "unit"
+        },
+        {
+          "name": "Wholemeal bread",
+          "category": "Bread",
+          "unit": "unit"
+        },
+        {
+          "name": "Bread roll",
+          "category": "Bread",
+          "unit": "unit"
+        },
+        {
+          "name": "Croissant",
+          "category": "Pastries",
+          "unit": "unit"
+        },
+        {
+          "name": "Chocolate croissant",
+          "category": "Pastries",
+          "unit": "unit"
+        },
+        {
+          "name": "Brioche",
+          "category": "Pastries",
+          "unit": "unit"
+        },
+        {
+          "name": "Cake (slice)",
+          "category": "Cakes",
+          "unit": "unit"
+        },
+        {
+          "name": "Whole cake",
+          "category": "Cakes",
+          "unit": "unit"
+        },
+        {
+          "name": "Doughnut",
+          "category": "Cakes",
+          "unit": "unit"
+        },
+        {
+          "name": "Sandwich",
+          "category": "Sandwiches and snacks",
+          "unit": "unit"
+        },
+        {
+          "name": "Pizza (slice)",
+          "category": "Sandwiches and snacks",
+          "unit": "unit"
+        },
+        {
+          "name": "Coffee",
+          "category": "Drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Fruit juice",
+          "category": "Drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Mineral water",
+          "category": "Drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Flour (25 kg bag)",
+          "category": "Ingredients",
+          "unit": "unit"
+        },
+        {
+          "name": "Yeast",
+          "category": "Ingredients",
+          "unit": "unit"
+        },
+        {
+          "name": "Sugar (bag)",
+          "category": "Ingredients",
+          "unit": "unit"
+        }
+      ]
+    },
+    "quincaillerie": {
+      "categories": [
+        "Tools",
+        "Plumbing",
+        "Electrical",
+        "Paint",
+        "Screws and fixings",
+        "Building materials",
+        "Security"
+      ],
+      "products": [
+        {
+          "name": "Hammer",
+          "category": "Tools",
+          "unit": "unit"
+        },
+        {
+          "name": "Screwdriver set",
+          "category": "Tools",
+          "unit": "unit"
+        },
+        {
+          "name": "Pliers",
+          "category": "Tools",
+          "unit": "unit"
+        },
+        {
+          "name": "Tape measure",
+          "category": "Tools",
+          "unit": "unit"
+        },
+        {
+          "name": "PVC pipe",
+          "category": "Plumbing",
+          "unit": "metre"
+        },
+        {
+          "name": "Tap",
+          "category": "Plumbing",
+          "unit": "unit"
+        },
+        {
+          "name": "PVC glue",
+          "category": "Plumbing",
+          "unit": "unit"
+        },
+        {
+          "name": "Electric cable 2.5 mm²",
+          "category": "Electrical",
+          "unit": "metre"
+        },
+        {
+          "name": "Switch",
+          "category": "Electrical",
+          "unit": "unit"
+        },
+        {
+          "name": "Power socket",
+          "category": "Electrical",
+          "unit": "unit"
+        },
+        {
+          "name": "LED bulb",
+          "category": "Electrical",
+          "unit": "unit"
+        },
+        {
+          "name": "Paint 20 L",
+          "category": "Paint",
+          "unit": "unit"
+        },
+        {
+          "name": "Paintbrush",
+          "category": "Paint",
+          "unit": "unit"
+        },
+        {
+          "name": "Screws (box)",
+          "category": "Screws and fixings",
+          "unit": "unit"
+        },
+        {
+          "name": "Nails 1 kg",
+          "category": "Screws and fixings",
+          "unit": "kg"
+        },
+        {
+          "name": "Cement (50 kg bag)",
+          "category": "Building materials",
+          "unit": "unit"
+        },
+        {
+          "name": "Rebar",
+          "category": "Building materials",
+          "unit": "unit"
+        },
+        {
+          "name": "Padlock",
+          "category": "Security",
+          "unit": "unit"
+        },
+        {
+          "name": "Lock",
+          "category": "Security",
+          "unit": "unit"
+        }
+      ]
+    },
+    "restaurant": {
+      "categories": [
+        "Starters",
+        "Main dishes",
+        "Grills",
+        "Sides",
+        "Desserts",
+        "Drinks",
+        "Hot drinks"
+      ],
+      "products": [
+        {
+          "name": "Salad",
+          "category": "Starters",
+          "unit": "unit"
+        },
+        {
+          "name": "Soup of the day",
+          "category": "Starters",
+          "unit": "unit"
+        },
+        {
+          "name": "Attieke with fish",
+          "category": "Main dishes",
+          "unit": "unit"
+        },
+        {
+          "name": "Rice with sauce",
+          "category": "Main dishes",
+          "unit": "unit"
+        },
+        {
+          "name": "Grilled chicken",
+          "category": "Grills",
+          "unit": "unit"
+        },
+        {
+          "name": "Grilled fish",
+          "category": "Grills",
+          "unit": "unit"
+        },
+        {
+          "name": "Skewers",
+          "category": "Grills",
+          "unit": "unit"
+        },
+        {
+          "name": "Fried plantain",
+          "category": "Sides",
+          "unit": "unit"
+        },
+        {
+          "name": "Fries",
+          "category": "Sides",
+          "unit": "unit"
+        },
+        {
+          "name": "Fruit salad",
+          "category": "Desserts",
+          "unit": "unit"
+        },
+        {
+          "name": "Mineral water",
+          "category": "Drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Soda",
+          "category": "Drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Beer",
+          "category": "Drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Fresh juice",
+          "category": "Drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Coffee",
+          "category": "Hot drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Tea",
+          "category": "Hot drinks",
+          "unit": "unit"
+        }
+      ]
+    }
+  },
+  "sectorPackUi": {
+    "title": "Starter pack",
+    "hint": "Install the usual categories for your trade, or download a pre-filled catalogue template (names and units, no prices): fill in the prices in your spreadsheet, then import it from Products → Import a catalogue. No barcodes are provided: scan your products or type them in.",
+    "installCategories": "Install the categories",
+    "downloadTemplate": "Download the catalogue template",
+    "categoriesDone": "{{count}} categor(ies) added.",
+    "categoriesNone": "This pack's categories already exist."
+  },
+  "catalogImport": {
+    "title": "Import a catalogue",
+    "hint": "A CSV or Excel (.xlsx) file, one product per row. Recognised columns: name, sale price (required), category, unit, purchase price, stock, barcode, VAT, alert threshold. Products already present (same name or barcode) are skipped, never overwritten.",
+    "button": "Import a catalogue",
+    "choose": "Choose a file",
+    "template": {
+      "name": "Name",
+      "category": "Category",
+      "unit": "Unit",
+      "salePrice": "Sale price",
+      "purchasePrice": "Purchase price",
+      "stock": "Stock",
+      "barcode": "Barcode"
+    },
+    "reading": "Reading the file…",
+    "recognized": "Recognised columns: {{columns}}",
+    "summary": "{{create}} product(s) to create · {{dup}} already present (skipped) · {{err}} row(s) rejected",
+    "problems": "Rows to fix",
+    "line": "Row {{line}}",
+    "confirm": "Import {{count}} product(s)",
+    "stockHere": "Starting stock goes to: {{location}}",
+    "done": "{{created}} product(s) created, {{stock}} starting stock(s) recorded.",
+    "failedSome": "{{count}} row(s) could not be imported:",
+    "readFailed": "Could not read this file: {{error}}",
+    "duplicateName": "already in the catalogue (same name)",
+    "duplicateBarcode": "already in the catalogue (barcode {{barcode}})",
+    "stockNote": "Catalogue import",
+    "stockFailed": "product created, but starting stock not recorded: {{error}}",
+    "errors": {
+      "empty": "The file is empty.",
+      "noNameColumn": "\"Name\" column not found on the first row.",
+      "noPriceColumn": "\"Sale price\" column not found on the first row.",
+      "tooManyRows": "The file has more than {{max}} rows: split it into several files.",
+      "nameMissing": "name missing",
+      "nameTooLong": "name too long (120 characters max)",
+      "priceMissing": "sale price missing",
+      "priceInvalid": "unreadable sale price: \"{{value}}\"",
+      "priceNegative": "negative sale price",
+      "purchaseInvalid": "unreadable purchase price: \"{{value}}\"",
+      "stockInvalid": "unreadable stock: \"{{value}}\"",
+      "taxInvalid": "unreadable VAT (0 to 100): \"{{value}}\"",
+      "thresholdInvalid": "unreadable threshold: \"{{value}}\""
+    },
+    "templateDownload": "Download an empty template"
+  },
+  "accountantExport": {
+    "title": "Accountant package",
+    "hint": "An Excel workbook with every document of the period — sales, refunds, purchases, expenses, credit repayments, open credits, VAT — one row per transaction, that your accountant can load into their own software.",
+    "button": "Download the package (Excel)",
+    "cancelled": "Cancelled",
+    "sheets": {
+      "summary": "Summary",
+      "sales": "Sales",
+      "refunds": "Refunds",
+      "purchases": "Purchases",
+      "expenses": "Expenses",
+      "repayments": "Customer repayments",
+      "openCredits": "Open credits",
+      "tax": "VAT by day"
+    },
+    "summary": {
+      "period": "Period",
+      "sales": "Sales (incl. tax)",
+      "refunds": "Refunds",
+      "netSales": "Net sales",
+      "tax": "Net VAT collected",
+      "purchases": "Purchases",
+      "expenses": "Expenses",
+      "repayments": "Credit repayments received",
+      "creditsOpen": "Customer credits still owed (today)"
+    },
+    "columns": {
+      "label": "Label",
+      "amount": "Amount",
+      "date": "Date",
+      "number": "Number",
+      "customer": "Customer",
+      "total": "Total incl. tax",
+      "tax": "VAT",
+      "discount": "Discount",
+      "status": "Status",
+      "method": "Payment method",
+      "fneReference": "FNE reference",
+      "sale": "Sale",
+      "reason": "Reason",
+      "invoice": "Supplier invoice no.",
+      "supplier": "Supplier",
+      "paid": "Paid",
+      "category": "Category",
+      "note": "Note",
+      "dueDate": "Due date",
+      "original": "Original amount",
+      "remaining": "Remaining"
+    }
+  },
+  "seasons": {
+    "title": "Upcoming holidays: quantities × {{factor}}",
+    "upcoming": "{{name}} in {{days}} day(s)",
+    "hint": "Suggestions factor in the usual sales rise before holidays (indicative values, quantities editable). Untick to go back to the normal pace.",
+    "events": {
+      "ramadan": "Ramadan",
+      "eidFitr": "Eid al-Fitr",
+      "tabaski": "Tabaski (Eid al-Adha)",
+      "christmas": "Christmas",
+      "newYear": "New Year",
+      "backToSchool": "Back to school"
+    }
+  },
+  "ai": {
+    "settings": {
+      "title": "AI assistant (optional)",
+      "hint": "Ask questions about your business in plain words and have a delivery note read from a photo. Off by default: until you turn it on and enter your own key, nothing leaves the device.",
+      "enable": "Turn on the AI assistant",
+      "apiKey": "Anthropic API key",
+      "showKey": "Show",
+      "hideKey": "Hide",
+      "keyHint": "The key stays on this device: not in the database, not in backups, not sent to other devices. Usage is billed by Anthropic to YOUR account (a few cents per question).",
+      "model": "Model",
+      "privacyTitle": "What is sent to Anthropic, only when you click:",
+      "privacyAssistant": "• Question: your question + a numbers summary (sales totals, product names and quantities, low stock, credits total).",
+      "privacyScan": "• Delivery note: the photo you pick.",
+      "privacyNever": "• Never: customer names, phone numbers, employee names, passwords, or the rest of your database.",
+      "test": "Test the connection",
+      "testing": "Testing…",
+      "testOk": "Connected: the key and model work.",
+      "forgetKey": "Forget the key"
+    },
+    "models": {
+      "opus": "Claude Opus 5.5 — most accurate",
+      "sonnet": "Claude Sonnet 5.5 — cheaper",
+      "haiku": "Claude Haiku 5.5 — cheapest"
+    },
+    "assistant": {
+      "title": "Ask your assistant",
+      "placeholder": "E.g.: how much did I sell this week?",
+      "ask": "Ask",
+      "thinking": "Thinking…",
+      "clear": "Clear the answer",
+      "footer": "Answer generated from a numbers summary of your business; check important figures in Reports.",
+      "s1": "How much did I sell yesterday?",
+      "s2": "Which products sell best?",
+      "s3": "What should I restock?"
+    },
+    "scan": {
+      "title": "Delivery note by photo",
+      "open": "Read a delivery note",
+      "close": "Close",
+      "hint": "Take a photo of the delivery note or supplier invoice: the AI proposes the lines, you fix them and add them to the purchase cart. Nothing enters stock until you confirm the purchase.",
+      "choose": "Take or choose a photo",
+      "reading": "Reading the document…",
+      "readAs": "Read on the note",
+      "product": "Product",
+      "qty": "Quantity",
+      "cost": "Purchase price",
+      "ignore": "— Skip this line —",
+      "add": "Add {{count}} line(s) to the cart",
+      "cancel": "Cancel",
+      "noLines": "No product line could be read from this photo."
+    },
+    "errors": {
+      "auth": "API key rejected: check it in Configuration → AI assistant.",
+      "rateLimit": "Too many requests right now: try again in a minute.",
+      "network": "Cannot reach the service: check the internet connection.",
+      "model": "Model not found for this key: choose another model.",
+      "api": "The service answered with an error ({{status}}).",
+      "refused": "The service declined to answer this request.",
+      "empty": "No answer received.",
+      "unreadable": "The answer could not be read: try again with a sharper photo."
+    }
+  },
+  "bakery": {
+    "nav": {
+      "recipes": "Recipes",
+      "production": "Production",
+      "endOfDay": "End of day"
+    },
+    "common": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "close": "Close"
+    },
+    "errors": {
+      "nameRequired": "Give the recipe a name.",
+      "yieldInvalid": "Pieces per batch must be greater than zero.",
+      "shelfLifeInvalid": "Selling time must be a whole number of days (0 to 365).",
+      "itemsRequired": "Add at least one ingredient.",
+      "quantityInvalid": "Each ingredient quantity must be greater than zero.",
+      "selfIngredient": "The finished product cannot be its own ingredient.",
+      "duplicateIngredient": "An ingredient appears twice in the recipe.",
+      "productNotFound": "One of the recipe's products does not exist.",
+      "recipeExists": "This product already has a recipe.",
+      "recipeNotFound": "Recipe not found.",
+      "recipeInactive": "This recipe is disabled.",
+      "batchesInvalid": "The number of batches must be greater than zero.",
+      "productionNotFound": "Batch not found.",
+      "productionNotPlanned": "This batch is already done or cancelled.",
+      "producedInvalid": "The number of pieces made must be greater than zero.",
+      "shortageLine": "{{name}}: {{needed}} needed, {{available}} left",
+      "shortage": "Ingredients are missing from the store room — {{lines}}."
+    },
+    "recipes": {
+      "title": "Recipes",
+      "hint": "A recipe = one finished product, its ingredients for ONE batch, and how many pieces that batch makes. Ingredients and the finished product are catalogue products.",
+      "add": "New recipe",
+      "edit": "Edit",
+      "name": "Recipe name",
+      "output": "Finished product",
+      "pickProduct": "Choose a product…",
+      "yield": "Pieces per batch",
+      "shelfLife": "Selling days (empty = not tracked)",
+      "shelfLifeHint": "0 = sell the same day: the lot is flagged expired the next day.",
+      "notes": "Notes (optional)",
+      "ingredients": "Ingredients (for one batch)",
+      "addIngredient": "+ Ingredient",
+      "pickIngredient": "Ingredient…",
+      "qty": "Quantity",
+      "remove": "Remove",
+      "costBatch": "Batch cost",
+      "costUnit": "Cost per piece",
+      "price": "Selling price",
+      "margin": "Margin",
+      "empty": "No recipe yet.",
+      "disable": "Disable",
+      "enable": "Enable",
+      "inactive": "disabled",
+      "estimateHint": "Cost estimated from product purchase prices; the real cost of a batch comes from the lots taken out of stock."
+    },
+    "production": {
+      "title": "Production",
+      "hint": "Plan a batch, then confirm it once it is baked: ingredients leave the store room and the finished product goes on sale, at its real cost.",
+      "recipe": "Recipe",
+      "pickRecipe": "Choose a recipe…",
+      "batches": "Batches",
+      "plannedFor": "For",
+      "plan": "Plan",
+      "willMake": "{{count}} pieces planned",
+      "needs": "Ingredients needed",
+      "planned": "To do",
+      "done": "Done",
+      "cancelled": "Cancelled",
+      "producedQty": "Pieces made",
+      "complete": "Batch done",
+      "cancel": "Cancel batch",
+      "cost": "Cost {{cost}} · {{unit}} per piece",
+      "empty": "No batch.",
+      "history": "History",
+      "expected": "{{count}} planned",
+      "obtained": "{{count}} made",
+      "suggestTitle": "Suggested plan for today",
+      "suggestHint": "Expected sales from the last 4 weeks, minus stock and what is already planned. It is a guide: nothing is planned without your click.",
+      "suggestWeekday": "Average of the last {{count}} {{day}}",
+      "suggestAll": "Average of the last {{count}} days (no same weekday yet)",
+      "suggestNone": "No sales history: nothing to suggest",
+      "suggestLine": "Expected sales {{expected}} · in stock {{stock}} · already planned {{planned}} → to make {{todo}}",
+      "suggestPlan": "Plan {{batches}} batch(es)",
+      "suggestEnough": "Nothing to make: stock and planned batches are enough.",
+      "suggestShort": "Short in store room: {{lines}}",
+      "suggestPlanAll": "Plan all"
+    },
+    "endOfDay": {
+      "title": "End of day",
+      "hint": "For each product: what was made today, what was sold, and what is left. Remove the unsold items from stock so stock stays accurate.",
+      "empty": "No active recipe.",
+      "product": "Product",
+      "produced": "Made",
+      "sold": "Sold",
+      "remaining": "Left",
+      "lossValue": "Estimated loss",
+      "removeQty": "Quantity to remove",
+      "remove": "Remove unsold",
+      "removeAll": "Remove all",
+      "removed": "{{count}} unsold items removed from stock.",
+      "totalLoss": "Estimated loss if everything is removed: {{amount}}",
+      "note": "End-of-day unsold"
+    }
+  },
+  "gas": {
+    "errors": {
+      "sizeInvalid": "Capacity (kg) must be greater than zero.",
+      "depositInvalid": "The deposit amount cannot be negative.",
+      "productNotFound": "Product not found.",
+      "profileHasHistory": "This product already has bottle movements: its gas profile can no longer be removed.",
+      "notGasProduct": "This product has no gas profile.",
+      "quantityPositive": "Quantity must be a whole number greater than zero.",
+      "notEnoughEmpties": "Not enough empty bottles in store (available: {{available}}).",
+      "returnExceedsHeld": "This customer only holds {{held}} bottle(s) of this model.",
+      "reasonRequired": "Enter the reason for the adjustment.",
+      "customerRequired": "Pick the customer: a deposit bottle must be linked to a customer.",
+      "lineNotInSale": "This gas line matches no item in the sale.",
+      "deliveryStock": "Not enough full bottles available for this delivery (available: {{available}}).",
+      "deliveryNotPending": "This delivery is no longer pending.",
+      "countedInvalid": "The counted amount cannot be negative.",
+      "nothingToSettle": "This driver has no cash to hand over."
+    },
+    "nav": {
+      "stock": "Bottles",
+      "deposits": "Deposits",
+      "sale": "Gas sale",
+      "deliveries": "Deliveries",
+      "receive": "Gas receiving"
+    },
+    "common": {
+      "close": "Close",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "remove": "Remove"
+    },
+    "stock": {
+      "title": "Gas bottles",
+      "hint": "Full: regular WariBox stock. Empty: bottles brought back by customers or waiting to go back to the supplier.",
+      "addProduct": "Add a gas product",
+      "pickProduct": "Pick an existing product",
+      "brand": "Brand (e.g. PETROCI)",
+      "sizeKg": "Capacity (kg)",
+      "deposit": "Deposit",
+      "formHint": "The product must first exist in Products (prices, purchases and sales stay managed there).",
+      "empty": "No gas product yet. Add an existing product to track its full and empty bottles.",
+      "product": "Model",
+      "full": "Full",
+      "emptyCol": "Empty",
+      "adjust": "Adjust empties",
+      "toSupplier": "Return to supplier",
+      "adjustTitle": "Adjust empties — {{name}}",
+      "toSupplierTitle": "Empties returned to supplier — {{name}}",
+      "plus": "Add empties",
+      "minus": "Remove empties",
+      "reason": "Reason (required)",
+      "supplierName": "Supplier (optional)"
+    },
+    "deposits": {
+      "title": "Deposits in circulation",
+      "hint": "Bottles customers keep against a deposit. The deposit is owed back to them when they return the bottle.",
+      "liability": "Deposits owed to customers: {{amount}}",
+      "bottlesOut": "{{count}} bottle(s) with customers",
+      "empty": "No deposit outstanding.",
+      "customer": "Customer",
+      "model": "Model",
+      "bottles": "Bottles",
+      "amount": "Deposit paid",
+      "recordReturn": "Record a return",
+      "returnTitle": "Return from {{customer}} — {{product}}",
+      "refundHint": "Deposit to refund: {{amount}}",
+      "returned": "Return recorded for {{customer}}. Deposit to refund: {{amount}}."
+    },
+    "sale": {
+      "title": "Gas sale",
+      "hint": "Exchange: the customer brings back an empty bottle. With deposit: they keep the bottle and pay a deposit, refunded when they return it.",
+      "noProducts": "No gas product. Add some in the Bottles tab.",
+      "pickBottle": "Pick the bottle",
+      "inStock": "{{count}} in stock",
+      "modeExchange": "Exchange (empty brought back)",
+      "modeDeposit": "With deposit",
+      "customerRequired": "Customer (required)",
+      "customerOptional": "Customer (optional)",
+      "cash": "Cash",
+      "mobileMoney": "Mobile money",
+      "card": "Card",
+      "credit": "On credit",
+      "gasLine": "Gas: {{amount}}",
+      "depositLine": "Deposit: {{amount}}",
+      "toCollect": "To collect: {{amount}}",
+      "creditNote": "The gas ({{amount}}) goes on the customer's account; the deposit is paid now.",
+      "submit": "Record the sale",
+      "done": "Sale recorded. Gas: {{gas}}, deposit: {{deposit}}."
+    },
+    "receive": {
+      "title": "Gas receiving",
+      "hint": "Full bottles received from the supplier, and empties handed back in exchange. The empty stock drops in the same operation.",
+      "pickSupplier": "Pick the supplier",
+      "emptiesHeld": "{{count}} empty in store",
+      "fullReceived": "Full bottles received",
+      "unitCost": "Unit purchase price",
+      "emptiesReturned": "Empties returned to supplier",
+      "submit": "Record the receipt",
+      "done": "Receipt recorded: {{full}} full received, {{empty}} empty returned."
+    },
+    "deliveries": {
+      "title": "Home deliveries",
+      "hint": "An order reserves bottles without touching stock. On validation the sale is created and the driver must hand the cash over to the till.",
+      "new": "New delivery",
+      "pickCustomer": "Pick the customer",
+      "noDriver": "Driver (optional)",
+      "address": "Address (defaults to the customer's)",
+      "create": "Save the order",
+      "empty": "No deliveries.",
+      "items": "Bottles",
+      "status": "Status",
+      "complete": "Delivered",
+      "fail": "Failed",
+      "failReason": "Reason for the failure?",
+      "completed": "Delivery validated, sale recorded.",
+      "driverCash": "Cash held by drivers",
+      "driverDue": "{{name}}: {{count}} delivery(ies), {{amount}} to hand over",
+      "settle": "Receive the cash",
+      "settled": "Cash handed over. Difference: {{diff}}.",
+      "slot": {
+        "any": "Any time",
+        "morning": "Morning",
+        "afternoon": "Afternoon",
+        "evening": "Evening"
+      },
+      "state": {
+        "pending": "Pending",
+        "delivering": "In progress",
+        "delivered": "Delivered",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      }
     }
   }
 }

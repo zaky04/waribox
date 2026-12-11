@@ -13,14 +13,18 @@ import { BusinessHeader } from "./BusinessHeader";
 import { AuthGate } from "../features/auth/AuthGate";
 import { FocusProvider } from "../features/focus/FocusProvider";
 import { NetworkProvider } from "../features/network/NetworkProvider";
+import { RelayBanner } from "../features/network/RelayBanner";
 import { TopBar } from "../features/auth/TopBar";
 import { useAuth } from "../features/auth/useAuth";
 import { useIdleLock } from "../features/auth/useIdleLock";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { useBackupScheduler } from "../features/settings/useBackupScheduler";
 import { useFneQueue } from "../features/fne/useFneQueue";
+import { useAlertDispatcher } from "../features/alerts/useAlertDispatcher";
 import { DatabaseProvider, useDatabase } from "./DatabaseProvider";
 import { Nav, type ModuleTab, type NavTab } from "./Nav";
+import { getModuleTabs } from "../modules/registry";
+import { NavigationContext } from "./NavigationContext";
 
 // Chaque page est chargée à la demande : le premier affichage n'embarque plus
 // tout le code de l'application (2,3 Mo d'un seul bloc), ce qui compte sur un
@@ -58,6 +62,10 @@ const DEFAULT_ENABLED_MODULES: Record<ModuleTab, boolean> = {
   purchases: true,
   service_orders: false,
   promotions: false,
+  customers: true,
+  quotes: true,
+  expenses: true,
+  controls: true,
 };
 
 function MainContent() {
@@ -80,6 +88,7 @@ function MainContent() {
   const headerRef = useRef<HTMLDivElement>(null);
   useBackupScheduler();
   useFneQueue(db);
+  useAlertDispatcher(db);
   useIdleLock(autoLockMinutes);
 
   // Repart sur Accueil à chaque changement d'identité (connexion normale,
@@ -109,6 +118,10 @@ function MainContent() {
         purchases: settings.enablePurchases,
         service_orders: settings.enableServiceOrders,
         promotions: settings.enablePromotions,
+        customers: settings.enableCustomers,
+        quotes: settings.enableQuotes,
+        expenses: settings.enableExpenses,
+        controls: settings.enableControls,
       });
       setMultiStoreEnabled(settings.multiStoreEnabled);
       setStores(storeRows);
@@ -146,6 +159,7 @@ function MainContent() {
   }, [appearanceAccentColor, appearanceShape, appearanceBackground, appearanceFont, theme]);
 
   return (
+    <NavigationContext.Provider value={{ goTo: setTab }}>
     <ApprovalProvider>
       {/* top en env(safe-area-inset-top) et pas 0 : un élément sticky se
           bloque à sa propre valeur `top`, indépendamment du padding-top déjà
@@ -158,6 +172,7 @@ function MainContent() {
         <TopBar multiStoreEnabled={multiStoreEnabled} stores={stores} />
         <BusinessHeader businessName={businessName} logoDataUrl={logoDataUrl} />
         <Nav active={tab} onChange={setTab} enabledModules={enabledModules} sectorType={sectorType} />
+        <RelayBanner />
       </div>
       <div className="app-body">
         <Nav
@@ -172,6 +187,7 @@ function MainContent() {
         <div className="app-content">
       <ErrorBoundary resetKey={tab}>
       <Suspense fallback={<div style={{ padding: 24 }}>{t("app.pageLoading")}</div>}>
+      {getModuleTabs(sectorType).map((m) => tab === m.key && <m.Page key={m.key} />)}
       {tab === "dashboard" && <DashboardPage onNavigate={setTab} />}
       {tab === "sales" && enabledModules.sales && <SalesPage />}
       {tab === "sales_history" && enabledModules.sales && <SalesHistoryPage />}
@@ -201,6 +217,7 @@ function MainContent() {
         </div>
       </div>
     </ApprovalProvider>
+    </NavigationContext.Provider>
   );
 }
 

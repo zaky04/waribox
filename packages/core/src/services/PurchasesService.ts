@@ -1,3 +1,4 @@
+import { runPurchaseExtensions } from "./saleExtensions";
 import { assertValidAmount } from "../domain/validation";
 import { nextDocumentNumber } from "./documentNumber";
 import { roundMoney } from "../domain/money";
@@ -11,6 +12,7 @@ import { checkApprovalDeferrable, createApprovalRequest, verifyApprovalInput, ty
 import { getSettings } from "./SettingsService";
 import { isExpired, todayISO } from "../domain/expiry";
 import { createBatch, listLocations, recordMovement } from "./StockService";
+import { assertMasterOnly } from "../domain/relayGuard";
 
 const nextPurchaseNumber = (db: Database) => nextDocumentNumber(db, schema.purchases, "ACH");
 
@@ -104,6 +106,8 @@ export interface CreatePurchaseInput {
   // Approbation d'un responsable : de la marchandise qui entre en stock doit
   // être validée (au-delà du plafond « mouvement de stock »).
   approval?: ApprovalInput;
+  // Données propres à un module d'activité (voir saleExtensions.ts).
+  extensions?: Record<string, unknown>;
 }
 
 export async function createPurchase(
@@ -111,6 +115,7 @@ export async function createPurchase(
   input: CreatePurchaseInput,
   actingPermissions: PermissionSet,
 ) {
+  assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_purchases");
   if (input.items.length === 0) {
     throw new Error(t("coreErrors.purchases.itemRequired"));
@@ -267,6 +272,14 @@ export async function createPurchase(
       });
     }
 
+    await runPurchaseExtensions(input.extensions, {
+      db,
+      purchaseId: purchase.id,
+      storeId: input.storeId,
+      userId: input.userId,
+      items: input.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
+    });
+
     await logAction(db, {
       userId: input.userId,
       action: "create_purchase",
@@ -293,6 +306,7 @@ export interface ReceivePurchaseInput {
 // les quantités RÉELLEMENT comptées. L'écart avec la facture (manquant à
 // réclamer au fournisseur) est valorisé et tracé, pas absorbé.
 export async function receivePurchase(db: Database, input: ReceivePurchaseInput, actingPermissions: PermissionSet) {
+  assertMasterOnly("operation");
   requirePermission(actingPermissions, "receive_purchases");
   const purchase = await db.select().from(schema.purchases).where(eq(schema.purchases.id, input.purchaseId)).get();
   if (!purchase) throw new Error(t("coreErrors.purchases.notFound"));

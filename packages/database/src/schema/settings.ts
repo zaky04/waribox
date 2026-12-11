@@ -41,6 +41,11 @@ export const businessSettings = sqliteTable("business_settings", {
   // valeur personnalisée pour du matériel non standard.
   receiptColumns: integer("receipt_columns").notNull().default(32),
   enableServiceOrders: integer("enable_service_orders", { mode: "boolean" }).notNull().default(false),
+  // Modules du quotidien (onglets Clients, Devis, Dépenses, Contrôles) : actifs par défaut, un client existant ne perd rien.
+  enableCustomers: integer("enable_customers", { mode: "boolean" }).notNull().default(true),
+  enableQuotes: integer("enable_quotes", { mode: "boolean" }).notNull().default(true),
+  enableExpenses: integer("enable_expenses", { mode: "boolean" }).notNull().default(true),
+  enableControls: integer("enable_controls", { mode: "boolean" }).notNull().default(true),
   printPromisedDateOnTicket: integer("print_promised_date_on_ticket", { mode: "boolean" })
     .notNull()
     .default(true),
@@ -161,6 +166,10 @@ export const businessSettings = sqliteTable("business_settings", {
   approvalModePoints: text("approval_mode_points").notNull().default("pin"),
   // Un ticket « prêt » non retiré depuis ce nombre de jours est signalé.
   staleTicketDays: integer("stale_ticket_days").notNull().default(30),
+  // Pressing : majoration du service express (% ajouté au ticket ; 0 = pas d'express proposé) et nombre de
+  // jours après lesquels un vêtement « prêt » non retiré est à relancer.
+  expressSurchargePercent: real("express_surcharge_percent").notNull().default(0),
+  serviceReminderDays: integer("service_reminder_days").notNull().default(3),
   // Seuils de signalement du tableau de bord Contrôles (en %).
   alertRefundPercent: real("alert_refund_percent").notNull().default(5),
   alertLossPercent: real("alert_loss_percent").notNull().default(2),
@@ -181,4 +190,9 @@ export const businessSettings = sqliteTable("business_settings", {
   // Dernier « contrôle effectué » du propriétaire (repère pour ne revoir que le neuf).
   controlsReviewedAt: text("controls_reviewed_at"),
   controlsReviewedBy: integer("controls_reviewed_by"),
+  // Alertes au patron (voir AlertService) : adresse appelée avec le texte (`{text}`), gravité minimale envoyée
+  // ('info' | 'warning' | 'danger') et heure « HH:MM » du résumé du jour (NULL = pas de résumé programmé).
+  alertChannelUrl: text("alert_channel_url"),
+  alertMinSeverity: text("alert_min_severity").notNull().default("warning"),
+  dailySummaryTime: text("daily_summary_time"),
 });

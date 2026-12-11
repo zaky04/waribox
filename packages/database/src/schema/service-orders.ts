@@ -26,6 +26,8 @@ export const serviceOrders = sqliteTable("service_orders", {
   promisedDate: text("promised_date"),
   notes: text("notes"),
   closedAt: text("closed_at"), // renseigné quand tous les articles sont retirés
+  // Service express : majoration (en %) appliquée aux lignes, figée à la saisie. 0 = ticket normal.
+  expressPercent: real("express_percent").notNull().default(0),
   // Annulation formelle (jamais de suppression) : motif obligatoire et responsable.
   cancelledAt: text("cancelled_at"),
   cancelReason: text("cancel_reason"),
@@ -54,6 +56,12 @@ export const serviceOrderItems = sqliteTable("service_order_items", {
   // Prix de référence du tarif choisi à la saisie (NULL = saisie manuelle) :
   // copié pour rester juste même si le tarif change ensuite.
   tariffPrice: real("tariff_price"),
+  // Pièce repérée : code à coller sur le vêtement (scanné/saisi au retrait) et état constaté à la réception
+  // (tache, accroc, couleur…) — preuve en cas de litige. NULL pour les tickets antérieurs.
+  tagCode: text("tag_code"),
+  conditionNotes: text("condition_notes"),
+  // Moment où la pièce est passée « prête » : sert à relancer le client après N jours.
+  readyAt: text("ready_at"),
 });
 
 // Tarifs de services — FACULTATIF : le propriétaire y enregistre ses services
@@ -63,6 +71,8 @@ export const serviceTariffs = sqliteTable("service_tariffs", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
   price: real("price").notNull(),
+  // 'piece' (au vêtement) ou 'kg' (au poids : la quantité du ticket est alors un poids).
+  unit: text("unit").notNull().default("piece"),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });

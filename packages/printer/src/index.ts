@@ -5,5 +5,6 @@ export * from "./receipt";
 export * from "./receiptPdf";
 export * from "./quotePdf";
 export * from "./labelsPdf";
+export * from "./garmentLabels";
 export * from "./serviceTicket";
 export * from "./transport";

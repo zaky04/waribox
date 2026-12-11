@@ -8,6 +8,10 @@ export interface ServiceOrderTicketLine {
   quantity: number;
   unitPrice: number;
   total: number;
+  /** Code de la pièce (à coller sur le vêtement). */
+  tag?: string;
+  /** État constaté à la réception. */
+  conditionNotes?: string;
 }
 
 export interface ServiceOrderTicketData {
@@ -23,6 +27,8 @@ export interface ServiceOrderTicketData {
   customerPhone?: string;
   lines: ServiceOrderTicketLine[];
   subtotal: number;
+  /** Majoration du service express (montant), affichée si > 0. */
+  expressSurcharge?: number;
   tax: number;
   total: number;
   amountPaid: number;
@@ -82,10 +88,15 @@ export async function buildServiceOrderTicket(data: ServiceOrderTicketData): Pro
       builder.align("right").text(right).newline();
       builder.align("left");
     }
+    if (line.tag) builder.text(t("documents.serviceTicket.tag", { tag: line.tag })).newline();
+    if (line.conditionNotes) builder.text(t("documents.serviceTicket.condition", { notes: line.conditionNotes })).newline();
   }
 
   builder.text(separator).newline();
   builder.text(t("documents.common.subtotal", { amount: formatAmountPlain(data.subtotal) })).newline();
+  if ((data.expressSurcharge ?? 0) > 0) {
+    builder.text(t("documents.serviceTicket.express", { amount: formatAmountPlain(data.expressSurcharge!) })).newline();
+  }
   if (data.tax > 0) {
     builder.text(t("documents.common.tax", { amount: formatAmountPlain(data.tax) })).newline();
   }

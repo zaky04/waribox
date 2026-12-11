@@ -1,0 +1,136 @@
+import type { Permission } from "@gestion-boutique/core";
+import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import { IconBag, IconBox, IconCart, IconHanger, IconLayers, IconPill, IconTruck, IconUtensils, type IconProps } from "../components/icons";
+
+// Registre des modules d'activité côté interface. Pour ajouter un métier (pressing, supermarché…) :
+// 1. écrire ses services dans packages/core/src/modules/<id>/ et ses tables en migration (si le métier en a besoin) ;
+// 2. déclarer ici son entrée (nom, onglets, libellé de Produits, pack de départ) ;
+// 3. déclarer son profil de modules génériques dans packages/core/src/modules/activities.ts.
+// Aucun autre fichier du cœur n'a besoin de connaître le module : la navigation, le routage, la liste des activités
+// (features/settings/sectorTypes.ts) et l'écran d'installation lisent ce registre et ces profils.
+// Une activité sans écran propre (boutique, boulangerie…) a simplement `tabs: []` : elle ne fait que préréglage.
+
+export interface ModuleTabDef {
+  /** Clé d'onglet complète, toujours de la forme `module:<id>:<page>`. */
+  key: `module:${string}`;
+  /** Clé i18n du libellé de l'onglet. */
+  labelKey: string;
+  icon: ComponentType<IconProps>;
+  /** null = visible de tous ceux qui voient le module. */
+  permission: Permission | null;
+  Page: LazyExoticComponent<ComponentType>;
+}
+
+export interface ActivityModule {
+  /** Valeur de `business_settings.sectorType`. */
+  id: string;
+  /** Clé i18n du nom de l'activité (liste de choix à l'installation et dans Paramètres). */
+  labelKey: string;
+  tabs: ModuleTabDef[];
+  /** Icône et libellé de l'onglet Produits propres à ce métier (sinon ceux par défaut). */
+  productsTab?: { icon: ComponentType<IconProps>; labelKey: string };
+  /** Pack de départ : "generic" = catégories + modèle de catalogue (sectorPacks.<id>), "pharmacy" = pack pharmacie dédié. */
+  starterPack?: "generic" | "pharmacy";
+}
+
+export const ACTIVITY_MODULES: ActivityModule[] = [
+  { id: "boutique", labelKey: "settings.business.sectorBoutique", tabs: [], starterPack: "generic" },
+  {
+    id: "pharmacie",
+    labelKey: "settings.business.sectorPharmacie",
+    tabs: [],
+    productsTab: { icon: IconPill, labelKey: "nav.productsPharmacie" },
+    starterPack: "pharmacy",
+  },
+  {
+    id: "restaurant",
+    labelKey: "settings.business.sectorRestaurant",
+    tabs: [],
+    productsTab: { icon: IconUtensils, labelKey: "nav.productsRestaurant" },
+    starterPack: "generic",
+  },
+  {
+    id: "pressing",
+    labelKey: "settings.business.sectorPressing",
+    tabs: [],
+    productsTab: { icon: IconHanger, labelKey: "nav.productsPressing" },
+  },
+  {
+    id: "boulangerie",
+    labelKey: "settings.business.sectorBoulangerie",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:boulangerie:recipes",
+        labelKey: "bakery.nav.recipes",
+        icon: IconLayers,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/bakery/BakeryRecipesPage").then((m) => ({ default: m.BakeryRecipesPage }))),
+      },
+      {
+        key: "module:boulangerie:production",
+        labelKey: "bakery.nav.production",
+        icon: IconBox,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/bakery/BakeryProductionPage").then((m) => ({ default: m.BakeryProductionPage }))),
+      },
+      {
+        key: "module:boulangerie:endofday",
+        labelKey: "bakery.nav.endOfDay",
+        icon: IconBag,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/bakery/BakeryEndOfDayPage").then((m) => ({ default: m.BakeryEndOfDayPage }))),
+      },
+    ],
+  },
+  { id: "quincaillerie", labelKey: "settings.business.sectorQuincaillerie", tabs: [], starterPack: "generic" },
+  {
+    id: "gaz",
+    labelKey: "settings.business.sectorGaz",
+    tabs: [
+      {
+        key: "module:gaz:stock",
+        labelKey: "gas.nav.stock",
+        icon: IconLayers,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/gas/GasStockPage").then((m) => ({ default: m.GasStockPage }))),
+      },
+      {
+        key: "module:gaz:sale",
+        labelKey: "gas.nav.sale",
+        icon: IconCart,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/gas/GasSalePage").then((m) => ({ default: m.GasSalePage }))),
+      },
+      {
+        key: "module:gaz:deliveries",
+        labelKey: "gas.nav.deliveries",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/gas/GasDeliveriesPage").then((m) => ({ default: m.GasDeliveriesPage }))),
+      },
+      {
+        key: "module:gaz:receive",
+        labelKey: "gas.nav.receive",
+        icon: IconBag,
+        permission: "manage_purchases",
+        Page: lazy(() => import("../features/gas/GasReceivePage").then((m) => ({ default: m.GasReceivePage }))),
+      },
+      {
+        key: "module:gaz:deposits",
+        labelKey: "gas.nav.deposits",
+        icon: IconBox,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/gas/GasDepositsPage").then((m) => ({ default: m.GasDepositsPage }))),
+      },
+    ],
+  },
+];
+
+export function getActivityModule(sectorType: string | null | undefined): ActivityModule | undefined {
+  return ACTIVITY_MODULES.find((m) => m.id === sectorType);
+}
+
+export function getModuleTabs(sectorType: string | null | undefined): ModuleTabDef[] {
+  return getActivityModule(sectorType)?.tabs ?? [];
+}

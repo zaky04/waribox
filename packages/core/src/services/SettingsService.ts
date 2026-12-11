@@ -1,8 +1,10 @@
+import { checkAlertChannelUrl, isAlertSeverity, isValidSummaryTime, type AlertSeverity } from "../domain/alertChannel";
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { eq } from "drizzle-orm";
 import { t } from "@gestion-boutique/i18n";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
+import { assertMasterOnly, DEVICE_LOCAL_SETTINGS, isRelayDevice } from "../domain/relayGuard";
 import { checkMaintenanceCode } from "./maintenanceCodeCheck";
 
 const SETTINGS_ID = 1;
@@ -28,7 +30,8 @@ export async function getSettings(db: Database) {
   // seconde échouait sur la clé primaire.
   await db
     .insert(schema.businessSettings)
-    .values({ id: SETTINGS_ID, modulesConfigured: false })
+    // Seuil de remboursement à 0 (tout remboursement exige un responsable) : voir la migration 22.
+    .values({ id: SETTINGS_ID, modulesConfigured: false, approvalRefundThreshold: 0 })
     .onConflictDoNothing()
     .run();
   const created = await db
@@ -58,7 +61,14 @@ export interface UpdateSettingsInput {
   country?: string;
   receiptColumns?: number;
   enableServiceOrders?: boolean;
+  enableCustomers?: boolean;
+  enableQuotes?: boolean;
+  enableExpenses?: boolean;
+  enableControls?: boolean;
   printPromisedDateOnTicket?: boolean;
+  // Pressing : majoration du service express (% ; 0 = pas d'express) et délai de relance d'une pièce prête.
+  expressSurchargePercent?: number;
+  serviceReminderDays?: number;
   autoLockMinutes?: number;
   enableSales?: boolean;
   enableProducts?: boolean;
@@ -121,6 +131,10 @@ export interface UpdateSettingsInput {
   priceAlertPercent?: number;
   requirePurchaseReceipt?: boolean;
   defaultCreditLimit?: number | null;
+  // Alertes au patron : adresse d'envoi automatique, gravité minimale, heure du résumé du jour.
+  alertChannelUrl?: string | null;
+  alertMinSeverity?: AlertSeverity;
+  dailySummaryTime?: string | null;
   // Preuve (code de maintenance) exigée pour modifier les réglages avancés
   // ci-dessous quand un code est défini. Jamais enregistrée.
   advancedCode?: string;
@@ -135,6 +149,10 @@ export const ADVANCED_SETTING_KEYS = [
   "enableSuppliers",
   "enablePurchases",
   "enableServiceOrders",
+  "enableCustomers",
+  "enableQuotes",
+  "enableExpenses",
+  "enableControls",
   "printPromisedDateOnTicket",
   "multiStoreEnabled",
 ] as const;
@@ -160,6 +178,20 @@ export async function updateSettings(db: Database, input: UpdateSettingsInput, a
   const { advancedCode, ...values } = input;
   for (const key of NEVER_WRITABLE_KEYS) delete (values as Record<string, unknown>)[key];
 
+  // Appareil relié : les réglages de l'entreprise viennent du Maître. Seuls les réglages propres à
+  // l'appareil se changent ici ; une valeur identique à l'actuelle n'est pas un changement (la page
+  // renvoie tous ses champs, et « vide » vaut « absent »).
+  if (isRelayDevice()) {
+    const blank = (v: unknown) => v === undefined || v === null || v === "";
+    const local = new Set<string>(DEVICE_LOCAL_SETTINGS);
+    const changed = Object.entries(values).some(([key, value]) => {
+      if (local.has(key) || value === undefined) return false;
+      const existing = (current as Record<string, unknown>)[key];
+      return !(blank(value) && blank(existing)) && value !== existing;
+    });
+    if (changed) assertMasterOnly("catalog");
+  }
+
   // Défense en profondeur (l'écran est déjà verrouillé côté UI) : sans ce
   // contrôle, un appel direct depuis la console contournait le code. Pas de
   // contrôle tant qu'aucun code n'est défini, ni pendant l'assistant de
@@ -172,6 +204,26 @@ export async function updateSettings(db: Database, input: UpdateSettingsInput, a
         throw new Error(t("coreErrors.settings.advancedCodeWrong"));
       }
     }
+  }
+
+  if (values.alertChannelUrl !== undefined) {
+    const check = checkAlertChannelUrl(values.alertChannelUrl);
+    if (check !== "ok" && check !== "empty") throw new Error(t(`coreErrors.settings.alertUrl.${check}`));
+    values.alertChannelUrl = check === "empty" ? null : values.alertChannelUrl!.trim();
+  }
+  if (values.dailySummaryTime !== undefined) {
+    const time = values.dailySummaryTime?.trim() || null;
+    if (time !== null && !isValidSummaryTime(time)) throw new Error(t("coreErrors.settings.summaryTime"));
+    values.dailySummaryTime = time;
+  }
+  if (values.expressSurchargePercent !== undefined && !(values.expressSurchargePercent >= 0 && values.expressSurchargePercent <= 300)) {
+    throw new Error(t("coreErrors.settings.expressPercent"));
+  }
+  if (values.serviceReminderDays !== undefined && !(Number.isInteger(values.serviceReminderDays) && values.serviceReminderDays >= 0 && values.serviceReminderDays <= 90)) {
+    throw new Error(t("coreErrors.settings.reminderDays"));
+  }
+  if (values.alertMinSeverity !== undefined && !isAlertSeverity(values.alertMinSeverity)) {
+    throw new Error(t("coreErrors.settings.alertSeverity"));
   }
 
   return db

@@ -1,6 +1,6 @@
-import { createMasterProtocol, onSyncEvent, type ConnectedWorker } from "@gestion-boutique/core";
+import { createMasterProtocol, listRevokedDevices, onSyncEvent, unrevokeDevice, type ConnectedWorker, type RevokedDevice } from "@gestion-boutique/core";
 import type { Database } from "@gestion-boutique/database";
-import { MasterPairingPayload, type WsMessage } from "@gestion-boutique/network";
+import { FrameChannel, MasterPairingPayload, type WsMessage } from "@gestion-boutique/network";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 export type { ConnectedWorker };
 
 type MasterEvent =
-  | { kind: "connected"; connectionId: string }
+  | { kind: "connected"; connectionId: string; nonce: string }
   | { kind: "message"; connectionId: string; raw: string }
   | { kind: "disconnected"; connectionId: string };
 
@@ -35,8 +35,13 @@ function getMasterToken(): string {
   }
 }
 
-async function sendToWorker(connectionId: string, message: WsMessage): Promise<void> {
-  await invoke("network_send_to_worker", { connectionId, raw: message.encode() });
+// Une connexion : la nonce du défi (donnée par le serveur Rust à l'ouverture), puis le canal chiffré une fois le hello
+// reçu. Les messages d'une connexion sont traités l'un après l'autre (`queue`) : le premier crée le canal, les suivants
+// l'utilisent.
+interface MasterConnection {
+  nonce: string;
+  channel: FrameChannel | null;
+  queue: Promise<unknown>;
 }
 
 /**
@@ -53,9 +58,11 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
   const [starting, setStarting] = useState(false);
   const [pairingPayload, setPairingPayload] = useState<MasterPairingPayload | null>(null);
   const [workers, setWorkers] = useState<ConnectedWorker[]>([]);
+  const [revoked, setRevoked] = useState<RevokedDevice[]>([]);
   const [error, setError] = useState<string | null>(null);
   const unlistenRef = useRef<UnlistenFn | null>(null);
   const unsubscribeSyncRef = useRef<(() => void) | null>(null);
+  const connectionsRef = useRef<Map<string, MasterConnection>>(new Map());
   // Tout le protocole (poignée de main, synchronisation, vérification de PIN,
   // décisions d'approbation) vit dans packages/core : ici on ne fait que le
   // brancher sur le serveur Rust et sur l'état React.
@@ -65,7 +72,12 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
         db,
         masterId,
         masterName,
-        send: sendToWorker,
+        // Tout ce qui part vers un appareil relié est chiffré avec la clé de SA connexion.
+        send: async (connectionId: string, message: WsMessage) => {
+          const channel = connectionsRef.current.get(connectionId)?.channel;
+          if (!channel) return;
+          await invoke("network_send_to_worker", { connectionId, raw: await channel.seal(message.encode()) });
+        },
         onWorkersChanged: setWorkers,
       }),
     [db, masterId, masterName],
@@ -74,15 +86,70 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
   protocolRef.current = protocol;
 
   const handleEvent = useCallback((evt: MasterEvent) => {
-    if (evt.kind === "disconnected") {
+    const connections = connectionsRef.current;
+    if (evt.kind === "connected") {
+      connections.set(evt.connectionId, { nonce: evt.nonce, channel: null, queue: Promise.resolve() });
+    } else if (evt.kind === "disconnected") {
+      connections.delete(evt.connectionId);
       protocolRef.current.handleDisconnect(evt.connectionId);
     } else if (evt.kind === "message") {
-      void protocolRef.current.handleMessage(evt.connectionId, evt.raw);
+      const connection = connections.get(evt.connectionId);
+      if (!connection) return;
+      const drop = () => {
+        // Trame invalide : on coupe cette connexion, sans rien traiter.
+        connections.delete(evt.connectionId);
+        void invoke("network_close_connection", { connectionId: evt.connectionId }).catch(() => undefined);
+        protocolRef.current.handleDisconnect(evt.connectionId);
+      };
+      connection.queue = connection.queue.then(async () => {
+        if (connections.get(evt.connectionId) !== connection) return;
+        try {
+          if (!connection.channel) {
+            // Le tout premier message est le hello (le serveur Rust en a déjà vérifié la preuve) : sa nonce sert à
+            // dériver la clé de cette connexion.
+            const hello = JSON.parse(evt.raw) as { payload?: { cnonce?: unknown } };
+            if (typeof hello.payload?.cnonce !== "string") throw new Error("hello sans nonce");
+            connection.channel = await FrameChannel.create(getMasterToken(), connection.nonce, hello.payload.cnonce, "master");
+            await protocolRef.current.handleMessage(evt.connectionId, evt.raw);
+          } else {
+            await protocolRef.current.handleMessage(evt.connectionId, await connection.channel.open(evt.raw));
+          }
+        } catch {
+          drop();
+        }
+      });
     }
   }, []);
 
   const handleEventRef = useRef(handleEvent);
   handleEventRef.current = handleEvent;
+
+  const refreshRevoked = useCallback(async () => setRevoked(await listRevokedDevices(db)), [db]);
+  useEffect(() => {
+    void refreshRevoked();
+  }, [refreshRevoked]);
+
+  // Révoque un appareil perdu ou volé : il apprend sa révocation (et s'efface), puis sa connexion est coupée.
+  const revokeWorker = useCallback(
+    async (deviceId: string) => {
+      const connectionIds = await protocolRef.current.revokeDevice(deviceId);
+      await refreshRevoked();
+      // Laisse le temps au message de révocation de partir avant de couper.
+      setTimeout(() => {
+        for (const connectionId of connectionIds) void invoke("network_close_connection", { connectionId }).catch(() => undefined);
+        connectionIds.forEach((id) => connectionsRef.current.delete(id));
+      }, 400);
+    },
+    [refreshRevoked],
+  );
+
+  const allowDeviceAgain = useCallback(
+    async (deviceId: string) => {
+      await unrevokeDevice(db, deviceId);
+      await refreshRevoked();
+    },
+    [db, refreshRevoked],
+  );
 
   const stop = useCallback(async () => {
     await invoke("network_stop_master").catch(() => undefined);
@@ -97,6 +164,7 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
     }
     setRunning(false);
     setPairingPayload(null);
+    connectionsRef.current.clear();
     protocolRef.current.reset();
   }, []);
 
@@ -154,6 +222,15 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
     }
   }, [masterId, masterName, t]);
 
+  // Tant que le serveur tourne : vérifie chaque minute si le catalogue a changé sur ce PC
+  // (produit, prix, client, utilisateur...) et prévient les appareils reliés, qui redemandent leur état.
+  useEffect(() => {
+    if (!running) return;
+    void protocolRef.current.checkCatalogChanged();
+    const timer = setInterval(() => void protocolRef.current.checkCatalogChanged(), 60_000);
+    return () => clearInterval(timer);
+  }, [running]);
+
   // Arrête le serveur Rust si le composant qui pilote cet écran est démonté
   // pendant qu'il tourne (navigation ailleurs) — évite un serveur fantôme
   // qui continue d'écouter sans plus aucun écran pour en montrer l'état.
@@ -164,5 +241,5 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
     };
   }, []);
 
-  return { running, starting, pairingPayload, workers, error, start, stop };
+  return { running, starting, pairingPayload, workers, revoked, error, start, stop, revokeWorker, allowDeviceAgain };
 }

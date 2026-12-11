@@ -7,6 +7,7 @@ import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { checkApprovalDeferrable, createApprovalRequest, verifyApprovalInput, type ApprovalInput } from "./ApprovalService";
 import { logAction } from "./AuditService";
 import { consumeStockFefo, recordMovement } from "./StockService";
+import { assertMasterOnly } from "../domain/relayGuard";
 
 // Inventaire physique d'un emplacement. Démarrage : on fige la liste des
 // produits avec leur coût (la quantité théorique du moment est gardée mais NE
@@ -55,6 +56,7 @@ export interface StartStockCountInput {
 }
 
 export async function startStockCount(db: Database, input: StartStockCountInput, actingPermissions: PermissionSet) {
+  assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_inventory");
   if (await getOpenStockCount(db, input.locationId)) {
     throw new Error(t("coreErrors.inventory.alreadyOpen"));
@@ -90,6 +92,30 @@ export async function startStockCount(db: Database, input: StartStockCountInput,
     metadata: { locationId: input.locationId },
   });
   return count;
+}
+
+/**
+ * Abandonne un inventaire encore ouvert : ses lignes et lui-même sont supprimés. Sans risque pour le stock : une
+ * régularisation n'est écrite qu'à la CLÔTURE. Un inventaire clôturé ne s'annule jamais (ses mouvements existent).
+ */
+export async function cancelStockCount(db: Database, input: { countId: number; userId: number }, actingPermissions: PermissionSet): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_inventory");
+  const count = await withTransaction(async () => {
+    const fresh = await db.select().from(schema.stockCounts).where(eq(schema.stockCounts.id, input.countId)).get();
+    if (!fresh) throw new Error(t("coreErrors.inventory.notFound"));
+    if (fresh.status !== "open") throw new Error(t("coreErrors.inventory.notOpen"));
+    await db.delete(schema.stockCountLines).where(eq(schema.stockCountLines.countId, fresh.id)).run();
+    await db.delete(schema.stockCounts).where(eq(schema.stockCounts.id, fresh.id)).run();
+    return fresh;
+  });
+  await logAction(db, {
+    userId: input.userId,
+    action: "stock_count_cancel",
+    entity: "stock_count",
+    entityId: count.id,
+    metadata: { locationId: count.locationId },
+  });
 }
 
 export interface SaveCountedQuantityInput {
@@ -163,6 +189,7 @@ export async function closeStockCount(
   input: CloseStockCountInput,
   actingPermissions: PermissionSet,
 ): Promise<CloseStockCountResult> {
+  assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_inventory");
   const count = await db.select().from(schema.stockCounts).where(eq(schema.stockCounts.id, input.countId)).get();
   if (!count || count.status !== "open") throw new Error(t("coreErrors.inventory.notOpen"));

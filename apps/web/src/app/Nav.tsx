@@ -13,13 +13,11 @@ import {
   IconCreditCard,
   IconDashboard,
   IconFileText,
-  IconHanger,
   IconIdCard,
   IconLayers,
   IconList,
   IconMenu,
   IconPercent,
-  IconPill,
   IconSettings,
   IconClipboard,
   IconEye,
@@ -28,13 +26,12 @@ import {
   IconTicket,
   IconTruck,
   IconUsers,
-  IconUtensils,
   IconWallet,
   type IconProps,
 } from "../components/icons";
-import { isSectorType } from "../features/settings/sectorTypes";
+import { getActivityModule, getModuleTabs } from "../modules/registry";
 
-export type NavTab =
+export type CoreNavTab =
   | "dashboard"
   | "sales"
   | "sales_history"
@@ -60,6 +57,9 @@ export type NavTab =
   | "users"
   | "journals";
 
+// Les onglets d'un module d'activité (voir modules/registry.ts) ont une clé `module:<id>:<page>`.
+export type NavTab = CoreNavTab | `module:${string}`;
+
 // Regroupement purement visuel (menu déroulant mobile, voir plus bas) — ne
 // touche à aucune logique de permission/module, seulement à la présentation.
 type NavGroup = "sales" | "relations" | "finance" | "system";
@@ -67,16 +67,17 @@ type NavGroup = "sales" | "relations" | "finance" | "system";
 // permission: null — onglet toujours visible, indépendant du rôle (comme un
 // écran d'accueil universel). moduleKey — rattache l'onglet au module d'un
 // autre onglet quand il n'a pas son propre interrupteur dans Paramètres
-// (Devis partage le module Ventes).
+// (Inventaire partage le module Stock).
 // label vient de la traduction (clé `nav.<key>`, voir packages/i18n) — pas
 // stocké ici pour ne jamais désynchroniser les deux. "dashboard"/"reports"
 // restent hors groupe (accueil isolé, rapports rattachés au bloc Finances
 // ci-dessous plutôt qu'un groupe à eux seuls).
-const TABS: { key: NavTab; permission: Permission | null; moduleKey?: ModuleTab; icon: ComponentType<IconProps>; group?: NavGroup }[] = [
+type TabDef = { key: NavTab; permission: Permission | null; moduleKey?: ModuleTab; icon: ComponentType<IconProps>; group?: NavGroup; labelKey?: string };
+const TABS: TabDef[] = [
   { key: "dashboard", permission: null, icon: IconDashboard },
   { key: "sales", permission: "manage_sales", icon: IconCart, group: "sales" },
   { key: "sales_history", permission: "view_reports", moduleKey: "sales", icon: IconClock, group: "sales" },
-  { key: "quotes", permission: "manage_quotes", moduleKey: "sales", icon: IconFileText, group: "sales" },
+  { key: "quotes", permission: "manage_quotes", icon: IconFileText, group: "sales" },
   { key: "service_orders", permission: "manage_service_orders", icon: IconTicket, group: "sales" },
   { key: "promotions", permission: "manage_promotions", icon: IconPercent, group: "sales" },
   { key: "products", permission: "manage_products", icon: IconBox, group: "sales" },
@@ -100,19 +101,8 @@ const TABS: { key: NavTab; permission: Permission | null; moduleKey?: ModuleTab;
   { key: "journals", permission: "view_audit_logs", icon: IconList, group: "system" },
 ];
 
-// L'onglet "Produits" adapte son icône et son libellé au secteur d'activité
-// choisi dans Paramètres (voir index.css pour l'accent couleur, même idée
-// appliquée ici à ce seul onglet) — reprend directement la piste explorée
-// dans la maquette de concept (panneau "Top produits"). Boutique et "aucun
-// secteur choisi" gardent le libellé/icône par défaut (IconBox, nav.products).
-const PRODUCTS_TAB_OVERRIDE: Partial<Record<string, { icon: ComponentType<IconProps>; labelKey: string }>> = {
-  pharmacie: { icon: IconPill, labelKey: "nav.productsPharmacie" },
-  restaurant: { icon: IconUtensils, labelKey: "nav.productsRestaurant" },
-  pressing: { icon: IconHanger, labelKey: "nav.productsPressing" },
-};
-
 // Onglets rattachés à un module optionnel choisi à l'installation (voir
-// ModuleSetupScreen) — Clients/Créances/Dettes/Rapports/Paramètres/
+// ModuleSetupScreen) — Créances/Dettes/Rapports/Paramètres/
 // Utilisateurs/Journaux restent toujours actifs, hors de ce système.
 export type ModuleTab =
   | "sales"
@@ -121,7 +111,11 @@ export type ModuleTab =
   | "suppliers"
   | "purchases"
   | "service_orders"
-  | "promotions";
+  | "promotions"
+  | "customers"
+  | "quotes"
+  | "expenses"
+  | "controls";
 const MODULE_TABS: ModuleTab[] = [
   "sales",
   "products",
@@ -130,6 +124,10 @@ const MODULE_TABS: ModuleTab[] = [
   "purchases",
   "service_orders",
   "promotions",
+  "customers",
+  "quotes",
+  "expenses",
+  "controls",
 ];
 
 // Deux initiales pour la tuile du commerce quand aucun logo n'est chargé.
@@ -169,7 +167,12 @@ export function Nav({
   const [menuOpen, setMenuOpen] = useState(false);
   if (!user) return null;
 
-  const visibleTabs = TABS.filter((tab) => {
+  // Les onglets du module d'activité choisi s'insèrent à la suite du bloc Vente (après l'inventaire).
+  const moduleTabs: TabDef[] = getModuleTabs(sectorType).map((m) => ({ key: m.key, permission: m.permission, icon: m.icon, group: "sales", labelKey: m.labelKey }));
+  const insertAt = TABS.findIndex((tab) => tab.key === "inventory") + 1;
+  const allTabs = [...TABS.slice(0, insertAt), ...moduleTabs, ...TABS.slice(insertAt)];
+
+  const visibleTabs = allTabs.filter((tab) => {
     if (tab.permission && !hasPermission(user.permissions, tab.permission)) return false;
     const moduleKey = tab.moduleKey ?? (tab.key as ModuleTab);
     if ((MODULE_TABS as readonly string[]).includes(moduleKey)) {
@@ -179,13 +182,14 @@ export function Nav({
   });
   if (visibleTabs.length === 0) return null;
 
-  const productsOverride = isSectorType(sectorType) ? PRODUCTS_TAB_OVERRIDE[sectorType] : undefined;
+  // L'onglet "Produits" adapte son icône et son libellé au métier (voir `productsTab` dans modules/registry.ts).
+  const productsOverride = getActivityModule(sectorType)?.productsTab;
 
   const resolveIcon = (tab: (typeof visibleTabs)[number]): ComponentType<IconProps> =>
     tab.key === "products" && productsOverride ? productsOverride.icon : tab.icon;
 
   const resolveLabel = (tab: (typeof visibleTabs)[number]): string =>
-    tab.key === "products" && productsOverride ? t(productsOverride.labelKey) : t(`nav.${tab.key}`);
+    tab.labelKey ? t(tab.labelKey) : tab.key === "products" && productsOverride ? t(productsOverride.labelKey) : t(`nav.${tab.key}`);
 
   const tabButtonStyle = (tab: (typeof visibleTabs)[number]): CSSProperties => ({
     flex: "none",

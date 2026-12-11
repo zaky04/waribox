@@ -9,6 +9,10 @@ import { useDeviceRoleStore } from "../../stores/deviceRole";
 import { BarcodeCameraScanner, isCameraScanSupported } from "../sales/BarcodeCameraScanner";
 import { isDesktopTauriRuntime } from "../settings/tauriRuntime";
 import { useNetwork } from "./NetworkProvider";
+import { formatDateTime } from "../../lib/dateTime";
+import { getPairedMasterId } from "@gestion-boutique/core";
+import { confirmReplaceLocalData } from "./joinSafety";
+import { identifyMaster } from "./lanScan";
 
 const secondaryButtonStyle = {
   background: "transparent",
@@ -22,6 +26,7 @@ const secondaryButtonStyle = {
 
 function RoleChoice() {
   const { t } = useTranslation();
+  const db = useDatabase();
   const { deviceName, setDeviceName } = useDeviceIdentityStore();
   const { setRole } = useDeviceRoleStore();
   const desktop = isDesktopTauriRuntime();
@@ -52,7 +57,10 @@ function RoleChoice() {
             border: "1px solid var(--color-border)",
             boxShadow: "none",
           }}
-          onClick={() => setRole("worker")}
+          onClick={async () => {
+            // Se relier remplace les données de l'appareil : prévenir et sauvegarder d'abord.
+            if (await confirmReplaceLocalData(db, t, "network.joinConfirm")) setRole("worker");
+          }}
         >
           {t("network.joinNetwork")}
         </button>
@@ -67,7 +75,7 @@ function MasterView() {
   const db = useDatabase();
   const { deviceId, deviceName } = useDeviceIdentityStore();
   const { setRole } = useDeviceRoleStore();
-  const { running, starting, pairingPayload, workers, error, start, stop } = useNetwork().master;
+  const { running, starting, pairingPayload, workers, revoked, error, start, stop, revokeWorker, allowDeviceAgain } = useNetwork().master;
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -160,22 +168,52 @@ function MasterView() {
                 <thead>
                   <tr>
                     <th style={thStyle}>{t("network.master.workerName")}</th>
+                    <th style={thStyle}></th>
                   </tr>
                 </thead>
                 <tbody>
                   {workers.map((w) => (
                     <tr key={w.connectionId}>
                       <td style={tdStyle}>{w.deviceName}</td>
+                      <td style={tdStyle}>
+                        <button
+                          style={{ ...secondaryButtonStyle, padding: "4px 10px", fontSize: 12.5, color: "var(--color-danger)" }}
+                          onClick={() => {
+                            if (window.confirm(t("network.master.revokeConfirm", { name: w.deviceName }))) void revokeWorker(w.deviceId);
+                          }}
+                        >
+                          {t("network.master.revoke")}
+                        </button>
+                      </td>
                     </tr>
                   ))}
                   {workers.length === 0 && (
                     <tr>
-                      <td style={tdStyle}>{t("network.master.noWorkers")}</td>
+                      <td style={tdStyle} colSpan={2}>
+                        {t("network.master.noWorkers")}
+                      </td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>
+            {revoked.length > 0 && (
+              <div style={{ marginTop: 12 }}>
+                <strong style={{ fontSize: 14 }}>{t("network.master.revokedTitle")}</strong>
+                <ul style={{ margin: "4px 0 0", padding: 0, listStyle: "none", display: "grid", gap: 6 }}>
+                  {revoked.map((d) => (
+                    <li key={d.deviceId} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+                      <span>
+                        {d.name} — {t("network.master.revokedAt", { date: d.revokedAt })}
+                      </span>
+                      <button style={{ ...secondaryButtonStyle, padding: "2px 8px", fontSize: 12 }} onClick={() => void allowDeviceAgain(d.deviceId)}>
+                        {t("network.master.allowAgain")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -185,22 +223,29 @@ function MasterView() {
 
 function ManualEntryForm({ onSubmit }: { onSubmit: (payload: MasterPairingPayload) => void }) {
   const { t } = useTranslation();
+  const { deviceId, deviceName } = useDeviceIdentityStore();
   const [host, setHost] = useState("");
   const [port, setPort] = useState("");
   const [token, setToken] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const portNumber = Number(port);
     if (!host.trim() || !Number.isInteger(portNumber) || portNumber <= 0 || !token.trim()) {
       setFormError(t("network.worker.manualEntryError"));
       return;
     }
     setFormError(null);
+    // On demande d'abord au Maître qui il est : son identité décide si cet appareil change de Maître.
+    const identity = await identifyMaster(host.trim(), portNumber, token.trim(), deviceId, deviceName);
+    if (!identity) {
+      setFormError(t("network.worker.manualIdentifyError"));
+      return;
+    }
     onSubmit(
       new MasterPairingPayload({
-        masterId: "manual",
-        masterName: t("network.worker.manualMasterName"),
+        masterId: identity.masterId,
+        masterName: identity.masterName || t("network.worker.manualMasterName"),
         host: host.trim(),
         port: portNumber,
         token: token.trim(),
@@ -254,10 +299,18 @@ function WorkerView() {
   } = useNetwork().worker;
   const [scanning, setScanning] = useState(false);
 
+  // Se relier à un AUTRE Maître que celui dont l'état est ici remplace les données de l'appareil : prévenir et
+  // sauvegarder d'abord (même Maître : rien à confirmer).
+  const requestConnect = async (payload: MasterPairingPayload) => {
+    const paired = await getPairedMasterId(db);
+    if (paired !== null && paired !== payload.masterId && !(await confirmReplaceLocalData(db, t, "network.switchMasterConfirm"))) return;
+    connect(payload);
+  };
+
   const handleDetected = (raw: string) => {
     const payload = MasterPairingPayload.tryDecode(raw);
     setScanning(false);
-    if (payload) connect(payload);
+    if (payload) void requestConnect(payload);
   };
 
   const handleLeaveRole = () => {
@@ -286,7 +339,7 @@ function WorkerView() {
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
             {rejected.map((entry) => (
               <li key={entry.id} style={{ marginBottom: 6 }}>
-                <code>{entry.event.type}</code> — {entry.event.createdAt.slice(0, 16).replace("T", " ")} — {entry.reason}{" "}
+                <code>{entry.event.type}</code> — {formatDateTime(entry.event.createdAt)} — {entry.reason}{" "}
                 <button style={secondaryButtonStyle} onClick={() => void retryRejected(entry.id)}>
                   {t("network.worker.retry")}
                 </button>{" "}
@@ -325,7 +378,7 @@ function WorkerView() {
               </button>
             )}
           </div>
-          <ManualEntryForm onSubmit={connect} />
+          <ManualEntryForm onSubmit={(payload) => void requestConnect(payload)} />
         </div>
       )}
 

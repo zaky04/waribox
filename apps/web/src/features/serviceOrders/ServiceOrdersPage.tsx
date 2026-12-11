@@ -2,13 +2,16 @@ import { useApproval } from "../approval/ApprovalProvider";
 import { formatAmount } from "../../lib/format";
 import {
   cancelServiceOrder,
+  computeExpressSurcharge,
   createServiceOrder,
   deriveOrderStatus,
+  findServiceOrderByCode,
   getSettings,
   hasPermission,
   listCustomerCredits,
   listCustomers,
   listServiceOrderItems,
+  listServiceOrderReminders,
   listServiceTariffs,
   listServiceOrders,
   recordCreditRepayment,
@@ -20,11 +23,17 @@ import {
   type ServiceOrderAggregateStatus,
   type ServiceOrderItemStatus,
   type ServiceOrderPaymentMethod,
+  type ServiceReminder,
+  type ServiceTariffUnit,
+  todayISO,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import {
+  buildGarmentLabelsEscPos,
+  buildGarmentLabelsPdf,
   buildServiceOrderTicket,
   buildServiceOrderTicketPdf,
+  type GarmentLabel,
   type ServiceOrderTicketData,
 } from "@gestion-boutique/printer";
 import { Fragment, useCallback, useEffect, useState } from "react";
@@ -63,6 +72,10 @@ interface OrderLine {
   unitPrice: number;
   quantity: number;
   taxRate: number;
+  // Unité du tarif choisi : au kilo, la quantité est un poids (décimal).
+  unit: ServiceTariffUnit;
+  // État constaté à la réception (tache, accroc…), imprimé sur le ticket.
+  conditionNotes: string;
 }
 
 interface EditableItem {
@@ -79,6 +92,27 @@ function timestampForFilename(): string {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+}
+
+// Une étiquette par pièce repérée (les anciennes pièces, sans code, n'en ont pas).
+function garmentLabels(
+  items: { tagCode: string | null; description: string; conditionNotes: string | null }[],
+  orderNumber: string,
+  customerName: string | undefined,
+  promisedDate: string | undefined,
+  businessName?: string,
+): GarmentLabel[] {
+  return items
+    .filter((i) => i.tagCode)
+    .map((i) => ({
+      tag: i.tagCode!,
+      description: i.description,
+      orderNumber,
+      customerName,
+      promisedDate,
+      conditionNotes: i.conditionNotes ?? undefined,
+      businessName,
+    }));
 }
 
 const ITEM_STATUSES: ServiceOrderItemStatus[] = ["received", "in_progress", "ready", "picked_up"];
@@ -133,6 +167,7 @@ export function ServiceOrdersPage() {
   const [newCustomerPhone, setNewCustomerPhone] = useState("");
   const [promisedDate, setPromisedDate] = useState("");
   const [notes, setNotes] = useState("");
+  const [express, setExpress] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<ServiceOrderPaymentMethod>("cash");
   const [amountPaid, setAmountPaid] = useState("");
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -140,7 +175,12 @@ export function ServiceOrdersPage() {
   const [lastOrderNumber, setLastOrderNumber] = useState<string | null>(null);
   const [lastTicket, setLastTicket] = useState<ServiceOrderTicketData | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
+  // Étiquettes des pièces du dernier ticket enregistré (une par vêtement, à coller dessus).
+  const [lastLabels, setLastLabels] = useState<GarmentLabel[]>([]);
 
+  const [reminders, setReminders] = useState<ServiceReminder[]>([]);
+  const [lookupCode, setLookupCode] = useState("");
+  const [lookupMessage, setLookupMessage] = useState<string | null>(null);
   const [orders, setOrders] = useState<ServiceOrder[]>([]);
   const [credits, setCredits] = useState<Credit[]>([]);
   // Soldes « à payer » (ni encaissés ni encore transformés en créance), par ticket.
@@ -179,6 +219,7 @@ export function ServiceOrdersPage() {
     setOrders(orderRows);
     setCredits(creditRows);
     setDueByOrder(await listServiceOrderBalancesDue(db));
+    setReminders(await listServiceOrderReminders(db, { today: todayISO(), storeId }));
   }, [db, currentStoreId]);
 
   useEffect(() => {
@@ -193,6 +234,8 @@ export function ServiceOrdersPage() {
         description: "",
         unitPrice: 0,
         quantity: 1,
+        unit: "piece",
+        conditionNotes: "",
         taxRate: businessSettings?.taxEnabled ? (businessSettings.defaultTaxRate ?? 0) : 0,
       },
     ]);
@@ -208,6 +251,8 @@ export function ServiceOrdersPage() {
         description: tariff.name,
         unitPrice: tariff.price,
         quantity: 1,
+        unit: tariff.unit === "kg" ? "kg" : "piece",
+        conditionNotes: "",
         taxRate: businessSettings?.taxEnabled ? (businessSettings.defaultTaxRate ?? 0) : 0,
       },
     ]);
@@ -229,11 +274,15 @@ export function ServiceOrdersPage() {
 
   // Prix TTC — voir SalesPage.tsx pour le détail du modèle.
   const subtotal = lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
-  const taxTotal = lines.reduce((sum, l) => {
+  const taxBase = lines.reduce((sum, l) => {
     const gross = l.quantity * l.unitPrice;
     return sum + (l.taxRate > 0 ? gross * (l.taxRate / (100 + l.taxRate)) : 0);
   }, 0);
-  const total = subtotal;
+  // Express : majoration réglée dans Paramètres, appliquée au total des lignes (TVA contenue majorée d'autant).
+  const expressPercent = express ? (businessSettings?.expressSurchargePercent ?? 0) : 0;
+  const taxTotal = expressPercent > 0 ? taxBase * (1 + expressPercent / 100) : taxBase;
+  const expressSurcharge = computeExpressSurcharge(subtotal, expressPercent);
+  const total = subtotal + expressSurcharge;
 
   const paidValuePreview = amountPaid === "" ? total : Number(amountPaid);
   // Jamais de dépôt anonyme : le nom du client est toujours requis (traçabilité).
@@ -271,7 +320,9 @@ export function ServiceOrdersPage() {
           unitPrice: l.unitPrice,
           taxRate: l.taxRate,
           tariffId: l.tariffId,
+          conditionNotes: l.conditionNotes.trim() || undefined,
         })),
+        express: express || undefined,
         promisedDate: promisedDate || undefined,
         notes: notes.trim() || undefined,
         paymentMethod,
@@ -283,6 +334,16 @@ export function ServiceOrdersPage() {
       const customerName = selectedCustomer?.fullName || newCustomerName.trim() || undefined;
       const customerPhone = selectedCustomer?.phone ?? newCustomerPhone.trim() ?? undefined;
 
+      // Codes des pièces attribués par le ticket (même ordre que les lignes saisies).
+      const savedItems = await listServiceOrderItems(db, order.id);
+      setLastLabels(
+        garmentLabels(
+          savedItems.map((i, index) => ({ ...i, conditionNotes: lines[index]?.conditionNotes.trim() || i.conditionNotes })),
+          order.number,
+          customerName,
+          promisedDate || undefined,
+        ),
+      );
       setLastOrderNumber(order.number);
       setLastTicket({
         businessName: businessSettings?.businessName ?? undefined,
@@ -295,13 +356,16 @@ export function ServiceOrdersPage() {
         date: new Date().toLocaleString("fr-FR"),
         customerName,
         customerPhone: customerPhone || undefined,
-        lines: lines.map((l) => ({
+        lines: lines.map((l, index) => ({
           description: l.description,
           quantity: l.quantity,
           unitPrice: l.unitPrice,
           total: l.quantity * l.unitPrice,
+          tag: savedItems[index]?.tagCode ?? undefined,
+          conditionNotes: l.conditionNotes.trim() || undefined,
         })),
         subtotal,
+        expressSurcharge: expressSurcharge > 0 ? expressSurcharge : undefined,
         tax: taxTotal,
         total,
         amountPaid: paidValue,
@@ -315,6 +379,7 @@ export function ServiceOrdersPage() {
       setNewCustomerPhone("");
       setPromisedDate("");
       setNotes("");
+      setExpress(false);
       setAmountPaid("");
       setPaymentMethod("cash");
       await refreshCatalog();
@@ -340,6 +405,40 @@ export function ServiceOrdersPage() {
   };
 
   const [trackError, setTrackError] = useState<string | null>(null);
+
+  // Ouvre le ticket d'une pièce retrouvée par son code (ou d'un ticket par son numéro).
+  const openOrder = async (orderId: number) => {
+    if (expandedOrderId === orderId) return;
+    setExpandedOrderId(orderId);
+    setRepayAmount("");
+    setRepayError(null);
+    if (!itemsByOrder[orderId]) {
+      const items = await listServiceOrderItems(db, orderId);
+      setItemsByOrder((prev) => ({ ...prev, [orderId]: items }));
+    }
+  };
+
+  const handleLookup = async () => {
+    setLookupMessage(null);
+    const found = await findServiceOrderByCode(db, lookupCode);
+    if (!found) {
+      setLookupMessage(t("serviceOrders.lookupNotFound"));
+      return;
+    }
+    await openOrder(found.orderId);
+    setLookupCode("");
+  };
+
+  const sendReminder = (r: ServiceReminder) => {
+    if (!r.customerPhone) return;
+    const message = t(r.kind === "overdue" ? "whatsapp.serviceOrderLate" : "whatsapp.serviceOrderReminder", {
+      customerName: r.customerName ?? "",
+      orderNumber: r.number,
+      days: r.days,
+      business: businessSettings?.businessName ?? t("whatsapp.defaultBusinessName"),
+    });
+    void openWhatsApp(r.customerPhone, businessSettings?.whatsappCountryCode, message);
+  };
 
   const handleStatusChange = async (item: ServiceOrderItem, status: ServiceOrderItemStatus) => {
     if (!user) return;
@@ -602,6 +701,38 @@ export function ServiceOrdersPage() {
                 >
                   {t("serviceOrders.saveAsPdf")}
                 </button>
+                {lastLabels.length > 0 && (
+                  <>
+                    <button
+                      style={primaryButtonStyle}
+                      disabled={!printer.connected}
+                      title={!printer.connected ? t("serviceOrders.printerRequiredTooltip") : undefined}
+                      onClick={async () => {
+                        setPrintError(null);
+                        try {
+                          await printer.print(buildGarmentLabelsEscPos(lastLabels));
+                        } catch (err) {
+                          setPrintError(err instanceof Error ? err.message : t("serviceOrders.printError"));
+                        }
+                      }}
+                    >
+                      {t("serviceOrders.labels.print", { count: lastLabels.length })}
+                    </button>
+                    <button
+                      style={{
+                        ...primaryButtonStyle,
+                        background: "transparent",
+                        border: "1px solid var(--color-border)",
+                        color: "var(--color-text)",
+                      }}
+                      onClick={async () => {
+                        await saveGeneratedFile(buildGarmentLabelsPdf(lastLabels), `etiquettes-${lastOrderNumber}-${timestampForFilename()}.pdf`);
+                      }}
+                    >
+                      {t("serviceOrders.labels.pdf")}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -666,15 +797,24 @@ export function ServiceOrdersPage() {
                               value={line.description}
                               onChange={(e) => updateLine(line.key, { description: e.target.value })}
                             />
+                            <input
+                              style={{ ...inputStyle, marginTop: 4, fontSize: 13 }}
+                              value={line.conditionNotes}
+                              placeholder={t("serviceOrders.conditionPlaceholder")}
+                              aria-label={t("serviceOrders.condition")}
+                              onChange={(e) => updateLine(line.key, { conditionNotes: e.target.value })}
+                            />
                           </td>
                           <td style={tdStyle}>
                             <input
                               type="number"
-                              min={1}
+                              min={line.unit === "kg" ? 0.1 : 1}
+                              step={line.unit === "kg" ? "0.1" : "1"}
                               value={line.quantity}
                               onChange={(e) => updateLine(line.key, { quantity: Number(e.target.value) })}
-                              style={{ ...inputStyle, width: 60, marginTop: 0 }}
+                              style={{ ...inputStyle, width: line.unit === "kg" ? 80 : 60, marginTop: 0 }}
                             />
+                            {line.unit === "kg" && <span style={{ marginLeft: 4, fontSize: 13 }}>{t("serviceTariffs.unitKgShort")}</span>}
                           </td>
                           <td style={tdStyle}>
                             <input
@@ -722,8 +862,17 @@ export function ServiceOrdersPage() {
 
             <div style={cardStyle}>
               <strong>{t("serviceOrders.customerAndPayment")}</strong>
+              {(businessSettings?.expressSurchargePercent ?? 0) > 0 && (
+                <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <input type="checkbox" checked={express} onChange={(e) => setExpress(e.target.checked)} />
+                  {t("serviceOrders.express", { percent: businessSettings?.expressSurchargePercent ?? 0 })}
+                </label>
+              )}
               <div>
                 <div>{t("serviceOrders.subtotal")} {formatAmount(subtotal)}</div>
+                {expressSurcharge > 0 && (
+                  <div>{t("serviceOrders.expressLine", { percent: expressPercent })} {formatAmount(expressSurcharge)}</div>
+                )}
                 <div>{t("serviceOrders.tax")} {formatAmount(taxTotal)}</div>
                 <div style={{ fontWeight: 700, fontSize: 18 }}>{t("serviceOrders.totalLabel")} {formatAmount(total)}</div>
               </div>
@@ -811,6 +960,56 @@ export function ServiceOrdersPage() {
       {view === "track" && (
         <div style={cardStyle}>
           {trackError && <p style={{ color: "var(--color-danger)", margin: 0 }}>{trackError}</p>}
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+            <label style={{ flex: "1 1 220px" }}>
+              {t("serviceOrders.lookup")}
+              <input
+                style={inputStyle}
+                value={lookupCode}
+                placeholder={t("serviceOrders.lookupPlaceholder")}
+                onChange={(e) => setLookupCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void handleLookup();
+                }}
+              />
+            </label>
+            <button style={primaryButtonStyle} onClick={() => void handleLookup()} disabled={!lookupCode.trim()}>
+              {t("serviceOrders.lookupButton")}
+            </button>
+          </div>
+          {lookupMessage && <p style={{ color: "var(--color-danger)", margin: 0, fontSize: 13 }}>{lookupMessage}</p>}
+
+          {reminders.length > 0 && (
+            <div style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", padding: 12, display: "grid", gap: 8 }}>
+              <strong>{t("serviceOrders.reminders.title", { count: reminders.length })}</strong>
+              {reminders.map((r) => (
+                <div key={`${r.orderId}-${r.kind}`} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <span style={badgeStyle(r.kind === "overdue" ? "danger" : "warning")}>
+                    {t(r.kind === "overdue" ? "serviceOrders.reminders.overdue" : "serviceOrders.reminders.readyWaiting", { days: r.days })}
+                  </span>
+                  <span style={{ flex: "1 1 200px" }}>
+                    {r.number} — {r.customerName ?? "—"} · {t("serviceOrders.reminders.items", { count: r.itemCount })}
+                    {r.balanceDue > 0.01 && <> · {t("serviceOrders.balanceDue")} {formatAmount(r.balanceDue)}</>}
+                  </span>
+                  <button
+                    style={{ ...primaryButtonStyle, padding: "6px 12px", fontSize: 14, background: "transparent", border: "1px solid var(--color-border)", color: "var(--color-text)" }}
+                    onClick={() => void openOrder(r.orderId)}
+                  >
+                    {t("serviceOrders.detail")}
+                  </button>
+                  <button
+                    style={{ ...primaryButtonStyle, padding: "6px 12px", fontSize: 14 }}
+                    disabled={!r.customerPhone}
+                    title={!r.customerPhone ? t("serviceOrders.reminders.noPhone") : undefined}
+                    onClick={() => sendReminder(r)}
+                  >
+                    {t("serviceOrders.notifyWhatsapp")}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="table-scroll">
             <table style={tableStyle}>
               <thead>
@@ -867,6 +1066,16 @@ export function ServiceOrdersPage() {
                                 >
                                   <span style={{ flex: 1 }}>
                                     {item.quantity} x {item.description || t("serviceOrders.itemFallback")}
+                                    {item.tagCode && (
+                                      <span style={{ display: "block", fontSize: 12.5, color: "var(--color-text-muted)" }}>
+                                        {t("serviceOrders.tagLabel")} <strong>{item.tagCode}</strong>
+                                      </span>
+                                    )}
+                                    {item.conditionNotes && (
+                                      <span style={{ display: "block", fontSize: 12.5, color: "var(--color-text-muted)" }}>
+                                        {t("serviceOrders.condition")} : {item.conditionNotes}
+                                      </span>
+                                    )}
                                   </span>
                                   <select
                                     style={{ ...inputStyle, width: 160, marginTop: 0 }}
@@ -883,6 +1092,43 @@ export function ServiceOrdersPage() {
                                   </select>
                                 </div>
                               ))}
+
+                              {items.some((i) => i.tagCode) && (
+                                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                  <button
+                                    style={{ ...primaryButtonStyle, padding: "6px 12px", fontSize: 14 }}
+                                    disabled={!printer.connected}
+                                    title={!printer.connected ? t("serviceOrders.printerRequiredTooltip") : undefined}
+                                    onClick={async () => {
+                                      setTrackError(null);
+                                      try {
+                                        await printer.print(
+                                          buildGarmentLabelsEscPos(
+                                            garmentLabels(items, order.number, customerName(order.customerId), order.promisedDate ?? undefined, businessSettings?.businessName ?? undefined),
+                                          ),
+                                        );
+                                      } catch (err) {
+                                        setTrackError(err instanceof Error ? err.message : t("serviceOrders.printError"));
+                                      }
+                                    }}
+                                  >
+                                    {t("serviceOrders.labels.reprint")}
+                                  </button>
+                                  <button
+                                    style={{ ...primaryButtonStyle, padding: "6px 12px", fontSize: 14, background: "transparent", border: "1px solid var(--color-border)", color: "var(--color-text)" }}
+                                    onClick={async () => {
+                                      await saveGeneratedFile(
+                                        buildGarmentLabelsPdf(
+                                          garmentLabels(items, order.number, customerName(order.customerId), order.promisedDate ?? undefined, businessSettings?.businessName ?? undefined),
+                                        ),
+                                        `etiquettes-${order.number}-${timestampForFilename()}.pdf`,
+                                      );
+                                    }}
+                                  >
+                                    {t("serviceOrders.labels.pdf")}
+                                  </button>
+                                </div>
+                              )}
 
                               {summary.status === "ready" && customerPhone(order.customerId) && (
                                 <button

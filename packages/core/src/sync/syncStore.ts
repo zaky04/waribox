@@ -115,3 +115,111 @@ export async function setLastAppliedSeq(db: Database, seq: number): Promise<void
     await db.insert(schema.syncState).values({ key: LAST_APPLIED_SEQ_KEY, value: String(seq) }).run();
   }
 }
+
+const CATALOG_HASHES_KEY = "catalogHashes";
+
+/** Appareil relié : empreintes des tables reçues du Maître (vide = rien reçu encore). */
+export async function getCatalogHashes(db: Database): Promise<Record<string, string>> {
+  const row = await db.select().from(schema.syncState).where(eq(schema.syncState.key, CATALOG_HASHES_KEY)).get();
+  if (!row) return {};
+  try {
+    return JSON.parse(row.value) as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+export async function setCatalogHashes(db: Database, hashes: Record<string, string>): Promise<void> {
+  const value = JSON.stringify(hashes);
+  const existing = await db.select().from(schema.syncState).where(eq(schema.syncState.key, CATALOG_HASHES_KEY)).get();
+  if (existing) await db.update(schema.syncState).set({ value }).where(eq(schema.syncState.key, CATALOG_HASHES_KEY)).run();
+  else await db.insert(schema.syncState).values({ key: CATALOG_HASHES_KEY, value }).run();
+}
+
+const PAIRED_MASTER_KEY = "pairedMasterId";
+
+/** Appareil relié : identité du Maître dont l'état a été reçu en dernier (null = jamais relié). */
+export async function getPairedMasterId(db: Database): Promise<string | null> {
+  const row = await db.select().from(schema.syncState).where(eq(schema.syncState.key, PAIRED_MASTER_KEY)).get();
+  return row ? row.value : null;
+}
+
+export async function setPairedMasterId(db: Database, masterId: string): Promise<void> {
+  const existing = await db.select().from(schema.syncState).where(eq(schema.syncState.key, PAIRED_MASTER_KEY)).get();
+  if (existing) await db.update(schema.syncState).set({ value: masterId }).where(eq(schema.syncState.key, PAIRED_MASTER_KEY)).run();
+  else await db.insert(schema.syncState).values({ key: PAIRED_MASTER_KEY, value: masterId }).run();
+}
+
+/**
+ * Numéro de progression à annoncer à CE Maître dans `hello`. Un numéro n'a de sens que pour le Maître qui l'a
+ * attribué : s'il s'agit d'un autre, l'appareil se présente comme « jamais synchronisé » (null) et reçoit l'état
+ * complet. Un appareil relié avant l'existence de cette identité (progression connue, Maître inconnu) est supposé
+ * relié à ce Maître-ci.
+ */
+export async function getHelloSeq(db: Database, masterId: string): Promise<number | null> {
+  const last = await getLastAppliedSeq(db);
+  // Ancienne saisie manuelle : le Maître n'avait pas d'identité connue (« manual »). On suppose le même Maître.
+  if (masterId === "manual") return last;
+  const paired = await getPairedMasterId(db);
+  if (paired === null) {
+    if (last === null) return null;
+    await setPairedMasterId(db, masterId);
+    return last;
+  }
+  return paired === masterId ? last : null;
+}
+
+/** Vide la file d'envoi (événements créés pour un autre Maître : ils n'y seraient jamais acceptés). */
+export async function clearOutbox(db: Database): Promise<void> {
+  await db.delete(schema.syncOutbox).run();
+}
+
+// --- appareils révoqués (Maître) ---
+// Un appareil relié perdu ou volé : le patron le révoque depuis l'écran du Maître. Il ne peut plus se reconnecter, et
+// l'efface de ses propres données dès qu'il reprend contact (voir wipeRelayedDevice). La liste reste sur le Maître.
+
+const REVOKED_KEY = "revokedDevices";
+
+export interface RevokedDevice {
+  deviceId: string;
+  name: string;
+  revokedAt: string;
+}
+
+async function readRevoked(db: Database): Promise<Record<string, { name: string; revokedAt: string }>> {
+  const row = await db.select().from(schema.syncState).where(eq(schema.syncState.key, REVOKED_KEY)).get();
+  if (!row) return {};
+  try {
+    return JSON.parse(row.value) as Record<string, { name: string; revokedAt: string }>;
+  } catch {
+    return {};
+  }
+}
+
+async function writeRevoked(db: Database, value: Record<string, { name: string; revokedAt: string }>): Promise<void> {
+  const json = JSON.stringify(value);
+  const existing = await db.select().from(schema.syncState).where(eq(schema.syncState.key, REVOKED_KEY)).get();
+  if (existing) await db.update(schema.syncState).set({ value: json }).where(eq(schema.syncState.key, REVOKED_KEY)).run();
+  else await db.insert(schema.syncState).values({ key: REVOKED_KEY, value: json }).run();
+}
+
+export async function listRevokedDevices(db: Database): Promise<RevokedDevice[]> {
+  return Object.entries(await readRevoked(db)).map(([deviceId, v]) => ({ deviceId, ...v }));
+}
+
+export async function isDeviceRevoked(db: Database, deviceId: string): Promise<boolean> {
+  return deviceId in (await readRevoked(db));
+}
+
+export async function revokeDevice(db: Database, deviceId: string, name: string): Promise<void> {
+  const all = await readRevoked(db);
+  all[deviceId] = { name, revokedAt: new Date().toISOString().replace("T", " ").slice(0, 19) };
+  await writeRevoked(db, all);
+}
+
+/** Autorise de nouveau un appareil révoqué (il devra se relier de nouveau : ses données ont été effacées). */
+export async function unrevokeDevice(db: Database, deviceId: string): Promise<void> {
+  const all = await readRevoked(db);
+  delete all[deviceId];
+  await writeRevoked(db, all);
+}

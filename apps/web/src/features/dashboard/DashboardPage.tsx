@@ -1,3 +1,4 @@
+import { AssistantCard } from "../ai/AssistantCard";
 import { formatAmount, formatMoney } from "../../lib/format";
 import {
   canApproveAnything,
@@ -194,7 +195,7 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (tab: NavTab) => vo
       const [backups, settings] = await Promise.all([listBackups(db), getSettings(db)]);
       // La plus récente réussie, tous destinations confondues (dossier local
       // ou Google Drive) — l'une ou l'autre suffit à protéger les données.
-      const lastSuccess = backups.find((b) => b.status === "success");
+      const lastSuccess = backups.find((b) => b.status === "success" || b.status === "verified");
       setLastBackupAt(lastSuccess?.createdAt ?? null);
       setBackupOverdue(isBackupDue(lastSuccess?.createdAt ?? null, settings.backupFrequency));
     }
@@ -327,6 +328,8 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (tab: NavTab) => vo
           </label>
         )}
       </div>
+
+      <AssistantCard />
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, marginTop: 22, alignItems: "flex-start" }}>
         <div style={{ flex: "1 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 22 }}>

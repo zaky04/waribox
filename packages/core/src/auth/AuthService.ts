@@ -21,6 +21,7 @@ import {
 } from "./lockout";
 import { assertValidPin, isRemotePinHash } from "./pin";
 import { getRemotePinVerifier } from "./remotePin";
+import { assertMasterOnly } from "../domain/relayGuard";
 
 export interface AuthenticatedUser {
   id: number;
@@ -44,6 +45,8 @@ export interface AuthenticatedUser {
   limitTicket: number | null;
   // Montant max que cette personne peut approuver (null = illimité).
   limitApprove: number | null;
+  // Caisse verrouillée sur l'écran simplifié (employé « assisté »).
+  simpleCashOnly: boolean;
   // Vrai si un code PIN de déverrouillage est défini (jamais le hash).
   hasPin: boolean;
   // Vrai si un PIN d'approbation est défini (secret distinct du précédent).
@@ -75,6 +78,7 @@ async function toAuthenticatedUser(
     limitPoints: user.limitPoints,
     limitTicket: user.limitTicket,
     limitApprove: user.limitApprove,
+    simpleCashOnly: user.simpleCashOnly,
     hasPin: !!user.pinHash,
     hasApprovalPin: !!user.approvalPinHash,
     permissionOverrides: parseOverrides(user.permissionOverrides),
@@ -109,11 +113,13 @@ export async function createUser(
     limitPoints?: number | null;
     limitTicket?: number | null;
     limitApprove?: number | null;
+    simpleCashOnly?: boolean;
     permissionOverrides?: PermissionOverrides;
     createdBy?: number;
   },
   actingPermissions: PermissionSet,
 ): Promise<AuthenticatedUser> {
+  assertMasterOnly("catalog");
   // Aucune vérification si la base ne contient encore aucun compte — c'est
   // le tout premier compte (Admin) créé par SetupAdminScreen, avant qu'une
   // session ne puisse exister.
@@ -165,6 +171,7 @@ export async function createUser(
       limitPoints: input.limitPoints,
       limitTicket: input.limitTicket,
       limitApprove: input.limitApprove,
+      simpleCashOnly: input.simpleCashOnly ?? false,
       permissionOverrides: input.permissionOverrides && Object.keys(input.permissionOverrides).length > 0 ? JSON.stringify(input.permissionOverrides) : null,
     })
     .returning()
@@ -268,6 +275,7 @@ export async function setPin(
   pin: string,
   actingPermissions: PermissionSet,
 ): Promise<void> {
+  assertMasterOnly("catalog");
   requirePermission(actingPermissions, "manage_users");
   assertValidPin(pin);
   const pinHash = await hashSecret(pin);
@@ -321,6 +329,7 @@ export async function setUserActive(
   actingPermissions: PermissionSet,
   updatedBy?: number,
 ): Promise<void> {
+  assertMasterOnly("catalog");
   requirePermission(actingPermissions, "manage_users");
   await db.update(schema.users).set({ isActive }).where(eq(schema.users.id, userId)).run();
 
@@ -349,6 +358,7 @@ export async function changeOwnPassword(
   currentPassword: string,
   newPassword: string,
 ): Promise<void> {
+  assertMasterOnly("catalog");
   const user = await db.select().from(schema.users).where(eq(schema.users.id, userId)).get();
   if (!user?.passwordHash) {
     throw new Error(t("coreErrors.auth.accountNotFound"));
@@ -386,6 +396,7 @@ export interface UpdateUserInput {
   limitPoints?: number | null;
   limitTicket?: number | null;
   limitApprove?: number | null;
+  simpleCashOnly?: boolean;
   // Nouveau code PIN (4 chiffres) — nécessaire pour qu'un responsable puisse
   // approuver des actions.
   pin?: string;
@@ -409,6 +420,7 @@ export async function updateUser(
   actingPermissions: PermissionSet,
   updatedBy?: number,
 ): Promise<AuthenticatedUser> {
+  assertMasterOnly("catalog");
   requirePermission(actingPermissions, "manage_users");
 
   const updates: Partial<typeof schema.users.$inferInsert> = {};
@@ -424,6 +436,7 @@ export async function updateUser(
   if (input.limitPoints !== undefined) updates.limitPoints = input.limitPoints;
   if (input.limitTicket !== undefined) updates.limitTicket = input.limitTicket;
   if (input.limitApprove !== undefined) updates.limitApprove = input.limitApprove;
+  if (input.simpleCashOnly !== undefined) updates.simpleCashOnly = input.simpleCashOnly;
   const before = await db.select().from(schema.users).where(eq(schema.users.id, userId)).get();
   if (input.pin) {
     assertValidPin(input.pin);

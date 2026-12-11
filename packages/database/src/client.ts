@@ -7,6 +7,7 @@ interface WorkerResponse {
   type?: string;
   resultRows?: unknown[][];
   bytes?: Uint8Array;
+  probe?: { integrity: string; counts: Record<string, number | null> };
   error?: string;
 }
 
@@ -95,6 +96,17 @@ function ensureBootstrapped(): Promise<void> {
       }
 
       await runMigrations();
+
+      // Les clés étrangères sont actives (voir sahpool-worker.js) mais n'étaient pas appliquées avant : une base
+      // existante peut contenir d'anciennes lignes orphelines. Elles restent lisibles ; on le signale dans la
+      // console pour le support, sans jamais bloquer le démarrage.
+      try {
+        const check = await callWorker("exec", { sql: "PRAGMA foreign_key_check" });
+        const orphans = check.resultRows?.length ?? 0;
+        if (orphans > 0) console.warn(`[base] ${orphans} ligne(s) orpheline(s) héritée(s) d'avant l'activation des clés étrangères`);
+      } catch {
+        // diagnostic seulement
+      }
     })();
     bootstrapByBackend.set(key, bootstrapPromise);
   }
@@ -441,6 +453,211 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX IF NOT EXISTS idx_customer_credits_sale ON customer_credits(sale_id)",
     ],
   },
+  // Identité universelle (sync_id) des clients et des lots créés AVANT le mode réseau
+  // (migration 3) : sans elle, une vente à un tel client partait sans client (la créance
+  // s'évaporait côté récepteur) et un mouvement de stock partait sans son lot (FEFO et coût
+  // perdus). Les nouvelles lignes reçoivent déjà un sync_id à la création.
+  {
+    id: 21,
+    statements: [
+      "UPDATE customers SET sync_id = lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))) WHERE sync_id IS NULL",
+      "UPDATE stock_batches SET sync_id = lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))) WHERE sync_id IS NULL",
+    ],
+  },
+  // Seuil d'approbation des remboursements : c'était le seul geste sortant (avec le crédit) sans contrôle par
+  // défaut, alors que remise, dépense, stock, points, ticket, prix et paiement sont à 0 (tout contrôlé). Un
+  // remboursement en espèces est une sortie d'argent comme une dépense : il suit la même règle. Le seuil de
+  // crédit reste vide VOLONTAIREMENT — les ventes à crédit sont routinières et déjà bornées par le plafond de
+  // crédit du client. Un propriétaire peut vider ou relever ce seuil (Configuration → Contrôles de gestion).
+  {
+    id: 22,
+    statements: ["UPDATE business_settings SET approval_refund_threshold = 0 WHERE approval_refund_threshold IS NULL"],
+  },
+  // Caisse simplifiée : vignette produit et verrouillage d'un employé sur l'écran simplifié.
+  {
+    id: 23,
+    statements: [
+      "ALTER TABLE products ADD COLUMN image_data_url TEXT",
+      "ALTER TABLE users ADD COLUMN simple_cash_only INTEGER NOT NULL DEFAULT 0",
+    ],
+  },
+  // Alertes proactives au patron : réglages, file/historique et repères (tables d'infrastructure `__`).
+  {
+    id: 24,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN alert_channel_url TEXT",
+      "ALTER TABLE business_settings ADD COLUMN alert_min_severity TEXT NOT NULL DEFAULT 'warning'",
+      "ALTER TABLE business_settings ADD COLUMN daily_summary_time TEXT",
+      `CREATE TABLE IF NOT EXISTS __alert_outbox (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        key TEXT NOT NULL,
+        severity TEXT NOT NULL,
+        text TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        sent_at TEXT,
+        channel TEXT,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT
+      )`,
+      "CREATE INDEX IF NOT EXISTS idx_alert_outbox_key ON __alert_outbox(key)",
+      "CREATE TABLE IF NOT EXISTS __alert_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+      `CREATE TABLE IF NOT EXISTS __credit_reminders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        credit_id INTEGER NOT NULL,
+        step INTEGER NOT NULL,
+        channel TEXT,
+        sent_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE UNIQUE INDEX IF NOT EXISTS uq_credit_reminders ON __credit_reminders(credit_id, step)",
+    ],
+  },
+  // Module « Dépôt de gaz » : fiche gaz d'un produit, bouteilles vides en magasin, consignes détenues par les clients.
+  {
+    id: 25,
+    statements: [
+      `CREATE TABLE gas_profiles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_id INTEGER NOT NULL UNIQUE REFERENCES products(id),
+        brand TEXT NOT NULL DEFAULT '',
+        size_kg REAL NOT NULL DEFAULT 0,
+        deposit_amount REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE gas_empty_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_id INTEGER NOT NULL REFERENCES products(id),
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        quantity_delta INTEGER NOT NULL,
+        movement_type TEXT NOT NULL,
+        reference_type TEXT,
+        reference_id INTEGER,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_empty_product_store ON gas_empty_movements(product_id, store_id)",
+      `CREATE TABLE gas_deposit_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL REFERENCES customers(id),
+        product_id INTEGER NOT NULL REFERENCES products(id),
+        bottles_delta INTEGER NOT NULL,
+        amount_delta REAL NOT NULL,
+        movement_type TEXT NOT NULL,
+        reference_type TEXT,
+        reference_id INTEGER,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_deposit_customer ON gas_deposit_movements(customer_id)",
+    ],
+  },
+  // Module « Dépôt de gaz » : livraisons à domicile et remise des espèces des livreurs.
+  {
+    id: 26,
+    statements: [
+      `CREATE TABLE gas_deliveries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        customer_id INTEGER NOT NULL REFERENCES customers(id),
+        address TEXT,
+        area TEXT,
+        slot TEXT NOT NULL DEFAULT 'any',
+        note TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        mode TEXT NOT NULL,
+        payment_method TEXT NOT NULL DEFAULT 'cash',
+        driver_id INTEGER REFERENCES users(id),
+        items TEXT NOT NULL,
+        sale_id INTEGER,
+        collected_cash REAL NOT NULL DEFAULT 0,
+        delivered_at TEXT,
+        settlement_id INTEGER,
+        failed_reason TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_deliveries_status ON gas_deliveries(status)",
+      `CREATE TABLE gas_driver_settlements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        driver_id INTEGER NOT NULL REFERENCES users(id),
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        expected REAL NOT NULL,
+        counted REAL NOT NULL,
+        difference REAL NOT NULL,
+        deliveries_count INTEGER NOT NULL,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+    ],
+  },
+  // Module « Pressing » : pièces repérées (code + état à la réception), express, tarif au kilo, relances.
+  {
+    id: 27,
+    statements: [
+      "ALTER TABLE service_order_items ADD COLUMN tag_code TEXT",
+      "ALTER TABLE service_order_items ADD COLUMN condition_notes TEXT",
+      "ALTER TABLE service_order_items ADD COLUMN ready_at TEXT",
+      "ALTER TABLE service_orders ADD COLUMN express_percent REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE service_tariffs ADD COLUMN unit TEXT NOT NULL DEFAULT 'piece'",
+      "ALTER TABLE business_settings ADD COLUMN express_surcharge_percent REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE business_settings ADD COLUMN service_reminder_days INTEGER NOT NULL DEFAULT 3",
+      "CREATE INDEX idx_service_order_items_tag ON service_order_items(tag_code)",
+    ],
+  },
+  // Module « Boulangerie » : recettes, ingrédients et fournées.
+  {
+    id: 28,
+    statements: [
+      `CREATE TABLE bakery_recipes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        output_variant_id INTEGER NOT NULL UNIQUE REFERENCES product_variants(id),
+        name TEXT NOT NULL,
+        yield_quantity REAL NOT NULL,
+        shelf_life_days INTEGER,
+        notes TEXT,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE bakery_recipe_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        recipe_id INTEGER NOT NULL REFERENCES bakery_recipes(id),
+        ingredient_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        quantity REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_bakery_recipe_items_recipe ON bakery_recipe_items(recipe_id)",
+      `CREATE TABLE bakery_productions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        recipe_id INTEGER NOT NULL REFERENCES bakery_recipes(id),
+        batches REAL NOT NULL DEFAULT 1,
+        planned_quantity REAL NOT NULL,
+        produced_quantity REAL,
+        status TEXT NOT NULL DEFAULT 'planned',
+        planned_for TEXT,
+        ingredient_cost REAL,
+        unit_cost REAL,
+        stock_batch_id INTEGER,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        done_by INTEGER REFERENCES users(id),
+        done_at TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_bakery_productions_status ON bakery_productions(status, planned_for)",
+    ],
+  },
+  // Interrupteurs des modules du quotidien : tous actifs pour les bases existantes.
+  {
+    id: 29,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN enable_customers INTEGER NOT NULL DEFAULT 1",
+      "ALTER TABLE business_settings ADD COLUMN enable_quotes INTEGER NOT NULL DEFAULT 1",
+      "ALTER TABLE business_settings ADD COLUMN enable_expenses INTEGER NOT NULL DEFAULT 1",
+      "ALTER TABLE business_settings ADD COLUMN enable_controls INTEGER NOT NULL DEFAULT 1",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
@@ -633,6 +850,15 @@ export async function exportDatabaseFile(
   await ensureBootstrapped();
   const response = await callWorker("export");
   return { bytes: response.bytes as Uint8Array, filename };
+}
+
+// Test de restauration : ouvre `bytes` (un fichier de sauvegarde SQLite en clair) dans une base séparée, en
+// mémoire, et renvoie son contrôle d'intégrité et le nombre de lignes des tables essentielles. La vraie base
+// n'est jamais touchée.
+export async function probeDatabaseFile(bytes: Uint8Array): Promise<{ integrity: string; counts: Record<string, number | null> }> {
+  await ensureBootstrapped();
+  const response = await callWorker("verify", { bytes });
+  return response.probe as { integrity: string; counts: Record<string, number | null> };
 }
 
 // Remplace intégralement le contenu de la base OPFS par les octets fournis

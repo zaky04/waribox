@@ -1,3 +1,7 @@
+import { AiSettingsCard } from "../ai/AiSettingsCard";
+import { BackToHomeButton } from "../../components/BackToHomeButton";
+import { hasGenericPack, SectorPackBlock } from "./SectorPackBlock";
+import { AlertsSettingsCard } from "../alerts/AlertsSettingsCard";
 import { FocusCodeSection } from "../focus/FocusCodeSection";
 import {
   BackupDecryptionError,
@@ -6,6 +10,8 @@ import {
   isEncryptedBackup,
   emitFneQueued,
   getControlProfile,
+  getVisibleModules,
+  type GenericModuleKey,
   FNE_TEST_BASE_URL,
   getSettings,
   installStarterCategories,
@@ -32,6 +38,7 @@ import { COUNTRIES, findCountryByDialCode, getCountry, CURRENCY_PRESETS, getCurr
 import { useCallback, useEffect, useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
+import { GENERIC_MODULE_LABEL_KEY } from "../../modules/genericModules";
 import { SECTOR_OPTIONS } from "./sectorTypes";
 import { APPEARANCE_PRESETS, DEFAULT_ACCENT_COLOR } from "./appearancePresets";
 import {
@@ -52,12 +59,13 @@ import { certifyInvoice, FneApiError, resolveFneBaseUrl } from "../fne/fneHttp";
 import { NetworkSection } from "../network/NetworkSection";
 import type { AppearanceOptions } from "../../lib/appearance";
 import { StoresSection } from "../stores/StoresSection";
-import { runGoogleDriveBackup, runLocalBackup } from "./backupRunner";
+import { createVerifiedBackupFile, recordBackupOutcome, runGoogleDriveBackup, runLocalBackup } from "./backupRunner";
 import { getBackupPassphrase, protectBackup, setBackupPassphrase } from "./backupPassphrase";
 import { resizeImageToDataUrl } from "./imageUtils";
 import { ServiceTariffsSection } from "./ServiceTariffsSection";
 import { SyscohadaAccountsSection } from "./SyscohadaAccountsSection";
 import { isDesktopTauriRuntime } from "./tauriRuntime";
+import { formatDateTime } from "../../lib/dateTime";
 
 type Backup = typeof schema.backups.$inferSelect;
 
@@ -176,13 +184,23 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
   const [customColumns, setCustomColumns] = useState("32");
   const [enableServiceOrders, setEnableServiceOrders] = useState(false);
   const [enablePromotions, setEnablePromotions] = useState(false);
+  const [enableCustomers, setEnableCustomers] = useState(true);
+  const [enableQuotes, setEnableQuotes] = useState(true);
+  const [enableExpenses, setEnableExpenses] = useState(true);
+  const [enableControls, setEnableControls] = useState(true);
   const [printPromisedDateOnTicket, setPrintPromisedDateOnTicket] = useState(true);
+  const [expressSurchargePercent, setExpressSurchargePercent] = useState("0");
+  const [serviceReminderDays, setServiceReminderDays] = useState("3");
   const [enableSales, setEnableSales] = useState(true);
   const [enableProducts, setEnableProducts] = useState(true);
   const [enableStock, setEnableStock] = useState(true);
   const [enableSuppliers, setEnableSuppliers] = useState(true);
   const [enablePurchases, setEnablePurchases] = useState(true);
   const [multiStoreEnabled, setMultiStoreEnabled] = useState(false);
+  // Modules actifs tels qu'enregistrés : sert à ne jamais masquer un interrupteur déjà activé (voir getVisibleModules),
+  // même quand l'activité choisie ne le propose pas. `showAllModules` = déblocage des modules hors activité.
+  const [savedModules, setSavedModules] = useState<Partial<Record<GenericModuleKey, boolean>>>({});
+  const [showAllModules, setShowAllModules] = useState(false);
   const [enableSyscohada, setEnableSyscohada] = useState(false);
   const [autoLockMinutes, setAutoLockMinutes] = useState("0");
   // Contrôles de gestion — vide = pas de contrôle (voir schema/settings.ts).
@@ -333,13 +351,33 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
     setLogoDataUrl(settings.logoDataUrl ?? null);
     setEnableServiceOrders(settings.enableServiceOrders);
     setEnablePromotions(settings.enablePromotions);
+    setEnableCustomers(settings.enableCustomers);
+    setEnableQuotes(settings.enableQuotes);
+    setEnableExpenses(settings.enableExpenses);
+    setEnableControls(settings.enableControls);
     setPrintPromisedDateOnTicket(settings.printPromisedDateOnTicket);
+    setExpressSurchargePercent(String(settings.expressSurchargePercent));
+    setServiceReminderDays(String(settings.serviceReminderDays));
     setEnableSales(settings.enableSales);
     setEnableProducts(settings.enableProducts);
     setEnableStock(settings.enableStock);
     setEnableSuppliers(settings.enableSuppliers);
     setEnablePurchases(settings.enablePurchases);
     setMultiStoreEnabled(settings.multiStoreEnabled);
+    setSavedModules({
+      sales: settings.enableSales,
+      products: settings.enableProducts,
+      stock: settings.enableStock,
+      suppliers: settings.enableSuppliers,
+      purchases: settings.enablePurchases,
+      service_orders: settings.enableServiceOrders,
+      promotions: settings.enablePromotions,
+      multi_store: settings.multiStoreEnabled,
+      customers: settings.enableCustomers,
+      quotes: settings.enableQuotes,
+      expenses: settings.enableExpenses,
+      controls: settings.enableControls,
+    });
     setEnableSyscohada(settings.enableSyscohada);
     setAutoLockMinutes(String(settings.autoLockMinutes));
     const opt = (n: number | null) => (n == null ? "" : String(n));
@@ -523,7 +561,13 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
           receiptColumns,
           enableServiceOrders,
           enablePromotions,
+          enableCustomers,
+          enableQuotes,
+          enableExpenses,
+          enableControls,
           printPromisedDateOnTicket,
+          expressSurchargePercent: Number(expressSurchargePercent) || 0,
+          serviceReminderDays: Math.round(Number(serviceReminderDays) || 0),
           enableSales,
           enableProducts,
           enableStock,
@@ -610,9 +654,9 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
     setDownloadBackupError(null);
     setDownloadingBackup(true);
     try {
-      const { bytes, filename } = await protectBackup(await exportDatabaseFile());
-      await saveGeneratedFile(new Blob([new Uint8Array(bytes)]), filename);
-      await recordBackup(db, { destination: "local", fileRef: filename, status: "success" });
+      const { file, verdict } = await createVerifiedBackupFile();
+      await saveGeneratedFile(new Blob([new Uint8Array(file.bytes)]), file.filename);
+      await recordBackupOutcome(db, "local", file.filename, verdict);
       await refresh();
     } catch (err) {
       setDownloadBackupError(describeError(err, t("settings.errors.downloadBackup")));
@@ -905,12 +949,15 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
               <button style={primaryButtonStyle} type="submit" disabled={!gateCode.trim()}>
                 {t("settings.modulesGate.unlock")}
               </button>
+              <BackToHomeButton />
             </form>
           </div>
         )}
       </main>
     );
   }
+
+  const visibleModules = getVisibleModules(sectorType, savedModules, showAllModules);
 
   return (
     <main style={pageStyle}>
@@ -1098,6 +1145,8 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
             {t("settings.business.sectorTypeHint")}
           </div>
         </label>
+
+        {hasGenericPack(sectorType) && <SectorPackBlock sector={sectorType} />}
 
         {sectorType === "pharmacie" && (
           <div style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", padding: 12, display: "grid", gap: 8 }}>
@@ -1326,58 +1375,78 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
       <div style={cardStyle}>
         <strong>{t("settings.modules.heading")}</strong>
         <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: 0 }}>{t("settings.modules.hint")}</p>
-        <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <input type="checkbox" checked={enableSales} onChange={(e) => setEnableSales(e.target.checked)} />
-          {t("settings.modules.sales")}
-        </label>
-        <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <input
-            type="checkbox"
-            checked={enableProducts}
-            onChange={(e) => setEnableProducts(e.target.checked)}
-          />
-          {t("settings.modules.products")}
-        </label>
-        <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <input type="checkbox" checked={enableStock} onChange={(e) => setEnableStock(e.target.checked)} />
-          {t("settings.modules.stock")}
-        </label>
-        <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <input
-            type="checkbox"
-            checked={enableSuppliers}
-            onChange={(e) => setEnableSuppliers(e.target.checked)}
-          />
-          {t("settings.modules.suppliers")}
-        </label>
-        <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <input
-            type="checkbox"
-            checked={enablePurchases}
-            onChange={(e) => setEnablePurchases(e.target.checked)}
-          />
-          {t("settings.modules.purchases")}
-        </label>
-        <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <input
-            type="checkbox"
-            checked={enableServiceOrders}
-            onChange={(e) => setEnableServiceOrders(e.target.checked)}
-          />
-          {t("settings.modules.serviceOrders")}
-        </label>
+        {(
+          [
+            ["sales", enableSales, setEnableSales],
+            ["products", enableProducts, setEnableProducts],
+            ["stock", enableStock, setEnableStock],
+            ["suppliers", enableSuppliers, setEnableSuppliers],
+            ["purchases", enablePurchases, setEnablePurchases],
+            ["service_orders", enableServiceOrders, setEnableServiceOrders],
+            ["customers", enableCustomers, setEnableCustomers],
+            ["quotes", enableQuotes, setEnableQuotes],
+            ["expenses", enableExpenses, setEnableExpenses],
+            ["controls", enableControls, setEnableControls],
+          ] as const
+        )
+          .filter(([key]) => visibleModules.includes(key))
+          .map(([key, value, setValue]) => (
+            <label key={key} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input type="checkbox" checked={value} onChange={(e) => setValue(e.target.checked)} />
+              {t(GENERIC_MODULE_LABEL_KEY[key])}
+            </label>
+          ))}
         {enableServiceOrders && (
-          <label style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: 24 }}>
-            <input
-              type="checkbox"
-              checked={printPromisedDateOnTicket}
-              onChange={(e) => setPrintPromisedDateOnTicket(e.target.checked)}
-            />
-            {t("settings.modules.printPromisedDate")}
+          <div style={{ display: "grid", gap: 8, marginLeft: 24 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input
+                type="checkbox"
+                checked={printPromisedDateOnTicket}
+                onChange={(e) => setPrintPromisedDateOnTicket(e.target.checked)}
+              />
+              {t("settings.modules.printPromisedDate")}
+            </label>
+            <label>
+              {t("settings.serviceDesk.expressPercent")}
+              <input
+                style={{ ...inputStyle, width: 120 }}
+                type="number"
+                min={0}
+                max={300}
+                step="any"
+                value={expressSurchargePercent}
+                onChange={(e) => setExpressSurchargePercent(e.target.value)}
+              />
+              <div style={{ fontSize: 12.5, color: "var(--color-text-muted)", marginTop: 4 }}>
+                {t("settings.serviceDesk.expressPercentHint")}
+              </div>
+            </label>
+            <label>
+              {t("settings.serviceDesk.reminderDays")}
+              <input
+                style={{ ...inputStyle, width: 120 }}
+                type="number"
+                min={0}
+                max={90}
+                step={1}
+                value={serviceReminderDays}
+                onChange={(e) => setServiceReminderDays(e.target.value)}
+              />
+              <div style={{ fontSize: 12.5, color: "var(--color-text-muted)", marginTop: 4 }}>
+                {t("settings.serviceDesk.reminderDaysHint")}
+              </div>
+            </label>
+          </div>
+        )}
+        {sectorType && getVisibleModules(sectorType, savedModules, true).length > visibleModules.length && (
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--color-text-muted)" }}>
+            <input type="checkbox" checked={showAllModules} onChange={(e) => setShowAllModules(e.target.checked)} />
+            {t("settings.modules.showAll")}
           </label>
         )}
       </div>
 
+      {visibleModules.includes("multi_store") && (
       <div style={cardStyle}>
         <strong>{t("settings.multiStore.heading")}</strong>
         <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1391,6 +1460,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
         <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: 0 }}>{t("settings.multiStore.hint")}</p>
         {multiStoreEnabled && <StoresSection />}
       </div>
+      )}
 
       </div>
 
@@ -1399,6 +1469,11 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
         <NetworkSection />
       </div>
 
+      </div>
+
+      <div style={vis("config")}>
+      <AlertsSettingsCard />
+      <AiSettingsCard />
       </div>
 
       <div style={vis("config")}>
@@ -1495,6 +1570,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
       </div>
 
       <div style={vis("config")}>
+      {visibleModules.includes("promotions") && (
       <div style={cardStyle}>
         <strong>{t("settings.promotionsCard.heading")}</strong>
         <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1506,6 +1582,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
           {t("settings.modules.promotions")}
         </label>
       </div>
+      )}
 
       <div style={cardStyle}>
         <strong>{t("settings.loyalty.heading")}</strong>
@@ -1917,11 +1994,17 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
             <tbody>
               {backups.slice(0, 10).map((b) => (
                 <tr key={b.id}>
-                  <td style={tdStyle}>{b.createdAt}</td>
+                  <td style={tdStyle}>{formatDateTime(b.createdAt)}</td>
                   <td style={tdStyle}>{DESTINATION_LABELS[b.destination as BackupDestination] ?? b.destination}</td>
                   <td style={tdStyle}>
-                    <span style={badgeStyle(b.status === "success" ? "ok" : "warning")}>
-                      {b.status === "success" ? t("settings.backups.success") : t("settings.backups.failure")}
+                    <span style={badgeStyle(b.status === "success" || b.status === "verified" ? "ok" : b.status === "verify_failed" ? "danger" : "warning")}>
+                      {b.status === "verified"
+                        ? t("settings.backups.verified")
+                        : b.status === "verify_failed"
+                          ? t("settings.backups.verifyFailed")
+                          : b.status === "success"
+                            ? t("settings.backups.success")
+                            : t("settings.backups.failure")}
                     </span>
                   </td>
                   <td style={tdStyle}>{b.fileRef ?? "—"}</td>

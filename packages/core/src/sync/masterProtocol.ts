@@ -7,8 +7,9 @@ import { logAction } from "../services/AuditService";
 import { createGrantStore } from "./approvalGrants";
 import { applyRemoteSyncEvent } from "./applyRemoteEvents";
 import { buildCatalogSnapshot } from "./snapshot";
-import { appendToSyncLog, getMaxSyncSeq, listSyncLogSince } from "./syncStore";
+import { appendToSyncLog, getMaxSyncSeq, isDeviceRevoked, listSyncLogSince, revokeDevice as revokeDeviceInStore } from "./syncStore";
 import type { SyncEvent } from "./syncEvents";
+import { t } from "@gestion-boutique/i18n";
 
 // Cœur du protocole côté Maître, sans réseau ni interface : on lui donne une
 // fonction d'envoi (`send`) et on lui passe chaque trame reçue ; la couche
@@ -89,19 +90,39 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
       await send(connectionId, message.errorReply("INVALID_HELLO", "deviceId/deviceName requis"));
       return;
     }
-    workers.set(connectionId, { connectionId, deviceId, deviceName });
-    notifyWorkers();
-    await send(
-      connectionId,
+    const helloAck = () =>
       new WsMessage({
         type: WsMessageTypes.helloAck,
         payload: { masterId, masterName, protocolVersion: 1, accepted: true },
         correlationId: message.correlationId,
-      }),
-    );
-    // Jamais synchronisé : instantané complet ; déjà connu : rattrapage du manqué.
-    if (typeof lastSyncSeq !== "number") {
-      await sendSnapshot(connectionId);
+      });
+    // Appareil révoqué : plus de connexion, et il apprend sa révocation (il s'efface alors lui-même).
+    if (await isDeviceRevoked(db, deviceId)) {
+      await send(
+        connectionId,
+        new WsMessage({
+          type: WsMessageTypes.helloAck,
+          payload: { masterId, masterName, protocolVersion: 1, accepted: false, revoked: true, reason: t("coreErrors.network.deviceRevoked") },
+          correlationId: message.correlationId,
+        }),
+      );
+      return;
+    }
+    // Sonde (balayage du réseau, saisie manuelle) : elle veut seulement savoir QUEL Maître répond. Elle n'est pas
+    // enregistrée comme appareil relié et ne reçoit ni instantané ni événements.
+    if (message.payload.probe === true) {
+      await send(connectionId, helloAck());
+      return;
+    }
+    workers.set(connectionId, { connectionId, deviceId, deviceName });
+    notifyWorkers();
+    await send(connectionId, helloAck());
+    // Jamais synchronisé : instantané complet ; déjà connu : rattrapage du manqué. Un numéro de progression
+    // SUPÉRIEUR à notre dernier numéro est impossible pour un appareil qui nous suit : c'est que ce Maître a été
+    // restauré/réinitialisé depuis (il renumérote à partir d'un point plus bas) — l'appareil manquerait tous les
+    // événements entre les deux numéros. On lui renvoie alors l'état complet.
+    if (typeof lastSyncSeq !== "number" || lastSyncSeq > (await getMaxSyncSeq(db))) {
+      await sendSnapshot(connectionId, undefined, true);
     } else {
       for (const { seq, event } of await listSyncLogSince(db, lastSyncSeq)) {
         await send(connectionId, new WsMessage({ type: WsMessageTypes.sync, payload: { event, seq } }));
@@ -109,11 +130,23 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
     }
   }
 
-  async function sendSnapshot(connectionId: string) {
-    const snapshot = await buildCatalogSnapshot(db);
+  // Premier appairage (`first`) : tout, plus les demandes d'approbation en attente. Ensuite : seulement
+  // les tables dont l'empreinte a changé, plus les soldes de stock (que l'appareil relié aligne).
+  async function sendSnapshot(connectionId: string, request?: { knownHashes?: Record<string, string>; correlationId?: string }, first = false) {
+    const snapshot = await buildCatalogSnapshot(db, { knownHashes: first ? undefined : request?.knownHashes, includePending: first, includeStock: true });
     const asOfSeq = await getMaxSyncSeq(db);
-    await send(connectionId, new WsMessage({ type: WsMessageTypes.snapshotResponse, payload: { snapshot, asOfSeq } }));
+    await send(
+      connectionId,
+      new WsMessage({
+        type: WsMessageTypes.snapshotResponse,
+        payload: { snapshot, asOfSeq, mode: first ? "full" : "refresh", masterId },
+        correlationId: request?.correlationId,
+      }),
+    );
   }
+
+  // Empreintes du catalogue à la dernière vérification : sert à détecter qu'il a changé sur le Maître.
+  let lastCatalogHashes: Record<string, string> | null = null;
 
   // Événement reçu d'un appareil relié : validé et appliqué atomiquement, puis
   // consigné et rediffusé. Un refus est TOUJOURS signalé à l'émetteur
@@ -123,7 +156,7 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
     const event = message.payload.event;
     const worker = workers.get(connectionId);
     try {
-      if (!isSyncEvent(event)) throw new Error("événement de synchronisation invalide");
+      if (!isSyncEvent(event)) throw new Error(t("coreErrors.network.invalidSyncEvent"));
       // Le responsable n'est reconnu que si le Maître a lui-même vérifié son PIN pour cet appareil.
       const deviceId = worker?.deviceId ?? connectionId;
       const approverId = grants.check(event.grantId, event.approverId, deviceId) ? (event.approverId as number) : null;
@@ -132,7 +165,7 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
       // L'autorisation ne sert qu'à la validation : on ne la consigne pas ni ne la rediffuse.
       const { grantId: _grantId, ...loggable } = event;
       const seq = await appendToSyncLog(db, loggable, deviceId);
-      await send(connectionId, new WsMessage({ type: WsMessageTypes.syncAck, correlationId: message.correlationId }));
+      await send(connectionId, new WsMessage({ type: WsMessageTypes.syncAck, payload: { seq }, correlationId: message.correlationId }));
       await broadcast(loggable, seq, connectionId);
     } catch (err) {
       const reason = errorMessage(err);
@@ -160,7 +193,7 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
   async function handlePinChallenge(connectionId: string, message: WsMessage) {
     try {
       const approverId = Number(message.payload.approverId);
-      if (!Number.isInteger(approverId)) throw new Error("responsable invalide");
+      if (!Number.isInteger(approverId)) throw new Error(t("coreErrors.network.invalidApprover"));
       const kind = message.payload.kind === "approval" ? "approval" : "unlock";
       const challenge = await issuePinChallenge(db, approverId, Date.now(), kind);
       await send(connectionId, new WsMessage({ type: WsMessageTypes.pinChallengeResult, payload: { ok: true, challenge }, correlationId: message.correlationId }));
@@ -172,7 +205,7 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
   async function handlePinVerify(connectionId: string, message: WsMessage) {
     const { approverId, nonce, proof } = message.payload;
     try {
-      if (!Number.isInteger(approverId) || typeof nonce !== "string" || typeof proof !== "string") throw new Error("demande invalide");
+      if (!Number.isInteger(approverId) || typeof nonce !== "string" || typeof proof !== "string") throw new Error(t("coreErrors.network.invalidRequest"));
       const kind = pinChallengeKind(nonce);
       const ok = await verifyPinProof(db, approverId as number, nonce, PIN_VERIFY_CONTEXT, proof);
       // Un PIN d'approbation vérifié donne droit à une autorisation à usage unique pour cet appareil.
@@ -188,7 +221,7 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
     const { requestSyncId, approverId, approve, note, nonce, proof } = message.payload;
     try {
       if (typeof requestSyncId !== "string" || !Number.isInteger(approverId) || typeof approve !== "boolean" || typeof nonce !== "string" || typeof proof !== "string") {
-        throw new Error("demande invalide");
+        throw new Error(t("coreErrors.network.invalidRequest"));
       }
       await decideApprovalRequestRemote(db, {
         requestSyncId,
@@ -224,8 +257,15 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
       switch (message.type) {
         case WsMessageTypes.sync:
           return enqueue(() => handleSync(connectionId, message));
-        case WsMessageTypes.snapshotRequest:
-          return enqueue(() => sendSnapshot(connectionId));
+        case WsMessageTypes.snapshotRequest: {
+          const known = message.payload.knownHashes;
+          return enqueue(() =>
+            sendSnapshot(connectionId, {
+              knownHashes: typeof known === "object" && known !== null ? (known as Record<string, string>) : {},
+              correlationId: message.correlationId,
+            }),
+          );
+        }
         case WsMessageTypes.pinChallenge:
           return enqueue(() => handlePinChallenge(connectionId, message));
         case WsMessageTypes.pinVerify:
@@ -255,6 +295,42 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
     },
 
     getWorkers: (): ConnectedWorker[] => [...workers.values()],
+
+    /**
+     * Révoque un appareil relié : mémorisé (il ne pourra plus se connecter), et s'il est connecté en ce moment il en est
+     * informé (`disconnect` + `revoked`) puis retiré. Renvoie les connexions à couper côté serveur.
+     */
+    async revokeDevice(deviceId: string): Promise<string[]> {
+      const targets = [...workers.values()].filter((w) => w.deviceId === deviceId);
+      const name = targets[0]?.deviceName ?? deviceId;
+      await revokeDeviceInStore(db, deviceId, name);
+      for (const w of targets) {
+        await send(w.connectionId, new WsMessage({ type: WsMessageTypes.disconnect, payload: { revoked: true, reason: t("coreErrors.network.deviceRevoked") } }));
+        workers.delete(w.connectionId);
+      }
+      if (targets.length > 0) notifyWorkers();
+      return targets.map((w) => w.connectionId);
+    },
+
+    /**
+     * À appeler de temps en temps (ex. chaque minute) : si le catalogue du Maître a changé depuis la
+     * dernière vérification, prévient chaque appareil relié, qui redemande l'état dès qu'il est au calme.
+     * Renvoie vrai s'il y a eu un changement.
+     */
+    checkCatalogChanged(): Promise<boolean> {
+      let changed = false;
+      return enqueue(async () => {
+        const snapshot = await buildCatalogSnapshot(db, { knownHashes: lastCatalogHashes ?? {} });
+        const previous = lastCatalogHashes;
+        lastCatalogHashes = snapshot.hashes;
+        // Première vérification : on mémorise seulement (les appareils demandent leur état à la connexion).
+        if (previous === null) return;
+        if (JSON.stringify(previous) === JSON.stringify(snapshot.hashes)) return;
+        changed = true;
+        const notice = new WsMessage({ type: WsMessageTypes.catalogChanged });
+        await Promise.all([...workers.keys()].map((id) => send(id, notice)));
+      }).then(() => changed);
+    },
 
     /** Résolu quand tout ce qui était en cours est terminé (tests). */
     idle: (): Promise<void> => queue,

@@ -9,7 +9,6 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
         // Mode réseau local — serveur Master (voir network.rs) + découverte
         // mDNS côté Worker (voir discovery.rs). Enregistrés sur toutes les
@@ -23,6 +22,7 @@ pub fn run() {
             network::network_start_master,
             network::network_stop_master,
             network::network_send_to_worker,
+            network::network_close_connection,
             network::network_broadcast,
             network::network_local_ip,
             network::network_default_port,
