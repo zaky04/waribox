@@ -96,6 +96,19 @@ export class EscPosBuilder {
     return this;
   }
 
+  // Code-barres CODE128 (jeu B : ASCII imprimable) avec son texte lisible dessous — GS h/w/H puis GS k 73.
+  // Les caractères hors ASCII imprimable sont retirés (un code mal formé ferait rejeter la commande).
+  barcode128(value: string, heightDots = 60): this {
+    const data = value.replace(/[^\x20-\x7e]/g, "").slice(0, 40);
+    if (!data) return this;
+    this.bytes.push(GS, 0x68, Math.min(255, Math.max(1, heightDots)));
+    this.bytes.push(GS, 0x77, 2);
+    this.bytes.push(GS, 0x48, 2);
+    const payload = [0x7b, 0x42, ...Array.from(data, (c) => c.charCodeAt(0))];
+    this.bytes.push(GS, 0x6b, 73, payload.length, ...payload);
+    return this;
+  }
+
   // Impulsion sur la broche 2 du connecteur tiroir-caisse (standard du secteur :
   // ESC p m t1 t2). Fonctionne pour un tiroir branché sur le port RJ11 de
   // l'imprimante — c'est le mécanisme d'ouverture le plus répandu.

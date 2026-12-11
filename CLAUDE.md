@@ -205,8 +205,37 @@ progressivement page par page plutôt qu'en un seul passage sur tout le code.
 
 Un métier = un **module** ; le cœur reste neutre. Activé par `business_settings.sectorType` (ex. `"gaz"`).
 - **Core** : `packages/core/src/modules/<id>/` (services + tests), tables dans `packages/database/src/schema/` + migration.
-- **Web** : onglets déclarés dans [registry.ts](apps/web/src/modules/registry.ts) (clé `module:<id>:<page>`) ; `Nav`/`App` ne
-  connaissent aucun métier. Nouveau secteur : l'ajouter aussi dans `features/settings/sectorTypes.ts`.
+- **Web** : entrée du métier dans [registry.ts](apps/web/src/modules/registry.ts) (nom, onglets `module:<id>:<page>`,
+  libellé/icône de Produits, pack de départ) ; `Nav`/`App`/liste des activités (`sectorTypes.ts`, dérivée du registre)
+  ne connaissent aucun métier.
+- **Profil de modules génériques** : [activities.ts](packages/core/src/modules/activities.ts) déclare, par activité, les
+  modules du cœur `required` (verrouillés), `suggested` (cochés d'avance) ou `optional` ; tout autre module n'est PAS
+  proposé. L'installation (`ModuleSetupScreen`) demande l'activité puis ne montre que ces modules ; Paramètres
+  (`getVisibleModules`) masque les modules hors activité SAUF ceux déjà activés (un client existant ne perd jamais un
+  interrupteur) ou si « Afficher aussi les modules hors activité » est coché. Activité inconnue/vide = tout proposé.
+  Nouveau métier = une entrée dans `ACTIVITY_PROFILES` + une dans le registre web. Limite actuelle : seuls les modules
+  qui ont déjà un interrupteur (ventes, produits, stock, fournisseurs, achats, bons de service, promotions, multi-boutique)
+  sont pilotés ; Clients/Créances/Dettes/Devis/Dépenses/Comptabilité/Contrôles restent toujours visibles.
+- **Pressing** (bons de service, pas de dossier `modules/pressing/` : la logique vit dans `ServiceOrdersService`) :
+  chaque pièce a un **code** (`<n° de ticket>-<rang>`, `service_order_items.tag_code`) et un **état à la réception**
+  (`condition_notes`) imprimés sur le ticket ; `findServiceOrderByCode` retrouve une pièce ou un ticket. **Express** :
+  `business_settings.express_surcharge_percent` (0 = non proposé), figé par ticket dans `service_orders.express_percent` ;
+  le total = lignes + majoration, recalculée à chaque correction de ligne (`updateServiceOrderItem`). **Tarif au kilo** :
+  `service_tariffs.unit` ('piece' | 'kg', la quantité est alors décimale). **Relances** : `service_order_items.ready_at`
+  (posé au passage à « prêt ») + `listServiceOrderReminders` (prêt depuis ≥ `service_reminder_days`, ou date promise dépassée
+  avec une pièce pas prête) — distinct de `staleTicketDays` (30 j, rapport Contrôles). **Étiquettes** : une par pièce
+  ([garmentLabels.ts](packages/printer/src/garmentLabels.ts)), code-barres CODE128 du `tag_code` — ESC/POS (une étiquette
+  coupée par pièce, `EscPosBuilder.barcode128`) ou planche A4 PDF 3×8 ; à l'enregistrement du ticket et en réimpression
+  depuis Suivi. Les anciennes pièces sans code n'ont pas d'étiquette.
+- **Boulangerie** ([BakeryService.ts](packages/core/src/modules/bakery/BakeryService.ts), onglets Recettes / Production / Fin de
+  journée) : une **recette** = un produit fini (variante) + ingrédients PAR FOURNÉE + pièces par fournée + jours de vente.
+  `completeProduction` (transaction propre, non réentrante) vérifie TOUS les ingrédients en réserve avant de toucher au stock
+  (tout ou rien), les sort en FEFO, puis entre le produit fini en surface de vente dans un lot au **coût de revient réel**
+  (coût des lots sortis ÷ pièces obtenues) avec sa date limite (`shelf_life_days`, 0 = jour même) — la marge des rapports en
+  profite. Modifier une recette ne change pas le coût des fournées passées. **Fin de journée** : produit / vendu (net des
+  retours) / reste, et `recordUnsold` sort les invendus en perte (motif `unsold`). Stock verrouillé « toujours actif » pour
+  cette activité. Écritures réservées au Maître. Limites : pas de sous-recettes (pâte → pain), pas de rendement par taille,
+  pas de plan de production suggéré d'après les ventes passées, invendus non répliqués.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

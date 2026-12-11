@@ -12,7 +12,7 @@ import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { findOrCreateCustomerByNameAndPhone } from "./CustomersService";
 import { earnPoints } from "./LoyaltyService";
 import { getSettings } from "./SettingsService";
-import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
+import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../domain/localDay";
 
 // Même algorithme que SalesService.nextSaleNumber/PurchasesService.nextPurchaseNumber
 // (COUNT(*)+1, pas MAX(id)) — compteur simple, cohérent avec le reste de l'app.
@@ -29,6 +29,8 @@ export interface ServiceOrderItemInput {
   // Tarif choisi (facultatif) : le prix de référence est relu côté serveur, jamais
   // pris du client. Sans tarif = saisie manuelle.
   tariffId?: number;
+  // État constaté à la réception (tache, accroc, couleur…) : preuve en cas de litige.
+  conditionNotes?: string;
 }
 
 export type ServiceOrderPaymentMethod = "cash" | "card" | "mobile_money" | "credit";
@@ -45,6 +47,19 @@ export interface CreateServiceOrderInput {
   amountPaid?: number;
   storeId?: number;
   approval?: ApprovalInput;
+  // Service express : applique la majoration réglée dans Paramètres (refusé si elle est à 0).
+  express?: boolean;
+}
+
+// Majoration express d'un ticket : % du total des lignes, arrondi.
+export function computeExpressSurcharge(itemsTotal: number, percent: number): number {
+  if (!(percent > 0)) return 0;
+  return roundMoney((itemsTotal * percent) / 100);
+}
+
+// Code de la pièce n° `index` (à partir de 1) d'un ticket : numéro du ticket + rang, ex. TCK-2026-000123-2.
+export function buildTagCode(orderNumber: string, index: number): string {
+  return `${orderNumber}-${index}`.toUpperCase();
 }
 
 // Même modèle que SalesService.computeItemTotal — dupliquée volontairement :
@@ -229,7 +244,13 @@ export async function createServiceOrder(
   // jet (voir le plan) — seules les remises par article (déjà incluses dans
   // itemsTotal) existent pour l'instant.
   const discount = 0;
-  const total = roundMoney(Math.max(0, itemsTotal - discount));
+  // Express : majoration sur les lignes, TVA contenue majorée dans la même proportion.
+  const settings = await getSettings(db);
+  const expressPercent = input.express ? settings.expressSurchargePercent : 0;
+  if (input.express && !(expressPercent > 0)) throw new Error(t("coreErrors.serviceOrders.expressUnavailable"));
+  const expressSurcharge = computeExpressSurcharge(itemsTotal, expressPercent);
+  const total = roundMoney(Math.max(0, itemsTotal + expressSurcharge - discount));
+  const taxWithExpress = expressPercent > 0 ? taxTotal * (1 + expressPercent / 100) : taxTotal;
 
   // Le client n'est pas obligé de payer au dépôt : le solde reste « à payer » et
   // ne devient une créance que s'il n'est pas réglé au retrait.
@@ -247,18 +268,21 @@ export async function createServiceOrder(
       storeId: input.storeId,
       subtotal,
       discount,
-      taxTotal,
+      taxTotal: taxWithExpress,
       total,
       paymentStatus,
       promisedDate: input.promisedDate,
       notes: input.notes,
+      expressPercent,
     })
     .returning()
     .get();
 
-  for (const item of input.items) {
+  for (const [index, item] of input.items.entries()) {
     await db.insert(schema.serviceOrderItems).values({
       serviceOrderId: order.id,
+      tagCode: buildTagCode(number, index + 1),
+      conditionNotes: item.conditionNotes?.trim() || null,
       description: item.description,
       quantity: item.quantity,
       unitPrice: item.unitPrice,
@@ -295,6 +319,7 @@ export async function createServiceOrder(
       total,
       paymentStatus,
       // Lignes issues d'un tarif / saisies à la main, et réduction approuvée le cas échéant.
+      ...(expressPercent > 0 ? { expressPercent, expressSurcharge } : {}),
       tariffLines: input.items.filter((i) => i.tariffId != null).length,
       manualLines: input.items.filter((i) => i.tariffId == null).length,
       ...(unauthorizedDiscount > 0 ? { unauthorizedDiscount, discountApprovedBy } : {}),
@@ -448,6 +473,15 @@ export async function updateServiceOrderItemStatus(
     .set({
       status: input.status,
       pickedUpAt: input.status === "picked_up" ? now : null,
+      // « Prêt le » : posé au passage à « prêt », conservé au retrait, effacé si la pièce revient en arrière.
+      readyAt:
+        input.status === "ready"
+          ? current.status === "ready" && current.readyAt
+            ? current.readyAt
+            : now
+          : input.status === "picked_up"
+            ? current.readyAt
+            : null,
     })
     .where(eq(schema.serviceOrderItems.id, input.itemId))
     .returning()
@@ -585,11 +619,15 @@ export async function updateServiceOrderItem(
     const gross = i.quantity * i.unitPrice - i.discount;
     return sum + computeTaxAmount(gross, i.taxRate);
   }, 0);
-  const orderTotal = siblings.reduce((sum, i) => sum + i.total, 0);
+  const itemsSum = siblings.reduce((sum, i) => sum + i.total, 0);
+  // Majoration express du ticket conservée quand une ligne est corrigée.
+  const expressPercent = orderBefore?.expressPercent ?? 0;
+  const orderTotal = roundMoney(itemsSum + computeExpressSurcharge(itemsSum, expressPercent));
+  const taxWithExpress = expressPercent > 0 ? taxTotal * (1 + expressPercent / 100) : taxTotal;
 
   await db
     .update(schema.serviceOrders)
-    .set({ subtotal, taxTotal, total: orderTotal })
+    .set({ subtotal, taxTotal: taxWithExpress, total: orderTotal })
     .where(eq(schema.serviceOrders.id, current.serviceOrderId));
 
   await logAction(db, {
@@ -670,4 +708,88 @@ export async function cancelServiceOrder(db: Database, input: CancelServiceOrder
     entityId: order.id,
     metadata: { number: order.number, total: order.total, refunded: approvedBy.paid, reason, approvedBy: approvedBy.approver },
   });
+}
+
+// ---------------------------------------------------------------------------
+// Pressing : retrouver une pièce par son code, et relancer les clients.
+// ---------------------------------------------------------------------------
+
+/** Retrouve la pièce (et son ticket) à partir du code collé sur le vêtement ou du numéro de ticket. */
+export async function findServiceOrderByCode(
+  db: Database,
+  code: string,
+): Promise<{ orderId: number; itemId: number | null } | undefined> {
+  const wanted = code.trim().toUpperCase();
+  if (!wanted) return undefined;
+  const item = await db.select().from(schema.serviceOrderItems).where(eq(schema.serviceOrderItems.tagCode, wanted)).get();
+  if (item) return { orderId: item.serviceOrderId, itemId: item.id };
+  const order = await db.select().from(schema.serviceOrders).where(eq(schema.serviceOrders.number, wanted)).get();
+  return order ? { orderId: order.id, itemId: null } : undefined;
+}
+
+export type ServiceReminderKind = "ready_waiting" | "overdue";
+
+export interface ServiceReminder {
+  orderId: number;
+  number: string;
+  kind: ServiceReminderKind;
+  /** Jours depuis que la pièce est prête (ready_waiting) ou depuis la date promise (overdue). */
+  days: number;
+  itemCount: number;
+  customerName: string | null;
+  customerPhone: string | null;
+  balanceDue: number;
+}
+
+function daysBetween(fromDay: string, toDay: string): number {
+  return Math.round((Date.parse(`${toDay}T00:00:00Z`) - Date.parse(`${fromDay}T00:00:00Z`)) / 86_400_000);
+}
+
+/**
+ * Tickets à relancer, du plus ancien au plus récent :
+ * - `ready_waiting` : au moins une pièce « prête » depuis `serviceReminderDays` jours ou plus (client à prévenir) ;
+ * - `overdue` : date promise dépassée alors qu'une pièce n'est pas encore prête (c'est NOUS qui sommes en retard).
+ * `today` est un jour local « AAAA-MM-JJ ». Un ticket peut produire les deux relances.
+ */
+export async function listServiceOrderReminders(
+  db: Database,
+  options: { today: string; storeId?: number },
+): Promise<ServiceReminder[]> {
+  const settings = await getSettings(db);
+  const [orders, items, customers, due] = await Promise.all([
+    db.select().from(schema.serviceOrders),
+    db.select().from(schema.serviceOrderItems),
+    db.select().from(schema.customers),
+    listServiceOrderBalancesDue(db),
+  ]);
+  const customerById = new Map(customers.map((c) => [c.id, c] as const));
+  const itemsByOrder = new Map<number, (typeof items)[number][]>();
+  for (const i of items) itemsByOrder.set(i.serviceOrderId, [...(itemsByOrder.get(i.serviceOrderId) ?? []), i]);
+
+  const out: ServiceReminder[] = [];
+  for (const order of orders) {
+    if (order.cancelledAt || order.closedAt) continue;
+    if (options.storeId != null && order.storeId !== options.storeId) continue;
+    const mine = itemsByOrder.get(order.id) ?? [];
+    const customer = order.customerId != null ? customerById.get(order.customerId) : undefined;
+    const base = {
+      orderId: order.id,
+      number: order.number,
+      customerName: customer?.fullName ?? null,
+      customerPhone: customer?.phone ?? null,
+      balanceDue: due.get(order.id) ?? 0,
+    };
+
+    const ready = mine.filter((i) => i.status === "ready");
+    if (ready.length > 0) {
+      const readyDays = ready.map((i) => daysBetween(utcToLocalDay(i.readyAt ?? order.createdAt), options.today));
+      const oldest = Math.max(...readyDays);
+      if (oldest >= settings.serviceReminderDays) out.push({ ...base, kind: "ready_waiting", days: oldest, itemCount: ready.length });
+    }
+    const pending = mine.filter((i) => i.status === "received" || i.status === "in_progress");
+    if (order.promisedDate && order.promisedDate < options.today && pending.length > 0) {
+      out.push({ ...base, kind: "overdue", days: daysBetween(order.promisedDate, options.today), itemCount: pending.length });
+    }
+  }
+  return out.sort((a, b) => b.days - a.days);
 }

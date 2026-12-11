@@ -261,10 +261,17 @@ export function buildServiceOrderTicketPdf(data: ServiceOrderTicketData): Blob {
       pushWrapped(lines, measure, left, maxWidthMm);
       lines.push({ text: right, align: "right" });
     }
+    if (line.tag) pushWrapped(lines, measure, t("documents.serviceTicket.tag", { tag: line.tag }), maxWidthMm);
+    if (line.conditionNotes) {
+      pushWrapped(lines, measure, t("documents.serviceTicket.condition", { notes: line.conditionNotes }), maxWidthMm);
+    }
   }
   lines.push({ text: separator });
 
   lines.push({ text: t("documents.common.subtotal", { amount: formatAmountPlain(data.subtotal) }) });
+  if ((data.expressSurcharge ?? 0) > 0) {
+    lines.push({ text: t("documents.serviceTicket.express", { amount: formatAmountPlain(data.expressSurcharge!) }) });
+  }
   if (data.tax > 0) lines.push({ text: t("documents.common.tax", { amount: formatAmountPlain(data.tax) }) });
   lines.push({ text: t("documents.common.total", { amount: formatMoneyPlain(data.total) }), bold: true });
   lines.push({ text: t("documents.serviceTicket.paid", { amount: formatAmountPlain(data.amountPaid) }) });

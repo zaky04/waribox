@@ -592,6 +592,62 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  // Module « Pressing » : pièces repérées (code + état à la réception), express, tarif au kilo, relances.
+  {
+    id: 27,
+    statements: [
+      "ALTER TABLE service_order_items ADD COLUMN tag_code TEXT",
+      "ALTER TABLE service_order_items ADD COLUMN condition_notes TEXT",
+      "ALTER TABLE service_order_items ADD COLUMN ready_at TEXT",
+      "ALTER TABLE service_orders ADD COLUMN express_percent REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE service_tariffs ADD COLUMN unit TEXT NOT NULL DEFAULT 'piece'",
+      "ALTER TABLE business_settings ADD COLUMN express_surcharge_percent REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE business_settings ADD COLUMN service_reminder_days INTEGER NOT NULL DEFAULT 3",
+      "CREATE INDEX idx_service_order_items_tag ON service_order_items(tag_code)",
+    ],
+  },
+  // Module « Boulangerie » : recettes, ingrédients et fournées.
+  {
+    id: 28,
+    statements: [
+      `CREATE TABLE bakery_recipes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        output_variant_id INTEGER NOT NULL UNIQUE REFERENCES product_variants(id),
+        name TEXT NOT NULL,
+        yield_quantity REAL NOT NULL,
+        shelf_life_days INTEGER,
+        notes TEXT,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE bakery_recipe_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        recipe_id INTEGER NOT NULL REFERENCES bakery_recipes(id),
+        ingredient_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        quantity REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_bakery_recipe_items_recipe ON bakery_recipe_items(recipe_id)",
+      `CREATE TABLE bakery_productions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        recipe_id INTEGER NOT NULL REFERENCES bakery_recipes(id),
+        batches REAL NOT NULL DEFAULT 1,
+        planned_quantity REAL NOT NULL,
+        produced_quantity REAL,
+        status TEXT NOT NULL DEFAULT 'planned',
+        planned_for TEXT,
+        ingredient_cost REAL,
+        unit_cost REAL,
+        stock_batch_id INTEGER,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        done_by INTEGER REFERENCES users(id),
+        done_at TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_bakery_productions_status ON bakery_productions(status, planned_for)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

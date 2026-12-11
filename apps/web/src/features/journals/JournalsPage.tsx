@@ -130,6 +130,7 @@ export function JournalsPage() {
     expiry: t("journals.lossReasons.expiry"),
     damage: t("journals.lossReasons.damage"),
     theft: t("journals.lossReasons.theft"),
+    unsold: t("journals.lossReasons.unsold"),
     other: t("journals.lossReasons.other"),
   };
 

@@ -62,6 +62,9 @@ export interface UpdateSettingsInput {
   receiptColumns?: number;
   enableServiceOrders?: boolean;
   printPromisedDateOnTicket?: boolean;
+  // Pressing : majoration du service express (% ; 0 = pas d'express) et délai de relance d'une pièce prête.
+  expressSurchargePercent?: number;
+  serviceReminderDays?: number;
   autoLockMinutes?: number;
   enableSales?: boolean;
   enableProducts?: boolean;
@@ -204,6 +207,12 @@ export async function updateSettings(db: Database, input: UpdateSettingsInput, a
     const time = values.dailySummaryTime?.trim() || null;
     if (time !== null && !isValidSummaryTime(time)) throw new Error(t("coreErrors.settings.summaryTime"));
     values.dailySummaryTime = time;
+  }
+  if (values.expressSurchargePercent !== undefined && !(values.expressSurchargePercent >= 0 && values.expressSurchargePercent <= 300)) {
+    throw new Error(t("coreErrors.settings.expressPercent"));
+  }
+  if (values.serviceReminderDays !== undefined && !(Number.isInteger(values.serviceReminderDays) && values.serviceReminderDays >= 0 && values.serviceReminderDays <= 90)) {
+    throw new Error(t("coreErrors.settings.reminderDays"));
   }
   if (values.alertMinSeverity !== undefined && !isAlertSeverity(values.alertMinSeverity)) {
     throw new Error(t("coreErrors.settings.alertSeverity"));

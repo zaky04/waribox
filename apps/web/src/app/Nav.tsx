@@ -13,13 +13,11 @@ import {
   IconCreditCard,
   IconDashboard,
   IconFileText,
-  IconHanger,
   IconIdCard,
   IconLayers,
   IconList,
   IconMenu,
   IconPercent,
-  IconPill,
   IconSettings,
   IconClipboard,
   IconEye,
@@ -28,12 +26,10 @@ import {
   IconTicket,
   IconTruck,
   IconUsers,
-  IconUtensils,
   IconWallet,
   type IconProps,
 } from "../components/icons";
-import { isSectorType } from "../features/settings/sectorTypes";
-import { getModuleTabs } from "../modules/registry";
+import { getActivityModule, getModuleTabs } from "../modules/registry";
 
 export type CoreNavTab =
   | "dashboard"
@@ -104,17 +100,6 @@ const TABS: TabDef[] = [
   { key: "users", permission: "manage_users", icon: IconIdCard, group: "system" },
   { key: "journals", permission: "view_audit_logs", icon: IconList, group: "system" },
 ];
-
-// L'onglet "Produits" adapte son icône et son libellé au secteur d'activité
-// choisi dans Paramètres (voir index.css pour l'accent couleur, même idée
-// appliquée ici à ce seul onglet) — reprend directement la piste explorée
-// dans la maquette de concept (panneau "Top produits"). Boutique et "aucun
-// secteur choisi" gardent le libellé/icône par défaut (IconBox, nav.products).
-const PRODUCTS_TAB_OVERRIDE: Partial<Record<string, { icon: ComponentType<IconProps>; labelKey: string }>> = {
-  pharmacie: { icon: IconPill, labelKey: "nav.productsPharmacie" },
-  restaurant: { icon: IconUtensils, labelKey: "nav.productsRestaurant" },
-  pressing: { icon: IconHanger, labelKey: "nav.productsPressing" },
-};
 
 // Onglets rattachés à un module optionnel choisi à l'installation (voir
 // ModuleSetupScreen) — Clients/Créances/Dettes/Rapports/Paramètres/
@@ -189,7 +174,8 @@ export function Nav({
   });
   if (visibleTabs.length === 0) return null;
 
-  const productsOverride = isSectorType(sectorType) ? PRODUCTS_TAB_OVERRIDE[sectorType] : undefined;
+  // L'onglet "Produits" adapte son icône et son libellé au métier (voir `productsTab` dans modules/registry.ts).
+  const productsOverride = getActivityModule(sectorType)?.productsTab;
 
   const resolveIcon = (tab: (typeof visibleTabs)[number]): ComponentType<IconProps> =>
     tab.key === "products" && productsOverride ? productsOverride.icon : tab.icon;

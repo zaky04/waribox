@@ -1,4 +1,4 @@
-import { createServiceTariff, listServiceTariffs, updateServiceTariff } from "@gestion-boutique/core";
+import { createServiceTariff, listServiceTariffs, updateServiceTariff, type ServiceTariffUnit } from "@gestion-boutique/core";
 import type { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,6 +19,7 @@ export function ServiceTariffsSection() {
   const [tariffs, setTariffs] = useState<Tariff[]>([]);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
+  const [unit, setUnit] = useState<ServiceTariffUnit>("piece");
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -33,9 +34,10 @@ export function ServiceTariffsSection() {
   const add = async () => {
     setError(null);
     try {
-      await createServiceTariff(db, { name, price: Number(price), userId: user?.id }, perms);
+      await createServiceTariff(db, { name, price: Number(price), unit, userId: user?.id }, perms);
       setName("");
       setPrice("");
+      setUnit("piece");
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -46,6 +48,16 @@ export function ServiceTariffsSection() {
     setError(null);
     try {
       await updateServiceTariff(db, tariff.id, { isActive: !tariff.isActive }, user?.id, perms);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const changeUnit = async (tariff: Tariff, value: ServiceTariffUnit) => {
+    setError(null);
+    try {
+      await updateServiceTariff(db, tariff.id, { unit: value }, user?.id, perms);
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -75,6 +87,7 @@ export function ServiceTariffsSection() {
               <tr>
                 <th style={thStyle}>{t("serviceTariffs.name")}</th>
                 <th style={thStyle}>{t("serviceTariffs.price")}</th>
+                <th style={thStyle}>{t("serviceTariffs.unit")}</th>
                 <th style={thStyle}></th>
               </tr>
             </thead>
@@ -99,6 +112,17 @@ export function ServiceTariffsSection() {
                     />
                   </td>
                   <td style={tdStyle}>
+                    <select
+                      style={{ ...inputStyle, width: 110, marginTop: 0 }}
+                      value={tf.unit}
+                      onChange={(e) => void changeUnit(tf, e.target.value as ServiceTariffUnit)}
+                      aria-label={`${tf.name} — ${t("serviceTariffs.unit")}`}
+                    >
+                      <option value="piece">{t("serviceTariffs.unitPiece")}</option>
+                      <option value="kg">{t("serviceTariffs.unitKg")}</option>
+                    </select>
+                  </td>
+                  <td style={tdStyle}>
                     <button
                       style={{ ...primaryButtonStyle, background: "transparent", border: "1px solid var(--color-border)", color: "var(--color-text)", padding: "6px 12px" }}
                       onClick={() => toggle(tf)}
@@ -120,6 +144,13 @@ export function ServiceTariffsSection() {
         <label style={{ width: 130 }}>
           {t("serviceTariffs.price")}
           <input style={inputStyle} type="number" step="any" min={0} value={price} onChange={(e) => setPrice(e.target.value)} />
+        </label>
+        <label style={{ width: 130 }}>
+          {t("serviceTariffs.unit")}
+          <select style={inputStyle} value={unit} onChange={(e) => setUnit(e.target.value as ServiceTariffUnit)}>
+            <option value="piece">{t("serviceTariffs.unitPiece")}</option>
+            <option value="kg">{t("serviceTariffs.unitKg")}</option>
+          </select>
         </label>
         <button style={primaryButtonStyle} onClick={add} disabled={!name.trim() || price === ""}>
           {t("serviceTariffs.add")}

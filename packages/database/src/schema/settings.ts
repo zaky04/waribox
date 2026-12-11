@@ -161,6 +161,10 @@ export const businessSettings = sqliteTable("business_settings", {
   approvalModePoints: text("approval_mode_points").notNull().default("pin"),
   // Un ticket « prêt » non retiré depuis ce nombre de jours est signalé.
   staleTicketDays: integer("stale_ticket_days").notNull().default(30),
+  // Pressing : majoration du service express (% ajouté au ticket ; 0 = pas d'express proposé) et nombre de
+  // jours après lesquels un vêtement « prêt » non retiré est à relancer.
+  expressSurchargePercent: real("express_surcharge_percent").notNull().default(0),
+  serviceReminderDays: integer("service_reminder_days").notNull().default(3),
   // Seuils de signalement du tableau de bord Contrôles (en %).
   alertRefundPercent: real("alert_refund_percent").notNull().default(5),
   alertLossPercent: real("alert_loss_percent").notNull().default(2),

@@ -4,14 +4,15 @@ import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { primaryButtonStyle } from "../../components/sharedStyles";
 import { saveGeneratedFile } from "../../lib/saveFile";
+import { getActivityModule } from "../../modules/registry";
 import { useAuth } from "../auth/useAuth";
 
-// Secteurs qui ont un pack de démarrage générique (la pharmacie a le sien, avec fiche médicament).
-export const GENERIC_PACK_SECTORS = ["boutique", "boulangerie", "quincaillerie", "restaurant"] as const;
-export type GenericPackSector = (typeof GENERIC_PACK_SECTORS)[number];
+// Secteurs qui ont un pack de démarrage générique (`starterPack: "generic"` dans modules/registry.ts ; la pharmacie
+// a le sien, avec fiche médicament).
+export type GenericPackSector = string;
 
 export function hasGenericPack(sector: string): sector is GenericPackSector {
-  return (GENERIC_PACK_SECTORS as readonly string[]).includes(sector);
+  return getActivityModule(sector)?.starterPack === "generic";
 }
 
 // Pack de démarrage d'un secteur : les catégories habituelles, et un modèle de catalogue prérempli (noms, catégories

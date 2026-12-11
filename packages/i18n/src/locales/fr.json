@@ -316,7 +316,14 @@
       "purchases": "Achats",
       "serviceOrders": "Tickets de service (dépôt/retrait différé — pressing, cordonnerie, couture, réparation...)",
       "printPromisedDate": "Imprimer la date de retrait prévue sur le ticket",
-      "promotions": "Remises programmées (promotions appliquées automatiquement aux ventes)"
+      "promotions": "Remises programmées (promotions appliquées automatiquement aux ventes)",
+      "showAll": "Afficher aussi les modules qui ne font pas partie de cette activité"
+    },
+    "serviceDesk": {
+      "expressPercent": "Majoration du service express (%)",
+      "expressPercentHint": "Ajoutée au ticket quand le client demande l'express. 0 = pas de service express proposé.",
+      "reminderDays": "Relancer une pièce prête non retirée après (jours)",
+      "reminderDaysHint": "Au bout de ce délai, la pièce apparaît dans « À relancer » dans le suivi des tickets."
     },
     "multiStore": {
       "heading": "Multi-boutique",
@@ -659,6 +666,7 @@
     },
     "lossReasons": {
       "expiry": "Péremption",
+      "unsold": "Invendus",
       "damage": "Casse / Destruction",
       "theft": "Vol",
       "other": "Autre"
@@ -1431,6 +1439,27 @@
     "unitPrice": "Prix unit.",
     "total": "Total",
     "promisedDate": "Date de retrait prévue (optionnelle)",
+    "condition": "État à la réception",
+    "conditionPlaceholder": "État à la réception (tache, accroc, couleur…)",
+    "express": "Service express (+{{percent}} %)",
+    "expressLine": "Majoration express ({{percent}} %) :",
+    "tagLabel": "Code pièce :",
+    "lookup": "Retrouver une pièce ou un ticket",
+    "lookupPlaceholder": "Code collé sur le vêtement ou numéro du ticket",
+    "lookupButton": "Chercher",
+    "labels": {
+      "print": "Imprimer les étiquettes ({{count}})",
+      "reprint": "Réimprimer les étiquettes",
+      "pdf": "Étiquettes en PDF"
+    },
+    "lookupNotFound": "Aucune pièce ni aucun ticket avec ce code.",
+    "reminders": {
+      "title": "À relancer ({{count}})",
+      "readyWaiting": "Prêt depuis {{days}} j",
+      "overdue": "En retard de {{days}} j",
+      "items": "{{count}} pièce(s)",
+      "noPhone": "Ce client n'a pas de numéro de téléphone."
+    },
     "notes": "Notes",
     "customerAndPayment": "Client & paiement",
     "subtotal": "Sous-total :",
@@ -1551,7 +1580,15 @@
       "title": "Modules à activer",
       "hint": "Choisis les fonctionnalités utiles à ton commerce — modifiable à tout moment ensuite dans Configuration avancée.",
       "saving": "Enregistrement...",
-      "continue": "Continuer"
+      "continue": "Continuer",
+      "next": "Suivant",
+      "back": "Retour",
+      "required": "(toujours actif)",
+      "hintForActivity": "Voici les fonctionnalités utiles pour : {{activity}}. Modifiable à tout moment ensuite dans Configuration avancée.",
+      "activityTitle": "Quelle est votre activité ?",
+      "activityHint": "Nous ne vous proposerons que les fonctionnalités utiles à votre métier, pour ne pas encombrer l'application.",
+      "activityOther": "Autre / général",
+      "activityOtherHint": "Toutes les fonctionnalités sont proposées."
     },
     "pinLock": {
       "title": "Session verrouillée",
@@ -1677,6 +1714,7 @@
       "cancelled": "Ce ticket est annulé : il ne peut plus être modifié.",
       "cancelReasonRequired": "Le motif d'annulation est obligatoire.",
       "cancelPickedUp": "Impossible d'annuler : au moins un article a déjà été retiré.",
+      "expressUnavailable": "Le service express n'est pas proposé : règle d'abord sa majoration dans Configuration avancée.",
       "notFound": "Ticket de service introuvable.",
       "customerRequiredAtPickup": "Ce ticket n'est pas soldé : indique le client (Historique → corriger le ticket) pour que le solde devienne une créance, ou encaisse-le avant le retrait.",
       "customerRequired": "Le nom du client est obligatoire : pas de dépôt anonyme (traçabilité)."
@@ -1687,6 +1725,8 @@
     "settings": {
       "advancedCodeRequired": "Le code de maintenance est requis pour modifier ces réglages.",
       "advancedCodeWrong": "Code de maintenance incorrect.",
+      "expressPercent": "La majoration express doit être comprise entre 0 et 300 %.",
+      "reminderDays": "Le délai de relance doit être un nombre entier de jours, entre 0 et 90.",
       "alertUrl": {
         "notHttps": "L'adresse d'envoi des alertes doit commencer par https:// (le texte ne doit pas circuler en clair).",
         "noTextPlaceholder": "L'adresse d'envoi des alertes doit contenir {text} à l'endroit où le message est inséré.",
@@ -1740,6 +1780,7 @@
     "serviceTariffs": {
       "nameRequired": "Le nom du service est obligatoire.",
       "priceInvalid": "Le prix doit être un nombre positif ou nul.",
+      "unitInvalid": "L'unité du tarif doit être « pièce » ou « kg ».",
       "notFound": "Ce tarif de service est introuvable."
     },
     "focus": {
@@ -1786,6 +1827,8 @@
     "expiringLine": "- {{name}} (lot {{lot}}) : expire le {{date}}",
     "overdueDebt": "Bonjour {{customerName}}, vous avez une créance de {{amount}} en retard depuis le {{dueDate}} chez {{business}} (réf. {{reference}}). Merci de bien vouloir régulariser dès que possible.",
     "serviceOrderReady": "Bonjour {{customerName}}, votre ticket {{orderNumber}} est prêt à récupérer chez {{business}}.",
+    "serviceOrderReminder": "Bonjour {{customerName}}, votre ticket {{orderNumber}} est prêt depuis {{days}} jour(s) chez {{business}}. Pensez à passer le récupérer.",
+    "serviceOrderLate": "Bonjour {{customerName}}, nous sommes désolés : votre ticket {{orderNumber}} n'est pas encore prêt alors que la date promise était dépassée. Nous faisons le nécessaire — {{business}}.",
     "verifyMessage": "Bonjour {{name}}, pouvez-vous confirmer votre {{kind}} n°{{number}} du {{date}} d'un montant de {{amount}} ? Merci !",
     "countryRequired": "Impossible de compléter ce numéro : choisis d'abord le pays du commerce dans Configuration → Entreprise, ou enregistre le numéro avec son indicatif (+225…)."
   },
@@ -1808,12 +1851,19 @@
       "fnePending": "En attente de certification FNE",
       "fneFailed": "Certification FNE en attente (nouvelle tentative automatique)"
     },
+    "garmentLabel": {
+      "promised": "Retrait : {{date}}",
+      "condition": "Etat : {{notes}}"
+    },
     "serviceTicket": {
       "title": "BON DE DEPOT",
       "customerPhone": "Tél client : {{phone}}",
       "promisedDate": "Retrait prevu : {{date}}",
       "paid": "Paye : {{amount}}",
       "balanceDue": "SOLDE DU : {{amount}}",
+      "tag": "Code piece : {{tag}}",
+      "condition": "Etat : {{notes}}",
+      "express": "Majoration express : {{amount}}",
       "keepTicket": "Conservez ce ticket, il vous sera demande au retrait."
     },
     "quote": {
@@ -2500,6 +2550,10 @@
     "hint": "Enregistre tes services courants pour que le prix soit contrôlé : un prix sous le tarif ou une remise exige ton approbation. Sans tarif, la saisie des tickets reste entièrement manuelle.",
     "name": "Service",
     "price": "Prix",
+    "unit": "Unité",
+    "unitPiece": "À la pièce",
+    "unitKg": "Au kilo",
+    "unitKgShort": "kg",
     "add": "Ajouter le tarif",
     "disable": "Désactiver",
     "enable": "Réactiver",
@@ -3366,6 +3420,102 @@
       "refused": "Le service a refusé de répondre à cette demande.",
       "empty": "Aucune réponse reçue.",
       "unreadable": "La réponse n'a pas pu être lue : réessaie avec une photo plus nette."
+    }
+  },
+  "bakery": {
+    "nav": {
+      "recipes": "Recettes",
+      "production": "Production",
+      "endOfDay": "Fin de journée"
+    },
+    "common": {
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "close": "Fermer"
+    },
+    "errors": {
+      "nameRequired": "Donne un nom à la recette.",
+      "yieldInvalid": "Le nombre de pièces par fournée doit être supérieur à zéro.",
+      "shelfLifeInvalid": "La durée de vente doit être un nombre entier de jours (0 à 365).",
+      "itemsRequired": "Ajoute au moins un ingrédient.",
+      "quantityInvalid": "Chaque quantité d'ingrédient doit être supérieure à zéro.",
+      "selfIngredient": "Le produit fini ne peut pas être son propre ingrédient.",
+      "duplicateIngredient": "Un ingrédient est présent deux fois dans la recette.",
+      "productNotFound": "Un des produits de la recette n'existe pas.",
+      "recipeExists": "Ce produit a déjà une recette.",
+      "recipeNotFound": "Recette introuvable.",
+      "recipeInactive": "Cette recette est désactivée.",
+      "batchesInvalid": "Le nombre de fournées doit être supérieur à zéro.",
+      "productionNotFound": "Fournée introuvable.",
+      "productionNotPlanned": "Cette fournée est déjà faite ou annulée.",
+      "producedInvalid": "Le nombre de pièces obtenues doit être supérieur à zéro.",
+      "shortageLine": "{{name}} : il faut {{needed}}, il reste {{available}}",
+      "shortage": "Il manque des ingrédients en réserve — {{lines}}."
+    },
+    "recipes": {
+      "title": "Recettes",
+      "hint": "Une recette = un produit fini, ses ingrédients pour UNE fournée, et le nombre de pièces que donne cette fournée. Les ingrédients et le produit fini sont des produits du catalogue.",
+      "add": "Nouvelle recette",
+      "edit": "Modifier",
+      "name": "Nom de la recette",
+      "output": "Produit fini",
+      "pickProduct": "Choisir un produit…",
+      "yield": "Pièces par fournée",
+      "shelfLife": "Jours de vente (vide = non suivi)",
+      "shelfLifeHint": "0 = à vendre le jour même : le lot est alors signalé périmé le lendemain.",
+      "notes": "Notes (facultatif)",
+      "ingredients": "Ingrédients (pour une fournée)",
+      "addIngredient": "+ Ingrédient",
+      "pickIngredient": "Ingrédient…",
+      "qty": "Quantité",
+      "remove": "Retirer",
+      "costBatch": "Coût d'une fournée",
+      "costUnit": "Coût d'une pièce",
+      "price": "Prix de vente",
+      "margin": "Marge",
+      "empty": "Aucune recette pour l'instant.",
+      "disable": "Désactiver",
+      "enable": "Réactiver",
+      "inactive": "désactivée",
+      "estimateHint": "Coût estimé avec le prix d'achat des fiches produit ; le coût réel d'une fournée vient des lots sortis du stock."
+    },
+    "production": {
+      "title": "Production",
+      "hint": "Planifie une fournée, puis valide-la quand elle est faite : les ingrédients sortent de la réserve et le produit fini entre en vente, au coût de revient réel.",
+      "recipe": "Recette",
+      "pickRecipe": "Choisir une recette…",
+      "batches": "Fournées",
+      "plannedFor": "Pour le",
+      "plan": "Planifier",
+      "willMake": "{{count}} pièces prévues",
+      "needs": "Ingrédients nécessaires",
+      "planned": "À faire",
+      "done": "Faite",
+      "cancelled": "Annulée",
+      "producedQty": "Pièces obtenues",
+      "complete": "Fournée faite",
+      "cancel": "Annuler la fournée",
+      "cost": "Coût {{cost}} · {{unit}} la pièce",
+      "empty": "Aucune fournée.",
+      "history": "Historique",
+      "expected": "{{count}} prévues",
+      "obtained": "{{count}} obtenues"
+    },
+    "endOfDay": {
+      "title": "Fin de journée",
+      "hint": "Pour chaque produit : ce qui a été fait aujourd'hui, ce qui a été vendu, et ce qui reste. Sors les invendus du stock pour que le stock reste juste.",
+      "empty": "Aucune recette active.",
+      "product": "Produit",
+      "produced": "Fait",
+      "sold": "Vendu",
+      "remaining": "Reste",
+      "lossValue": "Perte estimée",
+      "removeQty": "Quantité à sortir",
+      "remove": "Sortir les invendus",
+      "removeAll": "Tout sortir",
+      "removed": "{{count}} invendus sortis du stock.",
+      "totalLoss": "Perte estimée si tout est sorti : {{amount}}",
+      "note": "Invendus de fin de journée"
     }
   },
   "gas": {

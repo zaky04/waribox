@@ -316,7 +316,14 @@
       "purchases": "Purchases",
       "serviceOrders": "Service tickets (deferred drop-off/pickup — dry cleaning, cobbler, tailoring, repair...)",
       "printPromisedDate": "Print the expected pickup date on the ticket",
-      "promotions": "Scheduled discounts (promotions automatically applied to sales)"
+      "promotions": "Scheduled discounts (promotions automatically applied to sales)",
+      "showAll": "Also show modules that are not part of this activity"
+    },
+    "serviceDesk": {
+      "expressPercent": "Express service surcharge (%)",
+      "expressPercentHint": "Added to the ticket when the customer asks for express. 0 = no express service offered.",
+      "reminderDays": "Follow up a ready item left uncollected after (days)",
+      "reminderDaysHint": "After this delay the item shows up under \"To follow up\" in ticket tracking."
     },
     "multiStore": {
       "heading": "Multi-store",
@@ -659,6 +666,7 @@
     },
     "lossReasons": {
       "expiry": "Expiry",
+      "unsold": "Unsold",
       "damage": "Damage / Destruction",
       "theft": "Theft",
       "other": "Other"
@@ -1431,6 +1439,27 @@
     "unitPrice": "Unit price",
     "total": "Total",
     "promisedDate": "Expected pickup date (optional)",
+    "condition": "Condition at drop-off",
+    "conditionPlaceholder": "Condition at drop-off (stain, tear, colour…)",
+    "express": "Express service (+{{percent}}%)",
+    "expressLine": "Express surcharge ({{percent}}%):",
+    "tagLabel": "Item code:",
+    "lookup": "Find an item or a ticket",
+    "lookupPlaceholder": "Code on the garment or ticket number",
+    "lookupButton": "Search",
+    "labels": {
+      "print": "Print labels ({{count}})",
+      "reprint": "Reprint labels",
+      "pdf": "Labels as PDF"
+    },
+    "lookupNotFound": "No item or ticket with this code.",
+    "reminders": {
+      "title": "To follow up ({{count}})",
+      "readyWaiting": "Ready for {{days}} d",
+      "overdue": "{{days}} d late",
+      "items": "{{count}} item(s)",
+      "noPhone": "This customer has no phone number."
+    },
     "notes": "Notes",
     "customerAndPayment": "Customer & payment",
     "subtotal": "Subtotal:",
@@ -1551,7 +1580,15 @@
       "title": "Modules to activate",
       "hint": "Choose the features useful to your business — changeable at any time later in Advanced settings.",
       "saving": "Saving...",
-      "continue": "Continue"
+      "continue": "Continue",
+      "next": "Next",
+      "back": "Back",
+      "required": "(always on)",
+      "hintForActivity": "These are the features useful for: {{activity}}. You can change them at any time later in Advanced settings.",
+      "activityTitle": "What is your business?",
+      "activityHint": "We will only offer the features useful to your trade, so the app stays uncluttered.",
+      "activityOther": "Other / general",
+      "activityOtherHint": "All features are offered."
     },
     "pinLock": {
       "title": "Session locked",
@@ -1677,6 +1714,7 @@
       "cancelled": "This ticket is cancelled: it can no longer be changed.",
       "cancelReasonRequired": "A cancellation reason is required.",
       "cancelPickedUp": "Cannot cancel: at least one item has already been picked up.",
+      "expressUnavailable": "Express service is not offered: set its surcharge in Advanced settings first.",
       "notFound": "Service ticket not found.",
       "customerRequiredAtPickup": "This ticket isn't paid: set the customer (History → edit ticket) so the balance becomes a credit, or collect it before pickup.",
       "customerRequired": "The customer's name is required: no anonymous drop-offs (traceability)."
@@ -1687,6 +1725,8 @@
     "settings": {
       "advancedCodeRequired": "The maintenance code is required to change these settings.",
       "advancedCodeWrong": "Incorrect maintenance code.",
+      "expressPercent": "The express surcharge must be between 0 and 300%.",
+      "reminderDays": "The reminder delay must be a whole number of days between 0 and 90.",
       "alertUrl": {
         "notHttps": "The alert address must start with https:// (the text must not travel in clear).",
         "noTextPlaceholder": "The alert address must contain {text} where the message is inserted.",
@@ -1740,6 +1780,7 @@
     "serviceTariffs": {
       "nameRequired": "The service name is required.",
       "priceInvalid": "The price must be zero or a positive number.",
+      "unitInvalid": "The tariff unit must be \"piece\" or \"kg\".",
       "notFound": "This service rate could not be found."
     },
     "focus": {
@@ -1786,6 +1827,8 @@
     "expiringLine": "- {{name}} (batch {{lot}}): expires {{date}}",
     "overdueDebt": "Hello {{customerName}}, you have an overdue balance of {{amount}} since {{dueDate}} at {{business}} (ref. {{reference}}). Please settle it as soon as possible.",
     "serviceOrderReady": "Hello {{customerName}}, your ticket {{orderNumber}} is ready for pickup at {{business}}.",
+    "serviceOrderReminder": "Hello {{customerName}}, your ticket {{orderNumber}} has been ready for {{days}} day(s) at {{business}}. Please drop by to pick it up.",
+    "serviceOrderLate": "Hello {{customerName}}, we are sorry: your ticket {{orderNumber}} is not ready yet although the promised date has passed. We are working on it — {{business}}.",
     "verifyMessage": "Hello {{name}}, could you confirm your {{kind}} no. {{number}} of {{date}} for {{amount}}? Thank you!",
     "countryRequired": "This number can't be completed: first choose the business country in Settings → Company, or save the number with its dialling code (+225…)."
   },
@@ -1808,12 +1851,19 @@
       "fnePending": "Awaiting FNE certification",
       "fneFailed": "FNE certification pending (automatic retry)"
     },
+    "garmentLabel": {
+      "promised": "Pickup: {{date}}",
+      "condition": "Condition: {{notes}}"
+    },
     "serviceTicket": {
       "title": "DROP-OFF SLIP",
       "customerPhone": "Customer phone: {{phone}}",
       "promisedDate": "Expected pickup: {{date}}",
       "paid": "Paid: {{amount}}",
       "balanceDue": "BALANCE DUE: {{amount}}",
+      "tag": "Item code: {{tag}}",
+      "condition": "Condition: {{notes}}",
+      "express": "Express surcharge: {{amount}}",
       "keepTicket": "Keep this ticket, it will be requested at pickup."
     },
     "quote": {
@@ -2500,6 +2550,10 @@
     "hint": "Record your usual services so the price is checked: a price below the rate or a discount needs your approval. Without rates, ticket entry stays fully manual.",
     "name": "Service",
     "price": "Price",
+    "unit": "Unit",
+    "unitPiece": "Per item",
+    "unitKg": "Per kg",
+    "unitKgShort": "kg",
     "add": "Add rate",
     "disable": "Disable",
     "enable": "Enable",
@@ -3366,6 +3420,102 @@
       "refused": "The service declined to answer this request.",
       "empty": "No answer received.",
       "unreadable": "The answer could not be read: try again with a sharper photo."
+    }
+  },
+  "bakery": {
+    "nav": {
+      "recipes": "Recipes",
+      "production": "Production",
+      "endOfDay": "End of day"
+    },
+    "common": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "close": "Close"
+    },
+    "errors": {
+      "nameRequired": "Give the recipe a name.",
+      "yieldInvalid": "Pieces per batch must be greater than zero.",
+      "shelfLifeInvalid": "Selling time must be a whole number of days (0 to 365).",
+      "itemsRequired": "Add at least one ingredient.",
+      "quantityInvalid": "Each ingredient quantity must be greater than zero.",
+      "selfIngredient": "The finished product cannot be its own ingredient.",
+      "duplicateIngredient": "An ingredient appears twice in the recipe.",
+      "productNotFound": "One of the recipe's products does not exist.",
+      "recipeExists": "This product already has a recipe.",
+      "recipeNotFound": "Recipe not found.",
+      "recipeInactive": "This recipe is disabled.",
+      "batchesInvalid": "The number of batches must be greater than zero.",
+      "productionNotFound": "Batch not found.",
+      "productionNotPlanned": "This batch is already done or cancelled.",
+      "producedInvalid": "The number of pieces made must be greater than zero.",
+      "shortageLine": "{{name}}: {{needed}} needed, {{available}} left",
+      "shortage": "Ingredients are missing from the store room — {{lines}}."
+    },
+    "recipes": {
+      "title": "Recipes",
+      "hint": "A recipe = one finished product, its ingredients for ONE batch, and how many pieces that batch makes. Ingredients and the finished product are catalogue products.",
+      "add": "New recipe",
+      "edit": "Edit",
+      "name": "Recipe name",
+      "output": "Finished product",
+      "pickProduct": "Choose a product…",
+      "yield": "Pieces per batch",
+      "shelfLife": "Selling days (empty = not tracked)",
+      "shelfLifeHint": "0 = sell the same day: the lot is flagged expired the next day.",
+      "notes": "Notes (optional)",
+      "ingredients": "Ingredients (for one batch)",
+      "addIngredient": "+ Ingredient",
+      "pickIngredient": "Ingredient…",
+      "qty": "Quantity",
+      "remove": "Remove",
+      "costBatch": "Batch cost",
+      "costUnit": "Cost per piece",
+      "price": "Selling price",
+      "margin": "Margin",
+      "empty": "No recipe yet.",
+      "disable": "Disable",
+      "enable": "Enable",
+      "inactive": "disabled",
+      "estimateHint": "Cost estimated from product purchase prices; the real cost of a batch comes from the lots taken out of stock."
+    },
+    "production": {
+      "title": "Production",
+      "hint": "Plan a batch, then confirm it once it is baked: ingredients leave the store room and the finished product goes on sale, at its real cost.",
+      "recipe": "Recipe",
+      "pickRecipe": "Choose a recipe…",
+      "batches": "Batches",
+      "plannedFor": "For",
+      "plan": "Plan",
+      "willMake": "{{count}} pieces planned",
+      "needs": "Ingredients needed",
+      "planned": "To do",
+      "done": "Done",
+      "cancelled": "Cancelled",
+      "producedQty": "Pieces made",
+      "complete": "Batch done",
+      "cancel": "Cancel batch",
+      "cost": "Cost {{cost}} · {{unit}} per piece",
+      "empty": "No batch.",
+      "history": "History",
+      "expected": "{{count}} planned",
+      "obtained": "{{count}} made"
+    },
+    "endOfDay": {
+      "title": "End of day",
+      "hint": "For each product: what was made today, what was sold, and what is left. Remove the unsold items from stock so stock stays accurate.",
+      "empty": "No active recipe.",
+      "product": "Product",
+      "produced": "Made",
+      "sold": "Sold",
+      "remaining": "Left",
+      "lossValue": "Estimated loss",
+      "removeQty": "Quantity to remove",
+      "remove": "Remove unsold",
+      "removeAll": "Remove all",
+      "removed": "{{count}} unsold items removed from stock.",
+      "totalLoss": "Estimated loss if everything is removed: {{amount}}",
+      "note": "End-of-day unsold"
     }
   },
   "gas": {

@@ -4241,6 +4241,65 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
 - **Révocation** (appareil perdu ou volé) : bouton « Révoquer » par appareil sur l'écran du Maître ; le Maître mémorise l'appareil (il ne peut plus se connecter, même en sonde), lui envoie l'ordre, coupe sa connexion ; l'appareil **efface ses données métier, sa file d'envoi et son appairage** (`wipeRelayedDevice`) dès qu'il apprend sa révocation, puis redémarre à zéro. « Autoriser de nouveau » possible. **Limite** : un appareil volé qui ne se reconnecte jamais garde ses données tant que la base n'est pas chiffrée au repos (non fait).
 - **Non testé** : un vrai Maître Tauri + un appareil réel (le serveur Rust et le client JS ne sont testés que séparément, par le faux Maître et par les tests Rust) ; la révocation côté interface (testée côté protocole et effacement, pas cliquée dans le navigateur).
 
+### 2026-12-11 — Activités = modules : installation par activité (étape 1, pressing en premier)
+
+- Constat : le gaz avait créé un registre d'onglets et des extensions vente/achat, mais pharmacie, pressing, etc. restaient
+  codés en dur (`=== "pharmacie"`, tableau de libellés dans `Nav`, listes de packs) et rien ne reliait une activité aux
+  modules génériques. Décision : un profil par activité (`activities.ts`, pur et testé) + registre web enrichi.
+- Fait : `ACTIVITY_PROFILES`, écran d'installation en deux temps (activité → modules proposés, « Retour » possible),
+  Paramètres qui masquent les modules hors activité (jamais ceux déjà activés), liste des activités / libellé Produits /
+  packs de départ lus dans le registre. Pressing : bons de service obligatoires, ventes/produits proposés mais décochés,
+  stock/fournisseurs/achats/promotions non proposés. Multi-boutique proposée partout, décochée d'avance (comme avant).
+- Vérifié : build + tests, et dans le navigateur (installation Pressing → menu réduit à « Tickets de service »).
+- Pas fait (étapes 2-3) : extraire le code pharmacie des pages génériques, brancher le pressing sur son profil métier
+  (tarifs par vêtement, statuts, relances), types de paiement déclarés (au lieu de `gas_deposit` en dur dans la caisse),
+  crochets remboursement/clôture, liste d'activités actives au lieu d'une seule, toggles pour Clients/Devis/Dépenses/
+  Contrôles. Le profil n'est pas appliqué côté service : `updateSettings` accepte encore n'importe quel module.
+
+### 2026-12-11 — Pressing : pièces repérées, express, tarif au kilo, relances (étape 2)
+
+- Constat : les bons de service avaient déjà tarifs, statuts par pièce, retrait partiel, solde dû et alerte « prêt non
+  retiré » (Contrôles, 30 j). Ce qui manquait au métier : identifier chaque vêtement, prouver son état à l'arrivée, vendre
+  l'urgence, facturer au poids, relancer vite.
+- Fait (migration 27) : code et état par pièce (imprimés sur le ticket ESC/POS et le PDF), recherche par code ou n° de
+  ticket dans Suivi, service express (réglage `express_surcharge_percent`, case sur le ticket, ligne « Majoration express »),
+  unité `pièce/kg` des tarifs (quantité décimale au kilo), `ready_at` + panneau « À relancer » (prêts non retirés depuis
+  N jours, tickets en retard) avec message WhatsApp, deux nouveaux messages `whatsapp.serviceOrderReminder/Late`.
+  Tests : `PressingService.test.ts` (13). Vérifié dans le navigateur : migration sur une base existante, express 50 %
+  (1 000 → 1 500), code pièce retrouvé en minuscules.
+- Pas fait : impression d'étiquettes (un code par vêtement à coller), scan caméra du code au retrait, matrice
+  vêtement × service, relances sur l'accueil (étape 3 : crochets des modules), les anciens tickets n'ont pas de code
+  (la recherche ne les trouve que par leur numéro). Le panneau « À relancer » et le tarif au kilo n'ont été vérifiés que
+  par les tests et la compilation, pas à l'écran.
+
+### 2026-12-11 — Pressing : étiquette par vêtement
+
+- Fait : `garmentLabels.ts` (printer) — étiquette = code de la pièce en CODE128 + en clair, description, client, date de
+  retrait, état ; deux sorties : imprimante de tickets (`EscPosBuilder.barcode128`, une étiquette puis coupe) et planche A4
+  3×8 (PDF). Boutons « Imprimer les étiquettes (n) » / « Étiquettes en PDF » après l'enregistrement d'un ticket, et
+  « Réimprimer les étiquettes » / PDF dans le détail d'un ticket (Suivi). Le code se tape ou se scanne dans « Retrouver une
+  pièce ».
+- Vérifié : octets ESC/POS (commande CODE128 + code exact + une coupe par étiquette, test ponctuel non conservé car le
+  package printer n'a pas de vitest), build + tests, boutons visibles à l'écran.
+- Pas vérifié : le rendu du PDF et le papier réel d'une imprimante thermique (aucune imprimante ici) ; la lecture du
+  code par une douchette ; la taille de l'étiquette thermique dépend du rouleau (largeur du ticket, pas de format dédié).
+- Pas fait : scan caméra du code dans la recherche, format d'étiquette réglable.
+
+### 2026-12-11 — Module Boulangerie
+
+- Fait : migration 28 (`bakery_recipes`, `bakery_recipe_items`, `bakery_productions`), `modules/bakery/BakeryService.ts`
+  (recettes, planifier / réaliser / annuler une fournée, fin de journée, invendus), 3 écrans (`features/bakery/`), entrées
+  du registre, clés i18n `bakery.*` + motif de perte `unsold`, stock rendu obligatoire dans le profil boulangerie.
+- Choix : le stock reste celui de WariBox (aucune quantité dupliquée) ; le coût de revient vient des LOTS réellement sortis
+  (farine achetée à 600 alors que la fiche dit 500 → 600), repli sur le prix d'achat de la fiche.
+- Vérifié : 15 tests (coût, fournée, manque d'ingrédient = rien n'est écrit, fournée non refaisable, recette modifiée sans
+  effet sur l'historique, invendus, appareil relié), build + tous les tests, installation → Boulangerie → stock verrouillé,
+  menu Recettes / Production / Fin de journée, formulaire de recette.
+- Pas vérifié à l'écran : le parcours complet (créer produits → recette → fournée → invendus) ; seulement par les tests.
+- Pas fait : sous-recettes, plan de production suggéré (cf. `getSalesVelocity`), rapport de pertes par jour, ticket de
+  production imprimé.
+- Piège dev : un autre projet (GazPro) répond sur 127.0.0.1:5173 ; WariBox est sur `localhost` / `[::1]`.
+
 ## Prochaines pistes suggérées
 
 1. Décider d'installer ESLint ou de retirer le script `lint` du

@@ -69,5 +69,7 @@ export * from "./sync/masterProtocol";
 export * from "./sync/workerRpc";
 export * from "./sync/workerSync";
 export * from "./modules/gas";
-export type { ActivityModuleManifest } from "./modules/types";
+export * from "./modules/bakery";
+export type { ActivityModuleManifest, ActivityProfile, GenericModuleKey } from "./modules/types";
+export * from "./modules/activities";
 export * from "./services/saleExtensions";
