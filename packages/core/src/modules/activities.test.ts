@@ -34,6 +34,14 @@ describe("profils d'activité", () => {
     expect(getOfferedModules("boutique")).not.toContain("service_orders");
   });
 
+  it("supermarché : stock, fournisseurs et achats obligatoires, promotions cochées, bons de service non proposés", () => {
+    const flags = getInitialModuleFlags("supermarche");
+    expect(flags).toMatchObject({ sales: true, products: true, stock: true, suppliers: true, purchases: true, promotions: true, service_orders: false, multi_store: false });
+    expect(isModuleRequired("supermarche", "stock")).toBe(true);
+    expect(isModuleRequired("supermarche", "promotions")).toBe(false);
+    expect(getOfferedModules("supermarche")).not.toContain("service_orders");
+  });
+
   it("l'option multi-boutique est proposée à toutes les activités mais jamais cochée d'avance", () => {
     for (const p of ACTIVITY_PROFILES) {
       expect(getOfferedModules(p.id), p.id).toContain("multi_store");

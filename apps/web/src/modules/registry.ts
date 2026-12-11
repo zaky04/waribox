@@ -1,6 +1,6 @@
 import type { Permission } from "@gestion-boutique/core";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
-import { IconBag, IconBox, IconCart, IconHanger, IconLayers, IconPill, IconTruck, IconUtensils, type IconProps } from "../components/icons";
+import { IconBag, IconBox, IconCart, IconHanger, IconLayers, IconPercent, IconPill, IconTruck, IconUtensils, type IconProps } from "../components/icons";
 
 // Registre des modules d'activité côté interface. Pour ajouter un métier (pressing, supermarché…) :
 // 1. écrire ses services dans packages/core/src/modules/<id>/ et ses tables en migration (si le métier en a besoin) ;
@@ -80,6 +80,35 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         icon: IconBag,
         permission: "manage_stock",
         Page: lazy(() => import("../features/bakery/BakeryEndOfDayPage").then((m) => ({ default: m.BakeryEndOfDayPage }))),
+      },
+    ],
+  },
+  {
+    id: "supermarche",
+    labelKey: "settings.business.sectorSupermarche",
+    starterPack: "generic",
+    productsTab: { icon: IconCart, labelKey: "nav.productsSupermarche" },
+    tabs: [
+      {
+        key: "module:supermarche:scale",
+        labelKey: "supermarche.nav.scale",
+        icon: IconBox,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/supermarche/SupermarcheScalePage").then((m) => ({ default: m.SupermarcheScalePage }))),
+      },
+      {
+        key: "module:supermarche:shelf",
+        labelKey: "supermarche.nav.shelf",
+        icon: IconLayers,
+        permission: "transfer_stock",
+        Page: lazy(() => import("../features/supermarche/SupermarcheShelfPage").then((m) => ({ default: m.SupermarcheShelfPage }))),
+      },
+      {
+        key: "module:supermarche:markdown",
+        labelKey: "supermarche.nav.markdown",
+        icon: IconPercent,
+        permission: "manage_promotions",
+        Page: lazy(() => import("../features/supermarche/SupermarcheMarkdownPage").then((m) => ({ default: m.SupermarcheMarkdownPage }))),
       },
     ],
   },

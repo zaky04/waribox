@@ -84,6 +84,14 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["multi_store", "quotes"],
   },
   {
+    // Grande surface : le stock (réserve → rayon, péremptions) et les achats sont le cœur du métier ; promotions et
+    // multi-boutique sont cochés d'avance (démarque, plusieurs magasins).
+    id: "supermarche",
+    required: [...RETAIL_CORE, "stock", "suppliers", "purchases"],
+    suggested: ["promotions", ...EVERYDAY],
+    optional: ["multi_store", "quotes"],
+  },
+  {
     // Le gaz suit des bouteilles (pleines = stock, vides = grand livre) et se réapprovisionne chez un fournisseur.
     id: "gaz",
     // Les consignes appartiennent à un client : le module Clients est obligatoire.

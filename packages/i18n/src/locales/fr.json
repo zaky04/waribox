@@ -56,7 +56,8 @@
     "advanced": "Configuration avancée",
     "inventory": "Inventaire",
     "controls": "Contrôles",
-    "approvals": "Demandes"
+    "approvals": "Demandes",
+    "productsSupermarche": "Rayons"
   },
   "topbar": {
     "impersonatingPrefix": "Connecté en tant que",
@@ -276,7 +277,8 @@
       "countryNone": "— Choisir un pays —",
       "sectorBoulangerie": "Boulangerie / pâtisserie",
       "sectorQuincaillerie": "Quincaillerie / matériaux",
-      "sectorGaz": "Dépôt de gaz"
+      "sectorGaz": "Dépôt de gaz",
+      "sectorSupermarche": "Supermarché / épicerie"
     },
     "appearance": {
       "heading": "Apparence",
@@ -3246,6 +3248,68 @@
           "unit": "unité"
         }
       ]
+    },
+    "supermarche": {
+      "categories": [
+        "Fruits et légumes",
+        "Boucherie et poissonnerie",
+        "Produits laitiers",
+        "Épicerie",
+        "Boissons",
+        "Hygiène et entretien"
+      ],
+      "products": [
+        {
+          "name": "Tomates",
+          "category": "Fruits et légumes",
+          "unit": "kg"
+        },
+        {
+          "name": "Oignons",
+          "category": "Fruits et légumes",
+          "unit": "kg"
+        },
+        {
+          "name": "Banane plantain",
+          "category": "Fruits et légumes",
+          "unit": "kg"
+        },
+        {
+          "name": "Poulet entier",
+          "category": "Boucherie et poissonnerie",
+          "unit": "kg"
+        },
+        {
+          "name": "Lait 1 L",
+          "category": "Produits laitiers",
+          "unit": "unité"
+        },
+        {
+          "name": "Yaourt nature",
+          "category": "Produits laitiers",
+          "unit": "unité"
+        },
+        {
+          "name": "Riz 5 kg",
+          "category": "Épicerie",
+          "unit": "unité"
+        },
+        {
+          "name": "Huile 1 L",
+          "category": "Épicerie",
+          "unit": "unité"
+        },
+        {
+          "name": "Eau minérale 1,5 L",
+          "category": "Boissons",
+          "unit": "unité"
+        },
+        {
+          "name": "Savon",
+          "category": "Hygiène et entretien",
+          "unit": "unité"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -3672,6 +3736,83 @@
         "failed": "Échec",
         "cancelled": "Annulée"
       }
+    }
+  },
+  "supermarche": {
+    "nav": {
+      "scale": "Balance",
+      "shelf": "Réassort",
+      "markdown": "Démarque"
+    },
+    "errors": {
+      "pluRange": "Le code balance (PLU) doit être un nombre entier de 1 à 99999.",
+      "pluTaken": "Ce code balance est déjà utilisé par un autre produit.",
+      "productNotFound": "Produit introuvable.",
+      "minInvalid": "Le seuil minimum doit être un nombre positif ou nul.",
+      "targetInvalid": "Le niveau visé doit être supérieur au seuil minimum.",
+      "notExpiring": "Ce produit n'a pas de péremption proche à démarquer.",
+      "alreadyMarkedDown": "Une remise est déjà en cours sur ce produit.",
+      "freshStockMixed": "Ce produit a aussi des lots frais : la remise s'appliquerait à tout le produit. Vendez ou retirez d'abord les lots qui périment.",
+      "percentRange": "La remise doit être comprise entre 0 et 90 %."
+    },
+    "scale": {
+      "title": "Balance et vente au poids",
+      "hint": "Associez un code balance (PLU) à chaque produit pesé. À la caisse, scanner l'étiquette imprimée par la balance (code à 13 chiffres commençant par 2) ajoute le produit avec son poids.",
+      "pickProduct": "Choisir un produit",
+      "plu": "Code balance (PLU)",
+      "save": "Enregistrer",
+      "saved": "Code balance enregistré.",
+      "product": "Produit",
+      "unitPrice": "Prix",
+      "remove": "Retirer",
+      "empty": "Aucun produit pesé pour l'instant.",
+      "testTitle": "Essayer une étiquette",
+      "mode": "La balance imprime",
+      "modeWeight": "le poids",
+      "modePrice": "le montant",
+      "modeHint": "Réglage de cet appareil : il doit correspondre à la configuration de la balance.",
+      "testPlaceholder": "Code de l'étiquette (13 chiffres)",
+      "test": "Essayer",
+      "testUnknown": "Étiquette non reconnue ou code balance inconnu.",
+      "testResult": "{{product}} : {{quantity}} pour {{amount}}"
+    },
+    "shelf": {
+      "title": "Réassort du rayon",
+      "hint": "Fixez pour chaque produit un seuil minimum et un niveau visé en rayon. Sous le seuil, la remontée depuis la réserve est proposée (les lots qui périment d'abord).",
+      "planTitle": "À remonter maintenant",
+      "moveAll": "Tout remonter",
+      "move": "Remonter",
+      "planEmpty": "Aucun rayon sous son seuil.",
+      "product": "Produit",
+      "onShelf": "En rayon / visé",
+      "inReserve": "En réserve",
+      "toMove": "À remonter",
+      "short": "réserve insuffisante",
+      "pickProduct": "Choisir un produit",
+      "min": "Seuil minimum",
+      "target": "Niveau visé",
+      "saveRule": "Enregistrer le seuil",
+      "ruleSaved": "Seuil enregistré.",
+      "rulesTitle": "Seuils définis",
+      "rulesEmpty": "Aucun seuil défini.",
+      "removeRule": "Retirer",
+      "moved": "{{count}} produit(s) remonté(s) en rayon."
+    },
+    "markdown": {
+      "title": "Démarque des produits à péremption proche",
+      "hint": "Les produits qui périment dans la semaine, avec une remise suggérée (50 % à 1 jour, 30 % à 3 jours, 15 % à 7 jours). Lancer la démarque crée une promotion jusqu'à la date de péremption.",
+      "empty": "Aucun produit à démarquer.",
+      "product": "Produit",
+      "expiry": "Péremption",
+      "quantity": "Qté qui périme / en stock",
+      "percent": "Remise %",
+      "daysLeft_one": "{{count}} jour",
+      "daysLeft_other": "{{count}} jours",
+      "apply": "Lancer la démarque",
+      "active": "Démarque en cours",
+      "mixed": "Lots frais du même produit : à traiter d'abord",
+      "applied": "Démarque lancée sur {{product}}.",
+      "promoName": "Démarque {{product}}"
     }
   }
 }
