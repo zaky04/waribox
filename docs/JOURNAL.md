@@ -4300,6 +4300,15 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   production imprimé.
 - Piège dev : un autre projet (GazPro) répond sur 127.0.0.1:5173 ; WariBox est sur `localhost` / `[::1]`.
 
+### 2026-12-11 — Boulangerie : plan de production suggéré
+
+- Fait : `getSuggestedPlan` / `expectedSalesFor` / `batchesFor` (BakeryService) ; panneau « Plan suggéré pour aujourd'hui »
+  en tête de l'écran Production (planifier une ligne ou tout). Basé sur les ventes des mêmes jours de semaine (4 sem.).
+- Vérifié : 6 tests de plus (moyenne par jour de semaine, produit récent, repli, déduction stock/planifié, rupture
+  d'ingrédient), build + tests complets. Pas vérifié à l'écran (nécessite des ventes passées sur 2 semaines au moins).
+- Limites : ignore invendus passés (une boulangerie qui jette 20 % chaque jour sur-produit si la demande est mesurée sur
+  les ventes) ; pas de saisonnalité ni jours fériés.
+
 ## Prochaines pistes suggérées
 
 1. Décider d'installer ESLint ou de retirer le script `lint` du

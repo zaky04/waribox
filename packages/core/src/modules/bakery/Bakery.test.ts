@@ -10,6 +10,9 @@ import { createSupplier } from "../../services/SuppliersService";
 import { getStockLevels } from "../../services/StockService";
 import {
   addDaysISO,
+  batchesFor,
+  expectedSalesFor,
+  getSuggestedPlan,
   cancelProduction,
   completeProduction,
   computeRecipeCost,
@@ -189,5 +192,85 @@ describe("module boulangerie — appareil relié", () => {
     } finally {
       setRelayDevice(false);
     }
+  });
+});
+
+describe("module boulangerie — plan suggéré (calculs purs)", () => {
+  it("batchesFor arrondit au demi supérieur", () => {
+    expect(batchesFor(0, 40)).toBe(0);
+    expect(batchesFor(40, 40)).toBe(1);
+    expect(batchesFor(41, 40)).toBe(1.5);
+    expect(batchesFor(61, 40)).toBe(2);
+  });
+  it("moyenne des mêmes jours de semaine, en ignorant la période avant le premier jour connu", () => {
+    // 2026-12-14 est un lundi ; lundis précédents : 07, 11-30, 11-23, 11-16
+    const sold = new Map([["2026-12-07", 100], ["2026-11-30", 60], ["2026-12-08", 5]]);
+    const r = expectedSalesFor(sold, "2026-12-14", "2026-11-28");
+    expect(r.basis).toBe("weekday");
+    expect(r.daysUsed).toBe(2); // 12-07 et 11-30 seulement (les lundis plus anciens précèdent le 11-28)
+    expect(r.expected).toBe(80);
+  });
+  it("repli sur tous les jours quand aucun même jour de semaine n'existe encore ; aucun historique = none", () => {
+    const sold = new Map([["2026-12-12", 30]]);
+    const r = expectedSalesFor(sold, "2026-12-14", "2026-12-12");
+    expect(r.basis).toBe("all");
+    expect(r.expected).toBe(15); // 12-12 (30) et 12-13 (0)
+    expect(expectedSalesFor(new Map(), "2026-12-14", null).basis).toBe("none");
+  });
+});
+
+describe("module boulangerie — plan suggéré (base réelle)", () => {
+  it("sans historique de vente : rien à suggérer ; le stock et le planifié viennent en déduction", async () => {
+    const db = device.db!;
+    const rows = await getSuggestedPlan(db, biz.storeId);
+    const row = rows.find((r) => r.recipeId === recipeId)!;
+    // des fournées ont été faites aujourd'hui, mais aucune vente : attendu 0 → rien à faire
+    expect(row.expectedSales).toBe(0);
+    expect(row.toMake).toBe(0);
+    expect(row.suggestedBatches).toBe(0);
+  });
+
+  it("avec des ventes passées le même jour de semaine : suggère ce qui manque et signale un ingrédient en rupture", async () => {
+    const db = device.db!;
+    // 3 lundis passés à 100 pièces vendues, injectés au grand livre (surface de vente)
+    const target = "2026-12-14";
+    for (const d of ["2026-12-07", "2026-11-30", "2026-11-23"]) {
+      await db.insert(schema.stockMovements).values({
+        syncId: crypto.randomUUID(), variantId: bread, locationId: biz.locations.surface, quantityDelta: -100, movementType: "sale",
+        createdAt: `${d} 12:00:00`,
+      });
+    }
+    const row = (await getSuggestedPlan(db, biz.storeId, target)).find((r) => r.recipeId === recipeId)!;
+    expect(row.basis).toBe("weekday");
+    expect(row.expectedSales).toBe(100);
+    // les 3 ventes injectées (−300) ont vidé le stock (78 − 8 − 300 < 0, ramené à 0) : tout est à fabriquer
+    expect(row.inStock).toBe(0);
+    expect(row.toMake).toBe(100);
+    expect(row.suggestedBatches).toBe(2.5);
+    // 2,5 fournées × 12 kg = 30 kg ; il reste exactement 30 kg en réserve : pas de rupture (cas limite)
+    expect(row.shortages).toHaveLength(0);
+    await planProduction(db, { recipeId, storeId: biz.storeId, batches: 3, plannedFor: target }, biz.admin.permissions);
+    const short = (await getSuggestedPlan(db, biz.storeId, target)).find((r) => r.recipeId === recipeId)!;
+    expect(short.alreadyPlanned).toBe(120);
+    expect(short.toMake).toBe(0);
+  });
+
+  it("signale l'ingrédient qui manquerait pour les fournées suggérées", async () => {
+    const db = device.db!;
+    // autre jour (mardi) à 200 pièces vendues : 5 fournées × 12 kg = 60 kg, il n'en reste que 30
+    const target = "2026-12-15";
+    // ventes passées, compensées par un ajustement pour ne pas toucher au stock actuel
+    for (const d of ["2026-12-08", "2026-12-01", "2026-11-24"]) {
+      await db.insert(schema.stockMovements).values({
+        syncId: crypto.randomUUID(), variantId: bread, locationId: biz.locations.surface, quantityDelta: -200, movementType: "sale", createdAt: `${d} 13:00:00`,
+      });
+      await db.insert(schema.stockMovements).values({
+        syncId: crypto.randomUUID(), variantId: bread, locationId: biz.locations.surface, quantityDelta: 200, movementType: "adjustment", createdAt: `${d} 13:01:00`,
+      });
+    }
+    const row = (await getSuggestedPlan(db, biz.storeId, target)).find((r) => r.recipeId === recipeId)!;
+    expect(row.expectedSales).toBe(200);
+    expect(row.suggestedBatches).toBe(5);
+    expect(row.shortages).toEqual([{ name: "Farine", needed: 60, available: 30 }]);
   });
 });

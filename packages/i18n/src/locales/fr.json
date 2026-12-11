@@ -3499,7 +3499,17 @@
       "empty": "Aucune fournée.",
       "history": "Historique",
       "expected": "{{count}} prévues",
-      "obtained": "{{count}} obtenues"
+      "obtained": "{{count}} obtenues",
+      "suggestTitle": "Plan suggéré pour aujourd'hui",
+      "suggestHint": "Ventes attendues d'après les 4 dernières semaines, moins le stock et ce qui est déjà planifié. C'est une aide : rien n'est planifié sans ton clic.",
+      "suggestWeekday": "Moyenne des {{count}} derniers {{day}}",
+      "suggestAll": "Moyenne des {{count}} derniers jours (pas encore de même jour)",
+      "suggestNone": "Pas d'historique de vente : rien à suggérer",
+      "suggestLine": "Ventes attendues {{expected}} · en stock {{stock}} · déjà planifié {{planned}} → à faire {{todo}}",
+      "suggestPlan": "Planifier {{batches}} fournée(s)",
+      "suggestEnough": "Rien à faire : le stock et le planifié suffisent.",
+      "suggestShort": "Manque en réserve : {{lines}}",
+      "suggestPlanAll": "Tout planifier"
     },
     "endOfDay": {
       "title": "Fin de journée",

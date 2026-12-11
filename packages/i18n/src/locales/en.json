@@ -3499,7 +3499,17 @@
       "empty": "No batch.",
       "history": "History",
       "expected": "{{count}} planned",
-      "obtained": "{{count}} made"
+      "obtained": "{{count}} made",
+      "suggestTitle": "Suggested plan for today",
+      "suggestHint": "Expected sales from the last 4 weeks, minus stock and what is already planned. It is a guide: nothing is planned without your click.",
+      "suggestWeekday": "Average of the last {{count}} {{day}}",
+      "suggestAll": "Average of the last {{count}} days (no same weekday yet)",
+      "suggestNone": "No sales history: nothing to suggest",
+      "suggestLine": "Expected sales {{expected}} · in stock {{stock}} · already planned {{planned}} → to make {{todo}}",
+      "suggestPlan": "Plan {{batches}} batch(es)",
+      "suggestEnough": "Nothing to make: stock and planned batches are enough.",
+      "suggestShort": "Short in store room: {{lines}}",
+      "suggestPlanAll": "Plan all"
     },
     "endOfDay": {
       "title": "End of day",

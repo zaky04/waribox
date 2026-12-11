@@ -234,8 +234,11 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (coût des lots sortis ÷ pièces obtenues) avec sa date limite (`shelf_life_days`, 0 = jour même) — la marge des rapports en
   profite. Modifier une recette ne change pas le coût des fournées passées. **Fin de journée** : produit / vendu (net des
   retours) / reste, et `recordUnsold` sort les invendus en perte (motif `unsold`). Stock verrouillé « toujours actif » pour
-  cette activité. Écritures réservées au Maître. Limites : pas de sous-recettes (pâte → pain), pas de rendement par taille,
-  pas de plan de production suggéré d'après les ventes passées, invendus non répliqués.
+  cette activité. Écritures réservées au Maître. **Plan suggéré** (`getSuggestedPlan`, panneau en tête de Production) : ventes
+  attendues = moyenne des mêmes jours de semaine des 4 dernières semaines (repli : tous les jours ; rien avant la première
+  vente/fournée du produit), moins stock et déjà planifié, arrondi au demi-fournée supérieur, avec alerte d'ingrédient
+  manquant ; une aide, rien n'est planifié sans clic. Limites : pas de sous-recettes (pâte → pain), pas de rendement par
+  taille, le plan ignore jours fériés/météo et les invendus passés, invendus non répliqués.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

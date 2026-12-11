@@ -3,7 +3,7 @@ import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { todayISO } from "../../domain/expiry";
-import { localDayEndUtc, localDayStartUtc } from "../../domain/localDay";
+import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../../domain/localDay";
 import { roundMoney } from "../../domain/money";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly } from "../../domain/relayGuard";
@@ -531,4 +531,126 @@ export async function recordUnsold(db: Database, input: RecordUnsoldInput, actin
     { variantId: input.variantId, locationId: locations.surface_vente, quantity: input.quantity, reason: "unsold", note: input.note, userId: input.userId, approval: input.approval },
     actingPermissions,
   );
+}
+
+// ---------------------------------------------------------------------------
+// Plan de production suggéré
+// ---------------------------------------------------------------------------
+
+export interface SuggestedPlanRow {
+  recipeId: number;
+  recipeName: string;
+  yieldQuantity: number;
+  /** Ventes attendues ce jour-là (moyenne des mêmes jours de semaine récents ; repli : moyenne de tous les jours). */
+  expectedSales: number;
+  /** 'weekday' = moyenne des mêmes jours de semaine ; 'all' = moyenne de tous les jours ; 'none' = pas d'historique. */
+  basis: "weekday" | "all" | "none";
+  daysUsed: number;
+  inStock: number;
+  alreadyPlanned: number;
+  /** Pièces restant à fabriquer = ventes attendues − stock − déjà planifié (jamais négatif). */
+  toMake: number;
+  /** Fournées à planifier : arrondi au demi supérieur. */
+  suggestedBatches: number;
+  /** Ingrédients qui manqueraient en réserve pour ces fournées (vide = tout est disponible). */
+  shortages: Array<{ name: string; needed: number; available: number }>;
+}
+
+/** Moyenne des ventes sur les jours donnés (pur, testable). `soldByDay` : jour local → pièces vendues. */
+export function expectedSalesFor(
+  soldByDay: Map<string, number>,
+  targetDay: string,
+  firstDay: string | null,
+  windowDays = 28,
+): { expected: number; basis: "weekday" | "all" | "none"; daysUsed: number } {
+  if (!firstDay) return { expected: 0, basis: "none", daysUsed: 0 };
+  const weekday = (d: string) => {
+    const [y, m, dd] = d.split("-").map(Number);
+    return new Date(y!, m! - 1, dd!).getDay();
+  };
+  const target = weekday(targetDay);
+  const sameWeekday: string[] = [];
+  const everyDay: string[] = [];
+  for (let i = 1; i <= windowDays; i++) {
+    const d = addDaysISO(targetDay, -i);
+    if (d < firstDay) break; // avant la première vente/fournée : le produit n'existait pas encore
+    everyDay.push(d);
+    if (weekday(d) === target) sameWeekday.push(d);
+  }
+  const avg = (days: string[]) => days.reduce((n, d) => n + (soldByDay.get(d) ?? 0), 0) / days.length;
+  if (sameWeekday.length > 0) return { expected: roundQuantity(avg(sameWeekday)), basis: "weekday", daysUsed: sameWeekday.length };
+  if (everyDay.length > 0) return { expected: roundQuantity(avg(everyDay)), basis: "all", daysUsed: everyDay.length };
+  return { expected: 0, basis: "none", daysUsed: 0 };
+}
+
+/** Fournées nécessaires pour produire `pieces` pièces, arrondies au demi supérieur. */
+export function batchesFor(pieces: number, yieldQuantity: number): number {
+  if (!(pieces > 0) || !(yieldQuantity > 0)) return 0;
+  return Math.ceil((pieces / yieldQuantity) * 2 - 1e-9) / 2;
+}
+
+/**
+ * Suggère quoi fabriquer pour `day` (défaut : aujourd'hui) : ventes attendues d'après l'historique des 4 dernières semaines,
+ * moins ce qui est déjà en stock et ce qui est déjà planifié ce jour-là. C'est une aide : rien n'est planifié sans action.
+ */
+export async function getSuggestedPlan(db: Database, storeId: number, day: string = todayISO()): Promise<SuggestedPlanRow[]> {
+  const recipes = await listRecipes(db, { activeOnly: true });
+  if (recipes.length === 0) return [];
+  const windowDays = 28;
+  const from = localDayStartUtc(addDaysISO(day, -windowDays));
+  const locationRows = await db.select({ id: schema.stockLocations.id }).from(schema.stockLocations).where(eq(schema.stockLocations.storeId, storeId));
+  const locationIds = locationRows.map((l) => l.id);
+  const variantIds = recipes.map((r) => r.outputVariantId);
+
+  const movements = locationIds.length
+    ? await db
+        .select({ variantId: schema.stockMovements.variantId, qty: schema.stockMovements.quantityDelta, at: schema.stockMovements.createdAt })
+        .from(schema.stockMovements)
+        .where(
+          and(
+            inArray(schema.stockMovements.variantId, variantIds),
+            inArray(schema.stockMovements.locationId, locationIds),
+            inArray(schema.stockMovements.movementType, ["sale", "return"]),
+            gte(schema.stockMovements.createdAt, from),
+          ),
+        )
+    : [];
+  const productions = await db
+    .select()
+    .from(schema.bakeryProductions)
+    .where(and(eq(schema.bakeryProductions.storeId, storeId), inArray(schema.bakeryProductions.status, ["planned", "done"])));
+  const levels = await getStockLevels(db, storeId);
+  const reserve = (await ensureLocationsForStore(db, storeId)).reserve;
+  const dayTag = day;
+
+  const rows: SuggestedPlanRow[] = [];
+  for (const r of recipes) {
+    const soldByDay = new Map<string, number>();
+    let firstDay: string | null = null;
+    for (const m of movements.filter((x) => x.variantId === r.outputVariantId)) {
+      const d = utcToLocalDay(m.at);
+      soldByDay.set(d, (soldByDay.get(d) ?? 0) - m.qty);
+      if (!firstDay || d < firstDay) firstDay = d;
+    }
+    for (const p of productions.filter((x) => x.recipeId === r.id && x.status === "done" && x.doneAt)) {
+      const d = utcToLocalDay(p.doneAt!);
+      if (!firstDay || d < firstDay) firstDay = d;
+    }
+    const { expected, basis, daysUsed } = expectedSalesFor(soldByDay, dayTag, firstDay, windowDays);
+    const inStock = roundQuantity(Math.max(0, levels.filter((l) => l.variantId === r.outputVariantId).reduce((n, l) => n + l.quantity, 0)));
+    const alreadyPlanned = roundQuantity(productions.filter((p) => p.recipeId === r.id && p.status === "planned" && p.plannedFor === dayTag).reduce((n, p) => n + p.plannedQuantity, 0));
+    const toMake = roundQuantity(Math.max(0, expected - inStock - alreadyPlanned));
+    const suggestedBatches = batchesFor(toMake, r.yieldQuantity);
+
+    const shortages: SuggestedPlanRow["shortages"] = [];
+    if (suggestedBatches > 0) {
+      for (const ing of r.ingredients) {
+        const needed = roundQuantity(ing.quantity * suggestedBatches);
+        const available = roundQuantity(levels.find((l) => l.variantId === ing.ingredientVariantId && l.locationId === reserve)?.quantity ?? 0);
+        if (available + 1e-9 < needed) shortages.push({ name: ing.name, needed, available });
+      }
+    }
+    rows.push({ recipeId: r.id, recipeName: r.name, yieldQuantity: r.yieldQuantity, expectedSales: expected, basis, daysUsed, inStock, alreadyPlanned, toMake, suggestedBatches, shortages });
+  }
+  return rows;
 }

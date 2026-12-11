@@ -1,4 +1,4 @@
-import { cancelProduction, completeProduction, listProductions, listRecipes, planProduction, type ProductionView, type RecipeView } from "@gestion-boutique/core";
+import { cancelProduction, completeProduction, getSuggestedPlan, listProductions, listRecipes, planProduction, type ProductionView, type RecipeView, type SuggestedPlanRow } from "@gestion-boutique/core";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
@@ -15,11 +15,12 @@ const today = () => {
 
 // Fournées : planifier, puis valider une fois faite (sort les ingrédients, entre le produit fini au coût réel).
 export function BakeryProductionPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const db = useDatabase();
   const { user, currentStoreId } = useAuth();
   const [recipes, setRecipes] = useState<RecipeView[]>([]);
   const [productions, setProductions] = useState<ProductionView[]>([]);
+  const [suggestions, setSuggestions] = useState<SuggestedPlanRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [recipeId, setRecipeId] = useState("");
   const [batches, setBatches] = useState("1");
@@ -31,9 +32,10 @@ export function BakeryProductionPage() {
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
-    const [r, p] = await Promise.all([listRecipes(db, { activeOnly: true }), listProductions(db, { storeId })]);
+    const [r, p, s] = await Promise.all([listRecipes(db, { activeOnly: true }), listProductions(db, { storeId }), getSuggestedPlan(db, storeId)]);
     setRecipes(r);
     setProductions(p);
+    setSuggestions(s);
   }, [db, storeId]);
   useEffect(() => { void refresh(); }, [refresh]);
 
@@ -58,6 +60,62 @@ export function BakeryProductionPage() {
       <h2 style={{ margin: 0 }}>{t("bakery.production.title")}</h2>
       <p style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("bakery.production.hint")}</p>
       {error && <p role="alert" style={{ color: "var(--color-danger, #b00020)" }}>{error}</p>}
+
+      {suggestions.length > 0 && (
+        <div style={{ ...cardStyle, alignItems: "stretch", gap: 10, marginBottom: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <strong>{t("bakery.production.suggestTitle")}</strong>
+            {suggestions.some((s) => s.suggestedBatches > 0) && (
+              <button
+                type="button"
+                style={secondaryButton}
+                onClick={() => storeId !== undefined && void run(async () => {
+                  for (const s of suggestions.filter((x) => x.suggestedBatches > 0)) {
+                    await planProduction(db, { recipeId: s.recipeId, storeId, batches: s.suggestedBatches, plannedFor: today(), userId: user?.id }, permissions);
+                  }
+                })}
+              >
+                {t("bakery.production.suggestPlanAll")}
+              </button>
+            )}
+          </div>
+          <small style={{ color: "var(--color-text-muted)" }}>{t("bakery.production.suggestHint")}</small>
+          {suggestions.map((s) => (
+            <div key={s.recipeId} style={{ borderTop: "1px solid var(--color-border)", paddingTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <strong>{s.recipeName}</strong>
+                {s.suggestedBatches > 0 && (
+                  <button
+                    type="button"
+                    style={primaryButtonStyle}
+                    onClick={() => storeId !== undefined && void run(() => planProduction(db, { recipeId: s.recipeId, storeId, batches: s.suggestedBatches, plannedFor: today(), userId: user?.id }, permissions))}
+                  >
+                    {t("bakery.production.suggestPlan", { batches: s.suggestedBatches })}
+                  </button>
+                )}
+              </div>
+              {s.basis === "none" ? (
+                <small>{t("bakery.production.suggestNone")}</small>
+              ) : (
+                <>
+                  <small>{t("bakery.production.suggestLine", { expected: s.expectedSales, stock: s.inStock, planned: s.alreadyPlanned, todo: s.toMake })}</small>
+                  <small style={{ color: "var(--color-text-muted)" }}>
+                    {s.basis === "weekday"
+                      ? t("bakery.production.suggestWeekday", { count: s.daysUsed, day: new Intl.DateTimeFormat(i18n.language, { weekday: "long" }).format(new Date()) })
+                      : t("bakery.production.suggestAll", { count: s.daysUsed })}
+                  </small>
+                  {s.suggestedBatches === 0 && <small>{t("bakery.production.suggestEnough")}</small>}
+                </>
+              )}
+              {s.shortages.length > 0 && (
+                <small role="alert" style={{ color: "var(--color-danger, #b00020)" }}>
+                  {t("bakery.production.suggestShort", { lines: s.shortages.map((x) => `${x.name} (${x.needed} / ${x.available})`).join(", ") })}
+                </small>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
 
       <form
         style={{ ...cardStyle, alignItems: "stretch", gap: 8, marginBottom: 12 }}
