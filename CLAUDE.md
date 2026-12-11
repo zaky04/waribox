@@ -251,8 +251,13 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
 - **Gaz** : pleines = stock WariBox ; vides et consignes = grands livres `gas_empty_movements` / `gas_deposit_movements`.
   La consigne n'est **pas du chiffre d'affaires** : paiement séparé (`referenceType` `gas_deposit` / `gas_deposit_refund`),
   compté dans le tiroir (`CashSessionService`) et la trésorerie (`getCashFlow`). Limites : écritures réservées au Maître
-  (non répliquées), un remboursement de vente (`createRefund`) ne rend pas encore la consigne, pas de ticket gaz dédié,
+  (non répliquées), le remboursement d'une vente d'ÉCHANGE ne reprend pas la vide donnée à la vente, pas de ticket gaz dédié,
   export comptable sans lignes de consigne.
+  **Remboursement** : `createRefund(..., extensions)` appelle TOUS les modules enregistrés via `registerRefundExtension`
+  ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)), dans sa transaction ; le module gaz retrouve la consigne
+  de la vente d'origine (`deposit_sale`), rend au prorata des bouteilles remboursées (paiement `gas_deposit_refund`, espèces,
+  jamais dans le remboursement de vente) ; bouteille remise en stock = revient pleine, sinon entre en vides (surchargeable par
+  `extensions.gaz.lines[].emptiesReturned`). Vente sans consigne : aucune écriture.
   **Livraisons** ([GasDeliveryService.ts](packages/core/src/modules/gas/GasDeliveryService.ts)) : une commande « en attente »
   réserve sans toucher au stock ; `completeDelivery` crée la vente via `createSale` (sa propre transaction, non réentrante :
   on « prend » d'abord la commande en `delivering`, et un échec la remet en `pending`), attribuée au LIVREUR — ses espèces
