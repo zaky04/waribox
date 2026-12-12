@@ -1,4 +1,7 @@
 {
+  "units": {
+    "unite": "unit"
+  },
   "common": {
     "paymentStatus": {
       "paid": "Paid",

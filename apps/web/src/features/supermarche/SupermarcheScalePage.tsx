@@ -7,6 +7,7 @@ import { formatMoney } from "../../lib/format";
 import { useAuth } from "../auth/useAuth";
 import { errorStyle, okStyle, secondaryButton, variantLabel, type Product, type Variant } from "./common";
 import { getScaleMode, setScaleMode } from "./scaleMode";
+import { unitLabel } from "../../lib/unitLabel";
 
 // Balance : codes PLU des produits vendus au poids, et essai d'une étiquette de balance.
 export function SupermarcheScalePage() {
@@ -101,7 +102,7 @@ export function SupermarcheScalePage() {
                 <tr key={r.variantId}>
                   <td style={tdStyle}><strong>{r.plu}</strong></td>
                   <td style={tdStyle}>{r.productName}</td>
-                  <td style={tdStyle}>{formatMoney(r.unitPrice)} / {r.unit}</td>
+                  <td style={tdStyle}>{formatMoney(r.unitPrice)} / {unitLabel(r.unit)}</td>
                   <td style={tdStyle}><button type="button" style={secondaryButton} onClick={() => void remove(r)}>{t("supermarche.scale.remove")}</button></td>
                 </tr>
               ))}

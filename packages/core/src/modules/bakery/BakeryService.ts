@@ -9,6 +9,7 @@ import { requirePermission, type PermissionSet } from "../../domain/permissions"
 import { assertMasterOnly } from "../../domain/relayGuard";
 import type { ApprovalInput } from "../../services/ApprovalService";
 import { logAction } from "../../services/AuditService";
+import { registerIngredientSource } from "../../services/saleExtensions";
 import {
   consumeStockFefo,
   createBatch,
@@ -788,3 +789,13 @@ export async function getSuggestedPlan(db: Database, storeId: number, day: strin
   }
   return rows;
 }
+
+// Matières premières (écartées de la grille de vente sans prix) : ingrédients des recettes et produits intermédiaires.
+registerIngredientSource("bakery", async (db) => {
+  const items = await db.select({ id: schema.bakeryRecipeItems.ingredientVariantId }).from(schema.bakeryRecipeItems);
+  const intermediates = await db
+    .select({ id: schema.bakeryRecipes.outputVariantId })
+    .from(schema.bakeryRecipes)
+    .where(eq(schema.bakeryRecipes.isIntermediate, true));
+  return [...items, ...intermediates].map((r) => r.id);
+});

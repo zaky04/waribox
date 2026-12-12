@@ -11,6 +11,7 @@ import {
   listCustomerCredits,
   listCustomers,
   listServiceOrderItems,
+  listServiceOrderItemsForOrders,
   listServiceOrderReminders,
   listServiceTariffs,
   listServiceOrders,
@@ -218,6 +219,10 @@ export function ServiceOrdersPage() {
       listServiceOrders(db, { storeId }),
       listCustomerCredits(db, storeId),
     ]);
+    const items = await listServiceOrderItemsForOrders(db, orderRows.map((o) => o.id));
+    const grouped: Record<number, ServiceOrderItem[]> = {};
+    for (const item of items) (grouped[item.serviceOrderId] ??= []).push(item);
+    setItemsByOrder(grouped);
     setOrders(orderRows);
     setCredits(creditRows);
     setDueByOrder(await listServiceOrderBalancesDue(db));
@@ -1039,7 +1044,7 @@ export function ServiceOrdersPage() {
                         <td style={tdStyle}>{order.number}</td>
                         <td style={tdStyle}>{customerName(order.customerId)}</td>
                         <td style={tdStyle}>
-                          {expanded
+                          {summary.totalCount > 0
                             ? `${AGGREGATE_STATUS_LABELS[summary.status]} (${summary.pickedUpCount}/${summary.totalCount})`
                             : order.closedAt
                               ? t("serviceOrders.closedStatus")

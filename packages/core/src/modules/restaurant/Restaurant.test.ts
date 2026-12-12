@@ -1,3 +1,4 @@
+import { getIngredientVariants } from "../../services/saleExtensions";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { schema } from "@gestion-boutique/database";
 import { eq } from "drizzle-orm";
@@ -220,5 +221,15 @@ describe("appareil relié", () => {
     } finally {
       setRelayDevice(false);
     }
+  });
+});
+
+describe("matières premières", () => {
+  it("les ingrédients des fiches sont signalés à la grille de vente, pas les plats ni les boissons", async () => {
+    const ids = await getIngredientVariants(device.db!);
+    expect(ids.has(rice)).toBe(true);
+    expect(ids.has(chicken)).toBe(true);
+    expect(ids.has(beer)).toBe(false);
+    expect(ids.has(sheetDish)).toBe(false);
   });
 });

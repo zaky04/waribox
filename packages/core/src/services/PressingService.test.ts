@@ -10,6 +10,7 @@ import {
   createServiceOrder,
   findServiceOrderByCode,
   listServiceOrderItems,
+  listServiceOrderItemsForOrders,
   listServiceOrderReminders,
   updateServiceOrderItem,
   updateServiceOrderItemStatus,
@@ -202,5 +203,16 @@ describe("relances", () => {
     expect((await listServiceOrderReminders(db, { today: day(0), storeId: biz.storeId + 999 })).some((r) => r.number === o.number)).toBe(false);
     await db.update(schema.serviceOrders).set({ cancelledAt: "2026-01-01 00:00:00" }).where(eq(schema.serviceOrders.id, o.id));
     expect((await listServiceOrderReminders(db, { today: day(0) })).some((r) => r.number === o.number)).toBe(false);
+  });
+});
+
+describe("Suivi : pièces de plusieurs tickets", () => {
+  it("rend d'un coup les mêmes pièces que ticket par ticket, et rien des autres tickets", async () => {
+    const a = await order([{ description: "Veste", quantity: 1, unitPrice: 2000 }]);
+    const b = await order([{ description: "Robe", quantity: 1, unitPrice: 1500 }, { description: "Jupe", quantity: 1, unitPrice: 900 }]);
+    await order([{ description: "Drap", quantity: 1, unitPrice: 700 }]);
+    const both = await listServiceOrderItemsForOrders(device.db!, [b.id, a.id]);
+    expect(both).toEqual([...(await listServiceOrderItems(device.db!, a.id)), ...(await listServiceOrderItems(device.db!, b.id))]);
+    expect(await listServiceOrderItemsForOrders(device.db!, [])).toEqual([]);
   });
 });

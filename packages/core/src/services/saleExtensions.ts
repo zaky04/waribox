@@ -136,6 +136,25 @@ export async function runRefundExtensions(
   }
 }
 
+// Matières premières : un module (fiches des plats, recettes) déclare quelles variantes entrent dans une préparation.
+// La grille de vente écarte celles qui n'ont pas de prix de vente ; une matière première vendue telle quelle (avec un prix)
+// y reste.
+export type IngredientSource = (db: Database) => Promise<number[]>;
+
+const ingredientSources = new Map<string, IngredientSource>();
+
+export function registerIngredientSource(moduleId: string, source: IngredientSource): void {
+  ingredientSources.set(moduleId, source);
+}
+
+export async function getIngredientVariants(db: Database): Promise<Set<number>> {
+  const ids = new Set<number>();
+  for (const source of ingredientSources.values()) {
+    for (const id of await source(db)) ids.add(id);
+  }
+  return ids;
+}
+
 // Produits SANS stock propre : un module (ex. restaurant, où un plat se prépare à la commande) déclare quelles variantes
 // ne se vendent pas depuis un stock. `createSale` ne contrôle ni ne décrémente alors leur stock ; c'est le crochet de
 // vente du module (`registerSaleHook`) qui sort ce qui doit l'être (les ingrédients), dans la même transaction.

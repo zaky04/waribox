@@ -11,7 +11,7 @@ import {
   type DebtPaymentMethod,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import {
@@ -171,69 +171,77 @@ export function DebtsPage() {
           </thead>
           <tbody>
             {visibleDebts.map((debt) => (
-              <tr key={debt.id}>
-                <td style={tdStyle}>{formatDateTime(debt.createdAt)}</td>
-                <td style={tdStyle}>{supplierName(debt.supplierId)}</td>
-                <td style={tdStyle}>{purchaseNumber(debt.purchaseId)}</td>
-                <td style={tdStyle}>{articleSummary(debt.purchaseId)}</td>
-                <td style={tdStyle}>{formatAmount(debt.originalAmount)}</td>
-                <td style={tdStyle}>{formatAmount(debt.remainingBalance)}</td>
-                <td style={tdStyle}>
-                  <span style={badgeStyle(debt.status === "settled" ? "ok" : "warning")}>
-                    {STATUS_LABELS[debt.status] ?? debt.status}
-                  </span>
-                </td>
-                <td style={tdStyle}>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    <button style={secondaryButtonStyle} onClick={() => setHistoryId(debt.id)}>
-                      {t("paymentHistory.open")}
-                    </button>
-                    {debt.status !== "settled" &&
-                      (payingId === debt.id ? (
-                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                          <input
-                            type="number" step="any"
-                            style={{ ...inputStyle, width: 90, marginTop: 0 }}
-                            value={amount}
-                            onChange={(e) => setAmount(e.target.value)}
-                          />
-                          <select
-                            style={{ ...inputStyle, width: "auto", marginTop: 0 }}
-                            aria-label={t("debts.paymentMethod")}
-                            value={method}
-                            onChange={(e) => setMethod(e.target.value as DebtPaymentMethod)}
-                          >
-                            {DEBT_PAYMENT_METHODS.map((m) => (
-                              <option key={m} value={m}>
-                                {t(`expenses.paymentMethods.${m}`)}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            style={{ ...primaryButtonStyle, padding: "6px 12px", fontSize: 14 }}
-                            onClick={() => handleSubmit(debt)}
-                            disabled={saving}
-                          >
-                            {t("debts.confirm")}
-                          </button>
-                          <button
-                            style={{ background: "transparent", border: "none", color: "var(--color-text-muted)", cursor: "pointer" }}
-                            onClick={() => setPayingId(null)}
-                          >
-                            {t("debts.cancel")}
-                          </button>
-                        </div>
-                      ) : (
+              <Fragment key={debt.id}>
+                <tr>
+                  <td style={tdStyle}>{formatDateTime(debt.createdAt)}</td>
+                  <td style={tdStyle}>{supplierName(debt.supplierId)}</td>
+                  <td style={tdStyle}>{purchaseNumber(debt.purchaseId)}</td>
+                  <td style={tdStyle}>{articleSummary(debt.purchaseId)}</td>
+                  <td style={tdStyle}>{formatAmount(debt.originalAmount)}</td>
+                  <td style={tdStyle}>{formatAmount(debt.remainingBalance)}</td>
+                  <td style={tdStyle}>
+                    <span style={badgeStyle(debt.status === "settled" ? "ok" : "warning")}>
+                      {STATUS_LABELS[debt.status] ?? debt.status}
+                    </span>
+                  </td>
+                  <td style={tdStyle}>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                      <button style={secondaryButtonStyle} onClick={() => setHistoryId(debt.id)}>
+                        {t("paymentHistory.open")}
+                      </button>
+                      {debt.status !== "settled" && payingId !== debt.id && (
                         <button
                           style={{ ...primaryButtonStyle, padding: "6px 12px", fontSize: 14 }}
                           onClick={() => startPayment(debt)}
                         >
                           {t("debts.recordPayment")}
                         </button>
-                      ))}
-                  </div>
-                </td>
-              </tr>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+                {/* Sur sa propre ligne : dans la dernière colonne, le formulaire élargissait le tableau et sortait
+                    d'un écran étroit. */}
+                {debt.status !== "settled" && payingId === debt.id && (
+                  <tr>
+                    <td style={tdStyle} colSpan={8}>
+                      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                        <input
+                          type="number" step="any"
+                          style={{ ...inputStyle, width: 120, marginTop: 0 }}
+                          value={amount}
+                          onChange={(e) => setAmount(e.target.value)}
+                        />
+                        <select
+                          style={{ ...inputStyle, width: "auto", marginTop: 0 }}
+                          aria-label={t("debts.paymentMethod")}
+                          value={method}
+                          onChange={(e) => setMethod(e.target.value as DebtPaymentMethod)}
+                        >
+                          {DEBT_PAYMENT_METHODS.map((m) => (
+                            <option key={m} value={m}>
+                              {t(`expenses.paymentMethods.${m}`)}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          style={{ ...primaryButtonStyle, padding: "6px 12px", fontSize: 14 }}
+                          onClick={() => handleSubmit(debt)}
+                          disabled={saving}
+                        >
+                          {t("debts.confirm")}
+                        </button>
+                        <button
+                          style={{ background: "transparent", border: "none", color: "var(--color-text-muted)", cursor: "pointer" }}
+                          onClick={() => setPayingId(null)}
+                        >
+                          {t("debts.cancel")}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
             {visibleDebts.length === 0 && (
               <tr>

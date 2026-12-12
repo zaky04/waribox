@@ -19,6 +19,7 @@ import { formatMoney } from "../../lib/format";
 import { variantFullName } from "../../lib/variantLabel";
 import { useApproval } from "../approval/ApprovalProvider";
 import { useAuth } from "../auth/useAuth";
+import { unitLabel } from "../../lib/unitLabel";
 
 type Variant = typeof schema.productVariants.$inferSelect;
 type Product = typeof schema.products.$inferSelect;
@@ -56,7 +57,7 @@ export function QuincailleriePricingPage() {
 
   const variant = variants.find((v) => v.id === Number(variantId));
   const product = products.find((p) => p.id === variant?.productId);
-  const unit = product?.unit ?? "";
+  const unit = unitLabel(product?.unit ?? "");
   const retail = product ? (variant?.priceOverride ?? product.salePrice) : 0;
   const label = (id: number) => {
     const v = variants.find((x) => x.id === id);
@@ -227,7 +228,7 @@ export function QuincailleriePricingPage() {
             <tbody>
               {configured.map((id) => {
                 const v = variants.find((x) => x.id === id);
-                const rowUnit = products.find((p) => p.id === v?.productId)?.unit ?? "";
+                const rowUnit = unitLabel(products.find((p) => p.id === v?.productId)?.unit ?? "");
                 const rule = wholesale.find((w) => w.variantId === id);
                 return (
                   <tr key={id}>
