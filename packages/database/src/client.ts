@@ -724,6 +724,8 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_restaurant_orders_status ON restaurant_orders(store_id, status)",
     ],
   },
+  // Dettes fournisseurs : mode de paiement du règlement (NULL = ancien règlement, mode inconnu).
+  { id: 34, statements: ["ALTER TABLE supplier_debt_payments ADD COLUMN method TEXT"] },
 ];
 
 async function runMigrations(): Promise<void> {

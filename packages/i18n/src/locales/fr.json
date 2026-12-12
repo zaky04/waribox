@@ -1094,6 +1094,7 @@
     "confirm": "Valider",
     "cancel": "Annuler",
     "recordPayment": "Enregistrer un paiement",
+    "paymentMethod": "Mode de paiement",
     "none": "Aucune dette.",
     "errors": {
       "amountPositive": "Le montant doit être supérieur à zéro.",
@@ -1657,7 +1658,8 @@
     },
     "debts": {
       "notFound": "Dette introuvable.",
-      "amountPositive": "Le montant du paiement doit être supérieur à zéro."
+      "amountPositive": "Le montant du paiement doit être supérieur à zéro.",
+      "invalidMethod": "Mode de paiement inconnu."
     },
     "loyalty": {
       "customerNotFound": "Client introuvable.",

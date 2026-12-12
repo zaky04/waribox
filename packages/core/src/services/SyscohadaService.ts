@@ -362,10 +362,10 @@ export async function getJournalAchats(
 
 // Journal de trésorerie — mouvements d'argent qui ne sont pas déjà
 // représentés dans le journal des ventes/achats : dépenses, règlements
-// différés de créances clients et de dettes fournisseurs. Les remboursements
-// de dettes fournisseurs (supplierDebtPayments) n'ont pas de méthode de
-// paiement enregistrée dans le schéma actuel — portés sur le compte caisse
-// par défaut, à ajuster si le règlement a en réalité transité par une banque.
+// différés de créances clients et de dettes fournisseurs, sur le compte de
+// trésorerie de leur mode de paiement. Les règlements de dettes antérieurs à
+// l'enregistrement du mode (NULL) restent sur la caisse, à ajuster si l'argent a
+// en réalité transité par une banque.
 export async function getJournalTresorerie(
   db: Database,
   range: DateRange,
@@ -431,7 +431,7 @@ export async function getJournalTresorerie(
       : t("syscohadaLabels.supplierFallback");
     const libelle = t("syscohadaLabels.debtRepayment", { label });
     lines.push(line(date, piece, accounts.fournisseurs, libelle, d.amount, 0));
-    lines.push(line(date, piece, accounts.caisse, libelle, 0, d.amount));
+    lines.push(line(date, piece, treasuryAccount(accounts, d.method), libelle, 0, d.amount));
   }
 
   return sortLines(lines);
