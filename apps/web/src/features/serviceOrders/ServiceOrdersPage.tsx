@@ -1,4 +1,5 @@
 import { useApproval } from "../approval/ApprovalProvider";
+import { ServiceIncidentsPanel } from "./ServiceIncidentsPanel";
 import { formatAmount } from "../../lib/format";
 import {
   cancelServiceOrder,
@@ -8,6 +9,7 @@ import {
   findServiceOrderByCode,
   getSettings,
   hasPermission,
+  isRelayDevice,
   listCustomerCredits,
   listCustomers,
   listServiceOrderItems,
@@ -153,6 +155,8 @@ export function ServiceOrdersPage() {
   };
 
   const [view, setView] = useState<"new" | "track" | "history">("new");
+  // Panneau « pièces perdues ou abîmées » (ouvert au-dessus de la page).
+  const [showIncidents, setShowIncidents] = useState(false);
   const [showPrinterPanel, setShowPrinterPanel] = useState(false);
 
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -655,7 +659,13 @@ export function ServiceOrdersPage() {
           >
             {t("serviceOrders.printer")}
           </button>
+          {user && hasPermission(user.permissions, "manage_service_incidents") && !isRelayDevice() && (
+            <button onClick={() => setShowIncidents(true)} style={{ ...primaryButtonStyle, background: "transparent", border: "1px solid var(--color-border)", color: "var(--color-text)" }}>
+              {t("serviceOrders.incidents.button")}
+            </button>
+          )}
         </div>
+        {showIncidents && <ServiceIncidentsPanel onClose={() => setShowIncidents(false)} />}
       </div>
 
       {showPrinterPanel && <PrinterPanel />}
