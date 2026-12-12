@@ -438,7 +438,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
       items: input.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
       paymentMethod: input.paymentMethod,
     };
-    await runSaleHooks(saleContext);
+    await runSaleHooks(input.extensions, saleContext);
     await runSaleExtensions(input.extensions, saleContext);
 
     let loyaltyRedeemEvent: SaleCreatedEventPayload["loyaltyRedeem"];

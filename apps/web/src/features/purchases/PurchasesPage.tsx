@@ -11,6 +11,8 @@ import {
   packTrace,
   listPurchaseUnits,
   toBaseLine,
+  listSerialProfiles,
+  parseSerialList,
   toBaseQuantity,
   type PurchaseUnit,
   priceIncreasePercent,
@@ -29,6 +31,7 @@ import { buildLabelSheetPdf } from "@gestion-boutique/printer";
 import { schema } from "@gestion-boutique/database";
 import { isGridProduct, productOptions, variantDisplayName } from "../../lib/variantLabel";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { SerialTextInput } from "../telephonie/SerialTextInput";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { SearchableSelect } from "../../components/SearchableSelect";
@@ -134,6 +137,10 @@ export function PurchasesPage() {
   const [receiveSaving, setReceiveSaving] = useState(false);
   const [lastPurchaseNumber, setLastPurchaseNumber] = useState<string | null>(null);
   // Lot / péremption saisis à la réception (par ligne d'achat).
+  // Téléphonie : produits suivis à l'IMEI (vide pour les autres activités), numéros saisis par ligne.
+  const [trackedProducts, setTrackedProducts] = useState<Set<number>>(new Set());
+  const [serialTexts, setSerialTexts] = useState<Record<string, string>>({});
+  const [receivedSerials, setReceivedSerials] = useState<Record<number, string>>({});
   const [receivedLots, setReceivedLots] = useState<Record<number, { lotNumber: string; expiryDate: string }>>({});
 
   const isExpiryTracked = (variantId: number): boolean => {
@@ -152,6 +159,9 @@ export function PurchasesPage() {
     ]);
     const settings = await getSettings(db);
     setPurchaseUnits(await listPurchaseUnits(db));
+    setTrackedProducts(
+      new Set(settings.sectorType === "telephonie" ? (await listSerialProfiles(db)).filter((p) => p.trackSerial).map((p) => p.productId) : []),
+    );
     setAlertPercent(settings.priceAlertPercent);
     setTwoStep(settings.requirePurchaseReceipt);
     setSuppliers(supplierRows);
@@ -188,6 +198,7 @@ export function PurchasesPage() {
     // Une ligne facturée en cartons se compte d'abord en cartons.
     setReceivedFactors(Object.fromEntries(items.flatMap((i) => (i.packFactor ? [[i.id, i.packFactor]] : []))));
     setReceivedLots({});
+    setReceivedSerials({});
   };
 
   const handleReceive = async () => {
@@ -208,10 +219,12 @@ export function PurchasesPage() {
               expiryDate: receivedLots[i.id]?.expiryDate || undefined,
             })),
             approval: a,
+            ...serialExtension(receiveItems.map((i) => ({ variantId: i.variantId, text: receivedSerials[i.id] }))),
           },
           user.permissions,
         ),
       );
+      setReceivedSerials({});
       setReceiveResult(
         result.shortfallValue > 0
           ? t("purchasesControls.shortfallResult", { amount: formatMoney(result.shortfallValue) })
@@ -324,6 +337,15 @@ export function PurchasesPage() {
 
   const supplierName = (id: number) => suppliers.find((s) => s.id === id)?.name ?? "—";
 
+  const isSerialTracked = (variantId: number) => trackedProducts.has(variants.find((v) => v.id === variantId)?.productId ?? -1);
+  const serialExtension = (entries: { variantId: number; text?: string }[]) => {
+    const lines = entries
+      .filter((e) => isSerialTracked(e.variantId))
+      .map((e) => ({ variantId: e.variantId, serials: parseSerialList(e.text ?? "") }))
+      .filter((l) => l.serials.length > 0);
+    return lines.length > 0 ? { extensions: { telephonie: { lines } } } : {};
+  };
+
   const handleSubmit = async () => {
     setError(null);
     if (!user || !currentStoreId) return;
@@ -356,12 +378,15 @@ export function PurchasesPage() {
           dueDate: dueDate || undefined,
           storeId: currentStoreId,
           approval: a,
+          // En deux temps, les numéros se saisissent à la réception.
+          ...serialExtension(twoStep ? [] : cart.map((line) => ({ variantId: line.variantId, text: serialTexts[line.key] }))),
         }, user.permissions),
       );
 
       setLastPurchaseNumber(purchase.number);
       setInvoiceReference("");
       setLastPurchaseLines(cart);
+      setSerialTexts({});
       setLabelsError(null);
       setCart([]);
       setSupplierId("");
@@ -568,6 +593,14 @@ export function PurchasesPage() {
                     <tr key={line.key}>
                       <td style={tdStyle}>
                         {line.productName}
+                        {!twoStep && isSerialTracked(line.variantId) && (
+                          <SerialTextInput
+                            label={t("telephonie.serials.atReceipt")}
+                            expected={baseLine(line).quantity}
+                            value={serialTexts[line.key] ?? ""}
+                            onChange={(text) => setSerialTexts((prev) => ({ ...prev, [line.key]: text }))}
+                          />
+                        )}
                         {line.pack && (
                           <div style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
                             {t("purchases.packDetail", { pack: line.pack.name, quantity: baseLine(line).quantity })}
@@ -729,6 +762,14 @@ export function PurchasesPage() {
                       <option key={`${u.name}-${u.factor}`} value={u.factor}>{t("purchases.countedByPack", { pack: u.name, factor: u.factor })}</option>
                     ))}
                   </select>
+                )}
+                {isSerialTracked(item.variantId) && (
+                  <SerialTextInput
+                    label={t("telephonie.serials.atReceipt")}
+                    expected={toBaseQuantity(Number(receivedInputs[item.id] ?? ""), receivedFactors[item.id])}
+                    value={receivedSerials[item.id] ?? ""}
+                    onChange={(text) => setReceivedSerials((prev) => ({ ...prev, [item.id]: text }))}
+                  />
                 )}
                 {isExpiryTracked(item.variantId) && (
                   <span style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>

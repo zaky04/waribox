@@ -32,15 +32,21 @@ export async function runSaleExtensions(
   if (!extensions) return;
   for (const [moduleId, data] of Object.entries(extensions)) {
     const handler = handlers.get(moduleId);
-    if (!handler) throw new Error(t("coreErrors.sales.unknownExtension", { module: moduleId }));
+    if (!handler) {
+      // Données destinées au seul crochet de vente du module (déjà exécuté).
+      if (saleHooks.has(moduleId)) continue;
+      throw new Error(t("coreErrors.sales.unknownExtension", { module: moduleId }));
+    }
     await handler({ ...base, data });
   }
 }
 
 // Crochet appelé à CHAQUE vente, dans sa transaction, d'où qu'elle vienne (caisse, commande par table, devis, livraison) :
 // ce qu'un module doit faire sans que l'écran ait à le demander (ex. restaurant : sortir les ingrédients des plats vendus).
-// Le module décide seul s'il est concerné, et ne doit rien exiger d'une vente qui ne le concerne pas.
-export type SaleHook = (ctx: Omit<SaleExtensionContext, "data">) => Promise<void>;
+// Le module décide seul s'il est concerné, et ne doit rien exiger d'une vente qui ne le concerne pas. `data` = ce que
+// l'écran a fourni pour ce module (`input.extensions[id]`), absent quand la vente vient d'ailleurs : un module qui a besoin
+// d'une saisie (ex. téléphonie : quels IMEI partent) refuse alors la vente.
+export type SaleHook = (ctx: SaleExtensionContext) => Promise<void>;
 
 const saleHooks = new Map<string, SaleHook>();
 
@@ -48,8 +54,8 @@ export function registerSaleHook(moduleId: string, hook: SaleHook): void {
   saleHooks.set(moduleId, hook);
 }
 
-export async function runSaleHooks(base: Omit<SaleExtensionContext, "data">): Promise<void> {
-  for (const hook of saleHooks.values()) await hook(base);
+export async function runSaleHooks(extensions: Record<string, unknown> | undefined, base: Omit<SaleExtensionContext, "data">): Promise<void> {
+  for (const [moduleId, hook] of saleHooks) await hook({ ...base, data: extensions?.[moduleId] });
 }
 
 // Coût de revient sorti autrement que par l'article vendu (ex. restaurant : les ingrédients d'un plat, qui n'a pas de

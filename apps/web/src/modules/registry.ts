@@ -174,6 +174,34 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "telephonie",
+    labelKey: "settings.business.sectorTelephonie",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:telephonie:repairs",
+        labelKey: "telephonie.nav.repairs",
+        icon: IconLayers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/telephonie/RepairsPage").then((m) => ({ default: m.RepairsPage }))),
+      },
+      {
+        key: "module:telephonie:warranty",
+        labelKey: "telephonie.nav.warranty",
+        icon: IconBag,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/telephonie/WarrantyPage").then((m) => ({ default: m.WarrantyPage }))),
+      },
+      {
+        key: "module:telephonie:serials",
+        labelKey: "telephonie.nav.serials",
+        icon: IconBox,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/telephonie/SerialsPage").then((m) => ({ default: m.SerialsPage }))),
+      },
+    ],
+  },
+  {
     id: "quincaillerie",
     labelKey: "settings.business.sectorQuincaillerie",
     starterPack: "generic",

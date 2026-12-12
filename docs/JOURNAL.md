@@ -5039,3 +5039,12 @@ L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.
   remboursement et la vente passent tous deux par le tiroir, le client ne voit que la différence.
 - **Vérifié** : `Habillement.test.ts` (18 tests, mutations), build et tests du monorepo.
 - **Pas vu** : aucun écran essayé dans le navigateur (essai global prévu après les fusions) ; pas d'essai sur deux appareils.
+
+## 2026-12-12 — Activité « Téléphonie / électronique » (migration 48)
+
+Numéros de série / IMEI (réception, vente, remboursement), garantie par produit avec recherche, atelier de réparation (voir
+CLAUDE.md). Changements neutres du cœur : les crochets de vente reçoivent `extensions[id]` ; `receivePurchase` accepte
+`extensions`. 33 tests Vitest, 35 mutations toutes détectées. Aucun écran vu dans le navigateur.
+
+Décisions prises seul, à confirmer : pas de second IMEI (double SIM) ; réception sans numéros tolérée (bloquée à la vente) ;
+acompte conservé = recette sans TVA ; réparation gratuite close sans vente.
