@@ -1,4 +1,4 @@
-import { getAuthorizedUnitPrices, getStockExemptVariants, runSaleExtensions, runSaleHooks } from "./saleExtensions";
+import { getAuthorizedUnitPrices, getSalePrepayment, getStockExemptVariants, runSaleExtensions, runSaleHooks } from "./saleExtensions";
 import { roundMoney } from "../domain/money";
 import { computeTaxAmount, saleTaxTotal } from "../domain/tax";
 import { packColumns, type PackInput } from "../domain/pack";
@@ -17,7 +17,6 @@ import { getSettings } from "./SettingsService";
 import { assertValidAmount, assertValidLines } from "../domain/validation";
 import { nextDocumentNumber } from "./documentNumber";
 import { ExpiredStockError, todayISO } from "../domain/expiry";
-import { missingPrescription } from "../domain/pharmacy";
 import { consumeStockFefo, getSellableQuantity } from "./StockService";
 import { buildSyncEvent, emitSyncEvent, type SaleCreatedEventPayload, type SyncStockMovementPayload } from "../sync/syncEvents";
 import { enqueueFneCertification } from "../fne/fneQueue";
@@ -45,6 +44,11 @@ export interface CreateSaleInput {
   saleMode: "pos" | "form";
   items: SaleItemInput[];
   discount?: number;
+  /**
+   * Frais de livraison (TTC, facultatifs) ajoutés au total : c'est de la recette encaissée avec la vente, sans ligne de
+   * stock ni TVA (sans taux). Ils ne rapportent pas de points de fidélité. Hors de ce champ, rien ne change.
+   */
+  deliveryFee?: number;
   redeemPoints?: number;
   paymentMethod: PaymentMethod;
   amountPaid?: number;
@@ -55,9 +59,12 @@ export interface CreateSaleInput {
   approval?: ApprovalInput;
   // Autorise la vente de lots périmés : exige toujours un responsable (approval).
   expiredOverride?: boolean;
-  // Ordonnance : obligatoire si la vente contient un produit « sur ordonnance ».
+  // Ordonnance : exigée par le module pharmacie (crochet de vente) si un produit est « sur ordonnance ».
   prescriptionRef?: string;
   prescriber?: string;
+  patientName?: string;
+  /** Date de l'ordonnance, « AAAA-MM-JJ ». */
+  prescriptionDate?: string;
   // Données propres à un module d'activité (clé = identifiant du module, voir saleExtensions.ts).
   extensions?: Record<string, unknown>;
 }
@@ -132,6 +139,8 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
   assertValidLines(input.items);
   if (input.discount !== undefined) assertValidAmount(input.discount, { allowZero: true });
   if (input.amountPaid !== undefined) assertValidAmount(input.amountPaid, { allowZero: true });
+  if (input.deliveryFee !== undefined) assertValidAmount(input.deliveryFee, { allowZero: true });
+  const deliveryFee = roundMoney(input.deliveryFee ?? 0);
   // Responsable vérifié hors transaction (voir RefundsService.createRefund).
   const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
 
@@ -190,19 +199,10 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     }
     const expiredOverrideVariants = new Set(expiredLines.map((l) => l.variantId));
 
-    // Produit délivré sur ordonnance : la référence est obligatoire et reste
-    // attachée à la vente (traçabilité en cas de contrôle ou de rappel de lot).
-    const prescriptionRows = await db
-      .select({ requiresPrescription: schema.products.requiresPrescription })
-      .from(schema.productVariants)
-      .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
-      .where(inArray(schema.productVariants.id, input.items.map((i) => i.variantId)));
-    if (missingPrescription(prescriptionRows, input.prescriptionRef)) {
-      throw new Error(t("coreErrors.pharmacy.prescriptionRequired"));
-    }
     const prescriptionRef = input.prescriptionRef?.trim() || null;
     const prescriber = input.prescriber?.trim() || null;
-    const hasPrescriptionProduct = prescriptionRows.some((r) => r.requiresPrescription);
+    const patientName = input.patientName?.trim() || null;
+    const prescriptionDate = input.prescriptionDate?.trim() || null;
 
     // Résolu ici (après la validation du stock, avant tout insert) pour rester
     // idempotent : une nouvelle tentative avec le même nom réutilise le client
@@ -254,7 +254,8 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     if (discount > itemsTotal) {
       throw new Error(t("coreErrors.sales.discountExceedsTotal"));
     }
-    const total = roundMoney(Math.max(0, itemsTotal - discount));
+    const merchandiseTotal = roundMoney(Math.max(0, itemsTotal - discount));
+    const total = roundMoney(merchandiseTotal + deliveryFee);
     // TVA extraite APRÈS la remise sur la facture (voir domain/tax.ts) : hors taxe + TVA = total payé.
     const taxTotal = saleTaxTotal(
       input.items.map((item) => ({ total: computeItemTotal(item), taxRate: item.taxRate ?? 0 })),
@@ -277,26 +278,29 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
       });
     }
 
-    const amountPaid = roundMoney(input.amountPaid ?? total);
-    if (amountPaid < total && !customerId) {
+    // Acompte déjà encaissé (voir registerSalePrepayment) : couvre la vente sans créer un second paiement.
+    const prepaid = roundMoney(await getSalePrepayment(db, input.extensions));
+    const amountPaid = roundMoney(input.amountPaid ?? Math.max(0, total - prepaid));
+    const covered = roundMoney(amountPaid + prepaid);
+    if (covered < total && !customerId) {
       throw new Error(t("coreErrors.sales.customerIdRequiredCredit"));
     }
 
     // Plafond de crédit du client et seuil d'approbation : lève
     // ApprovalRequiredError si la part à crédit les dépasse sans approbation.
-    if (amountPaid < total) requirePermission(actingPermissions, "sell_on_credit");
+    if (covered < total) requirePermission(actingPermissions, "sell_on_credit");
     let creditApprovedBy: number | null = null;
-    if (amountPaid < total) {
+    if (covered < total) {
       creditApprovedBy = await checkCreditApproval(db, {
         customerId: customerId!,
-        creditAmount: roundMoney(total - amountPaid),
+        creditAmount: roundMoney(total - covered),
         userId: input.userId,
         actingPermissions,
         verifiedApproverId,
       });
     }
 
-    const paymentStatus = amountPaid >= total ? "paid" : amountPaid > 0 ? "partial" : "credit";
+    const paymentStatus = covered >= total ? "paid" : covered > 0 ? "partial" : "credit";
     const number = await nextSaleNumber(db);
     const saleSyncId = crypto.randomUUID();
 
@@ -316,6 +320,8 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         paymentStatus,
         prescriptionRef,
         prescriber,
+        patientName,
+        prescriptionDate,
       })
       .returning()
       .get();
@@ -408,19 +414,19 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     }
 
     let creditEvent: SaleCreatedEventPayload["credit"];
-    if (amountPaid < total) {
+    if (covered < total) {
       const creditSyncId = crypto.randomUUID();
       await db.insert(schema.customerCredits).values({
         syncId: creditSyncId,
         customerId: customerId!,
         saleId: sale.id,
         storeId: input.storeId,
-        originalAmount: roundMoney(total - amountPaid),
-        remainingBalance: roundMoney(total - amountPaid),
+        originalAmount: roundMoney(total - covered),
+        remainingBalance: roundMoney(total - covered),
         status: "open",
         approvedBy: creditApprovedBy ?? undefined,
       });
-      creditEvent = { syncId: creditSyncId, originalAmount: roundMoney(total - amountPaid), remainingBalance: roundMoney(total - amountPaid), storeId: input.storeId };
+      creditEvent = { syncId: creditSyncId, originalAmount: roundMoney(total - covered), remainingBalance: roundMoney(total - covered), storeId: input.storeId };
     }
 
     const saleContext = {
@@ -444,7 +450,8 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     let loyaltyEarnEvent: SaleCreatedEventPayload["loyaltyEarn"];
     if (customerId) {
       const earnSyncId = crypto.randomUUID();
-      const earned = await earnPoints(db, { customerId, amount: total, saleId: sale.id, ratio, syncId: earnSyncId });
+      // Les points se gagnent sur les articles, pas sur les frais de livraison.
+      const earned = await earnPoints(db, { customerId, amount: merchandiseTotal, saleId: sale.id, ratio, syncId: earnSyncId });
       if (earned) loyaltyEarnEvent = { syncId: earnSyncId, pointsDelta: earned.pointsDelta };
     }
 
@@ -457,10 +464,11 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         number: sale.number,
         total,
         paymentStatus,
+        ...(deliveryFee > 0 ? { deliveryFee } : {}),
         // Remise hors promotion : montant et responsable qui l'a approuvée (pour le tableau de bord Contrôles).
         ...(unauthorizedDiscount > 0 ? { unauthorizedDiscount, discountApprovedBy } : {}),
-        // Vente sur ordonnance : référence et prescripteur (traçabilité, Contrôles).
-        ...(hasPrescriptionProduct ? { prescription: { ref: prescriptionRef, prescriber } } : {}),
+        // Vente sur ordonnance : référence et prescripteur (traçabilité, Contrôles). Le nom du patient reste hors journal.
+        ...(prescriptionRef || prescriber ? { prescription: { ref: prescriptionRef, prescriber } } : {}),
         // Vente de lots périmés autorisée par un responsable (dérogation).
         ...(expiredLines.length > 0 ? { expiredOverride: { approvedBy: expiredApprovedBy, lines: expiredLines } } : {}),
       },
@@ -482,6 +490,8 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         createdAt: sale.createdAt,
         prescriptionRef: sale.prescriptionRef,
         prescriber: sale.prescriber,
+        patientName: sale.patientName,
+        prescriptionDate: sale.prescriptionDate,
       },
       newCustomer,
       items: itemEvents,

@@ -11,6 +11,7 @@ import {
   listProducts,
   listQuoteItems,
   listQuotes,
+  quoteUnitPrices,
   updateQuoteStatus,
   type PaymentMethod,
 } from "@gestion-boutique/core";
@@ -86,6 +87,9 @@ export function QuotesPage() {
 
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customerId, setCustomerId] = useState("");
+  // Prix unitaires affichés : ceux de la vente (prix de gros, client professionnel), calculés par le cœur. Le devis
+  // enregistré les recalcule de la même façon.
+  const [pricedUnits, setPricedUnits] = useState<number[]>([]);
   const [newCustomerName, setNewCustomerName] = useState("");
   const [validUntil, setValidUntil] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -159,9 +163,33 @@ export function QuotesPage() {
     setCart((prev) => prev.filter((line) => line.variantId !== variantId));
   };
 
+  useEffect(() => {
+    let current = true;
+    if (cart.length === 0) {
+      setPricedUnits([]);
+      return;
+    }
+    quoteUnitPrices(
+      db,
+      cart.map((line) => ({ variantId: line.variantId, quantity: line.quantity, unitPrice: line.unitPrice })),
+      customerId ? Number(customerId) : null,
+    ).then((prices) => {
+      if (current) setPricedUnits(prices);
+    });
+    return () => {
+      current = false;
+    };
+  }, [cart, customerId, db]);
+
+  // Une ligne ajoutée à l'instant garde son prix de détail jusqu'au calcul suivant.
+  const lines = cart.map((line, index) => ({
+    ...line,
+    unitPrice: pricedUnits.length === cart.length ? pricedUnits[index]! : line.unitPrice,
+  }));
+
   // Prix TTC — voir SalesPage.tsx pour le détail du modèle.
-  const subtotal = cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
-  const taxTotal = cart.reduce((sum, line) => {
+  const subtotal = lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
+  const taxTotal = lines.reduce((sum, line) => {
     const gross = line.quantity * line.unitPrice;
     return sum + (line.taxRate > 0 ? gross * (line.taxRate / (100 + line.taxRate)) : 0);
   }, 0);
@@ -305,7 +333,7 @@ export function QuotesPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {cart.map((line) => (
+                    {lines.map((line) => (
                       <tr key={line.variantId}>
                         <td style={tdStyle}>{line.productName}</td>
                         <td style={tdStyle}>

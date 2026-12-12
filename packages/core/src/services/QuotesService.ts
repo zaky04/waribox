@@ -10,6 +10,7 @@ import { logAction } from "./AuditService";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { createSale, type PaymentMethod } from "./SalesService";
 import { findOrCreateCustomerByName } from "./CustomersService";
+import { getAuthorizedUnitPrices } from "./saleExtensions";
 
 const nextQuoteNumber = (db: Database) => nextDocumentNumber(db, schema.quotes, "DEV");
 
@@ -25,6 +26,23 @@ export interface QuoteItemInput {
 // détail du modèle (le taux extrait la TVA, il ne l'ajoute pas).
 function computeItemTotal(item: QuoteItemInput): number {
   return roundMoney(item.quantity * item.unitPrice - (item.discount ?? 0));
+}
+
+// Prix d'un devis : les mêmes que la vente. Un module (quincaillerie : prix de gros, client professionnel,
+// conditionnement) fournit le plus bas prix autorisé pour chaque ligne (`getAuthorizedUnitPrices`, la même règle que
+// `createSale`) ; le devis ne va jamais au-dessus du prix demandé. Sans règle (autres activités), prix inchangé.
+// La vente qui convertit le devis rejoue la même règle sur les mêmes lignes : les prix gardés ne demandent pas de
+// responsable tant que la règle les autorise.
+export async function quoteUnitPrices(
+  db: Database,
+  items: { variantId: number; quantity: number; unitPrice: number }[],
+  customerId: number | null,
+): Promise<number[]> {
+  const authorized = await getAuthorizedUnitPrices(db, items, { customerId });
+  return items.map((item, index) => {
+    const price = authorized[index];
+    return price == null ? item.unitPrice : Math.min(item.unitPrice, price);
+  });
 }
 
 export interface CreateQuoteInput {
@@ -50,7 +68,9 @@ async function createQuoteUnsafe(db: Database, input: CreateQuoteInput, actingPe
     customerId = customer.id;
   }
 
-  const total = roundMoney(input.items.reduce((sum, item) => sum + computeItemTotal(item), 0));
+  const prices = await quoteUnitPrices(db, input.items, customerId);
+  const items = input.items.map((item, index) => ({ ...item, unitPrice: prices[index]! }));
+  const total = roundMoney(items.reduce((sum, item) => sum + computeItemTotal(item), 0));
   const number = await nextQuoteNumber(db);
 
   const quote = await db
@@ -59,7 +79,7 @@ async function createQuoteUnsafe(db: Database, input: CreateQuoteInput, actingPe
     .returning()
     .get();
 
-  for (const item of input.items) {
+  for (const item of items) {
     await db.insert(schema.quoteItems).values({
       quoteId: quote.id,
       variantId: item.variantId,

@@ -40,7 +40,15 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
   {
     id: "pharmacie",
     labelKey: "settings.business.sectorPharmacie",
-    tabs: [],
+    tabs: [
+      {
+        key: "module:pharmacie:register",
+        labelKey: "pharmacy.register.tab",
+        icon: IconLayers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/pharmacie/PrescriptionRegisterPage").then((m) => ({ default: m.PrescriptionRegisterPage }))),
+      },
+    ],
     productsTab: { icon: IconPill, labelKey: "nav.productsPharmacie" },
     starterPack: "pharmacy",
   },
@@ -77,6 +85,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     labelKey: "settings.business.sectorBoulangerie",
     starterPack: "generic",
     tabs: [
+      {
+        key: "module:boulangerie:orders",
+        labelKey: "bakery.nav.orders",
+        icon: IconCart,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/bakery/BakeryOrdersPage").then((m) => ({ default: m.BakeryOrdersPage }))),
+      },
       {
         key: "module:boulangerie:recipes",
         labelKey: "bakery.nav.recipes",
@@ -127,6 +142,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         permission: "manage_promotions",
         Page: lazy(() => import("../features/supermarche/SupermarcheMarkdownPage").then((m) => ({ default: m.SupermarcheMarkdownPage }))),
       },
+      {
+        key: "module:supermarche:labels",
+        labelKey: "supermarche.nav.labels",
+        icon: IconBox,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/supermarche/SupermarcheShelfLabelsPage").then((m) => ({ default: m.SupermarcheShelfLabelsPage }))),
+      },
     ],
   },
   {
@@ -141,6 +163,41 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         icon: IconLayers,
         permission: "manage_products",
         Page: lazy(() => import("../features/quincaillerie/QuincailleriePricingPage").then((m) => ({ default: m.QuincailleriePricingPage }))),
+      },
+    ],
+  },
+  {
+    id: "boissons",
+    labelKey: "settings.business.sectorBoissons",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:boissons:sale",
+        labelKey: "boissons.nav.sale",
+        icon: IconCart,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/boissons/BoissonsSalePage").then((m) => ({ default: m.BoissonsSalePage }))),
+      },
+      {
+        key: "module:boissons:receive",
+        labelKey: "boissons.nav.receive",
+        icon: IconBag,
+        permission: "manage_purchases",
+        Page: lazy(() => import("../features/boissons/BoissonsReceivePage").then((m) => ({ default: m.BoissonsReceivePage }))),
+      },
+      {
+        key: "module:boissons:containers",
+        labelKey: "boissons.nav.containers",
+        icon: IconLayers,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/boissons/BoissonsContainersPage").then((m) => ({ default: m.BoissonsContainersPage }))),
+      },
+      {
+        key: "module:boissons:deposits",
+        labelKey: "boissons.nav.deposits",
+        icon: IconBox,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/boissons/BoissonsDepositsPage").then((m) => ({ default: m.BoissonsDepositsPage }))),
       },
     ],
   },

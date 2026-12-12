@@ -93,6 +93,13 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["multi_store", "quotes"],
   },
   {
+    // Dépôt de boissons / buvette : boissons en bouteilles et casiers consignés. Les consignes appartiennent à un client.
+    id: "boissons",
+    required: [...RETAIL_CORE, "stock", "suppliers", "purchases", "customers"],
+    suggested: ["expenses", "controls"],
+    optional: ["promotions", "multi_store", "quotes"],
+  },
+  {
     // Le gaz suit des bouteilles (pleines = stock, vides = grand livre) et se réapprovisionne chez un fournisseur.
     id: "gaz",
     // Les consignes appartiennent à un client : le module Clients est obligatoire.

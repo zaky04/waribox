@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areEquivalent, breakdownUnitCost, missingPrescription, normalizeMolecule } from "./pharmacy";
+import { areEquivalent, breakdownUnitCost, normalizeMolecule } from "./pharmacy";
 
 describe("normalizeMolecule", () => {
   it("ignore accents, casse et espaces", () => {
@@ -39,17 +39,5 @@ describe("breakdownUnitCost", () => {
   it("coût inconnu ou contenance invalide = pas de coût", () => {
     expect(breakdownUnitCost(null, 10)).toBeUndefined();
     expect(breakdownUnitCost(1000, 0)).toBeUndefined();
-  });
-});
-
-describe("missingPrescription", () => {
-  it("exige une référence dès qu'une ligne est sur ordonnance", () => {
-    expect(missingPrescription([{ requiresPrescription: false }, { requiresPrescription: true }], "")).toBe(true);
-    expect(missingPrescription([{ requiresPrescription: true }], "  ")).toBe(true);
-    expect(missingPrescription([{ requiresPrescription: true }], "ORD-12")).toBe(false);
-  });
-  it("rien à exiger sans produit sur ordonnance", () => {
-    expect(missingPrescription([{ requiresPrescription: false }], undefined)).toBe(false);
-    expect(missingPrescription([], undefined)).toBe(false);
   });
 });

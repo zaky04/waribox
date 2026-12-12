@@ -802,6 +802,109 @@ export const MIGRATIONS: Migration[] = [
   },
   // Client professionnel : en quincaillerie, prix de gros sans minimum de quantité.
   { id: 39, statements: ["ALTER TABLE customers ADD COLUMN is_professional INTEGER NOT NULL DEFAULT 0"] },
+  // Frais de livraison facultatifs (module gaz) : encaissés avec la vente, recette ; 0 pour les anciennes commandes.
+  { id: 40, statements: ["ALTER TABLE gas_deliveries ADD COLUMN delivery_fee REAL NOT NULL DEFAULT 0"] },
+  // Pièces perdues ou abîmées (pressing) : déclaration, description, date et dédommagement facultatif.
+  {
+    id: 43,
+    statements: [
+      `CREATE TABLE service_order_incidents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        service_order_id INTEGER NOT NULL REFERENCES service_orders(id),
+        service_order_item_id INTEGER NOT NULL REFERENCES service_order_items(id),
+        kind TEXT NOT NULL,
+        description TEXT NOT NULL,
+        incident_date TEXT NOT NULL,
+        compensation REAL NOT NULL DEFAULT 0,
+        compensation_method TEXT,
+        store_id INTEGER REFERENCES stores(id),
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_service_order_incidents_item ON service_order_incidents(service_order_item_id)",
+    ],
+  },
+  // Dépôt de boissons : types d'emballages consignés, fiches produits, vides en magasin et consignes clients.
+  {
+    id: 44,
+    statements: [
+      `CREATE TABLE boisson_containers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        deposit_amount REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE boisson_profiles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_id INTEGER NOT NULL UNIQUE REFERENCES products(id),
+        bottle_container_id INTEGER REFERENCES boisson_containers(id),
+        crate_container_id INTEGER REFERENCES boisson_containers(id),
+        bottles_per_crate INTEGER NOT NULL DEFAULT 0,
+        crate_price REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE boisson_empty_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        container_id INTEGER NOT NULL REFERENCES boisson_containers(id),
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        quantity_delta INTEGER NOT NULL,
+        movement_type TEXT NOT NULL,
+        reference_type TEXT,
+        reference_id INTEGER,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE boisson_deposit_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL REFERENCES customers(id),
+        container_id INTEGER NOT NULL REFERENCES boisson_containers(id),
+        quantity_delta INTEGER NOT NULL,
+        amount_delta REAL NOT NULL,
+        movement_type TEXT NOT NULL,
+        reference_type TEXT,
+        reference_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_boisson_empty_container ON boisson_empty_movements(container_id, store_id)",
+      "CREATE INDEX idx_boisson_empty_reference ON boisson_empty_movements(reference_type, reference_id)",
+      "CREATE INDEX idx_boisson_deposit_customer ON boisson_deposit_movements(customer_id)",
+      "CREATE INDEX idx_boisson_deposit_reference ON boisson_deposit_movements(reference_type, reference_id)",
+    ],
+  },
+  // Boulangerie : commandes spéciales (40 à 44 réservés à d'autres chantiers en cours).
+  {
+    id: 45,
+    statements: [
+      `CREATE TABLE bakery_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        customer_id INTEGER NOT NULL REFERENCES customers(id),
+        customer_name TEXT NOT NULL,
+        customer_phone TEXT,
+        description TEXT NOT NULL,
+        pickup_date TEXT NOT NULL,
+        pickup_time TEXT NOT NULL,
+        price REAL NOT NULL,
+        deposit REAL NOT NULL DEFAULT 0,
+        deposit_method TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        deposit_outcome TEXT,
+        sale_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER REFERENCES users(id),
+        closed_at TEXT
+      )`,
+      "CREATE INDEX idx_bakery_orders_pickup ON bakery_orders(store_id, status, pickup_date)",
+      "ALTER TABLE business_settings ADD COLUMN bakery_order_variant_id INTEGER",
+    ],
+  },
+  // Pharmacie : patient et date de l'ordonnance (prescripteur et référence existaient déjà).
+  { id: 46, statements: ["ALTER TABLE sales ADD COLUMN patient_name TEXT", "ALTER TABLE sales ADD COLUMN prescription_date TEXT"] },
   // Restaurant : tables définies (nom, zone), fusion de commandes et addition en parts égales.
   {
     id: 47,

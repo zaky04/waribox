@@ -37,6 +37,8 @@ export interface ReceiptData {
   total: number;
   paymentMethod: string;
   amountPaid: number;
+  // Lignes d'information imprimées sous le paiement (module gaz : vides reprises, consigne hors total).
+  notes?: string[];
 }
 
 // Points ESC/POS par caractère en Font A — ratio standard qui correspond aux
@@ -127,6 +129,10 @@ export async function buildReceipt(data: ReceiptData): Promise<Uint8Array> {
       }),
     )
     .newline();
+
+  for (const note of data.notes ?? []) {
+    builder.text(note).newline();
+  }
 
   builder.align("center").newline(2).text(t("documents.receipt.thanks")).newline(3);
   builder.cut();

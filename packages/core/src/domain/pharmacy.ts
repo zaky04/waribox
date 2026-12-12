@@ -36,11 +36,3 @@ export function breakdownUnitCost(parentUnitCost: number | null | undefined, uni
   if (parentUnitCost == null || !(unitsPerParent > 0)) return undefined;
   return parentUnitCost / unitsPerParent;
 }
-
-// Une vente qui contient un produit sur ordonnance doit porter une référence.
-export function missingPrescription(
-  lines: { requiresPrescription: boolean }[],
-  prescriptionRef: string | null | undefined,
-): boolean {
-  return lines.some((l) => l.requiresPrescription) && !prescriptionRef?.trim();
-}
