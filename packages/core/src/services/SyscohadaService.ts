@@ -6,7 +6,7 @@ import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { listExpenses } from "./ExpensesService";
 import type { DateRange } from "./ReportsService";
 import { getSettings } from "./SettingsService";
-import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
+import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../domain/localDay";
 import { byId, inChunks } from "../domain/periodReads";
 
 // Export comptable au référentiel SYSCOHADA révisé (OHADA, zone UEMOA/CFA) —
@@ -275,14 +275,14 @@ export async function getJournalVentes(
   const lines: SyscohadaJournalLine[] = [];
 
   for (const sale of sales) {
-    const date = sale.createdAt.slice(0, 10);
+    const date = utcToLocalDay(sale.createdAt);
     const libelle = t("syscohadaLabels.sale", { number: sale.number, customer: customerLabel(sale.customerId) });
     const ht = sale.subtotal - sale.discount;
 
     const salePayments = salePaymentsById.get(sale.id) ?? [];
     const paidTotal = salePayments.reduce((sum, p) => sum + p.amount, 0);
     for (const p of salePayments) {
-      lines.push(line(p.createdAt.slice(0, 10), sale.number, treasuryAccount(accounts, p.method), libelle, p.amount, 0));
+      lines.push(line(utcToLocalDay(p.createdAt), sale.number, treasuryAccount(accounts, p.method), libelle, p.amount, 0));
     }
     const creditPortion = round2(sale.total - paidTotal);
     if (creditPortion > 0.01) lines.push(line(date, sale.number, accounts.clients, libelle, creditPortion, 0));
@@ -292,7 +292,7 @@ export async function getJournalVentes(
   }
 
   for (const so of serviceOrders) {
-    const date = so.createdAt.slice(0, 10);
+    const date = utcToLocalDay(so.createdAt);
     const libelle = t("syscohadaLabels.serviceTicket", {
       number: so.number,
       customer: customerLabel(so.customerId),
@@ -302,7 +302,7 @@ export async function getJournalVentes(
     const soPayments = orderPaymentsById.get(so.id) ?? [];
     const paidTotal = soPayments.reduce((sum, p) => sum + p.amount, 0);
     for (const p of soPayments) {
-      lines.push(line(p.createdAt.slice(0, 10), so.number, treasuryAccount(accounts, p.method), libelle, p.amount, 0));
+      lines.push(line(utcToLocalDay(p.createdAt), so.number, treasuryAccount(accounts, p.method), libelle, p.amount, 0));
     }
     const creditPortion = round2(so.total - paidTotal);
     if (creditPortion > 0.01) lines.push(line(date, so.number, accounts.clients, libelle, creditPortion, 0));
@@ -316,7 +316,7 @@ export async function getJournalVentes(
     const sale = salesById.get(refund.saleId);
     if (storeId && sale && sale.storeId !== storeId) continue;
 
-    const date = refund.createdAt.slice(0, 10);
+    const date = utcToLocalDay(refund.createdAt);
     const piece = `AV-${sale?.number ?? refund.saleId}`;
     const libelle = t("syscohadaLabels.saleRefund", { number: sale?.number ?? refund.saleId });
 
@@ -366,7 +366,7 @@ export async function getJournalAchats(
   const lines: SyscohadaJournalLine[] = [];
 
   for (const purchase of purchases) {
-    const date = purchase.createdAt.slice(0, 10);
+    const date = utcToLocalDay(purchase.createdAt);
     const supplierLabel = suppliersById.get(purchase.supplierId)?.name ?? t("syscohadaLabels.supplierFallback");
     const libelle = t("syscohadaLabels.purchase", { number: purchase.number, supplier: supplierLabel });
 
@@ -376,7 +376,7 @@ export async function getJournalAchats(
     const paidTotal = purchasePayments.reduce((sum, p) => sum + p.amount, 0);
     for (const p of purchasePayments) {
       lines.push(
-        line(p.createdAt.slice(0, 10), purchase.number, treasuryAccount(accounts, p.method), libelle, 0, p.amount),
+        line(utcToLocalDay(p.createdAt), purchase.number, treasuryAccount(accounts, p.method), libelle, 0, p.amount),
       );
     }
     const debt = debtByPurchase.get(purchase.id);
@@ -448,7 +448,7 @@ export async function getJournalTresorerie(
     const credit = creditsById.get(r.creditId);
     if (storeId && credit?.storeId !== storeId) continue;
 
-    const date = r.paidAt.slice(0, 10);
+    const date = utcToLocalDay(r.paidAt);
     const piece = `REG-C${r.creditId}`;
     const label = credit?.customerId
       ? (customersById.get(credit.customerId)?.fullName ?? t("syscohadaLabels.customerFallback"))
@@ -462,7 +462,7 @@ export async function getJournalTresorerie(
     const debt = debtsById.get(d.debtId);
     if (storeId && debt?.storeId !== storeId) continue;
 
-    const date = d.paidAt.slice(0, 10);
+    const date = utcToLocalDay(d.paidAt);
     const piece = `REG-F${d.debtId}`;
     const label = debt?.supplierId
       ? (suppliersById.get(debt.supplierId)?.name ?? t("syscohadaLabels.supplierFallback"))

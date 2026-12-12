@@ -4498,6 +4498,11 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   bilan 1,2 s → 1,1 s (inchangé, attendu). Sorties identiques (empreintes comparées) sur ce gros jeu aussi.
 - **Vérifié dans le navigateur** : démarrage sur base neuve avec la migration 35, sans erreur. L'écran Comptabilité
   n'a pas été rejoué à la main, ni la migration sur une base ancienne volumineuse (création d'index une seule fois).
-- **Constats non traités** (comportements existants, conservés tels quels) : le compte de résultat compte les tickets de
-  service par jour **UTC** alors que les ventes sont comptées par jour local ; les journaux SYSCOHADA datent leurs
-  écritures du jour UTC ; le bilan « à la date » borne la trésorerie mais pas stock, créances et dettes.
+- **Jours locaux (commit suivant, changement de comportement voulu)** : les tickets de service du compte de résultat
+  étaient comptés par jour UTC (les ventes par jour local) et les écritures des trois journaux SYSCOHADA datées du jour
+  UTC ; les deux suivent maintenant `localDayStartUtc/EndUtc` et `utcToLocalDay`. Sans effet en UTC (Côte d'Ivoire,
+  Ghana, Sénégal) ; en UTC+1 une opération entre 00h et 01h locale change de date, voire de période. Testé aux secondes
+  qui encadrent minuit en `Africa/Lagos` (9 dates de journal et les 2 bornes du compte de résultat, chacune vérifiée par
+  mutation) ; l'instantané (horodatages en milieu de journée) est inchangé.
+- **Constat non traité**, à trancher par le propriétaire : le bilan « à la date » borne la trésorerie mais pas le stock,
+  les créances ni les dettes.

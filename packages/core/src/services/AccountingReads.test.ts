@@ -211,8 +211,11 @@ async function seedBounds(dev: TestDevice) {
     const total = amounts[i]!;
     const common = { userId: b.admin.id, storeId: b.storeId, subtotal: total, discount: 0, taxTotal: 0, total, createdAt };
     const sale = await db.insert(schema.sales).values({ ...common, number: `VTE-B-${i}`, saleMode: "pos" }).returning().get();
-    await db.insert(schema.serviceOrders).values({ ...common, number: `TCK-B-${i}` });
-    await db.insert(schema.purchases).values({ number: `ACH-B-${i}`, supplierId: supplier.id, userId: b.admin.id, storeId: b.storeId, total, createdAt });
+    const order = await db.insert(schema.serviceOrders).values({ ...common, number: `TCK-B-${i}` }).returning().get();
+    const purchase = await db.insert(schema.purchases).values({ number: `ACH-B-${i}`, supplierId: supplier.id, userId: b.admin.id, storeId: b.storeId, total, createdAt }).returning().get();
+    for (const [referenceType, referenceId] of [["sale", sale.id], ["service_order", order.id], ["purchase", purchase.id]] as const) {
+      await db.insert(schema.payments).values({ referenceType, referenceId, method: "cash", amount: total, storeId: b.storeId, createdAt });
+    }
     await db.insert(schema.refunds).values({ saleId: sale.id, userId: b.admin.id, reason: "r", method: "cash", subtotal: total, taxTotal: 0, total, createdAt });
     await db.insert(schema.payments).values({ referenceType: "expense", referenceId: i + 1, method: "cash", amount: total, storeId: b.storeId, createdAt });
     await db.insert(schema.creditRepayments).values({ creditId: credit.id, amount: total, method: "cash", paidAt: createdAt });
@@ -298,14 +301,31 @@ describe("bornes de période en jours locaux (UTC+1)", () => {
     const db = useDevice(bounds);
     for (const storeId of [undefined, boundsStore]) {
       const flow = await getCashFlow(db, march, storeId);
-      expect(flow.byMonth).toEqual([{ month: "2026-03", cashIn: 6, cashOut: 12, net: -6 }]);
+      expect(flow.byMonth).toEqual([{ month: "2026-03", cashIn: 18, cashOut: 18, net: 0 }]);
     }
   });
 
-  it("compte de résultat : les tickets de service restent comptés par jour UTC (comportement existant)", async () => {
+  it("écritures datées du jour local : minuit UTC ne fait pas changer de jour", async () => {
     const db = useDevice(bounds);
-    // En UTC+1 le début de mars local tombe le 28/02 en UTC : la ligne « début » (2) est exclue, « fin + 1 s » aussi.
-    expect((await getIncomeStatement(db, march)).serviceRevenue).toBe(4 + 8);
+    const dated = (lines: { piece: string; date: string }[]) => [...new Set(lines.map((l) => `${l.piece} ${l.date}`))].sort();
+    expect(dated(await getJournalVentes(db, march))).toEqual([
+      "AV-VTE-B-1 2026-03-01", "AV-VTE-B-2 2026-03-31",
+      "TCK-B-1 2026-03-01", "TCK-B-2 2026-03-31",
+      "VTE-B-1 2026-03-01", "VTE-B-2 2026-03-31",
+    ]);
+    expect(dated(await getJournalAchats(db, march))).toEqual(["ACH-B-1 2026-03-01", "ACH-B-2 2026-03-31"]);
+    const repayments = (await getJournalTresorerie(db, march)).filter((l) => l.piece.startsWith("REG-"));
+    expect(repayments.map((l) => `${l.piece.slice(0, 5)} ${l.date} ${l.debit + l.credit}`).sort()).toEqual(
+      ["REG-C", "REG-F"].flatMap((p) => [`${p} 2026-03-01 2`, `${p} 2026-03-01 2`, `${p} 2026-03-31 4`, `${p} 2026-03-31 4`]),
+    );
+  });
+
+  it("compte de résultat : les tickets de service suivent le jour local, comme les ventes", async () => {
+    const db = useDevice(bounds);
+    const revenue = async (from: string, to: string) => (await getIncomeStatement(db, { from, to })).serviceRevenue;
+    expect(await revenue("2026-03-01", "2026-03-31")).toBe(2 + 4);
+    expect(await revenue("2026-02-01", "2026-02-28")).toBe(1);
+    expect(await revenue("2026-04-01", "2026-04-30")).toBe(8);
   });
 });
 

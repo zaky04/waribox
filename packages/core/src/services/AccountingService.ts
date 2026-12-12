@@ -1,7 +1,8 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
-import { and, gte, isNull, lt, ne } from "drizzle-orm";
+import { and, gte, isNull, lte, ne } from "drizzle-orm";
 import { byId } from "../domain/periodReads";
+import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 import { listExpenses } from "./ExpensesService";
 import { listAllVariants, listProducts } from "./ProductsService";
 import { getCashFlow, getMarginsSummary, type DateRange } from "./ReportsService";
@@ -28,11 +29,11 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
 
   const [margins, serviceOrders, expenseRows] = await Promise.all([
     getMarginsSummary(db, range),
-    // Tickets non annulés dont la date (AAAA-MM-JJ, UTC) tombe dans la période : « ~ » suit toute heure de ce jour.
+    // Tickets non annulés de la période, en jours locaux (comme les ventes).
     db
       .select()
       .from(schema.serviceOrders)
-      .where(and(isNull(schema.serviceOrders.cancelledAt), gte(schema.serviceOrders.createdAt, from10), lt(schema.serviceOrders.createdAt, `${to10}~`)))
+      .where(and(isNull(schema.serviceOrders.cancelledAt), gte(schema.serviceOrders.createdAt, localDayStartUtc(from10)), lte(schema.serviceOrders.createdAt, localDayEndUtc(to10))))
       .then(byId),
     listExpenses(db, { from: from10, to: to10 }),
   ]);
