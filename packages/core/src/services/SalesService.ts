@@ -1,5 +1,6 @@
 import { getAuthorizedUnitPrices, getStockExemptVariants, runSaleExtensions, runSaleHooks } from "./saleExtensions";
 import { roundMoney } from "../domain/money";
+import { packColumns, type PackInput } from "../domain/pack";
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
@@ -30,6 +31,8 @@ export interface SaleItemInput {
   unitPrice: number;
   discount?: number;
   taxRate?: number;
+  /** Ligne vendue en conditionnement : gardé pour réimprimer le ticket, sans effet sur les calculs. */
+  pack?: PackInput;
 }
 
 export type PaymentMethod = "cash" | "card" | "mobile_money" | "credit";
@@ -327,6 +330,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
 
     for (const item of input.items) {
       const itemSyncId = crypto.randomUUID();
+      const pack = packColumns(item.pack?.name, item.pack?.factor);
       await db.insert(schema.saleItems).values({
         syncId: itemSyncId,
         saleId: sale.id,
@@ -336,6 +340,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         discount: item.discount ?? 0,
         taxRate: item.taxRate ?? 0,
         total: computeItemTotal(item),
+        ...pack,
       });
       itemEvents.push({
         syncId: itemSyncId,
@@ -345,6 +350,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         discount: item.discount ?? 0,
         taxRate: item.taxRate ?? 0,
         total: computeItemTotal(item),
+        ...pack,
       });
 
       if (stockExempt.has(item.variantId)) continue;

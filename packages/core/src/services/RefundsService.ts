@@ -1,4 +1,4 @@
-import { roundMoney } from "../domain/money";
+import { invoiceDiscountFactor, roundMoney } from "../domain/money";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
@@ -137,6 +137,8 @@ async function createRefundInTransaction(
   let subtotal = 0;
   let taxTotal = 0;
   let total = 0;
+  // Une remise sur la facture (caisse, points) se répartit sur les lignes : on ne rend jamais plus que ce qui a été payé.
+  const paidFactor = invoiceDiscountFactor(sale.discount, saleItems.reduce((sum, i) => sum + i.total, 0));
   const lines: { saleItemId: number; quantity: number; unitPrice: number; taxRate: number; total: number; restock: boolean; variantId: number }[] = [];
 
   for (const requested of input.items) {
@@ -157,8 +159,10 @@ async function createRefundInTransaction(
     // plutôt que quantité×prix unitaire — évite de recalculer/dupliquer la
     // logique de remise appliquée à la vente d'origine.
     const fraction = requested.quantity / saleItem.quantity;
-    const lineTotal = roundMoney(saleItem.total * fraction);
-    const lineTax = lineTotal > 0 ? lineTotal * (saleItem.taxRate / (100 + saleItem.taxRate)) : 0;
+    const gross = roundMoney(saleItem.total * fraction);
+    const lineTotal = roundMoney(saleItem.total * fraction * paidFactor);
+    // La TVA rendue suit celle enregistrée à la vente (extraite de la ligne avant remise sur la facture).
+    const lineTax = gross > 0 ? gross * (saleItem.taxRate / (100 + saleItem.taxRate)) : 0;
 
     subtotal += saleItem.unitPrice * requested.quantity;
     taxTotal += saleItem.taxRate > 0 ? lineTax : 0;
@@ -177,6 +181,20 @@ async function createRefundInTransaction(
 
   if (lines.length === 0) {
     throw new Error(t("coreErrors.refunds.noValidQuantity"));
+  }
+
+  // Arrondis : quand tout est rendu, la somme des remboursements vaut exactement le total payé.
+  const last = lines[lines.length - 1]!;
+  const everythingReturned = saleItems.every(
+    (i) => (alreadyRefunded[i.id] ?? 0) + lines.filter((l) => l.saleItemId === i.id).reduce((s, l) => s + l.quantity, 0) >= i.quantity,
+  );
+  if (sale.discount > 0 && everythingReturned) {
+    const prior = await db.select({ total: schema.refunds.total }).from(schema.refunds).where(eq(schema.refunds.saleId, sale.id));
+    const exact = roundMoney(sale.total - prior.reduce((s, r) => s + r.total, 0) - (total - last.total));
+    if (exact >= 0 && Math.abs(exact - last.total) < 0.05) {
+      total = roundMoney(total - last.total + exact);
+      last.total = exact;
+    }
   }
 
   // Plafond : lève ApprovalRequiredError (rien n'est encore écrit) si le total

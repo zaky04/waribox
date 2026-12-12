@@ -3,7 +3,7 @@ import { schema, withTransaction } from "@gestion-boutique/database";
 import { formatMoneyPlain, t } from "@gestion-boutique/i18n";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { DEFAULT_LOCATIONS, type DefaultLocationKey } from "../domain/stock";
-import { computeSellableQuantity, isExpired, selectBatchesForConsumption, todayISO } from "../domain/expiry";
+import { computeSellableQuantity, deductUntrackedExits, isExpired, selectBatchesForConsumption, todayISO } from "../domain/expiry";
 import { areEquivalent, breakdownUnitCost } from "../domain/pharmacy";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { buildApprovalRequestCreatedEvent, createApprovalRequest, describeVariant, requireApproval, requireApprovalDeferrable, type ApprovalInput } from "./ApprovalService";
@@ -712,6 +712,34 @@ export async function getBatchRemainingMap(db: Database, batchIds: number[]): Pr
   return map;
 }
 
+// Restes réels des lots des articles donnés (sorties sans lot déduites, voir
+// deductUntrackedExits). À utiliser dès qu'on AFFICHE ou rebute un reste de lot.
+export async function getEffectiveBatchRemaining(db: Database, variantIds: number[]): Promise<Map<number, number>> {
+  if (variantIds.length === 0) return new Map();
+  const ids = [...new Set(variantIds)];
+  const [batches, totals] = await Promise.all([
+    db.select().from(schema.stockBatches).where(inArray(schema.stockBatches.variantId, ids)),
+    db
+      .select({
+        variantId: schema.stockMovements.variantId,
+        locationId: schema.stockMovements.locationId,
+        quantity: sql<number>`SUM(${schema.stockMovements.quantityDelta})`,
+      })
+      .from(schema.stockMovements)
+      .where(inArray(schema.stockMovements.variantId, ids))
+      .groupBy(schema.stockMovements.variantId, schema.stockMovements.locationId),
+  ]);
+  const raw = await getBatchRemainingMap(db, batches.map((b) => b.id));
+  const result = new Map<number, number>();
+  for (const total of totals) {
+    const items = batches
+      .filter((b) => b.variantId === total.variantId && b.locationId === total.locationId)
+      .map((batch) => ({ batch, remaining: raw.get(batch.id) ?? 0 }));
+    for (const [batchId, remaining] of deductUntrackedExits(items, Number(total.quantity))) result.set(batchId, remaining);
+  }
+  return result;
+}
+
 export interface ConsumeStockInput {
   variantId: number;
   locationId: number;
@@ -855,12 +883,10 @@ export async function listExpiredBatches(db: Database, storeId?: number): Promis
   const today = todayISO();
   const expired = expiring.filter((e) => isExpired(e.batch.expiryDate, today));
   if (expired.length === 0) return [];
-  const remainingMap = await getBatchRemainingMap(db, expired.map((e) => e.batch.id));
   const products = await db.select().from(schema.products);
   const productById = new Map(products.map((p) => [p.id, p] as const));
-  return expired.map(({ batch, variant }) => {
+  return expired.map(({ batch, variant, remaining }) => {
     const product = productById.get(variant.productId);
-    const remaining = remainingMap.get(batch.id) ?? 0;
     return {
       batch,
       variant,
@@ -1129,7 +1155,7 @@ export async function getLotTrace(db: Database, lotNumber: string): Promise<LotT
   const batchIds = batches.map((b) => b.id);
 
   const [remainingMap, variants, products, movements] = await Promise.all([
-    getBatchRemainingMap(db, batchIds),
+    getEffectiveBatchRemaining(db, batches.map((b) => b.variantId)),
     db.select().from(schema.productVariants),
     db.select().from(schema.products),
     db.select().from(schema.stockMovements).where(inArray(schema.stockMovements.batchId, batchIds)),
@@ -1238,6 +1264,8 @@ export async function findEquivalents(db: Database, productId: number, storeId?:
 export interface ExpiringBatch {
   batch: typeof schema.stockBatches.$inferSelect;
   variant: typeof schema.productVariants.$inferSelect;
+  // Ce qui reste réellement dans le lot.
+  remaining: number;
 }
 
 export async function listExpiringBatches(
@@ -1262,13 +1290,14 @@ export async function listExpiringBatches(
   // ventes/remboursements taguent chaque mouvement avec le bon batchId (voir
   // consumeStockFefo) — un lot épuisé disparaît de l'alerte même si d'autres
   // lots du même produit ont encore du stock.
-  const remainingMap = await getBatchRemainingMap(db, candidateBatches.map((b) => b.id));
+  const remainingMap = await getEffectiveBatchRemaining(db, candidateBatches.map((b) => b.variantId));
 
   const result: ExpiringBatch[] = [];
   for (const batch of candidateBatches) {
-    if ((remainingMap.get(batch.id) ?? 0) <= 0) continue;
+    const remaining = remainingMap.get(batch.id) ?? 0;
+    if (remaining <= 0) continue;
     const variant = variants.find((v) => v.id === batch.variantId);
-    if (variant) result.push({ batch, variant });
+    if (variant) result.push({ batch, variant, remaining });
   }
   return result;
 }

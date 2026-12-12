@@ -23,3 +23,8 @@ export function variantFullName(variant: VariantLike, productName: string): stri
   const attrs = variant.attributes && variant.attributes !== "{}" ? ` (${variant.attributes})` : "";
   return `${productName}${attrs}`;
 }
+
+// Nom porté sur la vente et son ticket : seule une présentation détaillée est précisée.
+export function variantDisplayName(variant: VariantLike, productName: string): string {
+  return variant.parentVariantId == null ? productName : variantFullName(variant, productName);
+}

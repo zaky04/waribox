@@ -4923,9 +4923,9 @@
  "résultat mars": {
   "from": "2026-03-01",
   "to": "2026-03-31",
-  "salesRevenue": 17296.59,
+  "salesRevenue": 15849.78,
   "serviceRevenue": 3117.98,
-  "revenue": 20414.57,
+  "revenue": 18967.760000000002,
   "cogs": 0,
   "expensesTotal": 8787.77,
   "expensesByCategory": [
@@ -4942,7 +4942,7 @@
     "amount": 1064.56
    }
   ],
-  "netIncome": 11626.8
+  "netIncome": 10179.990000000002
  },
  "ventes un jour toutes": [
   {
@@ -7291,9 +7291,9 @@
  "résultat un jour": {
   "from": "2026-03-02",
   "to": "2026-03-02",
-  "salesRevenue": 7784.99,
+  "salesRevenue": 6882.79,
   "serviceRevenue": 1057.77,
-  "revenue": 8842.76,
+  "revenue": 7940.5599999999995,
   "cogs": 0,
   "expensesTotal": 4113.54,
   "expensesByCategory": [
@@ -7310,7 +7310,7 @@
     "amount": 1316.9
    }
   ],
-  "netIncome": 4729.22
+  "netIncome": 3827.0199999999995
  },
  "ventes tout toutes": [
   {
@@ -16023,9 +16023,9 @@
  "résultat tout": {
   "from": "1970-01-01",
   "to": "2026-12-31",
-  "salesRevenue": 27737.580000000005,
+  "salesRevenue": 25570.890000000007,
   "serviceRevenue": 9244.609999999999,
-  "revenue": 36982.19,
+  "revenue": 34815.50000000001,
   "cogs": 0,
   "expensesTotal": 15169.840000000004,
   "expensesByCategory": [
@@ -16042,7 +16042,7 @@
     "amount": 4774.8099999999995
    }
   ],
-  "netIncome": 21812.35
+  "netIncome": 19645.660000000003
  },
  "ventes vide toutes": [],
  "achats vide toutes": [],

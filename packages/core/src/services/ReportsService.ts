@@ -6,6 +6,8 @@ import { listSales } from "./SalesService";
 import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../domain/localDay";
 import { getPaymentKind } from "../domain/paymentKinds";
 import { byId, inChunks } from "../domain/periodReads";
+import { getExtraSaleCosts } from "./saleExtensions";
+import { invoiceDiscountFactor } from "../domain/money";
 
 export interface DateRange {
   from: string;
@@ -53,6 +55,8 @@ interface PeriodData {
   // Quantité vendue par (vente, variante) — pour les ventes de la période ET celles remboursées.
   qtyBySaleVariant: Map<string, number>;
   saleIds: number[]; // toutes les ventes concernées (période + remboursées)
+  // Part payée d'une ligne des ventes de la période (remise sur la facture répartie).
+  paidFactor: (saleId: number) => number;
 }
 
 async function loadPeriodData(db: Database, range: DateRange, storeId?: number): Promise<PeriodData> {
@@ -90,8 +94,12 @@ async function loadPeriodData(db: Database, range: DateRange, storeId?: number):
     refundLines.push({ refundDate: refund.createdAt, quantity: ri.quantity, total: ri.total, restocked: ri.restocked, sale, saleItem });
   }
 
+  const itemsTotal = new Map<number, number>();
+  for (const i of items) itemsTotal.set(i.saleId, (itemsTotal.get(i.saleId) ?? 0) + i.total);
+
   return {
     salesInRange,
+    paidFactor: (saleId) => invoiceDiscountFactor(salesInRange.get(saleId)?.discount ?? 0, itemsTotal.get(saleId) ?? 0),
     items,
     refundLines,
     qtyBySaleVariant: totalQuantityBySaleVariant([...items, ...otherItems]),
@@ -179,7 +187,7 @@ export async function getTopProducts(
     if (!product) continue;
     const existing = byProduct.get(product.id) ?? { name: product.name, quantity: 0, revenue: 0 };
     existing.quantity += item.quantity;
-    existing.revenue += item.total;
+    existing.revenue += item.total * data.paidFactor(item.saleId);
     byProduct.set(product.id, existing);
   }
   // Net des remboursements de la période (quantités et revenu).
@@ -263,6 +271,10 @@ async function getCostOfGoodsSoldBySaleAndVariant(
     const key = `${m.referenceId}:${m.variantId}`;
     costBySaleVariant.set(key, (costBySaleVariant.get(key) ?? 0) + -m.quantityDelta * unitCost);
   }
+  for (const extra of await getExtraSaleCosts(db, saleIds)) {
+    const key = `${extra.saleId}:${extra.variantId}`;
+    costBySaleVariant.set(key, (costBySaleVariant.get(key) ?? 0) + extra.cost);
+  }
   return costBySaleVariant;
 }
 
@@ -328,7 +340,7 @@ export async function getMarginsSummary(
     if (!sale) continue;
 
     const key = `${item.saleId}:${item.variantId}`;
-    const itemRevenue = item.quantity * item.unitPrice - item.discount;
+    const itemRevenue = (item.quantity * item.unitPrice - item.discount) * data.paidFactor(item.saleId);
     const itemCost = allocateCostByQuantityShare(
       costBySaleVariant.get(key) ?? 0,
       item.quantity,
@@ -400,7 +412,7 @@ export async function getProductMarginsBreakdown(
     if (!product) continue;
 
     const key = `${item.saleId}:${item.variantId}`;
-    const itemRevenue = item.quantity * item.unitPrice - item.discount;
+    const itemRevenue = (item.quantity * item.unitPrice - item.discount) * data.paidFactor(item.saleId);
     const itemCost = allocateCostByQuantityShare(
       costBySaleVariant.get(key) ?? 0,
       item.quantity,

@@ -57,6 +57,11 @@ promotions, etc.), miroir des services de `packages/core`.
   consommation de stock ([StockService.consumeStockFefo](packages/core/src/services/StockService.ts:261))
   suit l'ordre de **péremption la plus proche d'abord** (FEFO), pas l'ordre
   d'entrée en stock.
+- **Reste d'un lot** : une perte saisie sans lot (invendus, casse, vol) ne diminue aucun lot. Tout ce qui AFFICHE ou rebute un
+  reste de lot passe par `getEffectiveBatchRemaining` (ou `listExpiringBatches().remaining`), qui retire l'excédent en FEFO
+  (`deductUntrackedExits`), jamais par la somme brute de `getBatchRemainingMap`.
+- **Comptabilité** : les journaux écrivent HT = total TTC payé - TVA ; le compte de résultat est hors taxe ; une remise sur la
+  facture se répartit sur les lignes (`invoiceDiscountFactor`) pour les marges et les remboursements.
 - **Solde de stock jamais stocké** : toujours recalculé depuis le grand livre
   `stock_movements` (`SUM(quantity_delta)`), comme en comptabilité. Idem pour
   le solde par lot (`stock_batches`).
@@ -277,8 +282,9 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   remboursement rend alors les ingrédients dans les lots sortis (note de mouvement `dish:<variante>`), au prorata des
   portions, dans la transaction ; le plat ne reçoit jamais de stock (vente encaissée avant l'étiquetage : remise refusée).
   **Stock bas** : un article sans stock propre n'est jamais « bas » (`getLowStockProducts`, pages Stock et Produits, via
-  `getStockExemptVariants` ; avec un `saleId`, ce résolveur répond pour ce qui a été vendu sans sortie de stock). Limites : coût
-  du plat = estimation au prix d'achat des ingrédients, pas de sous-fiches ni de plan de salle/split d'addition, écritures
+  `getStockExemptVariants` ; avec un `saleId`, ce résolveur répond pour ce qui a été vendu sans sortie de stock). Dans les rapports, le coût d'un plat vendu = ses
+  mouvements d'ingrédients au coût des lots sortis (`registerSaleCostSource`, saleExtensions.ts). Limites : le coût affiché
+  sur la fiche reste une estimation au prix d'achat des ingrédients, pas de sous-fiches ni de plan de salle/split d'addition, écritures
   réservées au Maître.
 - **Quincaillerie** ([modules/quincaillerie](packages/core/src/modules/quincaillerie), onglet « Cartons et gros ») : le stock
   reste unique, en **unité de base** (pièce, mètre, kg). Un **conditionnement** (`quincaillerie_packagings` : carton,
@@ -292,8 +298,14 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   liste de réapprovisionnement propre : la page Achats en propose déjà une. **Achat au carton** : point d'extension neutre
   `registerPurchaseUnits` / `listPurchaseUnits` ([purchaseUnits.ts](packages/core/src/services/purchaseUnits.ts)) ; la page
   Achats saisit « N cartons à tel prix » (et compte en cartons à la réception en deux temps) puis convertit en unités de
-  base avec `toBaseLine` AVANT `createPurchase`/`receivePurchase`, qui restent inchangés. Limites : l'historique et la
-  facture enregistrée sont en unités (pas de trace du carton), étiquettes à l'unité (une par carton saisi), devis et bons de service au prix de détail, réimpression depuis l'historique en unités de base.
+  base avec `toBaseLine` AVANT `createPurchase`/`receivePurchase`, dont les calculs restent inchangés. **Trace du
+  conditionnement** (neutre, [pack.ts](packages/core/src/domain/pack.ts)) : `sale_items` et `purchase_items` gardent
+  `pack_name` / `pack_factor` au moment de l'opération (NULL = à l'unité ; quantités et prix restent en unité de base,
+  aucun calcul n'en dépend) ; `packTrace` relit « N × carton à tel prix » pour le ticket réimprimé, l'historique des
+  achats et la réception (comptée d'office en cartons). Une vente d'un appareil relié la transporte jusqu'au Maître
+  (un Maître plus ancien l'ignore). Limites : les opérations d'avant la migration 36 restent en unités, étiquettes à
+  l'unité (une par carton saisi), devis et bons de service au prix de détail ; la fenêtre de remboursement et les
+  rapports restent en unité de base.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

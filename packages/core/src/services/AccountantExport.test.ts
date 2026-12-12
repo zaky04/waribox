@@ -5,6 +5,7 @@ import { createDevice, releaseDevices, useDevice, type TestDevice } from "../tes
 import { buildAccountantExport, localDateTime } from "./AccountantExportService";
 import { createExpense } from "./ExpensesService";
 import { createProduct } from "./ProductsService";
+import { createRefund } from "./RefundsService";
 import { createSale } from "./SalesService";
 import { addManualStockEntry } from "./StockService";
 
@@ -62,6 +63,17 @@ describe("dossier pour l'expert-comptable", () => {
     expect(summary["Dépenses"]).toBe(50000);
     expect(summary["Créances clients restant dues (aujourd'hui)"]).toBe(1000);
     expect(summary["Période"]).toBe(`${day} → ${day}`);
+  });
+
+  it("la TVA des feuilles Ventes et Remboursements est arrondie au centime", async () => {
+    useDevice(device);
+    const db = device.db!;
+    const vat = await createSale(db, { userId: biz.admin.id, saleMode: "pos", items: [{ variantId, quantity: 1, unitPrice: 1000, taxRate: 18 }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId }, biz.admin.permissions);
+    const item = (await db.select().from(schema.saleItems)).find((i) => i.saleId === vat.id)!;
+    await createRefund(db, { saleId: vat.id, items: [{ saleItemId: item.id, quantity: 1, restock: false }], reason: "r", method: "cash", userId: biz.admin.id }, biz.admin.permissions);
+    const data = await buildAccountantExport(db, { from: day, to: day });
+    expect(sheet(data, "Ventes").rows.at(-1)!["TVA"]).toBe(152.54);
+    expect(sheet(data, "Remboursements").rows.at(-1)!["TVA"]).toBe(152.54);
   });
 
   it("une période sans activité donne des feuilles vides, pas d'erreur ; une boutique sans activité aussi", async () => {

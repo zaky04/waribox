@@ -1,4 +1,5 @@
 import { useApproval } from "../approval/ApprovalProvider";
+import { variantDisplayName } from "../../lib/variantLabel";
 import { getCurrency } from "@gestion-boutique/i18n";
 import { formatAmount, formatMoney } from "../../lib/format";
 import {
@@ -65,7 +66,7 @@ interface CartLine {
   /** Identifie la ligne : la variante, plus le conditionnement pour une ligne « carton » (quincaillerie). */
   key: string;
   /** Quincaillerie : ligne vendue par conditionnement ; `quantity` reste en unité de base. */
-  pack?: { id: number; factor: number };
+  pack?: { id: number; name: string; factor: number };
   variantId: number;
   productId: number;
   productName: string;
@@ -202,21 +203,8 @@ export function SalesPage() {
     refresh();
   }, [refresh]);
 
-  // Nom affiché d'une variante : « Doliprane 500 (Plaquette) » pour une
-  // présentation détaillée d'une boîte (pack Pharmacie), le nom du produit sinon.
-  const variantDisplayName = (variant: Variant, product: Product): string => {
-    if (variant.parentVariantId == null) return product.name;
-    let presentation = "";
-    try {
-      presentation = (JSON.parse(variant.attributes ?? "{}") as { presentation?: string }).presentation ?? "";
-    } catch {
-      presentation = "";
-    }
-    return presentation ? `${product.name} (${presentation})` : product.name;
-  };
-
   const packLabel = (variant: Variant, product: Product, pack: Packaging) =>
-    t("quincaillerie.saleLabel", { product: variantDisplayName(variant, product), pack: pack.name });
+    t("sales.packLineLabel", { product: variantDisplayName(variant, product.name), pack: pack.name });
 
   // Une tuile par produit (sa variante de base) + une par présentation détaillée.
   const saleTiles = useMemo(() => {
@@ -227,7 +215,7 @@ export function SalesPage() {
       const base = productVariants.find((v) => v.parentVariantId == null);
       if (base) tiles.push({ key: `v${base.id}`, product, variant: base, label: product.name, price: base.priceOverride ?? product.salePrice });
       for (const v of productVariants.filter((x) => x.parentVariantId != null)) {
-        tiles.push({ key: `v${v.id}`, product, variant: v, label: variantDisplayName(v, product), price: v.priceOverride ?? product.salePrice });
+        tiles.push({ key: `v${v.id}`, product, variant: v, label: variantDisplayName(v, product.name), price: v.priceOverride ?? product.salePrice });
       }
     }
     for (const pack of hardware.packagings) {
@@ -259,10 +247,10 @@ export function SalesPage() {
         ...prev,
         {
           key,
-          pack: pack && { id: pack.id, factor: pack.factor },
+          pack: pack && { id: pack.id, name: pack.name, factor: pack.factor },
           variantId: variant.id,
           productId: product.id,
-          productName: pack ? packLabel(variant, product, pack) : variantDisplayName(variant, product),
+          productName: pack ? packLabel(variant, product, pack) : variantDisplayName(variant, product.name),
           unitPrice: pack ? pack.price / pack.factor : (variant.priceOverride ?? product.salePrice),
           quantity: added,
           taxRate: resolveTaxRate(product),
@@ -474,6 +462,7 @@ export function SalesPage() {
             unitPrice: line.unitPrice,
             taxRate: line.taxRate,
             discount: percent > 0 ? line.quantity * line.unitPrice * (percent / 100) : undefined,
+            pack: line.pack && { name: line.pack.name, factor: line.pack.factor },
           };
         }),
         discount: invoicePromoDiscount > 0 ? invoicePromoDiscount : undefined,

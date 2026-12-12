@@ -116,6 +116,7 @@
   },
   "sales": {
     "title": "Ventes",
+    "packLineLabel": "{{product}} ({{pack}})",
     "modePos": "Mode Caisse",
     "modeForm": "Mode Formulaire",
     "printer": "Imprimante",
@@ -1126,6 +1127,7 @@
     }
   },
   "purchases": {
+    "packHistoryLine": "{{product}} : {{count}} × {{pack}} à {{price}}",
     "packLabel": "{{product}} ({{pack}}, × {{factor}})",
     "packDetail": "{{pack}} : {{quantity}} unités en stock",
     "countedIn": "Compté en",
@@ -2120,6 +2122,8 @@
     "reload": "Recharger l'application"
   },
   "database": {
+    "openElsewhere": "WariBox est déjà ouvert dans un autre onglet ou une autre fenêtre.",
+    "openElsewhereHint": "Ferme l'autre onglet, puis recharge. Tes données sont intactes.",
     "initError": "Impossible d'initialiser la base de données locale : {{error}}",
     "initializing": "Initialisation de la base locale...",
     "reload": "Recharger",
@@ -3960,7 +3964,6 @@
     "product": "Produit",
     "wholesaleSummary": "Gros : {{price}} dès {{min}} {{unit}}",
     "open": "Ouvrir",
-    "saleLabel": "{{product}} ({{pack}})",
     "quantityLabel": "Quantité de {{product}}",
     "wholesaleApplied": "Prix de gros appliqué",
     "errors": {

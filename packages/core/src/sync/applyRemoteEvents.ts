@@ -1,4 +1,5 @@
 import type { Database } from "@gestion-boutique/database";
+import { packColumns } from "../domain/pack";
 import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { eq, sql } from "drizzle-orm";
@@ -286,6 +287,7 @@ async function applySaleCreated(db: Database, payload: SaleCreatedEventPayload):
       discount: item.discount,
       taxRate: item.taxRate,
       total: item.total,
+      ...packColumns(item.packName, item.packFactor),
     });
   }
 

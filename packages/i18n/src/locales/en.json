@@ -116,6 +116,7 @@
   },
   "sales": {
     "title": "Sales",
+    "packLineLabel": "{{product}} ({{pack}})",
     "modePos": "Counter Mode",
     "modeForm": "Form Mode",
     "printer": "Printer",
@@ -1126,6 +1127,7 @@
     }
   },
   "purchases": {
+    "packHistoryLine": "{{product}}: {{count}} × {{pack}} at {{price}}",
     "packLabel": "{{product}} ({{pack}}, × {{factor}})",
     "packDetail": "{{pack}}: {{quantity}} units into stock",
     "countedIn": "Counted in",
@@ -2120,6 +2122,8 @@
     "reload": "Reload the app"
   },
   "database": {
+    "openElsewhere": "WariBox is already open in another tab or window.",
+    "openElsewhereHint": "Close the other tab, then reload. Your data is safe.",
     "initError": "Could not initialize the local database: {{error}}",
     "initializing": "Initializing local database...",
     "reload": "Reload",
@@ -3960,7 +3964,6 @@
     "product": "Product",
     "wholesaleSummary": "Wholesale: {{price}} from {{min}} {{unit}}",
     "open": "Open",
-    "saleLabel": "{{product}} ({{pack}})",
     "quantityLabel": "Quantity of {{product}}",
     "wholesaleApplied": "Wholesale price applied",
     "errors": {

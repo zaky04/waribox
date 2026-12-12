@@ -5,7 +5,7 @@ import { byId } from "../domain/periodReads";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 import { listExpenses } from "./ExpensesService";
 import { listAllVariants, listProducts } from "./ProductsService";
-import { getCashFlow, getMarginsSummary, type DateRange } from "./ReportsService";
+import { getCashFlow, getMarginsSummary, getTaxCollected, type DateRange } from "./ReportsService";
 import { getStockLevels } from "./StockService";
 
 export interface IncomeStatement {
@@ -27,8 +27,9 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
   const from10 = range.from.slice(0, 10);
   const to10 = range.to.slice(0, 10);
 
-  const [margins, serviceOrders, expenseRows] = await Promise.all([
+  const [margins, tax, serviceOrders, expenseRows] = await Promise.all([
     getMarginsSummary(db, range),
+    getTaxCollected(db, range),
     // Tickets non annulés de la période, en jours locaux (comme les ventes).
     db
       .select()
@@ -38,11 +39,8 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
     listExpenses(db, { from: from10, to: to10 }),
   ]);
 
-  // serviceOrders.total est TTC (voir ServiceOrdersService.createServiceOrder,
-  // total = subtotal - discount + taxTotal) alors que margins.revenue est HT
-  // (quantity*unitPrice - discount, hors taxe). On soustrait taxTotal pour
-  // rester sur la même base HT que le reste du compte de résultat — sinon le
-  // CA serait gonflé du montant de la TVA des tickets de service.
+  // Prix TTC partout : margins.revenue et serviceOrders.total contiennent la TVA. Le compte de résultat est hors
+  // taxe : on la retire des ventes (nette des avoirs) comme des tickets de service.
   //
   // Les tickets de service n'ont par ailleurs aucun coût de revient
   // traçable : leurs articles sont saisis en texte libre
@@ -52,7 +50,7 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
   // getMarginsSummary le fait déjà pour purchasePrice).
   const serviceRevenue = serviceOrders.reduce((sum, so) => sum + (so.total - so.taxTotal), 0);
 
-  const salesRevenue = margins.revenue;
+  const salesRevenue = margins.revenue - tax.totalTaxCollected;
   const revenue = salesRevenue + serviceRevenue;
   const cogs = margins.cost;
 

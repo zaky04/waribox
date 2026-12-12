@@ -4588,6 +4588,60 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
 - **Constat non traité**, à trancher par le propriétaire : le bilan « à la date » borne la trésorerie mais pas le stock,
   les créances ni les dettes.
 
+## 2026-12-12 — Vérification de bout en bout, activité par activité
+
+Navigateur intégré, stockage neuf (`http://e2e.localhost:5201`), données de test. Base : `33f039b`.
+
+**Corrigé** (chaque correction a un test, vérifié par mutation) :
+- **Coût des plats** absent du coût des ventes : les rapports et le compte de résultat ignoraient les ingrédients sortis.
+- **Journaux de vente déséquilibrés** du montant de la TVA ; chiffre d'affaires du compte de résultat TTC au lieu de HT ;
+  remise sur la facture ignorée par les marges et les remboursements (on pouvait rendre plus que ce qui avait été payé).
+  `AccountingReads.snapshot.json` recapturé : seuls CA, total des produits et résultat changent, journaux identiques.
+- **Export comptable** : TVA des feuilles Ventes et Remboursements non arrondie.
+- **Lots fantômes** : après « Tout sortir » (invendus) ou une casse, les lots gardaient leur quantité ; les alertes de
+  péremption et la démarque les affichaient, et « retirer les périmés » les aurait sortis une seconde fois (stock négatif).
+  Correction à la lecture seulement, donc valable aussi pour les pertes déjà enregistrées.
+- **Deuxième onglet** : message technique en anglais remplacé par « WariBox est déjà ouvert… ».
+
+**Vu et correct** : pressing (ticket express, code de pièce, prêt puis retiré) ; boulangerie (fournée qui fabrique la pâte,
+vente, fin de journée) ; gaz (vente avec consigne, bilan équilibré) ; supermarché (étiquette balance, réassort, page
+démarque) ; restaurant (plat au comptoir et à table, remboursement avec remise en stock) ; quincaillerie (conditionnement,
+prix de gros, achat de 3 cartons = 600 unités, vente d'un carton et d'une pièce) ; clôture de caisse avec règlement
+fournisseur en espèces (écart 0) ; compte de résultat et bilan ; contenu de l'export comptable (lu par le service) ;
+migration d'une base créée par `5f70e0a` avec des données (journaux, trésorerie, bilan, caisse et dettes identiques) ;
+largeur mobile 375 px (aucun débordement sur les pages du menu) ; thème sombre (accueil, Comptabilité).
+
+**Pas vu** : impression réelle, téléchargement du fichier Excel, appareils physiques et mode réseau, pharmacie, thème sombre
+et mobile page par page à l'œil (le mobile est vérifié par mesure des débordements).
+
+**Laissé, à trancher par le propriétaire** :
+- La TVA est calculée sur les lignes AVANT la remise sur la facture (touche la validation de synchro et la FNE).
+- Le bilan n'a pas de ligne « TVA due » (capitaux propres résiduels différents du résultat).
+- Les pertes (casse, invendus) ne figurent pas au compte de résultat ; les marges des Rapports restent TTC.
+- Les ingrédients à prix 0 apparaissent dans la grille de vente du restaurant et de la boulangerie.
+- Gaz : la liste « Vente gaz » montre le stock total, la vente ne prend que la surface de vente (noté pour le chantier gaz).
+- Petits : Suivi des tickets affiche « — » tant que la ligne n'est pas dépliée ; l'unité par défaut s'affiche « unite » ;
+  le formulaire de règlement des Dettes est en partie coupé à 800 px ; `tsc` de `packages/core` signale une erreur de type
+  déjà présente dans `SupplierPaymentLegacy.test.ts`.
+## 2026-12-12 — Quincaillerie : la trace du carton (tickets réimprimés, historique des achats)
+
+- **Deux limites levées** : un ticket réimprimé depuis l'historique affiche « 2 × Produit (Carton) » comme à la vente ;
+  l'historique des achats affiche sous le fournisseur « Produit : 3 × Carton à 600 ».
+- **Migration 36** : `pack_name`, `pack_factor` sur `sale_items` et `purchase_items`. Cliché pris au moment de
+  l'opération (un conditionnement renommé ou supprimé ne change pas l'historique). Le stock, les coûts et les calculs
+  restent en unité de base ; les lignes anciennes (NULL) s'affichent comme avant. Cœur neutre : `domain/pack.ts`.
+- **Réplication** : l'événement de vente porte les deux champs (facultatifs) et le Maître les enregistre. Les lignes de
+  vente ne sont pas dans l'instantané et les achats ne sont pas répliqués : rien d'autre à ajouter. Un Maître pas encore
+  à jour accepte la vente mais perd la trace.
+- **Réception en deux temps** (jamais essayée à l'écran jusqu'ici) : la ligne facturée en cartons est désormais nommée
+  « Produit (Carton) » et le comptage est proposé d'office en cartons (avant : « à l'unité », donc « 2 » saisi pour 2
+  cartons enregistrait 2 pièces). Le conditionnement facturé reste proposé même s'il a été supprimé entre-temps.
+- **Preuve** : tests dans `Quincaillerie.test.ts` et `SaleReplication.test.ts`, 8 mutations injectées, 8 détectées.
+  **Navigateur** (port 5203, base neuve) : vente de 2 cartons + 1 pièce, PDF du ticket identique à la vente et à la
+  réimpression ; achat direct de 3 cartons ; achat en deux temps de 2 cartons réceptionné en cartons ; stock exact.
+  Non essayé à l'écran : impression ESC/POS réelle, ancienne base avec données, deux appareils.
+- **Date du ticket réimprimé** (commit suivant) : elle sortait brute, en UTC ; elle passe par `formatDateTime`
+  (heure locale). Sans effet en UTC.
 ## 2026-12-12 — Gaz : remboursement d'un échange, consignes au dossier comptable, reprise des livraisons
 
 - **Remboursement d'une vente d'échange** : si la pleine revient en stock, la vide donnée par le client lui est rendue

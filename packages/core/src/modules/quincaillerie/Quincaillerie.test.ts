@@ -1,13 +1,14 @@
 import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { packTrace } from "../../domain/pack";
 import { setRelayDevice } from "../../domain/relayGuard";
 import { createProduct, updateVariantBarcode } from "../../services/ProductsService";
-import { createPurchase, listPurchaseItems, receivePurchase } from "../../services/PurchasesService";
+import { createPurchase, listPurchaseItems, listPurchasePackLines, receivePurchase } from "../../services/PurchasesService";
 import { listPurchaseUnits, toBaseLine, toBaseQuantity } from "../../services/purchaseUnits";
-import { createSale, type SaleItemInput } from "../../services/SalesService";
+import { createSale, listSaleItems, type SaleItemInput } from "../../services/SalesService";
 import { updateSettings } from "../../services/SettingsService";
-import { getStockLevels, transferStock } from "../../services/StockService";
+import { addManualStockEntry, getStockLevels, transferStock } from "../../services/StockService";
 import { createSupplier } from "../../services/SuppliersService";
 import { applyCatalogSnapshot, buildCatalogSnapshot } from "../../sync/snapshot";
 import { seedBusiness, type SeededBusiness } from "../../test/seed";
@@ -254,3 +255,60 @@ describe("appareil relié", () => {
     expect(await getHardwarePricing(other.db!)).toEqual(master);
   });
 });
+
+describe("trace du conditionnement", () => {
+  const saleLines = async (saleId: number) => listSaleItems(device.db!, saleId);
+  const carton = { name: "Carton", factor: 100 };
+
+  beforeAll(async () => {
+    await updateSettings(device.db!, { requirePurchaseReceipt: false }, biz.admin.permissions);
+    await addManualStockEntry(device.db!, { variantId: screws, locationId: biz.locations.surface, quantity: 1000, userId: biz.admin.id, note: "réappro" }, biz.admin.permissions);
+  });
+
+  it("relit « 2 × Carton à 800 » et laisse une ligne à l'unité telle quelle", async () => {
+    const sale = await sell([
+      { variantId: screws, quantity: 200, unitPrice: 8, pack: carton },
+      { variantId: screws, quantity: 3, unitPrice: 10 },
+    ]);
+    const [packed, unit] = await saleLines(sale.id);
+    expect(packed).toMatchObject({ quantity: 200, unitPrice: 8, total: 1600, packName: "Carton", packFactor: 100 });
+    expect(packTrace(packed!, packed!.unitPrice)).toEqual({ name: "Carton", count: 2, price: 800 });
+    expect(unit).toMatchObject({ quantity: 3, packName: null, packFactor: null });
+    expect(packTrace(unit!, unit!.unitPrice)).toBeNull();
+  });
+
+  it("ignore une trace incomplète ou absurde", () => {
+    expect(packTrace({ quantity: 5 }, 10)).toBeNull();
+    expect(packTrace({ quantity: 5, packName: "Carton", packFactor: 0 }, 10)).toBeNull();
+    expect(packTrace({ quantity: 5, packName: "  ", packFactor: 5 }, 10)).toBeNull();
+    expect(packTrace({ quantity: 5, packName: "Carton", packFactor: null }, 10)).toBeNull();
+    expect(packTrace({ quantity: 250, packName: "Carton", packFactor: 100 }, 6)).toEqual({ name: "Carton", count: 2.5, price: 600 });
+  });
+
+  it("garde le carton d'un achat, direct ou reçu en deux temps, et ne liste que ces lignes", async () => {
+    const db = device.db!;
+    const supplierId = (await createSupplier(db, { name: "Fournisseur traces", createdBy: biz.admin.id }, biz.admin.permissions)).id;
+    const items = [
+      { variantId: screws, ...toBaseLine({ quantity: 3, unitCost: 600 }, 100), pack: carton },
+      { variantId: cable, quantity: 4, unitCost: 200 },
+    ];
+    const buy = () => createPurchase(db, { userId: biz.admin.id, supplierId, items, paymentMethod: "cash", storeId: biz.storeId }, biz.admin.permissions);
+    const direct = await buy();
+    await updateSettings(db, { requirePurchaseReceipt: true }, biz.admin.permissions);
+    const twoStep = await buy();
+    const ordered = await listPurchaseItems(db, twoStep.id);
+    await receivePurchase(
+      db,
+      { purchaseId: twoStep.id, userId: biz.admin.id, lines: ordered.map((i) => ({ purchaseItemId: i.id, receivedQuantity: i.quantity })) },
+      biz.admin.permissions,
+    );
+    await updateSettings(db, { requirePurchaseReceipt: false }, biz.admin.permissions);
+
+    const traced = await listPurchasePackLines(db, [twoStep.id, direct.id]);
+    expect(traced.map((l) => [l.purchaseId, l.variantId])).toEqual([[direct.id, screws], [twoStep.id, screws]]);
+    for (const line of traced) expect(packTrace(line, line.unitCost)).toEqual({ name: "Carton", count: 3, price: 600 });
+    expect(await listPurchasePackLines(db, [direct.id])).toHaveLength(1);
+    expect(await listPurchasePackLines(db, [])).toEqual([]);
+  });
+});
+
