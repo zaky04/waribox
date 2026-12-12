@@ -5041,7 +5041,7 @@ L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.
 - **Pas vu** : aucun écran essayé dans le navigateur (essai global prévu après les fusions) ; pas d'essai sur deux appareils.
 
 
-## 2026-12-12 — Essai à l'écran des chantiers PR 25 à 33 (interrompu : limite d'usage)
+## 2026-12-12 — Essai à l'écran des chantiers PR 25 à 33
 
 **Vu** (navigateur intégré, `http://<activite>.localhost:5201`) :
 - Migration d'une base créée par `bb2b49a` avec données (ventes, crédit, remboursement, ticket de service, dépense,
@@ -5049,18 +5049,24 @@ L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.
 - Gaz : vente consignée, ticket PDF, livraison avec frais, remise du livreur, retour de bouteille, remboursement.
 - Quincaillerie : carton et prix de gros, devis au prix pro, PDF, conversion en vente ; bilan à écart nul.
 - Supermarché : démarque, planche d'étiquettes PDF (rendu vérifié), « prix changé depuis », Fermer.
+- Pressing : pièce perdue avec dédommagement (plafond respecté), pièce abîmée sans, statut d'une perdue bloqué,
+  tiroir et bilan justes.
+- Dépôt de boissons : les quatre onglets, vente (casier + bouteilles, consigne), retour de consigne, remboursement,
+  réception avec vides.
+- Commandes de gâteaux : bon de commande PDF, acompte rendu ou conservé, remise, réimpression ; tiroir et bilan justes.
+- Pharmacie : recherche par molécule dans les trois modes (le mode Simple filtre les tuiles), équivalents,
+  ordonnance exigée, date future refusée, registre et sa recherche.
 
 **Corrigé** (test + mutation) :
+- Compte de résultat : les dédommagements clients n'apparaissaient pas parmi les charges.
+- Gaz : la bouteille et le client restaient choisis après une vente (double enregistrement possible). Vu à l'écran
+  seulement (pas de test d'interface dans le web).
+- Remboursement : une vente à deux lignes du même article (casier + bouteilles) remettait le stock deux fois.
 - Gaz : la consigne était rendue deux fois (retour de bouteille puis remboursement). Une mutation survit (calcul des
   bouteilles échangées), sur un cas que les écrans ne produisent pas.
 - Compte de résultat : les frais de livraison manquaient au chiffre d'affaires (écart au bilan du même montant).
   Instantané des lectures comptables recapturé. La base d'essai gaz garde l'ancienne double consigne : aucune
   correction rétroactive des données existantes n'est faite.
 
-**PAS vu** : pressing (pièce perdue/abîmée, dédommagement), dépôt de boissons, commandes de gâteaux, pharmacie,
-restaurant (plan de salle, transfert, fusion, addition partagée), habillement, largeur mobile, anglais, « pas d'écran
-sans sortie » (hors écrans ci-dessus), bilan après ces activités. `turbo run build test` complet **non relancé** après
-les corrections (seuls les tests `modules/gas` et `services` : 331 verts).
-
-**Relevé, non corrigé** : écran « Vente gaz » garde la saisie et le bouton actif après la vente (risque de double
-enregistrement).
+**PAS vu** : restaurant, habillement, largeur mobile, anglais, « pas d'écran sans sortie » (à part les écrans
+ci-dessus), `turbo run build test` complet après les corrections.
