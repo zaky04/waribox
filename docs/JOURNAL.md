@@ -5005,3 +5005,21 @@ le navigateur.**
 ordonnance après la vente ; impression/export du registre ; un devis contenant un produit sur ordonnance ne se convertit
 toujours pas (il n'a nulle part où saisir l'ordonnance) ; la caisse simplifiée renvoie toujours vers la caisse normale.
 L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.
+
+
+## 2026-12-12 — Restaurant : plan de salle, transfert, fusion, addition partagée
+
+- **Migration 47** : `restaurant_tables` (nom, zone, par boutique), `restaurant_orders.merged_into_id` et `shares_left`.
+  Les ids 40 à 46 sont réservés à des branches parallèles : exception TEMPORAIRE dans `integrity.test.ts`, à retirer
+  quand elles seront fusionnées.
+- **Grille** par zone avec état libre / occupée / en cuisine ; la saisie libre reste (« Hors plan »).
+- **Transfert** vers une table libre ; **fusion** qui déplace toutes les lignes (l'ancienne commande est `merged`).
+- **Addition partagée** : chaque encaissement est une vente (`createSale`), par plats ou en parts égales. Décision : une
+  part égale est remplie au montant exact en coupant une seule ligne (fraction de plat), plutôt que de couper toutes les
+  lignes au prorata (écarts d'arrondi). La part payée devient une commande `paid` à part.
+- **Effets hors module** : contrôle de stock de `createSale` toléré à 1e-9 près (sinon « 1 soda en trois » refuse la
+  dernière part) ; tickets ESC/POS et PDF arrondissent la quantité à trois décimales.
+- **Limites** : les rapports comptent les fractions telles quelles ; le ticket d'une part affiche des fractions de plat ;
+  pas de ticket d'addition avant paiement ni d'impression automatique de la part ; pas de client ni de crédit sur une
+  part ; tables hors instantané et sauvegardées avec la base (un appareil relié ne gère pas la salle). Écran non essayé
+  dans le navigateur (essai global prévu après les fusions).

@@ -905,6 +905,21 @@ export const MIGRATIONS: Migration[] = [
   },
   // Pharmacie : patient et date de l'ordonnance (prescripteur et référence existaient déjà).
   { id: 46, statements: ["ALTER TABLE sales ADD COLUMN patient_name TEXT", "ALTER TABLE sales ADD COLUMN prescription_date TEXT"] },
+  // Restaurant : tables définies (nom, zone), fusion de commandes et addition en parts égales.
+  {
+    id: 47,
+    statements: [
+      `CREATE TABLE restaurant_tables (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        name TEXT NOT NULL,
+        zone TEXT,
+        UNIQUE (store_id, name)
+      )`,
+      "ALTER TABLE restaurant_orders ADD COLUMN merged_into_id INTEGER",
+      "ALTER TABLE restaurant_orders ADD COLUMN shares_left INTEGER",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

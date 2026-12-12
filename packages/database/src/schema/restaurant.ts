@@ -22,13 +22,29 @@ export const restaurantDishItems = sqliteTable(
   (t) => [unique().on(t.dishVariantId, t.ingredientVariantId)],
 );
 
-// Commande d'une table : « open » (en cours) → « paid » (encaissée, `sale_id` renseigné) ou « cancelled ».
+// Table de la salle (plan) : les commandes la désignent par son nom, la saisie libre reste possible.
+export const restaurantTables = sqliteTable(
+  "restaurant_tables",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    storeId: integer("store_id").notNull(),
+    name: text("name").notNull(),
+    zone: text("zone"),
+  },
+  (t) => [unique().on(t.storeId, t.name)],
+);
+
+// Commande d'une table : « open » (en cours) → « paid » (encaissée, `sale_id` renseigné), « cancelled » ou « merged »
+// (lignes passées à `merged_into_id`). Une addition partagée clôt chaque part dans sa propre commande « paid ».
 export const restaurantOrders = sqliteTable("restaurant_orders", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   storeId: integer("store_id").notNull(),
   tableLabel: text("table_label").notNull(),
   status: text("status").notNull().default("open"),
   saleId: integer("sale_id"),
+  mergedIntoId: integer("merged_into_id"),
+  // Addition en parts égales : parts encore à encaisser (NULL = pas de partage en cours).
+  sharesLeft: integer("shares_left"),
   createdBy: integer("created_by"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   closedAt: text("closed_at"),

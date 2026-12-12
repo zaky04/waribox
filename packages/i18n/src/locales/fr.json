@@ -4272,7 +4272,57 @@
       "lineSent": "Cette ligne est déjà partie en cuisine.",
       "nothingToSend": "Rien de nouveau à envoyer en cuisine.",
       "orderEmpty": "La commande est vide.",
-      "saleMismatch": "La vente ne correspond pas à la commande."
+      "saleMismatch": "La vente ne correspond pas à la commande.",
+      "tableNameTooLong": "Nom ou zone trop long ({{max}} caractères au maximum).",
+      "tableExists": "La table {{table}} existe déjà.",
+      "tableNotFound": "Table introuvable.",
+      "sameTable": "Choisissez une autre table.",
+      "discountOnSplit": "Pas de remise sur une addition partagée.",
+      "selectionInvalid": "Choisissez des plats de la commande, en quantité disponible.",
+      "unsentSplit": "Envoyez d'abord en cuisine les lignes concernées.",
+      "sharesInvalid": "Nombre de parts invalide."
+    },
+    "floor": {
+      "title": "Plan de salle",
+      "manage": "Gérer les tables",
+      "manageTitle": "Tables de la salle",
+      "name": "Nom de la table",
+      "zone": "Zone (facultatif)",
+      "add": "Ajouter la table",
+      "edit": "Modifier",
+      "update": "Enregistrer",
+      "delete": "Supprimer",
+      "noTables": "Aucune table définie : la saisie libre ci-dessus reste possible.",
+      "offPlan": "Hors plan",
+      "noZone": "Sans zone",
+      "state": {
+        "free": "Libre",
+        "occupied": "Occupée",
+        "kitchen": "En cuisine"
+      }
+    },
+    "split": {
+      "transfer": "Transférer",
+      "transferTitle": "Déplacer vers une autre table",
+      "transferTo": "Table de destination",
+      "transferFree": "Choisir une table libre",
+      "transferConfirm": "Déplacer",
+      "merge": "Fusionner",
+      "mergeTitle": "Ajouter cette commande à une autre",
+      "mergeWith": "Commande qui reçoit les lignes",
+      "mergeConfirm": "Fusionner",
+      "open": "Partager l'addition",
+      "title": "Partager l'addition",
+      "byLines": "Par plats",
+      "equal": "Parts égales",
+      "take": "Quantité à encaisser — {{name}}",
+      "all": "Tout",
+      "parts": "Parts restant à payer",
+      "partAmount": "Cette part",
+      "selected": "Sélection",
+      "sharesLeft": "Partage en cours : {{count}} part(s) à encaisser.",
+      "paidPart": "Part encaissée (vente {{number}}), {{amount}}.",
+      "hint": "Chaque encaissement fait une vente ; le reste de la commande demeure sur la table."
     }
   },
   "quincaillerie": {
