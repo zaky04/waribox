@@ -4468,8 +4468,12 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   Écritures réservées au Maître (`assertMasterOnly`), non répliquées.
 - Tests : `Restaurant.test.ts` (12). Mutations vérifiées : sans l'exemption de stock, sans relecture du statut dans la
   transaction, sans consommation, sans repli sur la surface, ligne envoyée retirable → chacune fait échouer un test.
-- **Pas fait / limites** : pas de vérification dans le navigateur (le panneau intégré contient un compte de test dont le mot
-  de passe est inconnu et la remise à zéro OPFS a été refusée) — pages seulement compilées/typées ; coût du plat estimé au prix
+- **Vérifié dans le navigateur** (port neuf 5199 = stockage vide, rien effacé ; compte de test aux valeurs de `test/seed.ts`) :
+  profil restaurant à l'installation, fiche (coût 1 100 / marge 56 %), commande, ticket cuisine, refus d'une boisson sans
+  stock, encaissement (stock riz −0,4 kg, poulet −0,6 kg), largeur mobile. Deux défauts trouvés et corrigés : le ticket
+  cuisine restait affiché après encaissement/annulation ; les ingrédients (prix de vente 0) étaient proposés à la commande.
+  Impression ESC/POS non essayée (pas d'imprimante).
+- **Pas fait / limites** : un plat apparaît dans les alertes de stock bas (stock 0, seuil par défaut 5) ; coût du plat estimé au prix
   d'achat de la fiche produit (le plat n'a pas de lot, donc la marge des rapports retombe sur `products.purchasePrice` du plat) ;
   remboursement d'un plat non testé (ses ingrédients ne reviennent pas en stock) ; pas de plan de salle, de fusion/transfert de
   table, de découpage de l'addition ni de remise sur l'écran de commande.

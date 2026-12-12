@@ -60,6 +60,9 @@ export function RestaurantOrdersPage() {
   const current = orders.find((o) => o.id === selected) ?? null;
   const label = (v: Variant) => products.find((p) => p.id === v.productId)?.name ?? `#${v.id}`;
 
+  // Les ingrédients bruts (sans prix de vente) ne se commandent pas à table.
+  const orderable = variants.filter((v) => (v.priceOverride ?? products.find((p) => p.id === v.productId)?.salePrice ?? 0) > 0);
+
   const run = async (fn: () => Promise<void>) => {
     setError(null);
     setInfo(null);
@@ -100,6 +103,7 @@ export function RestaurantOrdersPage() {
       const sale = await payOrder(db, { orderId: current.id, userId: user.id, paymentMethod: method }, permissions);
       setInfo(t("restaurant.orders.paid", { number: sale.number }));
       setSelected(null);
+      setTicket(null);
     });
   };
 
@@ -155,7 +159,7 @@ export function RestaurantOrdersPage() {
           <form style={{ display: "flex", gap: 8, flexWrap: "wrap" }} onSubmit={add}>
             <select style={{ ...inputStyle, flex: "2 1 160px", marginTop: 0 }} value={variantId} onChange={(e) => setVariantId(e.target.value)} required aria-label={t("restaurant.orders.pickProduct")}>
               <option value="">{t("restaurant.orders.pickProduct")}</option>
-              {variants.map((v) => <option key={v.id} value={v.id}>{label(v)}</option>)}
+              {orderable.map((v) => <option key={v.id} value={v.id}>{label(v)}</option>)}
             </select>
             <input style={{ ...inputStyle, flex: "0 1 80px", marginTop: 0 }} type="number" min="0" step="any" aria-label={t("restaurant.orders.qty")} value={qty} onChange={(e) => setQty(e.target.value)} required />
             <input style={{ ...inputStyle, flex: "2 1 140px", marginTop: 0 }} placeholder={t("restaurant.orders.note")} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -185,7 +189,7 @@ export function RestaurantOrdersPage() {
             <button type="button" style={primaryButtonStyle} disabled={busy || current.lines.length === 0} onClick={() => pay("cash")}>{t("restaurant.orders.pay")} — {t("restaurant.orders.payCash")}</button>
             <button type="button" style={secondaryButton} disabled={busy || current.lines.length === 0} onClick={() => pay("mobile_money")}>{t("restaurant.orders.payMobile")}</button>
             <button type="button" style={secondaryButton} disabled={busy || current.lines.length === 0} onClick={() => pay("card")}>{t("restaurant.orders.payCard")}</button>
-            <button type="button" style={secondaryButton} disabled={busy} onClick={() => void run(async () => { await cancelOrder(db, current.id, user?.id, permissions); setSelected(null); })}>{t("restaurant.orders.cancelOrder")}</button>
+            <button type="button" style={secondaryButton} disabled={busy} onClick={() => void run(async () => { await cancelOrder(db, current.id, user?.id, permissions); setSelected(null); setTicket(null); })}>{t("restaurant.orders.cancelOrder")}</button>
             <button type="button" style={secondaryButton} onClick={() => setSelected(null)}>{t("restaurant.common.close")}</button>
           </div>
         </div>
