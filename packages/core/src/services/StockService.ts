@@ -4,7 +4,7 @@ import { formatMoneyPlain, t } from "@gestion-boutique/i18n";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { DEFAULT_LOCATIONS, type DefaultLocationKey } from "../domain/stock";
 import { computeSellableQuantity, deductUntrackedExits, isExpired, selectBatchesForConsumption, todayISO } from "../domain/expiry";
-import { areEquivalent, breakdownUnitCost } from "../domain/pharmacy";
+import { breakdownUnitCost } from "../domain/pharmacy";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { buildApprovalRequestCreatedEvent, createApprovalRequest, describeVariant, requireApproval, requireApprovalDeferrable, type ApprovalInput } from "./ApprovalService";
 import { logAction } from "./AuditService";
@@ -1256,40 +1256,6 @@ export async function getLotTrace(db: Database, lotNumber: string): Promise<LotT
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return { batches: traceBatches, sales: traceSales };
-}
-
-export interface EquivalentProduct {
-  product: typeof schema.products.$inferSelect;
-  // Stock vendable (toutes présentations de la boutique, hors lots périmés).
-  sellableStock: number;
-}
-
-// Produits équivalents (même DCI et même dosage) à un produit donné, ceux qui ont
-// du stock vendable d'abord — pour proposer une alternative en cas de rupture.
-export async function findEquivalents(db: Database, productId: number, storeId?: number): Promise<EquivalentProduct[]> {
-  const [products, variants, levels, expired] = await Promise.all([
-    db.select().from(schema.products),
-    db.select().from(schema.productVariants),
-    getStockLevels(db, storeId),
-    listExpiredBatches(db, storeId),
-  ]);
-  const source = products.find((p) => p.id === productId);
-  if (!source) return [];
-
-  const stockByVariant = new Map<number, number>();
-  for (const level of levels) stockByVariant.set(level.variantId, (stockByVariant.get(level.variantId) ?? 0) + level.quantity);
-  for (const e of expired) stockByVariant.set(e.variant.id, (stockByVariant.get(e.variant.id) ?? 0) - e.remaining);
-
-  return products
-    .filter((p) => p.id !== source.id && p.isActive && areEquivalent(source, p))
-    .map((product) => ({
-      product,
-      sellableStock: Math.max(
-        0,
-        variants.filter((v) => v.productId === product.id).reduce((sum, v) => sum + (stockByVariant.get(v.id) ?? 0), 0),
-      ),
-    }))
-    .sort((a, b) => Number(b.sellableStock > 0) - Number(a.sellableStock > 0) || a.product.salePrice - b.product.salePrice);
 }
 
 export interface ExpiringBatch {

@@ -77,6 +77,7 @@ export * from "./modules/bakery";
 export * from "./modules/supermarche";
 export * from "./modules/restaurant";
 export * from "./modules/quincaillerie";
+export * from "./modules/pharmacie";
 export type { ActivityModuleManifest, ActivityProfile, GenericModuleKey } from "./modules/types";
 export * from "./modules/activities";
 export * from "./domain/paymentKinds";

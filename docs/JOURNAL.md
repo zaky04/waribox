@@ -4809,3 +4809,30 @@ quantité ; la règle de quantité reste pour les autres ; le prix des cartons n
   4 500 au lieu de 5 000, anglais).
 - Limites : devis et bons de service restent au prix de détail ; la marque ne se lit pas sur le ticket ; jamais essayé sur
   deux appareils physiques.
+
+## 2026-12-12 — Pharmacie : molécule, ordonnances, registre
+
+**Déjà là** (pack pharmacie) : DCI, dosage, forme, laboratoire et « sur ordonnance » sur le produit, référence et
+prescripteur sur la vente, bouton « équivalents » dans le panier, détail des boîtes, traçabilité de lot.
+
+**Ajouté** (module `packages/core/src/modules/pharmacie/`, migration 46) :
+- recherche par molécule à la vente (grille, caisse simplifiée, liste du mode formulaire) avec la liste des produits
+  correspondants, leur dosage, forme, laboratoire, prix et stock ;
+- équivalents (même DCI et même dosage) détaillés **par présentation**, avec le stock de la surface de vente et celui de la
+  réserve — avant, boîtes, plaquettes et réserve étaient additionnées en un seul chiffre et « Ajouter » pouvait échouer ;
+- ordonnance complète obligatoire (prescripteur, patient, date non future) pour tout produit « sur ordonnance » ; la
+  référence devient facultative. Le contrôle est un `registerSaleHook` du module : il vaut pour toute vente et annule tout ;
+- onglet « Ordonnances » : registre par jour de vente et boutique, recherche, quantités remboursées.
+
+**Choix** : l'application n'affirme rien de médical et ne substitue rien (elle liste, le pharmacien choisit) ; le nom du
+patient n'est ni dans le journal d'audit ni sur le ticket ; patient et date sont des colonnes de `sales`, donc répliqués
+avec la vente comme le prescripteur.
+
+**Vérifié** : `modules/pharmacie/Pharmacy.test.ts` (13 tests), mutations tuées sauf le seuil de 3 lettres de
+`searchByMolecule` (doublon volontaire de `matchesMolecule`, qui évite une lecture). `turbo run build test`. **Pas vu dans
+le navigateur.**
+
+**Laissé de côté** : assurance et tiers payant ; renouvellements, quantité prescrite contre délivrée ; correction d'une
+ordonnance après la vente ; impression/export du registre ; un devis contenant un produit sur ordonnance ne se convertit
+toujours pas (il n'a nulle part où saisir l'ordonnance) ; la caisse simplifiée renvoie toujours vers la caisse normale.
+L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.

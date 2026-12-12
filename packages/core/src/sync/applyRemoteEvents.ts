@@ -280,6 +280,8 @@ async function applySaleCreated(db: Database, payload: SaleCreatedEventPayload):
       createdAt: payload.sale.createdAt,
       prescriptionRef: payload.sale.prescriptionRef ?? null,
       prescriber: payload.sale.prescriber ?? null,
+      patientName: payload.sale.patientName ?? null,
+      prescriptionDate: payload.sale.prescriptionDate ?? null,
     })
     .returning()
     .get();

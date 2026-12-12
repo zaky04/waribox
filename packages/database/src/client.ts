@@ -802,6 +802,8 @@ export const MIGRATIONS: Migration[] = [
   },
   // Client professionnel : en quincaillerie, prix de gros sans minimum de quantité.
   { id: 39, statements: ["ALTER TABLE customers ADD COLUMN is_professional INTEGER NOT NULL DEFAULT 0"] },
+  // Pharmacie : patient et date de l'ordonnance (prescripteur et référence existaient déjà).
+  { id: 46, statements: ["ALTER TABLE sales ADD COLUMN patient_name TEXT", "ALTER TABLE sales ADD COLUMN prescription_date TEXT"] },
 ];
 
 async function runMigrations(): Promise<void> {

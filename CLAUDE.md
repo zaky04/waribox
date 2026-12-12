@@ -340,6 +340,15 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (un Maître plus ancien l'ignore). Limites : les opérations d'avant la migration 36 restent en unités, étiquettes à
   l'unité (une par carton saisi), devis et bons de service au prix de détail ; la fenêtre de remboursement et les
   rapports restent en unité de base.
+- **Pharmacie** ([PharmacyService.ts](packages/core/src/modules/pharmacie/PharmacyService.ts), onglet « Ordonnances ») :
+  **rien de médical n'est affirmé ni décidé** — l'application liste, le pharmacien choisit. DCI, dosage, forme et « sur
+  ordonnance » sont des champs de `products`. **Équivalents** = même DCI et même dosage (forme si les deux l'ont,
+  `areEquivalent`), une offre par présentation avec stock surface / réserve, hors lots périmés ; **recherche par molécule**
+  (≥ 3 lettres, `matchesMolecule`) à la vente. **Ordonnance** : un `registerSaleHook` exige prescripteur, patient et date non
+  future pour tout produit sur ordonnance (référence facultative), dans la transaction de la vente ; les champs sont des
+  colonnes de `sales` (patient et date : migration 46), répliqués avec la vente. **Registre** (`listPrescriptionRegister`,
+  droit `manage_sales`) : ventes portant une ordonnance, lues dans `sales`. Nom du patient : ni audit, ni ticket. Pas
+  d'assurance ni de tiers payant.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

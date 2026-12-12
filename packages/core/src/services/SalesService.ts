@@ -17,7 +17,6 @@ import { getSettings } from "./SettingsService";
 import { assertValidAmount, assertValidLines } from "../domain/validation";
 import { nextDocumentNumber } from "./documentNumber";
 import { ExpiredStockError, todayISO } from "../domain/expiry";
-import { missingPrescription } from "../domain/pharmacy";
 import { consumeStockFefo, getSellableQuantity } from "./StockService";
 import { buildSyncEvent, emitSyncEvent, type SaleCreatedEventPayload, type SyncStockMovementPayload } from "../sync/syncEvents";
 import { enqueueFneCertification } from "../fne/fneQueue";
@@ -55,9 +54,12 @@ export interface CreateSaleInput {
   approval?: ApprovalInput;
   // Autorise la vente de lots périmés : exige toujours un responsable (approval).
   expiredOverride?: boolean;
-  // Ordonnance : obligatoire si la vente contient un produit « sur ordonnance ».
+  // Ordonnance : exigée par le module pharmacie (crochet de vente) si un produit est « sur ordonnance ».
   prescriptionRef?: string;
   prescriber?: string;
+  patientName?: string;
+  /** Date de l'ordonnance, « AAAA-MM-JJ ». */
+  prescriptionDate?: string;
   // Données propres à un module d'activité (clé = identifiant du module, voir saleExtensions.ts).
   extensions?: Record<string, unknown>;
 }
@@ -189,19 +191,10 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     }
     const expiredOverrideVariants = new Set(expiredLines.map((l) => l.variantId));
 
-    // Produit délivré sur ordonnance : la référence est obligatoire et reste
-    // attachée à la vente (traçabilité en cas de contrôle ou de rappel de lot).
-    const prescriptionRows = await db
-      .select({ requiresPrescription: schema.products.requiresPrescription })
-      .from(schema.productVariants)
-      .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
-      .where(inArray(schema.productVariants.id, input.items.map((i) => i.variantId)));
-    if (missingPrescription(prescriptionRows, input.prescriptionRef)) {
-      throw new Error(t("coreErrors.pharmacy.prescriptionRequired"));
-    }
     const prescriptionRef = input.prescriptionRef?.trim() || null;
     const prescriber = input.prescriber?.trim() || null;
-    const hasPrescriptionProduct = prescriptionRows.some((r) => r.requiresPrescription);
+    const patientName = input.patientName?.trim() || null;
+    const prescriptionDate = input.prescriptionDate?.trim() || null;
 
     // Résolu ici (après la validation du stock, avant tout insert) pour rester
     // idempotent : une nouvelle tentative avec le même nom réutilise le client
@@ -315,6 +308,8 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         paymentStatus,
         prescriptionRef,
         prescriber,
+        patientName,
+        prescriptionDate,
       })
       .returning()
       .get();
@@ -458,8 +453,8 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         paymentStatus,
         // Remise hors promotion : montant et responsable qui l'a approuvée (pour le tableau de bord Contrôles).
         ...(unauthorizedDiscount > 0 ? { unauthorizedDiscount, discountApprovedBy } : {}),
-        // Vente sur ordonnance : référence et prescripteur (traçabilité, Contrôles).
-        ...(hasPrescriptionProduct ? { prescription: { ref: prescriptionRef, prescriber } } : {}),
+        // Vente sur ordonnance : référence et prescripteur (traçabilité, Contrôles). Le nom du patient reste hors journal.
+        ...(prescriptionRef || prescriber ? { prescription: { ref: prescriptionRef, prescriber } } : {}),
         // Vente de lots périmés autorisée par un responsable (dérogation).
         ...(expiredLines.length > 0 ? { expiredOverride: { approvedBy: expiredApprovedBy, lines: expiredLines } } : {}),
       },
@@ -481,6 +476,8 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         createdAt: sale.createdAt,
         prescriptionRef: sale.prescriptionRef,
         prescriber: sale.prescriber,
+        patientName: sale.patientName,
+        prescriptionDate: sale.prescriptionDate,
       },
       newCustomer,
       items: itemEvents,
