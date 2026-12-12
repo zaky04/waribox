@@ -1,0 +1,225 @@
+import type { Database } from "@gestion-boutique/database";
+import { schema } from "@gestion-boutique/database";
+import { t } from "@gestion-boutique/i18n";
+import { and, eq, inArray } from "drizzle-orm";
+import { invoiceDiscountFactor, roundMoney } from "../../domain/money";
+import { requirePermission, type PermissionSet } from "../../domain/permissions";
+import { assertMasterOnly } from "../../domain/relayGuard";
+import type { ApprovalInput } from "../../services/ApprovalService";
+import { logAction } from "../../services/AuditService";
+import { getActivePromotionsWithProducts } from "../../services/PromotionsService";
+import { createRefund, getRefundedQuantities, type RefundItemInput, type RefundMethod } from "../../services/RefundsService";
+import { createSale, type CreateSaleInput, type SaleItemInput } from "../../services/SalesService";
+import { getSettings } from "../../services/SettingsService";
+import { registerSaleExtension } from "../../services/saleExtensions";
+
+// Échange d'article : un remboursement de ce qui revient + une vente de ce qui part, par les deux services du cœur
+// (chacun dans SA transaction : elles ne sont pas réentrantes). Pour ne pas rembourser un échange dont la vente serait
+// refusée (stock, approbation…), la vente est d'abord ESSAYÉE : une extension la fait échouer en fin de transaction, donc
+// rien n'est écrit. Le client paie (ou reçoit) la différence : l'argent rendu et l'argent encaissé passent tous deux par le
+// tiroir, du même mode de paiement.
+
+const EXTENSION = "habillement";
+
+class DryRunDone extends Error {}
+
+registerSaleExtension(EXTENSION, async (ctx) => {
+  const data = ctx.data as { dryRun?: boolean; refundId?: number; originalSaleId?: number };
+  if (data.dryRun) throw new DryRunDone();
+  await logAction(ctx.db, {
+    userId: ctx.userId,
+    action: "clothing_exchange",
+    entity: "sale",
+    entityId: ctx.saleId,
+    metadata: { refundId: data.refundId, originalSaleId: data.originalSaleId },
+  });
+});
+
+/** Le retour est enregistré mais la vente de remplacement a échoué : il reste à rendre l'argent au client. */
+export class ExchangeIncompleteError extends Error {
+  constructor(
+    message: string,
+    readonly refundId: number,
+    readonly cashRefunded: number,
+  ) {
+    super(message);
+    this.name = "ExchangeIncompleteError";
+  }
+}
+
+export interface ExchangeRequest {
+  saleId: number;
+  returns: RefundItemInput[];
+  newItems: { variantId: number; quantity: number }[];
+  /**
+   * Même article (autre taille ou couleur) au prix déjà payé quand le catalogue est plus cher aujourd'hui. C'est une remise
+   * manuelle : la vente la soumet à l'approbation habituelle des remises.
+   */
+  samePrice: boolean;
+}
+
+export interface ExchangeQuote {
+  items: SaleItemInput[];
+  /** Valeur des articles rendus (ce qui a réellement été payé pour eux). */
+  returnValue: number;
+  /** Part de cette valeur qui efface d'abord la dette de la vente d'origine. */
+  debtReduced: number;
+  cashRefund: number;
+  newTotal: number;
+  /** Positif : à encaisser ; négatif : à rendre. */
+  difference: number;
+}
+
+/** Chiffrage affiché à la caisse ; l'exécution repasse par les services, qui revérifient tout. */
+export async function quoteClothingExchange(db: Database, request: ExchangeRequest): Promise<ExchangeQuote> {
+  const sale = await db.select().from(schema.sales).where(eq(schema.sales.id, request.saleId)).get();
+  if (!sale) throw new Error(t("coreErrors.refunds.saleNotFound"));
+  const soldItems = await db.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, sale.id));
+  const refunded = await getRefundedQuantities(db, sale.id);
+  const paidFactor = invoiceDiscountFactor(sale.discount, soldItems.reduce((s, i) => s + i.total, 0));
+
+  const variantIds = [...new Set([...soldItems.map((i) => i.variantId), ...request.newItems.map((i) => i.variantId)])];
+  const catalog = await db
+    .select({
+      variantId: schema.productVariants.id,
+      productId: schema.productVariants.productId,
+      priceOverride: schema.productVariants.priceOverride,
+      salePrice: schema.products.salePrice,
+      taxRate: schema.products.taxRate,
+    })
+    .from(schema.productVariants)
+    .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+    .where(inArray(schema.productVariants.id, variantIds));
+  const byVariant = new Map(catalog.map((c) => [c.variantId, c] as const));
+
+  // Quantités rendues par produit, au prix réellement payé à l'unité.
+  let returnValue = 0;
+  const returned = new Map<number, { quantity: number; unitPaid: number }[]>();
+  for (const line of request.returns) {
+    if (line.quantity <= 0) continue;
+    const item = soldItems.find((i) => i.id === line.saleItemId);
+    if (!item) throw new Error(t("coreErrors.refunds.saleItemNotFound"));
+    const remaining = item.quantity - (refunded[item.id] ?? 0);
+    if (line.quantity > remaining) throw new Error(t("coreErrors.refunds.quantityExceeded", { remaining, requested: line.quantity }));
+    returnValue = roundMoney(returnValue + roundMoney(item.total * (line.quantity / item.quantity) * paidFactor));
+    const productId = byVariant.get(item.variantId)!.productId;
+    returned.set(productId, [...(returned.get(productId) ?? []), { quantity: line.quantity, unitPaid: (item.total * paidFactor) / item.quantity }]);
+  }
+  if (returned.size === 0) throw new Error(t("habillement.errors.returnRequired"));
+
+  const settings = await getSettings(db);
+  const promos = settings.enablePromotions ? await getActivePromotionsWithProducts(db) : [];
+  const items: SaleItemInput[] = [];
+  for (const wanted of request.newItems) {
+    if (wanted.quantity <= 0) continue;
+    const row = byVariant.get(wanted.variantId);
+    if (!row) throw new Error(t("coreErrors.products.variantNotFound"));
+    const price = row.priceOverride ?? row.salePrice;
+    const percent = promos
+      .filter((p) => p.scope === "product" && p.productIds.includes(row.productId))
+      .reduce((best, p) => Math.max(best, p.discountPercent), 0);
+    let discount = roundMoney(wanted.quantity * price * (percent / 100));
+    if (request.samePrice) {
+      let left = wanted.quantity;
+      const unitNow = price * (1 - percent / 100);
+      for (const slot of returned.get(row.productId) ?? []) {
+        const take = Math.min(left, slot.quantity);
+        if (take <= 0) continue;
+        if (unitNow > slot.unitPaid) discount = roundMoney(discount + take * (unitNow - slot.unitPaid));
+        slot.quantity -= take;
+        left -= take;
+      }
+    }
+    items.push({
+      variantId: wanted.variantId,
+      quantity: wanted.quantity,
+      unitPrice: price,
+      discount: discount || undefined,
+      taxRate: settings.taxEnabled ? (row.taxRate ?? settings.defaultTaxRate ?? 0) : 0,
+    });
+  }
+  if (items.length === 0) throw new Error(t("habillement.errors.newItemRequired"));
+
+  const credits = await db.select().from(schema.customerCredits).where(eq(schema.customerCredits.saleId, sale.id));
+  const debt = credits.reduce((s, c) => s + Math.max(0, c.remainingBalance), 0);
+  const debtReduced = roundMoney(Math.min(returnValue, debt));
+  const cashRefund = roundMoney(returnValue - debtReduced);
+  const newTotal = roundMoney(items.reduce((s, i) => s + i.quantity * i.unitPrice - (i.discount ?? 0), 0));
+  return { items, returnValue, debtReduced, cashRefund, newTotal, difference: roundMoney(newTotal - cashRefund) };
+}
+
+export interface ExchangeInput extends ExchangeRequest {
+  reason: string;
+  method: RefundMethod;
+  userId: number;
+  storeId: number;
+  surfaceLocationId: number;
+  approval?: ApprovalInput;
+}
+
+export async function exchangeClothing(db: Database, input: ExchangeInput, actingPermissions: PermissionSet) {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_refunds");
+  requirePermission(actingPermissions, "manage_sales");
+  if (!input.reason.trim()) throw new Error(t("coreErrors.refunds.reasonRequired"));
+  const original = await db
+    .select()
+    .from(schema.sales)
+    .where(and(eq(schema.sales.id, input.saleId), eq(schema.sales.storeId, input.storeId)))
+    .get();
+  if (!original) throw new Error(t("habillement.errors.otherStore"));
+  const quote = await quoteClothingExchange(db, input);
+
+  const saleInput: CreateSaleInput = {
+    userId: input.userId,
+    customerId: original.customerId,
+    saleMode: "pos",
+    items: quote.items,
+    paymentMethod: input.method,
+    surfaceLocationId: input.surfaceLocationId,
+    storeId: input.storeId,
+    approval: input.approval,
+  };
+
+  // Essai : toutes les règles de la vente, aucune écriture.
+  try {
+    await createSale(db, { ...saleInput, extensions: { [EXTENSION]: { dryRun: true } } }, actingPermissions);
+  } catch (err) {
+    if (!(err instanceof DryRunDone)) throw err;
+  }
+
+  const refund = await createRefund(
+    db,
+    {
+      saleId: input.saleId,
+      items: input.returns.filter((r) => r.quantity > 0),
+      reason: t("habillement.exchange.refundReason", { reason: input.reason.trim() }),
+      method: input.method,
+      userId: input.userId,
+      approval: input.approval,
+    },
+    actingPermissions,
+  );
+  const payment = await db
+    .select({ amount: schema.payments.amount })
+    .from(schema.payments)
+    .where(and(eq(schema.payments.referenceType, "refund"), eq(schema.payments.referenceId, refund.id)))
+    .get();
+  const cashRefunded = payment?.amount ?? 0;
+
+  try {
+    const sale = await createSale(
+      db,
+      { ...saleInput, extensions: { [EXTENSION]: { refundId: refund.id, originalSaleId: input.saleId } } },
+      actingPermissions,
+    );
+    return { refund, sale, cashRefunded, newTotal: sale.total, difference: roundMoney(sale.total - cashRefunded) };
+  } catch (err) {
+    // Volontairement une autre erreur : surtout pas de nouvelle tentative de tout l'échange (le retour est déjà fait).
+    throw new ExchangeIncompleteError(
+      t("habillement.errors.incomplete", { reason: err instanceof Error ? err.message : String(err), amount: cashRefunded }),
+      refund.id,
+      cashRefunded,
+    );
+  }
+}

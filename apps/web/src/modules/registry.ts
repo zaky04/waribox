@@ -152,6 +152,28 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "habillement",
+    labelKey: "settings.business.sectorHabillement",
+    starterPack: "generic",
+    productsTab: { icon: IconHanger, labelKey: "nav.productsHabillement" },
+    tabs: [
+      {
+        key: "module:habillement:articles",
+        labelKey: "habillement.nav.articles",
+        icon: IconLayers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/habillement/ClothingArticlesPage").then((m) => ({ default: m.ClothingArticlesPage }))),
+      },
+      {
+        key: "module:habillement:exchange",
+        labelKey: "habillement.nav.exchange",
+        icon: IconBag,
+        permission: "manage_refunds",
+        Page: lazy(() => import("../features/habillement/ClothingExchangePage").then((m) => ({ default: m.ClothingExchangePage }))),
+      },
+    ],
+  },
+  {
     id: "quincaillerie",
     labelKey: "settings.business.sectorQuincaillerie",
     starterPack: "generic",

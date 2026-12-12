@@ -1,5 +1,6 @@
 import { useApproval } from "../approval/ApprovalProvider";
-import { variantDisplayName } from "../../lib/variantLabel";
+import { isGridProduct, variantDisplayName } from "../../lib/variantLabel";
+import { VariantGridPicker } from "../habillement/VariantGridPicker";
 import { getCurrency } from "@gestion-boutique/i18n";
 import { formatAmount, formatMoney } from "../../lib/format";
 import {
@@ -223,11 +224,13 @@ export function SalesPage() {
   // Une tuile par produit (sa variante de base) + une par présentation détaillée.
   const saleTiles = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const tiles: { key: string; product: Product; variant: Variant; pack?: Packaging; label: string; price: number }[] = [];
+    const tiles: { key: string; product: Product; variant: Variant; pack?: Packaging; grid?: boolean; label: string; price: number }[] = [];
     for (const product of products) {
       const productVariants = variants.filter((v) => v.productId === product.id);
       const base = productVariants.find((v) => v.parentVariantId == null);
-      if (base) tiles.push({ key: `v${base.id}`, product, variant: base, label: product.name, price: base.priceOverride ?? product.salePrice });
+      // Article en tailles / couleurs : une seule tuile, qui ouvre le choix de la case.
+      const grid = isGridProduct(variants, product.id);
+      if (base) tiles.push({ key: `v${base.id}`, product, variant: base, grid, label: product.name, price: base.priceOverride ?? product.salePrice });
       for (const v of productVariants.filter((x) => x.parentVariantId != null)) {
         tiles.push({ key: `v${v.id}`, product, variant: v, label: variantDisplayName(v, product.name), price: v.priceOverride ?? product.salePrice });
       }
@@ -287,7 +290,16 @@ export function SalesPage() {
   const shownQuantity = (line: CartLine) => Math.round((line.quantity / (line.pack?.factor ?? 1)) * 1000) / 1000;
   const lineStep = (line: CartLine) => line.pack?.factor ?? 1;
 
+  const [gridProduct, setGridProduct] = useState<Product | null>(null);
+  const pickTile = (tile: (typeof saleTiles)[number]) =>
+    tile.grid ? setGridProduct(tile.product) : addVariantToCart(tile.variant, tile.product, 1, tile.pack);
+  const inCartOf = (tile: (typeof saleTiles)[number]) =>
+    cart
+      .filter((line) => (tile.grid ? line.productId === tile.product.id : line.variantId === tile.variant.id && line.pack?.id === tile.pack?.id))
+      .reduce((sum, line) => sum + shownQuantity(line), 0);
+
   const addToCart = (product: Product) => {
+    if (isGridProduct(variants, product.id)) return setGridProduct(product);
     const variant = variants.find((v) => v.productId === product.id && v.parentVariantId == null);
     if (!variant) return;
     addVariantToCart(variant, product);
@@ -793,6 +805,20 @@ export function SalesPage() {
 
       {printError && <p style={{ color: "var(--color-danger)" }}>{printError}</p>}
 
+      {gridProduct && (
+        <VariantGridPicker
+          productName={gridProduct.name}
+          variants={variants.filter((v) => v.productId === gridProduct.id && v.isActive)}
+          locationId={surfaceLocationId}
+          storeId={currentStoreId ?? undefined}
+          onPick={(variant) => {
+            addVariantToCart(variant, gridProduct);
+            setGridProduct(null);
+          }}
+          onClose={() => setGridProduct(null)}
+        />
+      )}
+
       {mode === "simple" ? (
         <>
           <SimpleCashScreen
@@ -803,8 +829,8 @@ export function SalesPage() {
               imageDataUrl: tile.product.imageDataUrl ?? null,
               tint: (tile.product.id % 5) + 1,
               initials: productMonogram(tile.product.name),
-              inCart: cart.filter((line) => line.variantId === tile.variant.id && line.pack?.id === tile.pack?.id).reduce((sum, line) => sum + shownQuantity(line), 0),
-              onAdd: () => addVariantToCart(tile.variant, tile.product, 1, tile.pack),
+              inCart: inCartOf(tile),
+              onAdd: () => pickTile(tile),
             }))}
             search={search}
             onSearch={setSearch}
@@ -906,11 +932,11 @@ export function SalesPage() {
                 >
                   {saleTiles.map((tile) => {
                     const { product, variant } = tile;
-                    const inCart = cart.filter((line) => line.variantId === variant.id && line.pack?.id === tile.pack?.id).reduce((sum, line) => sum + shownQuantity(line), 0);
+                    const inCart = inCartOf(tile);
                     return (
                       <button
                         key={tile.key}
-                        onClick={() => addVariantToCart(variant, product, 1, tile.pack)}
+                        onClick={() => pickTile(tile)}
                         style={{
                           position: "relative",
                           display: "flex",

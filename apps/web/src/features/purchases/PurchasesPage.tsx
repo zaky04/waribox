@@ -27,6 +27,7 @@ import {
 } from "@gestion-boutique/core";
 import { buildLabelSheetPdf } from "@gestion-boutique/printer";
 import { schema } from "@gestion-boutique/database";
+import { isGridProduct, productOptions, variantDisplayName } from "../../lib/variantLabel";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
@@ -236,7 +237,15 @@ export function PurchasesPage() {
     });
   };
 
+  // Article en grille : une case (taille / couleur) à la fois, jamais « le produit » (qui irait sur la première case).
+  const addVariant = (variant: Variant, product: Product, quantity = 1, unitCost?: number) =>
+    addLine(variant.id, variantDisplayName(variant, product.name), quantity, unitCost ?? product.purchasePrice);
+
   const addToCart = (product: Product, quantity = 1, unitCost?: number) => {
+    if (isGridProduct(variants, product.id)) {
+      setError(t("habillement.pickCell", { name: product.name }));
+      return;
+    }
     const variant = variants.find((v) => v.productId === product.id);
     if (variant) addLine(variant.id, product.name, quantity, unitCost ?? product.purchasePrice);
   };
@@ -307,8 +316,11 @@ export function PurchasesPage() {
   const paidValuePreview = amountPaid === "" ? total : Number(amountPaid);
   const willCreateDebt = paidValuePreview < total;
 
-  const variantProductName = (variantId: number) =>
-    products.find((p) => p.id === variants.find((v) => v.id === variantId)?.productId)?.name ?? "?";
+  const variantProductName = (variantId: number) => {
+    const variant = variants.find((v) => v.id === variantId);
+    const product = products.find((p) => p.id === variant?.productId);
+    return variant && product ? variantDisplayName(variant, product.name) : "?";
+  };
 
   const supplierName = (id: number) => suppliers.find((s) => s.id === id)?.name ?? "—";
 
@@ -378,8 +390,9 @@ export function PurchasesPage() {
         // Une étiquette par unité reçue par défaut — copies doit rester un
         // entier positif (quantité d'achat en `real`, potentiellement
         // fractionnaire pour un produit au poids).
+        const variant = variants.find((v) => v.id === line.variantId)!;
         labels.push({
-          name: product.name,
+          name: variantDisplayName(variant, product.name),
           price: product.salePrice,
           barcode,
           copies: Math.max(1, Math.round(line.quantity)),
@@ -515,11 +528,14 @@ export function PurchasesPage() {
                 // « pack:<id> » : un conditionnement ; sinon un produit.
                 const option = id.startsWith("pack:") ? packOptions.find((o) => `pack:${o.pack.id}` === id) : undefined;
                 if (option) return addLine(option.pack.variantId, option.product.name, 1, option.product.purchasePrice * option.pack.factor, option.pack);
+                const cell = id.startsWith("v:") ? variants.find((v) => `v:${v.id}` === id) : undefined;
+                const cellProduct = cell && products.find((p) => p.id === cell.productId);
+                if (cell && cellProduct) return addVariant(cell, cellProduct);
                 const product = products.find((p) => p.id === Number(id));
                 if (product) addToCart(product);
               }}
               options={[
-                ...products.map((p) => ({ value: String(p.id), label: p.name })),
+                ...productOptions(products, variants),
                 ...packOptions.map((o) => ({ value: `pack:${o.pack.id}`, label: o.label })),
               ]}
               emptyLabel={t("purchases.chooseProduct")}
@@ -689,7 +705,7 @@ export function PurchasesPage() {
             if (item.packName && item.packFactor && !units.some((u) => u.factor === item.packFactor)) {
               units.push({ name: item.packName, factor: item.packFactor });
             }
-            const name = product?.name ?? "?";
+            const name = variant && product ? variantDisplayName(variant, product.name) : "?";
             return (
               <label key={item.id}>
                 {item.packName ? t("sales.packLineLabel", { product: name, pack: item.packName }) : name} — {t("purchasesControls.receivedQty")}
