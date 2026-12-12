@@ -266,12 +266,16 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   le total = lignes + majoration, recalculée à chaque correction de ligne (`updateServiceOrderItem`). **Tarif au kilo** :
   `service_tariffs.unit` ('piece' | 'kg', la quantité est alors décimale). **Relances** : `service_order_items.ready_at`
   (posé au passage à « prêt ») + `listServiceOrderReminders` (prêt depuis ≥ `service_reminder_days`, ou date promise dépassée
-  avec une pièce pas prête) — distinct de `staleTicketDays` (30 j, rapport Contrôles). **Étiquettes** : une par pièce
+  avec une pièce pas prête) — distinct de `staleTicketDays` (30 j, rapport Contrôles). **Pièces perdues / abîmées** :
+  `service_order_incidents` (migration 43), déclarées par `ServiceIncidentsService` (droit `manage_service_incidents`, Admin/Propriétaire/Gérant,
+  Maître seulement). Une pièce **perdue** sort des relances et ne peut plus changer de statut ; une pièce **abîmée** suit son cours.
+  Dédommagement facultatif = paiement `service_order_compensation` (sortie : espèces = tiroir, trésorerie = sortie, enregistré via
+  `registerPaymentKind`) ; il entre en **charge** dans `getIncomeStatement` (`netIncome`), jamais en baisse de chiffre d'affaires. **Étiquettes** : une par pièce
   ([garmentLabels.ts](packages/printer/src/garmentLabels.ts)), code-barres CODE128 du `tag_code` — ESC/POS (une étiquette
   coupée par pièce, `EscPosBuilder.barcode128`) ou planche A4 PDF 3×8 ; à l'enregistrement du ticket et en réimpression
   depuis Suivi. Les anciennes pièces sans code n'ont pas d'étiquette.
-- **Boulangerie** ([BakeryService.ts](packages/core/src/modules/bakery/BakeryService.ts), onglets Recettes / Production / Fin de
-  journée) : une **recette** = un produit fini (variante) + ingrédients PAR FOURNÉE + pièces par fournée + jours de vente.
+- **Boulangerie** ([BakeryService.ts](packages/core/src/modules/bakery/BakeryService.ts), onglets Commandes spéciales / Recettes /
+  Production / Fin de journée) : une **recette** = un produit fini (variante) + ingrédients PAR FOURNÉE + pièces par fournée + jours de vente.
   `completeProduction` (transaction propre, non réentrante) vérifie TOUS les ingrédients en réserve avant de toucher au stock
   (tout ou rien), les sort en FEFO, puis entre le produit fini en surface de vente dans un lot au **coût de revient réel**
   (coût des lots sortis ÷ pièces obtenues) avec sa date limite (`shelf_life_days`, 0 = jour même) — la marge des rapports en
@@ -292,7 +296,21 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   recherche d'un code-barres produit exact. **Réassort** : seuils `supermarket_shelf_rules`, `replenish` = suite de `transferStock`
   (une transaction par ligne, pas de tout-ou-rien). **Démarque** : paliers 50/30/15 % à 1/3/7 jours, `applyMarkdown` crée une
   promotion de produit jusqu'à la péremption et refuse s'il reste des lots frais du même produit. Écritures de réglage réservées
-  au Maître ; PLU/seuils hors instantané (un appareil relié ne lit pas les étiquettes).
+  au Maître ; PLU/seuils hors instantané (un appareil relié ne lit pas les étiquettes). **Étiquettes de rayon** (onglet
+  Étiquettes) : planche A4 3 × 8 via `buildShelfLabelsPdf` ([shelfLabels.ts](packages/printer/src/shelfLabels.ts)), données
+  par `listShelfLabelCandidates` ([ShelfLabelsService.ts](packages/core/src/modules/supermarche/ShelfLabelsService.ts)) :
+  lecture seule, prix TTC de la variante, code-barres seulement s'il existe (jamais créé ici), prix barré + prix démarqué si
+  une démarque (`supermarket_markdowns`, promotion en cours) est active. « Prix changé depuis une date » lit le journal
+  d'audit (`update_product` avec un changement de `salePrice`) : un changement de `priceOverride` n'y figure pas.
+- **Commandes spéciales** (boulangerie, [BakeryOrdersService.ts](packages/core/src/modules/bakery/BakeryOrdersService.ts),
+  table `bakery_orders`) : l'acompte est un paiement `bakery_order_deposit` (pas du chiffre d'affaires, dette au bilan, journal
+  de trésorerie) ; la **remise** crée la vente du prix entier par `createSale` sous un article interne sans stock
+  (`business_settings.bakery_order_variant_id`) et n'encaisse que le solde. Annuler avec acompte exige de choisir : le rendre
+  (droit et plafond de remboursement) ou le conserver (vente sans TVA ni client). Déclarations au cœur dans
+  `BakeryOrderExtensions.ts`. Instantané réseau ; écritures réservées au Maître. Limite : aucun ingrédient ne sort du stock.
+- **Argent encaissé avant la vente** : `registerSalePrepayment` (saleExtensions.ts) — `createSale` relit le montant dans sa
+  transaction et n'encaisse que le reste ; une réimpression ajoute `getPrepaidAmountForSale`. Écritures de trésorerie d'un
+  module : `registerTreasuryEntries` ([journalExtensions.ts](packages/core/src/services/journalExtensions.ts)).
 - **Restaurant** ([RestaurantService.ts](packages/core/src/modules/restaurant/RestaurantService.ts), onglets Commandes / Fiches
   techniques) : un **plat** = un produit du catalogue + une fiche (`restaurant_dish_items`, ingrédients PAR PORTION, coût via
   `computeRecipeCost` de la boulangerie). Un plat avec fiche n'a **pas de stock** : il est déclaré par `registerStockExemption`
@@ -327,7 +345,9 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   La caisse simplifiée propose un choix limité aux clients professionnels. Le calcul est dans
   `pricing.ts`, partagé entre l'écran et le contrôle de la vente. **Point d'extension neutre** `registerPriceRule`
   (saleExtensions.ts) : sans lui, un prix sous le catalogue exigerait un responsable ; la règle ne vaut que si
-  `sectorType = quincaillerie`. Fixer ces prix exige `edit_product_prices` (+ approbation au-delà du seuil). Les deux
+  `sectorType = quincaillerie`. **Devis** : mêmes prix que la vente (`quoteUnitPrices`, QuotesService, même règle à la
+  création et à la conversion ; le devis ne dépasse jamais le prix demandé). **Bons de service** : non (lignes libres,
+  sans lien au catalogue). Fixer ces prix exige `edit_product_prices` (+ approbation au-delà du seuil). Les deux
   tables sont dans l'instantané. La saisie directe des quantités dans le panier (2,5 m) est propre à ce métier. Pas de
   liste de réapprovisionnement propre : la page Achats en propose déjà une. **Achat au carton** : point d'extension neutre
   `registerPurchaseUnits` / `listPurchaseUnits` ([purchaseUnits.ts](packages/core/src/services/purchaseUnits.ts)) ; la page
@@ -340,6 +360,22 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (un Maître plus ancien l'ignore). Limites : les opérations d'avant la migration 36 restent en unités, étiquettes à
   l'unité (une par carton saisi), devis et bons de service au prix de détail ; la fenêtre de remboursement et les
   rapports restent en unité de base.
+- **Dépôt de boissons / buvette** ([modules/boissons](packages/core/src/modules/boissons), activité `boissons`, onglets Vente /
+  Réception / Emballages / Consignes, migration 44) : stock **en bouteilles** ; des **types d'emballages**
+  (`boisson_containers` : bouteille ou casier, consigne) partagés par plusieurs boissons, une **fiche** par produit
+  (`boisson_profiles` : bouteille, casier, bouteilles par casier, prix du casier). Vides en magasin et consignes par client =
+  grands livres `boisson_empty_movements` / `boisson_deposit_movements` (par type d'emballage, pas par produit).
+  **Vente** (`extensions.boissons`) : par boisson, casiers partis et emballages rendus ou bus sur place (→ vides) ; le reste
+  est consigné, encaissé à part (`boisson_deposit`, hors chiffre d'affaires), client obligatoire. **Casier** : ligne de
+  `N × contenance` bouteilles à `prix du casier / contenance` avec trace `pack_name`/`pack_factor` ; `registerPriceRule` et
+  `registerPurchaseUnits` comme la quincaillerie. **Retour** : consigne moyenne en espèces. **Remboursement** : consigne au
+  prorata, **jamais plus que ce que le client détient encore** ; un casier n'est rendu que par `contenance` bouteilles
+  remboursées ; emballage échangé rendu au client si la boisson est remise en stock. **Achat** : vides rendues dans la
+  transaction. Bilan (`registerBalanceLiability`) et feuille « Consignes emballages » du dossier comptable
+  (`registerAccountantSection`). Fiches et types dans l'instantané, écritures de grands livres réservées au Maître.
+  Rien n'est partagé avec le gaz au-delà des points d'extension du cœur. Limites : une vente depuis l'écran Ventes normal
+  (ou un devis) ne mouvemente aucun emballage, pas de consigne fournisseur, pas de promotions sur l'écran boissons, pas de
+  ticket dédié, variante de base seulement.
 - **Pharmacie** ([PharmacyService.ts](packages/core/src/modules/pharmacie/PharmacyService.ts), onglet « Ordonnances ») :
   **rien de médical n'est affirmé ni décidé** — l'application liste, le pharmacien choisit. DCI, dosage, forme et « sur
   ordonnance » sont des champs de `products`. **Équivalents** = même DCI et même dosage (forme si les deux l'ont,
@@ -378,7 +414,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   « Reprendre » (`recoverDelivery`) la remet en attente. Une commande bloquée par une version antérieure peut avoir sa vente :
   `listRecoveryCandidates` la propose pour la rattacher (écarter cette proposition demande un second choix explicite). La
   reprise ne crée jamais de vente. **Achats** : `createPurchase(..., extensions: { gaz: { lines: [{ variantId, emptiesReturned }] } })` sort les vides
-  rendues dans la même transaction. Pas de frais de livraison, ni tournées multi-arrêts, ni acompte à la commande.
+  rendues dans la même transaction. **Frais de livraison** (migration 40, `gas_deliveries.delivery_fee`, 0 par défaut) : saisis sur la commande, passés à `createSale({ deliveryFee })` à la validation ; ils sont dans `sales.total` (recette, TVA nulle, pas de points de fidélité), dans les espèces du livreur si payés en espèces, jamais à crédit ni consigne. **Ticket gaz** : [GasReceiptService.ts](packages/core/src/modules/gas/GasReceiptService.ts) relit frais, vides reprises et consigne dans les grands livres ; la consigne est imprimée sous le paiement, hors total ; `apps/web/src/features/gas/gasReceipt.ts` assemble le ticket (réimpression depuis Vente gaz et Livraisons). Pas de tournées multi-arrêts, ni acompte à la commande.
 
 ## Environnement de dev (spécifique à cette machine)
 

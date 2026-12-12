@@ -76,3 +76,24 @@ export const serviceTariffs = sqliteTable("service_tariffs", {
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
+
+// Pièce perdue ou abîmée (pressing). Une déclaration n'efface rien : elle reste au journal. `compensation` est le
+// dédommagement versé au client (0 = aucun), payé par `compensationMethod` ; l'argent sort par un paiement de type
+// « service_order_compensation » (voir ServiceIncidentsService), jamais par une vente.
+export const serviceOrderIncidents = sqliteTable("service_order_incidents", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  serviceOrderId: integer("service_order_id")
+    .notNull()
+    .references(() => serviceOrders.id),
+  serviceOrderItemId: integer("service_order_item_id")
+    .notNull()
+    .references(() => serviceOrderItems.id),
+  kind: text("kind").notNull(), // 'lost' | 'damaged'
+  description: text("description").notNull(),
+  incidentDate: text("incident_date").notNull(), // jour local « AAAA-MM-JJ »
+  compensation: real("compensation").notNull().default(0),
+  compensationMethod: text("compensation_method"), // NULL si aucun dédommagement
+  storeId: integer("store_id").references(() => stores.id),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
