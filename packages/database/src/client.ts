@@ -802,6 +802,8 @@ export const MIGRATIONS: Migration[] = [
   },
   // Client professionnel : en quincaillerie, prix de gros sans minimum de quantité.
   { id: 39, statements: ["ALTER TABLE customers ADD COLUMN is_professional INTEGER NOT NULL DEFAULT 0"] },
+  // Frais de livraison facultatifs (module gaz) : encaissés avec la vente, recette ; 0 pour les anciennes commandes.
+  { id: 40, statements: ["ALTER TABLE gas_deliveries ADD COLUMN delivery_fee REAL NOT NULL DEFAULT 0"] },
   // Pièces perdues ou abîmées (pressing) : déclaration, description, date et dédommagement facultatif.
   {
     id: 43,

@@ -9,3 +9,4 @@ export * from "./garmentLabels";
 export * from "./serviceTicket";
 export * from "./transport";
 export * from "./kitchenTicket";
+export * from "./shelfLabels";

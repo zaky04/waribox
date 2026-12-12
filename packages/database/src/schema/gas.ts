@@ -83,6 +83,8 @@ export const gasDeliveries = sqliteTable("gas_deliveries", {
   saleId: integer("sale_id"),
   // Espèces que le livreur doit remettre à la caisse (gaz payé en espèces + consigne).
   collectedCash: real("collected_cash").notNull().default(0),
+  // Frais de livraison facultatifs (0 = aucun) : compris dans la vente, recette, jamais une consigne.
+  deliveryFee: real("delivery_fee").notNull().default(0),
   deliveredAt: text("delivered_at"),
   settlementId: integer("settlement_id"),
   failedReason: text("failed_reason"),
