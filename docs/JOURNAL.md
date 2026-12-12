@@ -4602,4 +4602,11 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   « Reprendre ». Aucune migration.
 - **Preuve** : `GasLimits.test.ts` (11 tests) ; 26 mutations injectées, 24 détectées. Les 2 restantes (cumul des vides déjà
   rendues, borne de la correction) sont sans effet tant qu'une vente n'est pas mixte échange + consigne sur un même produit.
+- **Vente gaz (commit suivant)** : la liste des bouteilles affichait le stock total alors que la vente ne prend que la
+  surface de vente. Elle affiche maintenant « en rayon », plus « en réserve » s'il y en a (`GasStockRow.surface`). La
+  commande de livraison vérifie toujours le stock total (réserve comprise) : la validation échoue et la commande reste en
+  attente tant que les bouteilles ne sont pas transférées en surface.
+- **Défaut trouvé au passage (cœur)** : `ensureLocationsForStore` ne retrouvait pas les emplacements suffixés d'une
+  boutique supplémentaire et tentait de les recréer (« UNIQUE constraint failed »). Vente gaz, livraisons, boulangerie,
+  restaurant et supermarché échouaient donc hors de la première boutique. Corrigé, couvert par le test du stock vendable.
 

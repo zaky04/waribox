@@ -72,7 +72,10 @@ export interface GasStockRow {
   /** Variante vendue au comptoir (la variante de base) et son prix de vente TTC. */
   variantId: number | null;
   salePrice: number;
+  /** Pleines de la boutique, tous emplacements (réserve comprise). */
   full: number;
+  /** Dont sur la surface de vente : ce qu'une vente peut réellement prendre. */
+  surface: number;
   empty: number;
   lowStockThreshold: number;
 }
@@ -82,7 +85,7 @@ export async function listGasStock(db: Database, storeId: number): Promise<GasSt
   const profiles = await db.select().from(schema.gasProfiles);
   if (profiles.length === 0) return [];
   const productIds = profiles.map((p) => p.productId);
-  const [products, variants, levels, empties] = await Promise.all([
+  const [products, variants, levels, empties, locations] = await Promise.all([
     db.select().from(schema.products).where(inArray(schema.products.id, productIds)),
     db.select().from(schema.productVariants).where(inArray(schema.productVariants.productId, productIds)),
     getStockLevels(db, storeId),
@@ -91,12 +94,18 @@ export async function listGasStock(db: Database, storeId: number): Promise<GasSt
       .from(schema.gasEmptyMovements)
       .where(eq(schema.gasEmptyMovements.storeId, storeId))
       .groupBy(schema.gasEmptyMovements.productId),
+    db.select({ id: schema.stockLocations.id, type: schema.stockLocations.type }).from(schema.stockLocations).where(eq(schema.stockLocations.storeId, storeId)),
   ]);
+  // Le type d'une boutique supplémentaire est suffixé (« surface_vente#2 »).
+  const surfaceIds = new Set(locations.filter((l) => l.type.split("#")[0] === "surface_vente").map((l) => l.id));
   const productOfVariant = new Map(variants.map((v) => [v.id, v.productId]));
   const fullByProduct = new Map<number, number>();
+  const surfaceByProduct = new Map<number, number>();
   for (const level of levels) {
     const productId = productOfVariant.get(level.variantId);
-    if (productId !== undefined) fullByProduct.set(productId, (fullByProduct.get(productId) ?? 0) + level.quantity);
+    if (productId === undefined) continue;
+    fullByProduct.set(productId, (fullByProduct.get(productId) ?? 0) + level.quantity);
+    if (surfaceIds.has(level.locationId)) surfaceByProduct.set(productId, (surfaceByProduct.get(productId) ?? 0) + level.quantity);
   }
   const emptyByProduct = new Map(empties.map((e) => [e.productId, Number(e.total)]));
   const productById = new Map(products.map((p) => [p.id, p]));
@@ -113,6 +122,7 @@ export async function listGasStock(db: Database, storeId: number): Promise<GasSt
         variantId: variants.filter((v) => v.productId === profile.productId).sort((a, b) => a.id - b.id)[0]?.id ?? null,
         salePrice: variants.filter((v) => v.productId === profile.productId).sort((a, b) => a.id - b.id)[0]?.priceOverride ?? product?.salePrice ?? 0,
         full: fullByProduct.get(profile.productId) ?? 0,
+        surface: surfaceByProduct.get(profile.productId) ?? 0,
         empty: emptyByProduct.get(profile.productId) ?? 0,
         lowStockThreshold: product?.lowStockThreshold ?? 0,
       };

@@ -11,12 +11,12 @@ import { createProduct } from "../../services/ProductsService";
 import { createPurchase } from "../../services/PurchasesService";
 import { createRefund } from "../../services/RefundsService";
 import { createSale } from "../../services/SalesService";
-import { transferStock } from "../../services/StockService";
+import { ensureLocationsForStore, transferStock } from "../../services/StockService";
 import { createStore } from "../../services/StoresService";
 import { createSupplier } from "../../services/SuppliersService";
 import "./GasAccountantSection";
 import { completeDelivery, createDelivery, listDriverCashDue, listRecoveryCandidates, recoverDelivery } from "./GasDeliveryService";
-import { adjustEmpties, getEmptyBalance, upsertGasProfile } from "./GasService";
+import { adjustEmpties, getEmptyBalance, listGasStock, upsertGasProfile } from "./GasService";
 
 // Fait échouer une étape APRÈS la vente d'une livraison (journal d'audit), pour vérifier que la commande déjà vendue ne
 // redevient pas vendable.
@@ -126,6 +126,22 @@ describe("remboursement d'une vente d'échange", () => {
     await adjustEmpties(db(), { productId, storeId: biz.storeId, delta: 1, reason: "correction" }, biz.admin.permissions);
     await refund(sale.id, 1, true);
     expect(await empties()).toBe(0);
+  });
+});
+
+describe("stock vendable de la vente gaz", () => {
+  it("distingue la surface de vente de la réserve, dans chaque boutique", async () => {
+    const of = async (storeId: number) => (await listGasStock(db(), storeId))[0]!;
+    const start = await of(biz.storeId);
+    await transferStock(db(), { variantId, fromLocationId: biz.locations.surface, toLocationId: biz.locations.reserve, quantity: 7, userId: biz.admin.id }, biz.admin.permissions);
+    expect(await of(biz.storeId)).toMatchObject({ full: start.full, surface: start.surface - 7 });
+    // La seconde boutique a des types d'emplacement suffixés.
+    const other = await ensureLocationsForStore(db(), otherStoreId);
+    const supplierId = (await createSupplier(db(), { name: "G", createdBy: biz.admin.id }, biz.admin.permissions)).id;
+    await createPurchase(db(), { userId: biz.admin.id, supplierId, items: [{ variantId, quantity: 5, unitCost: 5000 }], paymentMethod: "card", storeId: otherStoreId }, biz.admin.permissions);
+    await transferStock(db(), { variantId, fromLocationId: other.reserve, toLocationId: other.surface_vente, quantity: 2, userId: biz.admin.id }, biz.admin.permissions);
+    expect(await of(otherStoreId)).toMatchObject({ full: 5, surface: 2 });
+    await transferStock(db(), { variantId, fromLocationId: biz.locations.reserve, toLocationId: biz.locations.surface, quantity: 7, userId: biz.admin.id }, biz.admin.permissions);
   });
 });
 

@@ -3695,7 +3695,7 @@
       "hint": "Exchange: the customer brings back an empty bottle. With deposit: they keep the bottle and pay a deposit, refunded when they return it.",
       "noProducts": "No gas product. Add some in the Bottles tab.",
       "pickBottle": "Pick the bottle",
-      "inStock": "{{count}} in stock",
+      "inStock": "{{count}} on the shop floor",
       "modeExchange": "Exchange (empty brought back)",
       "modeDeposit": "With deposit",
       "customerRequired": "Customer (required)",
@@ -3709,7 +3709,8 @@
       "toCollect": "To collect: {{amount}}",
       "creditNote": "The gas ({{amount}}) goes on the customer's account; the deposit is paid now.",
       "submit": "Record the sale",
-      "done": "Sale recorded. Gas: {{gas}}, deposit: {{deposit}}."
+      "done": "Sale recorded. Gas: {{gas}}, deposit: {{deposit}}.",
+      "inReserve": "{{count}} in storage"
     },
     "receive": {
       "title": "Gas receiving",
