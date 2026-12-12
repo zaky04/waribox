@@ -635,7 +635,8 @@
       "ventes": "Ventes de marchandises",
       "services": "Services vendus",
       "pertes": "Pertes de stock",
-      "variationStocks": "Variation de stocks (contrepartie des pertes)"
+      "variationStocks": "Variation de stocks (contrepartie des pertes)",
+      "tvaDue": "TVA due (versements à l'État)"
     },
     "heading": "Numéros de compte",
     "hint": "Modifiables à tout moment — le référentiel SYSCOHADA est parfois révisé par l'OHADA, sans que le rôle de chaque compte (Clients, Ventes, Caisse...) ne change.",
@@ -734,7 +735,9 @@
       "approval_request_rejected": "Demande refusée",
       "controls_reviewed": "Contrôle effectué",
       "set_focus_code": "Code du mode focus défini",
-      "change_focus_code": "Code du mode focus changé"
+      "change_focus_code": "Code du mode focus changé",
+      "record_vat_payment": "Versement de TVA saisi",
+      "cancel_vat_payment": "Versement de TVA annulé"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1339,7 +1342,8 @@
     "tabs": {
       "income": "Compte de résultat",
       "balance": "Bilan",
-      "syscohada": "Export SYSCOHADA"
+      "syscohada": "Export SYSCOHADA",
+      "vat": "Versements de TVA"
     },
     "hint": "Vue comptable simplifiée à usage de gestion interne — ne remplace pas un bilan établi par un expert-comptable.",
     "from": "Du",
@@ -1367,7 +1371,7 @@
     "equity": "Capitaux propres (résiduel)",
     "cumulativeResult": "Résultat net depuis le début",
     "equityGap": "Écart avec les capitaux propres",
-    "balanceExplanation": "Capitaux propres = actif − dettes. La TVA collectée n'est pas un revenu : elle figure en dette, à reverser à l'État (WariBox ne suit pas les versements). L'écart avec le résultat vient de ce qu'il ne compte pas : l'argent et le stock apportés à la main, le stock évalué au prix d'achat actuel plutôt qu'au coût de chaque lot, les tickets de service pas encore encaissés et les consignes encaissées.",
+    "balanceExplanation": "Capitaux propres = actif − dettes. Le stock est évalué au coût d'achat réel de chaque lot, les tickets de service non encaissés sont des créances, la TVA non versée et les consignes à rendre sont des dettes. Une commande pas encore reçue ne compte que pour ce qui est payé (avance au fournisseur). Un écart avec le résultat vient de ce que le résultat ne compte pas : argent ou stock apportés à la main (entrées de stock, soldes repris), corrections de stock hors inventaire, ou stock sans lot dont le prix d'achat a changé.",
     "syscohadaWarning": "Base de départ, à valider avec un comptable — le plan de comptes et le rattachement des catégories de dépenses aux comptes de charge sont une proposition standard SYSCOHADA, pas encore ajustés pour ce commerce précis. Les achats ne portent aucune TVA déductible (le schéma actuel n'enregistre pas de TVA sur les achats), donc le compte 4452 n'apparaît jamais dans ces journaux — à corriger manuellement si vos fournisseurs facturent de la TVA récupérable.",
     "views": {
       "ventes": "Journal des ventes",
@@ -1391,7 +1395,42 @@
     "credit": "Crédit",
     "balanceColumn": "Solde",
     "total": "Total",
-    "noMovements": "Aucun mouvement sur cette période."
+    "noMovements": "Aucun mouvement sur cette période.",
+    "vat": {
+      "hint": "La TVA collectée appartient à l'État. Saisissez ici chaque versement : il réduit la TVA due et la trésorerie (et le tiroir-caisse s'il est en espèces). Ce n'est pas une dépense.",
+      "collected": "TVA collectée depuis le début",
+      "paid": "TVA versée",
+      "due": "TVA restant due",
+      "credit": "Trop-versé (crédit sur l'État)",
+      "new": "Saisir un versement",
+      "formTitle": "Versement de TVA à l'État",
+      "date": "Date du versement",
+      "amount": "Montant versé",
+      "method": "Mode de paiement",
+      "periodFrom": "Période déclarée — du",
+      "periodTo": "au",
+      "note": "Note (n° de quittance, centre des impôts…)",
+      "save": "Enregistrer",
+      "dismiss": "Annuler",
+      "over": "Ce montant dépasse la TVA due : la différence sera un trop-versé.",
+      "period": "Période",
+      "status": "État",
+      "recordedBy": "Saisi par {{name}}",
+      "valid": "Enregistré",
+      "cancelled": "Annulé le {{date}} par {{name}} : {{reason}}",
+      "cancelAction": "Annuler ce versement",
+      "cancelTitle": "Annuler une erreur de saisie",
+      "cancelExplain": "Versement du {{date}} de {{amount}}. Il reste visible dans la liste avec le motif, et une écriture inverse est ajoutée à la date d'aujourd'hui.",
+      "cancelReason": "Motif de l'annulation",
+      "cancelConfirm": "Confirmer l'annulation",
+      "close": "Fermer",
+      "none": "Aucun versement saisi.",
+      "relay": "Les versements de TVA se saisissent sur l'appareil principal (Maître).",
+      "saveFailed": "Enregistrement impossible.",
+      "amountPositive": "Saisissez un montant positif."
+    },
+    "ticketReceivables": "dont tickets non encaissés : {{amount}}",
+    "supplierAdvances": "Avances aux fournisseurs"
   },
   "reports": {
     "title": "Rapports",
@@ -1854,6 +1893,15 @@
       "syncApproverNotAllowed": "Décision de synchronisation refusée : approbateur non autorisé.",
       "saleNumberTaken": "Numéro de vente déjà utilisé : {{number}}.",
       "deviceRevoked": "Cet appareil a été révoqué par le Maître : ses données ont été effacées. Reliez-le de nouveau si c'est voulu."
+    },
+    "vatPayments": {
+      "invalidMethod": "Mode de paiement non reconnu pour un versement de TVA.",
+      "invalidDate": "Date invalide.",
+      "futureDate": "La date du versement ne peut pas être dans le futur.",
+      "invalidPeriod": "La période commence après sa fin.",
+      "cancelReasonRequired": "Indiquez le motif de l'annulation.",
+      "notFound": "Versement introuvable.",
+      "alreadyCancelled": "Ce versement est déjà annulé."
     }
   },
   "whatsapp": {
@@ -2050,7 +2098,9 @@
         "rowEquityGap": "Écart entre capitaux propres et résultat",
         "excel": {
           "sheet": "Bilan"
-        }
+        },
+        "rowTicketReceivables": "  dont tickets de service non encaissés",
+        "rowSupplierAdvances": "Avances aux fournisseurs (commandes non reçues)"
       },
       "syscohadaJournal": {
         "subtitle": "Du {{from}} au {{to}} — Total débit : {{totalDebit}} — Total crédit : {{totalCredit}}",
@@ -2185,7 +2235,8 @@
     "ventes": "Ventes de marchandises",
     "services": "Services vendus",
     "pertes": "Charges diverses — pertes de stock",
-    "variationStocks": "Variations des stocks de marchandises"
+    "variationStocks": "Variations des stocks de marchandises",
+    "tvaDue": "État, TVA due"
   },
   "syscohadaLabels": {
     "walkInCustomer": "Client comptant",
@@ -2198,7 +2249,9 @@
     "creditRepayment": "Règlement créance — {{label}}",
     "debtRepayment": "Règlement dette — {{label}}",
     "stockLoss": "Perte de stock ({{reason}}) — {{product}}",
-    "inventoryGap": "Écart d'inventaire n° {{id}}"
+    "inventoryGap": "Écart d'inventaire n° {{id}}",
+    "vatPayment": "Versement de TVA — période du {{from}} au {{to}}",
+    "vatPaymentCancel": "Annulation du versement de TVA — période du {{from}} au {{to}}"
   },
   "sync": {
     "errors": {
@@ -2551,7 +2604,8 @@
     "export_reports": "Exporter les rapports (PDF, Excel)",
     "manage_backups": "Sauvegarder et restaurer les données",
     "approve_prices": "Approuver les changements de prix",
-    "approve_payments": "Approuver les paiements fournisseurs"
+    "approve_payments": "Approuver les paiements fournisseurs",
+    "manage_vat_payments": "Saisir les versements de TVA"
   },
   "purchasesControls": {
     "invoiceReference": "N° de facture du fournisseur",
@@ -3436,7 +3490,8 @@
       "repayments": "Règlements clients",
       "supplierPayments": "Règlements fournisseurs",
       "openCredits": "Créances ouvertes",
-      "tax": "TVA par jour"
+      "tax": "TVA par jour",
+      "vatPayments": "Versements TVA"
     },
     "summary": {
       "period": "Période",
@@ -3448,7 +3503,8 @@
       "expenses": "Dépenses",
       "repayments": "Règlements de créances reçus",
       "supplierPayments": "Règlements de dettes fournisseurs payés",
-      "creditsOpen": "Créances clients restant dues (aujourd'hui)"
+      "creditsOpen": "Créances clients restant dues (aujourd'hui)",
+      "vatPayments": "TVA versée à l'État"
     },
     "columns": {
       "label": "Libellé",
@@ -3471,7 +3527,9 @@
       "note": "Note",
       "dueDate": "Échéance",
       "original": "Montant initial",
-      "remaining": "Reste dû"
+      "remaining": "Reste dû",
+      "periodFrom": "Période du",
+      "periodTo": "Période au"
     }
   },
   "seasons": {
@@ -3819,6 +3877,9 @@
       "returned": "Consigne rendue",
       "totalReceived": "Consignes encaissées (hors chiffre d'affaires)",
       "totalReturned": "Consignes rendues (hors chiffre d'affaires)"
+    },
+    "balance": {
+      "deposits": "Consignes à rendre"
     }
   },
   "supermarche": {

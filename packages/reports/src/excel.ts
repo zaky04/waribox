@@ -188,9 +188,16 @@ export function buildBalanceSheetReportExcel(data: BalanceSheetReportData): Blob
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowCash"), [t("documents.reports.balanceSheet.columnAmount")]: data.cash },
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowStockValue"), [t("documents.reports.balanceSheet.columnAmount")]: data.stockValue },
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowReceivables"), [t("documents.reports.balanceSheet.columnAmount")]: data.receivables },
+        ...(data.ticketReceivables > 0
+          ? [{ [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowTicketReceivables"), [t("documents.reports.balanceSheet.columnAmount")]: data.ticketReceivables }]
+          : []),
+        ...(data.supplierAdvances > 0
+          ? [{ [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowSupplierAdvances"), [t("documents.reports.balanceSheet.columnAmount")]: data.supplierAdvances }]
+          : []),
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowTotalAssets"), [t("documents.reports.balanceSheet.columnAmount")]: data.actifTotal },
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowPayables"), [t("documents.reports.balanceSheet.columnAmount")]: data.payables },
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowVatDue"), [t("documents.reports.balanceSheet.columnAmount")]: data.vatDue },
+        ...data.moduleLiabilities.map((l) => ({ [t("documents.reports.balanceSheet.columnItem")]: l.label, [t("documents.reports.balanceSheet.columnAmount")]: l.amount })),
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowTotalLiabilities"), [t("documents.reports.balanceSheet.columnAmount")]: data.passifTotal },
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowEquity"), [t("documents.reports.balanceSheet.columnAmount")]: data.equity },
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowCumulativeResult"), [t("documents.reports.balanceSheet.columnAmount")]: data.cumulativeResult },

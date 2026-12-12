@@ -41,6 +41,7 @@ export function SyscohadaAccountsSection() {
     { key: "services", label: t("syscohadaSection.roles.services") },
     { key: "pertes", label: t("syscohadaSection.roles.pertes") },
     { key: "variationStocks", label: t("syscohadaSection.roles.variationStocks") },
+    { key: "tvaDue", label: t("syscohadaSection.roles.tvaDue") },
   ];
 
   const [codes, setCodes] = useState<Record<string, string>>({});
@@ -103,6 +104,7 @@ export function SyscohadaAccountsSection() {
           syscohadaAccountServices: codes.services?.trim(),
           syscohadaAccountPertes: codes.pertes?.trim(),
           syscohadaAccountVariationStocks: codes.variationStocks?.trim(),
+          syscohadaAccountTvaDue: codes.tvaDue?.trim(),
           syscohadaDefaultExpenseAccountCode: defaultExpenseCode.trim(),
           syscohadaDefaultExpenseAccountLabel: defaultExpenseLabel.trim(),
         },

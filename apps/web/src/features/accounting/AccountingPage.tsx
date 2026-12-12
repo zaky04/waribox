@@ -31,8 +31,9 @@ import { useDatabase } from "../../app/DatabaseProvider";
 import { cardStyle, inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
 import { saveGeneratedFile } from "../../lib/saveFile";
 import { AccountantExportCard } from "./AccountantExportCard";
+import { VatPaymentsPanel } from "./VatPaymentsPanel";
 
-type SubTab = "income" | "balance" | "syscohada";
+type SubTab = "income" | "balance" | "vat" | "syscohada";
 type SyscohadaView = "ventes" | "achats" | "tresorerie" | "diverses" | "balance";
 
 function isoDate(date: Date): string {
@@ -50,7 +51,7 @@ const secondaryButtonStyle = {
 
 export function AccountingPage() {
   const db = useDatabase();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user: authUser } = useAuth();
   const canExport = hasPermission(authUser?.permissions ?? {}, "export_reports");
 
@@ -84,8 +85,9 @@ export function AccountingPage() {
 
   // Le bilan relit tout l'historique : calculé seulement quand son onglet est ouvert.
   useEffect(() => {
+    // La langue : les libellés des dettes des modules sont traduits au moment du calcul.
     if (subTab === "balance") getBalanceSheet(db, isoDate(new Date())).then(setBalanceSheet);
-  }, [db, subTab]);
+  }, [db, subTab, i18n.language]);
 
   const refreshSyscohada = useCallback(async () => {
     if (syscohadaView === "balance") {
@@ -170,6 +172,7 @@ export function AccountingPage() {
   const subTabs: { key: SubTab; label: string }[] = [
     { key: "income", label: t("accounting.tabs.income") },
     { key: "balance", label: t("accounting.tabs.balance") },
+    { key: "vat", label: t("accounting.tabs.vat") },
     ...(syscohadaEnabled ? [{ key: "syscohada" as const, label: t("accounting.tabs.syscohada") }] : []),
   ];
 
@@ -325,7 +328,18 @@ export function AccountingPage() {
             <div style={cardStyle}>
               <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.receivables")}</span>
               <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.receivables)}</strong>
+              {balanceSheet.ticketReceivables > 0 && (
+                <span style={{ color: "var(--color-text-muted)", fontSize: 13 }}>
+                  {t("accounting.ticketReceivables", { amount: formatAmount(balanceSheet.ticketReceivables) })}
+                </span>
+              )}
             </div>
+            {balanceSheet.supplierAdvances > 0 && (
+              <div style={cardStyle}>
+                <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.supplierAdvances")}</span>
+                <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.supplierAdvances)}</strong>
+              </div>
+            )}
             <div style={cardStyle}>
               <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.totalAssets")}</span>
               <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.actifTotal)}</strong>
@@ -341,6 +355,12 @@ export function AccountingPage() {
               <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.vatDue")}</span>
               <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.vatDue)}</strong>
             </div>
+            {balanceSheet.moduleLiabilities.map((l) => (
+              <div key={l.id} style={cardStyle}>
+                <span style={{ color: "var(--color-text-muted)" }}>{l.label}</span>
+                <strong style={{ fontSize: 22 }}>{formatAmount(l.amount)}</strong>
+              </div>
+            ))}
             <div style={cardStyle}>
               <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.totalLiabilities")}</span>
               <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.passifTotal)}</strong>
@@ -375,6 +395,8 @@ export function AccountingPage() {
           </div>
         </>
       )}
+
+      {subTab === "vat" && <VatPaymentsPanel />}
 
       {subTab === "syscohada" && syscohadaEnabled && (
         <>

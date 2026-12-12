@@ -72,8 +72,22 @@ promotions, etc.), miroir des services de `packages/core`.
   d'inventaire (surplus déduits), au coût du lot (repli : prix d'achat, puis coût moyen des lots), en charge au compte de
   résultat, à part du coût des ventes. Au journal « Opérations diverses » : débit 658 / crédit 6031 (comptes modifiables,
   migration 37). Ce n'est pas un décaissement : les achats sont déjà passés en charge au 601.
-- **Bilan** : la TVA collectée est une dette (« TVA due », cumulée depuis l'origine : les versements à l'État ne sont pas
-  suivis). `equityGap` = capitaux propres − résultat cumulé ; l'écran explique d'où il vient.
+- **Bilan** : la TVA collectée est une dette (« TVA due », cumulée depuis l'origine, moins les versements à l'État).
+  `equityGap` = capitaux propres − résultat cumulé ; l'écran explique d'où il vient. Créances = ventes et tickets à
+  crédit **plus les tickets non encaissés** (`getServiceOrdersDueTotal`) ; stock au **coût réel des lots restants**
+  ([StockValuationService.ts](packages/core/src/services/StockValuationService.ts), repli prix d'achat) ; dettes propres
+  à un métier (consignes de gaz) par `registerBalanceLiability`
+  ([balanceExtensions.ts](packages/core/src/services/balanceExtensions.ts)). Une commande fournisseur **pas encore
+  reçue** : l'argent versé (à la commande et sur sa dette, à la date du bilan) est à l'actif (`supplierAdvances`) et sa
+  dette reste hors du passif jusqu'à la réception (l'écran Dettes la liste toujours). Sans saisie à la main, l'écart est
+  nul (`BalanceComplete.test.ts`).
+- **Versements de TVA** ([VatPaymentsService.ts](packages/core/src/services/VatPaymentsService.ts), Comptabilité →
+  Versements de TVA, droit `manage_vat_payments`, Maître seulement, migration 38) : jamais une charge. Ligne miroir dans
+  `payments` datée du versement (types `vat_payment` / `vat_payment_cancel`, voir `vatPaymentKinds.ts`) ; le tiroir les
+  compte depuis `vat_payments` à l'heure de SAISIE (espèces seulement), comme les dépenses. Journal de trésorerie :
+  débit 4441 (modifiable) / crédit trésorerie ; la liquidation 443x → 4441 est laissée au comptable. **Annuler ne
+  supprime rien** : motif obligatoire, ligne et écriture inverses datées du jour d'annulation ; le tiroir ignore le
+  versement annulé (erreur de saisie : l'argent n'est pas sorti).
 - **Solde de stock jamais stocké** : toujours recalculé depuis le grand livre
   `stock_movements` (`SUM(quantity_delta)`), comme en comptabilité. Idem pour
   le solde par lot (`stock_batches`).

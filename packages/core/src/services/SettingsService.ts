@@ -95,6 +95,7 @@ export interface UpdateSettingsInput {
   syscohadaAccountServices?: string;
   syscohadaAccountPertes?: string;
   syscohadaAccountVariationStocks?: string;
+  syscohadaAccountTvaDue?: string;
   syscohadaDefaultExpenseAccountCode?: string;
   syscohadaDefaultExpenseAccountLabel?: string;
   lowStockAlertPhone?: string;

@@ -65,8 +65,8 @@ export async function openSession(
 
 // Montant théoriquement présent dans le tiroir : le fond de caisse d'ouverture
 // plus les encaissements espèces de la session (ventes et tickets de service, moins remboursements),
-// moins les achats, dépenses et règlements de dettes fournisseurs payés en espèces, par ce même caissier depuis
-// l'ouverture. Ignore les paiements par
+// moins les achats, dépenses, règlements de dettes fournisseurs et versements de TVA payés en espèces, par ce même
+// caissier depuis l'ouverture. Ignore les paiements par
 // carte/mobile money — seul le liquide passe physiquement par le tiroir.
 export async function getExpectedCashAmount(
   db: Database,
@@ -143,6 +143,22 @@ export async function getExpectedCashAmount(
       ),
     );
   for (const d of debtPayments) net -= d.amount;
+
+  // Versements de TVA en espèces : comme les dépenses, c'est l'heure de SAISIE qui compte (la date du versement
+  // peut être antérieure). Un versement annulé est une erreur de saisie : l'argent n'est jamais sorti du tiroir.
+  const vatPayments = await db
+    .select({ amount: schema.vatPayments.amount })
+    .from(schema.vatPayments)
+    .where(
+      and(
+        eq(schema.vatPayments.method, "cash"),
+        eq(schema.vatPayments.createdBy, session.userId),
+        isNull(schema.vatPayments.cancelledAt),
+        gte(schema.vatPayments.createdAt, session.openedAt),
+        ...(session.storeId != null ? [eq(schema.vatPayments.storeId, session.storeId)] : []),
+      ),
+    );
+  for (const v of vatPayments) net -= v.amount;
 
   return session.openingAmount + net;
 }

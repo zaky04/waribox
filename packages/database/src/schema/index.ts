@@ -27,3 +27,4 @@ export * from "./bakery";
 export * from "./supermarket";
 export * from "./restaurant";
 export * from "./quincaillerie";
+export * from "./vat";
