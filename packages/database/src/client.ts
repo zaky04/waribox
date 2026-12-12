@@ -802,6 +802,28 @@ export const MIGRATIONS: Migration[] = [
   },
   // Client professionnel : en quincaillerie, prix de gros sans minimum de quantité.
   { id: 39, statements: ["ALTER TABLE customers ADD COLUMN is_professional INTEGER NOT NULL DEFAULT 0"] },
+  // Frais de livraison facultatifs (module gaz) : encaissés avec la vente, recette ; 0 pour les anciennes commandes.
+  { id: 40, statements: ["ALTER TABLE gas_deliveries ADD COLUMN delivery_fee REAL NOT NULL DEFAULT 0"] },
+  // Pièces perdues ou abîmées (pressing) : déclaration, description, date et dédommagement facultatif.
+  {
+    id: 43,
+    statements: [
+      `CREATE TABLE service_order_incidents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        service_order_id INTEGER NOT NULL REFERENCES service_orders(id),
+        service_order_item_id INTEGER NOT NULL REFERENCES service_order_items(id),
+        kind TEXT NOT NULL,
+        description TEXT NOT NULL,
+        incident_date TEXT NOT NULL,
+        compensation REAL NOT NULL DEFAULT 0,
+        compensation_method TEXT,
+        store_id INTEGER REFERENCES stores(id),
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_service_order_incidents_item ON service_order_incidents(service_order_item_id)",
+    ],
+  },
   // Dépôt de boissons : types d'emballages consignés, fiches produits, vides en magasin et consignes clients.
   {
     id: 44,

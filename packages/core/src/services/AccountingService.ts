@@ -8,6 +8,7 @@ import { listExpenses } from "./ExpensesService";
 import { getStockLosses } from "./LossesService";
 import { getModuleLiabilities, type BalanceLiability } from "./balanceExtensions";
 import { getServiceOrdersDueTotal } from "./ServiceOrdersService";
+import { getServiceCompensationsTotal } from "./ServiceIncidentsService";
 import { computeMargins, getCashFlow, getTaxCollected, type DateRange } from "./ReportsService";
 import { getStockValueAtCost } from "./StockValuationService";
 import { getVatPosition } from "./VatPaymentsService";
@@ -34,7 +35,7 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
   const from10 = range.from.slice(0, 10);
   const to10 = range.to.slice(0, 10);
 
-  const [margins, tax, serviceOrders, expenseRows, losses] = await Promise.all([
+  const [margins, tax, serviceOrders, expenseRows, losses, compensationsTotal] = await Promise.all([
     computeMargins(db, range),
     getTaxCollected(db, range),
     // Tickets non annulés de la période, en jours locaux (comme les ventes).
@@ -45,6 +46,8 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
       .then(byId),
     listExpenses(db, { from: from10, to: to10 }),
     getStockLosses(db, { from: from10, to: to10 }),
+    // Dédommagements de pièces perdues ou abîmées (pressing) : une charge dans netIncome, jamais une baisse de chiffre d'affaires.
+    getServiceCompensationsTotal(db, { from: from10, to: to10 }),
   ]);
 
   // Prix TTC partout : margins.revenueTtc et serviceOrders.total contiennent la TVA. Le compte de résultat est hors
@@ -70,7 +73,7 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
   }));
   const expensesTotal = expenseRows.reduce((sum, e) => sum + e.amount, 0);
 
-  const netIncome = revenue - cogs - losses.total - expensesTotal;
+  const netIncome = revenue - cogs - losses.total - expensesTotal - compensationsTotal;
 
   return {
     from: range.from,

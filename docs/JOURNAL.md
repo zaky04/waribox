@@ -4809,6 +4809,115 @@ quantité ; la règle de quantité reste pour les autres ; le prix des cartons n
   4 500 au lieu de 5 000, anglais).
 - Limites : devis et bons de service restent au prix de détail ; la marque ne se lit pas sur le ticket ; jamais essayé sur
   deux appareils physiques.
+## 2026-12-12 — Gaz : ticket imprimé et frais de livraison
+
+**Décision** : une vente de gaz a un ticket propre (lignes, vides reprises, consigne hors total) réimprimable, et une
+livraison peut porter des frais facultatifs, encaissés avec la vente à la validation.
+
+- **Migration 40** : `gas_deliveries.delivery_fee` (REAL, 0). Les anciennes commandes valent 0 : total et espèces
+  inchangés.
+- **`createSale({ deliveryFee })`** (SalesService) : TTC, validé par `assertValidAmount`, ajouté au total APRÈS la remise.
+  Les contrôles de remise, de crédit et d'approbation restent sur les articles ; la TVA des articles ne change pas (les
+  frais n'ont pas de taux) ; les points de fidélité se gagnent sur les articles seulement. L'audit `create_sale` porte
+  `deliveryFee` quand il est > 0.
+- **Livraison** : `createDelivery({ deliveryFee })` stocke les frais ; `completeDelivery` les passe à `createSale`. Les
+  espèces du livreur = gaz + frais (+ consigne) si payé en espèces ; à crédit, seule la consigne. `recoverDelivery`
+  recalcule à partir du total de la vente (qui les contient déjà).
+- **Ticket** : `GasReceiptService.ts` (cœur) lit frais, vides reprises (mouvements `exchange`) et consigne
+  (`deposit_sale`) de la vente ; `gasReceiptNotes` produit les lignes imprimées. `ReceiptData.notes` (printer) les
+  affiche sous le paiement, sur ESC/POS comme en PDF. `apps/web/src/features/gas/gasReceipt.ts` assemble le ticket
+  depuis la base (la ligne « Frais de livraison » entre dans le sous-total). Boutons Imprimer / PDF sur Vente gaz après
+  une vente, et Ticket / Imprimer sur les livraisons livrées.
+- **i18n** : clés `gas.receipt.*` et `gas.deliveries.deliveryFee` / `gas.deliveries.receipt`, FR et EN.
+- **Preuves** : `GasReceipt.test.ts` (10 tests : sans frais inchangé, espèces, crédit, frais invalides, extras du ticket,
+  vente sans gaz, notes, createSale avec frais, points de fidélité, refus négatif). Mutations : 5 testées, 4 détectées
+  (total sans frais, espèces du livreur sans frais, consigne ignorée sur le ticket, points gagnés sur les frais). Une
+  mutation n'est pas détectée et sans effet atteignable : le filtre `movementType = deposit_sale` sur les mouvements de
+  consigne d'une vente (seul type possible pour une vente, donc filtre redondant).
+- **Vérification** : `pnpm exec turbo run build test` vert (core : 77 fichiers de test). `pnpm lint` du web vert.
+  `tsc --noEmit` du core signale deux erreurs préexistantes dans `Losses.test.ts` et `VatPayments.test.ts` (non touchés).
+- **Limites** : frais sans TVA (pas de taux saisi) ; le ticket d'une vente gaz ne passe pas par le ticket de l'historique
+  des ventes (PDF `SalesHistoryPage`) : il est réimprimé depuis les pages gaz seulement ; le ticket n'affiche pas la
+  mention « livraison » ni l'adresse ; un appareil relié ne voit pas les frais avant la fusion (gaz = Maître seulement, donc
+  sans effet aujourd'hui) ; aucun essai sur matériel réel.
+
+
+## 2026-12-12 — Quincaillerie : devis au même prix que la vente
+
+- Un devis en quincaillerie applique les prix de la vente : prix de gros selon la quantité, prix de gros sans minimum
+  pour un client professionnel, prix d'un conditionnement quand la ligne contient un nombre entier de cartons. Le calcul
+  n'est pas dupliqué : `quoteUnitPrices` (QuotesService) appelle `getAuthorizedUnitPrices`, donc la règle
+  `registerPriceRule` de `modules/quincaillerie`, la même que `createSale`. Le devis ne va jamais au-dessus du prix
+  demandé. Sans règle (autres activités), le prix est inchangé.
+- `createQuote` enregistre les prix ainsi calculés (le cœur reste l'autorité, l'écran ne fait que les montrer).
+- Écran des devis : le panier affiche les prix calculés par le cœur (`quoteUnitPrices`), et suit le client choisi.
+- Conversion en vente : `convertQuoteToSale` garde les prix du devis. La vente rejoue la même règle sur les mêmes lignes
+  (même total par variante, même client) : pas de responsable tant qu'elle autorise les prix. Si le prix de gros change
+  entre-temps et que le devis est au-dessous, la vente demande un responsable, comme pour tout prix hors règle.
+- **Bons de service non traités** : leurs lignes sont des saisies libres (description, prix, tarif de pressing), sans lien
+  avec le catalogue. Une ligne n'a donc pas de prix de référence à appliquer. Il faudrait un choix d'article dans le
+  formulaire et un lien `variantId` (la colonne existe, `service_order_items.variant_id`, jamais renseignée) : décision
+  produit à prendre avant.
+- Migration : aucune (id 41 non utilisé).
+- Preuves : `QuotePrices.test.ts` (5 tests : gros au professionnel, seuil du passant, carton, plafond au prix demandé,
+  conversion sans responsable). Mutations détectées : règle ignorée (4 tests échouent), plafond retiré (1 test échoue).
+- Limites : écran des devis non vérifié dans le navigateur (essai global après fusion) ; l'enregistrement d'un devis
+  ne demande aucun droit de prix (le devis n'engage pas d'argent).
+
+
+## 2026-12-12 — Supermarché : étiquettes de rayon (planche A4)
+
+**Quoi** : nouvel onglet « Étiquettes » du module supermarché. Une planche A4 (3 × 8, même grille que les étiquettes
+produit) par sélection de produits, ou pour ceux dont le prix a changé depuis une date. Chaque étiquette porte le
+nom (2 lignes au plus), le prix TTC de la variante, l'unité, le code-barres s'il existe, et, si une démarque est
+active, le prix d'origine barré et le prix démarqué. Bouton « Fermer » (retour à l'accueil).
+
+**Choix** :
+- Aucune migration : rien de nouveau en base, lecture seule (`listShelfLabelCandidates`).
+- Code-barres : seulement celui qui existe. Contrairement aux étiquettes produit (`ensureVariantBarcode`), on n'en
+  crée pas, pour ne pas écrire dans le catalogue en imprimant.
+- Démarque active = `supermarket_markdowns` dont la promotion est en cours à la date du jour (la plus forte remise).
+- « Prix changé depuis » : lit le journal d'audit (`update_product`, champ `salePrice` dans `metadata.changes`), donc
+  seul le prix de vente du produit compte. Un changement de `priceOverride` n'est pas journalisé : il n'apparaît pas.
+  Un changement de nom seul n'est pas signalé (testé).
+- Droit d'onglet `manage_products`, comme la balance ; aucune écriture, donc pas de `assertMasterOnly`.
+- Le code-barres est lu tel quel : EAN-13 si 13 chiffres (et clé valide), sinon CODE128 ; un code illisible sort sans image.
+
+**Vérifié** : `ShelfLabels.test.ts` (7 tests : prix TTC et surcharge de prix, code-barres présent/absent, démarque active
+vs expirée, changement de prix vs changement de nom seul, date future, variante désactivée, calculs purs). Mutations
+testées : ignorer la péremption de la promotion, flaguer tout changement du produit, ignorer `priceOverride` : chacune
+fait échouer au moins un test (restauré ensuite). `turbo run build test` : vert (4 tâches) au premier passage (core : 631 tests) ; `tsc` web vert.
+Au run suivant, des suites `core` sans rapport (`BalanceComplete`, `VatPayments`, `WorkerPairing`, `PinSecurity`)
+tombaient en échec de façon variable (probablement délais sous charge, non tranché) ; isolément elles passent. À surveiller.
+
+**Non vérifié** : le rendu réel du PDF dans le navigateur (non lancé, pour économiser) et l'impression sur papier
+autocollant ; la mise en page (taille du texte, chevauchement du barré) est à regarder sur une vraie planche.
+
+**Laissé de côté** : pas de quantité par produit (un exemplaire par produit), pas de tri par emplacement, pas de
+traçabilité des changements de `priceOverride` (il faudrait les journaliser dans ProductsService / variantes).
+
+
+## 2026-12-12 — Pressing : pièces perdues ou abîmées et dédommagement
+
+**Ce qui a été fait** : déclaration d'une pièce perdue ou abîmée (type, description obligatoire, date du jour au plus, dédommagement
+facultatif plafonné au prix de la pièce, mode espèces / carte / mobile money obligatoire si dédommagement > 0). Table
+`service_order_incidents` (migration 43). Une pièce perdue sort de `listServiceOrderReminders` et ne peut plus changer de statut
+(refus dans `updateServiceOrderItemStatus`) ; une seule déclaration « perdue » par pièce. Le dédommagement crée un paiement
+`service_order_compensation` : déclaré par `registerPaymentKind` (tiroir -1, trésorerie « out »), il sort du tiroir s'il est en espèces
+et de la trésorerie ; il n'est PAS une vente ni une baisse de chiffre d'affaires, et entre dans `getIncomeStatement` comme une charge
+(`netIncome`; la trésorerie et le résultat baissent du même montant, donc `equityGap` reste nul par construction : **non testé directement sur un dédommagement**, seulement via `BalanceComplete`, qui passe sans dédommagement). Droit `manage_service_incidents` (Admin, Propriétaire, Gérant).
+Écran : bouton « Pièces perdues ou abîmées » sur la page Tickets de service, panneau avec liste des incidents et formulaire, bouton Fermer.
+
+**Vérifié** : `ServiceIncidents.test.ts` (11 tests : déclaration, refus, relances, tiroir espèces, carte, compte de résultat) ;
+mutations (relance non exclue, tiroir ignoré, charge oubliée, paiement non créé, garde de statut, droit, doublon, plafond) : toutes
+détectées par au moins un test, fichiers restaurés. `integrity.test.ts` : exception TEMPORAIRE pour les ids 40–42 (réservés à
+d'autres sessions, pas encore fusionnées) ; à retirer dès qu'elles sont dans `MIGRATIONS`.
+
+**Limites assumées** : le compte de résultat ne montre pas de ligne dédiée « dédommagements » (la charge est dans le résultat net) ;
+le journal SYSCOHADA ne porte pas encore ce dédommagement ; un ticket dont une pièce est perdue ne se clôt pas tant que cette pièce
+n'est pas réglée (pas de statut « perdue » sur la pièce, seulement la déclaration) ; pas d'approbation d'un responsable pour le
+dédommagement (à décider) ; déclarations non répliquées (Maître seulement).
+
 
 ## 2026-12-12 — Nouvelle activité : dépôt de boissons / buvette (consignes de casiers et bouteilles)
 

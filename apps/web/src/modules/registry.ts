@@ -127,6 +127,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         permission: "manage_promotions",
         Page: lazy(() => import("../features/supermarche/SupermarcheMarkdownPage").then((m) => ({ default: m.SupermarcheMarkdownPage }))),
       },
+      {
+        key: "module:supermarche:labels",
+        labelKey: "supermarche.nav.labels",
+        icon: IconBox,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/supermarche/SupermarcheShelfLabelsPage").then((m) => ({ default: m.SupermarcheShelfLabelsPage }))),
+      },
     ],
   },
   {

@@ -1630,7 +1630,38 @@
     "payLater": "Pay later (at pickup)",
     "balanceDue": "Balance to pay:",
     "collectDue": "Collect",
-    "dueHint": "The customer doesn't have to pay at drop-off. If they leave without paying, this balance becomes a credit at pickup (identified customer, manager approval)."
+    "dueHint": "The customer doesn't have to pay at drop-off. If they leave without paying, this balance becomes a credit at pickup (identified customer, manager approval).",
+    "incidents": {
+      "button": "Lost or damaged pieces",
+      "title": "Lost or damaged pieces",
+      "searchLabel": "Piece code or ticket number",
+      "search": "Search",
+      "notFound": "No ticket or piece found for this code.",
+      "pickItem": "Piece",
+      "kind": "Type",
+      "kindLost": "Lost",
+      "kindDamaged": "Damaged",
+      "description": "Description",
+      "descriptionPlaceholder": "E.g.: white shirt, missing button, wine stain",
+      "date": "Incident date",
+      "compensation": "Compensation paid (optional)",
+      "method": "Payment method",
+      "submit": "Save incident",
+      "saved": "Incident saved.",
+      "list": "Declared incidents",
+      "empty": "No incident declared.",
+      "colDate": "Date",
+      "colTicket": "Ticket",
+      "colPiece": "Piece",
+      "colKind": "Type",
+      "colDescription": "Description",
+      "colCompensation": "Compensation",
+      "lostNote": "A lost piece no longer triggers reminders.",
+      "close": "Close",
+      "noItems": "This ticket has no piece to report.",
+      "loadError": "Unable to load incidents.",
+      "newIncident": "Report a piece"
+    }
   },
   "auth": {
     "loading": "Loading...",
@@ -1906,6 +1937,18 @@
       "cancelReasonRequired": "Give the reason for the cancellation.",
       "notFound": "Payment not found.",
       "alreadyCancelled": "This payment is already cancelled."
+    },
+    "serviceIncidents": {
+      "invalidKind": "Unknown incident type.",
+      "descriptionRequired": "Describe the lost or damaged piece.",
+      "invalidDate": "Invalid incident date.",
+      "futureDate": "The incident date cannot be in the future.",
+      "invalidCompensation": "The compensation cannot be negative.",
+      "methodRequired": "Say how the compensation is paid (cash, card or mobile money).",
+      "itemPickedUp": "This piece has already been picked up.",
+      "alreadyLost": "This piece is already declared lost.",
+      "compensationTooHigh": "The compensation cannot exceed the price of the piece ({{price}}).",
+      "itemLost": "This piece is declared lost: its status can no longer change."
     }
   },
   "whatsapp": {
@@ -1949,6 +1992,10 @@
       "prescription": "Prescription no. {{reference}}",
       "fnePending": "Awaiting FNE certification",
       "fneFailed": "FNE certification pending (automatic retry)"
+    },
+    "shelfLabel": {
+      "markdown": "-{{percent}} %",
+      "perUnit": "/ {{unit}}"
     },
     "garmentLabel": {
       "promised": "Pickup: {{date}}",
@@ -2609,7 +2656,8 @@
     "manage_backups": "Back up and restore data",
     "approve_prices": "Approve price changes",
     "approve_payments": "Approve supplier payments",
-    "manage_vat_payments": "Record VAT payments"
+    "manage_vat_payments": "Record VAT payments",
+    "manage_service_incidents": "Report lost or damaged pieces"
   },
   "purchasesControls": {
     "invoiceReference": "Supplier invoice number",
@@ -3915,7 +3963,9 @@
       "recoverReset": "Put back to pending",
       "recoverResetAnyway": "It is not this delivery: put back to pending",
       "recoveredAttached": "Sale attached, delivery marked delivered.",
-      "recoveredPending": "Order put back to pending."
+      "recoveredPending": "Order put back to pending.",
+      "deliveryFee": "Delivery fee (optional)",
+      "receipt": "Receipt"
     },
     "accountant": {
       "sheet": "Deposits",
@@ -3928,13 +3978,24 @@
     },
     "balance": {
       "deposits": "Deposits to refund"
+    },
+    "receipt": {
+      "title": "Gas receipt",
+      "deliveryFee": "Delivery fee",
+      "emptiesTaken": "Empty bottles taken back: {{count}}",
+      "deposit": "Deposit ({{count}} bottle(s)): {{amount}} — not in total",
+      "print": "Print receipt",
+      "saveAsPdf": "Save as PDF",
+      "reprint": "Reprint receipt",
+      "noSale": "No sale to print."
     }
   },
   "supermarche": {
     "nav": {
       "scale": "Scale",
       "shelf": "Restock",
-      "markdown": "Markdown"
+      "markdown": "Markdown",
+      "labels": "Shelf labels"
     },
     "errors": {
       "pluRange": "The scale code (PLU) must be a whole number from 1 to 99999.",
@@ -4005,6 +4066,29 @@
       "mixed": "Fresh lots of the same product: deal with them first",
       "applied": "Markdown started on {{product}}.",
       "promoName": "Markdown {{product}}"
+    },
+    "labels": {
+      "title": "Shelf labels",
+      "hint": "A4 sheet for the shelf: name, price incl. tax, unit, barcode if there is one, and the crossed-out price with the marked-down price when a markdown is active. Pick products by hand, or those whose price changed since a date.",
+      "modeSelect": "Manual selection",
+      "modeChanged": "Prices changed since a date",
+      "since": "Since",
+      "selectChanged": "Tick the changed products",
+      "selectAll": "Select all",
+      "clearAll": "Clear all",
+      "product": "Product",
+      "price": "Price incl. tax",
+      "barcode": "Barcode",
+      "withBarcode": "yes",
+      "noBarcode": "no",
+      "markdown": "Markdown",
+      "changedOn": "Price changed on",
+      "empty": "No product to show.",
+      "selectedCount": "{{count}} label(s) selected",
+      "generate": "Generate the PDF sheet",
+      "generated": "Sheet generated: {{count}} label(s).",
+      "nothingSelected": "Tick at least one product.",
+      "close": "Close"
     }
   },
   "restaurant": {
