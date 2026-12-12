@@ -1124,6 +1124,11 @@
     }
   },
   "purchases": {
+    "packLabel": "{{product}} ({{pack}}, × {{factor}})",
+    "packDetail": "{{pack}}: {{quantity}} units into stock",
+    "countedIn": "Counted in",
+    "countedByUnit": "single units",
+    "countedByPack": "{{pack}} (× {{factor}})",
     "title": "Purchases",
     "registered": "Purchase recorded:",
     "printingLabels": "Generating...",

@@ -6,6 +6,7 @@ import { requirePermission, type PermissionSet } from "../../domain/permissions"
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { requireApproval, type ApprovalInput } from "../../services/ApprovalService";
 import { logAction } from "../../services/AuditService";
+import { registerPurchaseUnits } from "../../services/purchaseUnits";
 import { registerPriceRule } from "../../services/saleExtensions";
 import { getSettings } from "../../services/SettingsService";
 import { authorizedUnitPrice, totalsByVariant, type HardwarePricing } from "./pricing";
@@ -33,6 +34,13 @@ registerPriceRule("quincaillerie", async (db, lines) => {
   const pricing: HardwarePricing = await getHardwarePricing(db);
   const totals = totalsByVariant(lines);
   return lines.map((line) => authorizedUnitPrice(pricing, line, totals.get(line.variantId)!));
+});
+
+// Les mêmes conditionnements servent à saisir les achats (« 5 cartons »), convertis en unités de base par la page Achats.
+registerPurchaseUnits("quincaillerie", async (db) => {
+  if ((await getSettings(db)).sectorType !== "quincaillerie") return [];
+  const rows = await db.select().from(schema.quincailleriePackagings);
+  return rows.map(({ id, variantId, name, factor }) => ({ id, variantId, name, factor }));
 });
 
 async function catalogPrice(db: Database, variantId: number): Promise<number> {

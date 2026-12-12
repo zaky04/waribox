@@ -1,8 +1,10 @@
+import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setRelayDevice } from "../../domain/relayGuard";
 import { createProduct, updateVariantBarcode } from "../../services/ProductsService";
-import { createPurchase } from "../../services/PurchasesService";
+import { createPurchase, listPurchaseItems, receivePurchase } from "../../services/PurchasesService";
+import { listPurchaseUnits, toBaseLine, toBaseQuantity } from "../../services/purchaseUnits";
 import { createSale, type SaleItemInput } from "../../services/SalesService";
 import { updateSettings } from "../../services/SettingsService";
 import { getStockLevels, transferStock } from "../../services/StockService";
@@ -185,6 +187,61 @@ describe("vente", () => {
       ]),
     ).rejects.toThrow();
     expect(await stock(screws)).toBe(available);
+  });
+});
+
+describe("achat au conditionnement", () => {
+  const supplier = async () => (await createSupplier(device.db!, { name: `Four ${Math.random()}`, createdBy: biz.admin.id }, biz.admin.permissions)).id;
+  const lots = async (variantId: number) => (await device.db!.select().from(schema.stockBatches)).filter((b) => b.variantId === variantId);
+
+  it("convertit N conditionnements en unités de base, coût compris", () => {
+    expect(toBaseLine({ quantity: 5, unitCost: 600 }, 100)).toEqual({ quantity: 500, unitCost: 6 });
+    expect(toBaseLine({ quantity: 3, unitCost: 2 })).toEqual({ quantity: 3, unitCost: 2 });
+    expect(toBaseQuantity(3, 0.1)).toBe(0.3);
+  });
+
+  it("ne propose les conditionnements qu'à la quincaillerie", async () => {
+    const db = device.db!;
+    expect((await listPurchaseUnits(db)).map((u) => u.name)).toContain("Boîte de 100");
+    await updateSettings(db, { sectorType: "boutique" }, biz.admin.permissions);
+    expect(await listPurchaseUnits(db)).toEqual([]);
+    await updateSettings(db, { sectorType: "quincaillerie" }, biz.admin.permissions);
+  });
+
+  it("entre le stock et le coût par lot en unité de base, au total exact des cartons", async () => {
+    const db = device.db!;
+    const roll = (await listPurchaseUnits(db)).find((u) => u.variantId === cable)!; // contient 3 m
+    const purchase = await createPurchase(
+      db,
+      { userId: biz.admin.id, supplierId: await supplier(), items: [{ variantId: cable, ...toBaseLine({ quantity: 2, unitCost: 1000 }, roll.factor) }], paymentMethod: "cash", storeId: biz.storeId },
+      biz.admin.permissions,
+    );
+    expect(purchase.total).toBe(2000);
+    const lot = (await lots(cable)).at(-1)!;
+    expect(lot.quantity).toBe(6);
+    expect(lot.unitCost).toBeCloseTo(1000 / 3, 6);
+    const reserve = (await getStockLevels(db, biz.storeId)).find((l) => l.variantId === cable && l.locationId === biz.locations.reserve)!;
+    expect(reserve.quantity).toBe(6);
+  });
+
+  it("réception en deux temps : un comptage en cartons entre des unités de base", async () => {
+    const db = device.db!;
+    await updateSettings(db, { requirePurchaseReceipt: true }, biz.admin.permissions);
+    const purchase = await createPurchase(
+      db,
+      { userId: biz.admin.id, supplierId: await supplier(), items: [{ variantId: screws, ...toBaseLine({ quantity: 2, unitCost: 600 }, 100) }], paymentMethod: "credit", amountPaid: 0, storeId: biz.storeId },
+      biz.admin.permissions,
+    );
+    const [item] = await listPurchaseItems(db, purchase.id);
+    const result = await receivePurchase(
+      db,
+      { purchaseId: purchase.id, userId: biz.admin.id, lines: [{ purchaseItemId: item!.id, receivedQuantity: toBaseQuantity(1, 100) }] },
+      biz.admin.permissions,
+    );
+    expect(result.shortfallValue).toBe(600);
+    const lot = (await lots(screws)).at(-1)!;
+    expect([lot.quantity, lot.unitCost]).toEqual([100, 6]);
+    await updateSettings(db, { requirePurchaseReceipt: false }, biz.admin.permissions);
   });
 });
 

@@ -4498,3 +4498,15 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   l'historique au format carton (elle affiche les unités, prix unitaire éventuellement à décimales), vente au gros par
   client (seule la quantité compte), import CSV des prix.
 
+## 2026-12-12 — Quincaillerie : réception au conditionnement dans les Achats
+
+- Décision prise en l'absence du propriétaire (par la session de coordination). Le prix selon le type de client lui reste.
+- Point d'extension neutre `registerPurchaseUnits` ; conversion `toBaseLine` / `toBaseQuantity` côté page Achats, avant
+  le service : transaction, lots, coût par lot, dettes et transferts inchangés. Pas de migration.
+- Saisie en cartons (coût par carton, proposé = prix d'achat de la fiche × contenance, alerte de hausse comparée par
+  carton) et comptage en cartons à la réception en deux temps (aveugle).
+- Tests (17 dans `Quincaillerie.test.ts`) ; mutations vérifiées : coût non divisé, quantité non multipliée, résidu
+  flottant, unités hors quincaillerie, unités absentes.
+- Vérifié dans le navigateur (port 5201) : 5 boîtes de 100 à 600 = 3 000 F, 500 vis en réserve. Réception en deux temps
+  et choix « compté en » : couverts par le test du service, pas essayés à l'écran.
+

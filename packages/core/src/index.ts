@@ -77,3 +77,4 @@ export type { ActivityModuleManifest, ActivityProfile, GenericModuleKey } from "
 export * from "./modules/activities";
 export * from "./domain/paymentKinds";
 export * from "./services/saleExtensions";
+export * from "./services/purchaseUnits";

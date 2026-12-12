@@ -273,8 +273,11 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (saleExtensions.ts) : sans lui, un prix sous le catalogue exigerait un responsable ; la règle ne vaut que si
   `sectorType = quincaillerie`. Fixer ces prix exige `edit_product_prices` (+ approbation au-delà du seuil). Les deux
   tables sont dans l'instantané. La saisie directe des quantités dans le panier (2,5 m) est propre à ce métier. Pas de
-  liste de réapprovisionnement propre : la page Achats en propose déjà une. Limites : achats saisis en unités (pas au
-  carton), devis et bons de service au prix de détail, réimpression depuis l'historique en unités de base.
+  liste de réapprovisionnement propre : la page Achats en propose déjà une. **Achat au carton** : point d'extension neutre
+  `registerPurchaseUnits` / `listPurchaseUnits` ([purchaseUnits.ts](packages/core/src/services/purchaseUnits.ts)) ; la page
+  Achats saisit « N cartons à tel prix » (et compte en cartons à la réception en deux temps) puis convertit en unités de
+  base avec `toBaseLine` AVANT `createPurchase`/`receivePurchase`, qui restent inchangés. Limites : l'historique et la
+  facture enregistrée sont en unités (pas de trace du carton), étiquettes à l'unité (une par carton saisi), devis et bons de service au prix de détail, réimpression depuis l'historique en unités de base.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un
