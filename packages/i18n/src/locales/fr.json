@@ -1018,6 +1018,9 @@
     }
   },
   "customers": {
+    "professional": "Client professionnel (artisan, revendeur)",
+    "professionalHint": "Il a le prix de gros sur les produits qui en ont un, sans minimum de quantité.",
+    "professionalBadge": "Pro",
     "title": "Clients",
     "cancel": "Annuler",
     "new": "+ Nouveau client",
@@ -2810,6 +2813,8 @@
     "packChildUnknown": "présentation détaillée inconnue ou différente localement"
   },
   "simpleCash": {
+    "professional": "Client professionnel",
+    "noProfessional": "Non",
     "pay": "Payer",
     "back": "Modifier",
     "total": "Total",
@@ -3976,6 +3981,7 @@
     }
   },
   "quincaillerie": {
+    "professionalSelected": "Client professionnel : prix de gros sans minimum de quantité.",
     "nav": {
       "pricing": "Cartons et gros"
     },

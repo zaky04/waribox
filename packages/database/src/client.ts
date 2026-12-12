@@ -777,6 +777,8 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE business_settings ADD COLUMN syscohada_account_variation_stocks TEXT NOT NULL DEFAULT '6031'",
     ],
   },
+  // Client professionnel : en quincaillerie, prix de gros sans minimum de quantité. (38 : autre branche en cours.)
+  { id: 39, statements: ["ALTER TABLE customers ADD COLUMN is_professional INTEGER NOT NULL DEFAULT 0"] },
 ];
 
 async function runMigrations(): Promise<void> {

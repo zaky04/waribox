@@ -179,8 +179,16 @@ export async function getStockExemptVariants(db: Database, variantIds: number[],
 
 // Prix autorisés propres à un module (prix de gros, conditionnement) : un module renvoie, pour chaque ligne, le plus petit
 // prix unitaire permis sans approbation (ou null). `createSale` le compare au catalogue comme un prix normal. Le module
-// reçoit toutes les lignes d'un coup : un seuil de quantité porte sur le total de la vente.
-export type PriceRule = (db: Database, lines: { variantId: number; quantity: number }[]) => Promise<(number | null)[]>;
+// reçoit toutes les lignes d'un coup : un seuil de quantité porte sur le total de la vente. `customerId` : le client
+// de la vente (null = aucun), pour les prix réservés à certains clients.
+export interface PriceContext {
+  customerId: number | null;
+}
+export type PriceRule = (
+  db: Database,
+  lines: { variantId: number; quantity: number }[],
+  context: PriceContext,
+) => Promise<(number | null)[]>;
 
 const priceRules = new Map<string, PriceRule>();
 
@@ -191,10 +199,11 @@ export function registerPriceRule(moduleId: string, rule: PriceRule): void {
 export async function getAuthorizedUnitPrices(
   db: Database,
   lines: { variantId: number; quantity: number }[],
+  context: PriceContext,
 ): Promise<(number | null)[]> {
   const best: (number | null)[] = lines.map(() => null);
   for (const rule of priceRules.values()) {
-    (await rule(db, lines)).forEach((price, i) => {
+    (await rule(db, lines, context)).forEach((price, i) => {
       if (price !== null && (best[i] == null || price < best[i]!)) best[i] = price;
     });
   }

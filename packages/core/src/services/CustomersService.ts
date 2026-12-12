@@ -14,7 +14,15 @@ export interface CreateCustomerInput {
   phone?: string;
   email?: string;
   address?: string;
+  /** Voir le schéma. Poser la marque exige les droits de fixation des prix. */
+  isProfessional?: boolean;
   createdBy?: number;
+}
+
+// La marque « professionnel » baisse des prix : mêmes droits que la fixation des prix.
+function requireProfessionalRights(permissions: PermissionSet) {
+  requirePermission(permissions, "manage_products");
+  requirePermission(permissions, "edit_product_prices");
 }
 
 // Primitive interne partagée par createCustomer (action explicite, gardée
@@ -24,7 +32,7 @@ export interface CreateCustomerInput {
 // sans manage_customers ne pourrait plus saisir de nouveau client au comptoir).
 async function insertCustomer(
   db: Database,
-  input: { fullName: string; phone?: string; email?: string; address?: string; syncId?: string },
+  input: { fullName: string; phone?: string; email?: string; address?: string; isProfessional?: boolean; syncId?: string },
 ) {
   return db
     .insert(schema.customers)
@@ -39,6 +47,7 @@ async function insertCustomer(
       phone: input.phone,
       email: input.email,
       address: input.address,
+      isProfessional: input.isProfessional,
     })
     .returning()
     .get();
@@ -51,6 +60,7 @@ export async function createCustomer(
 ) {
   assertMasterOnly("catalog");
   requirePermission(actingPermissions, "manage_customers");
+  if (input.isProfessional) requireProfessionalRights(actingPermissions);
   const customer = await insertCustomer(db, input);
 
   if (input.createdBy) {
@@ -59,7 +69,7 @@ export async function createCustomer(
       action: "create_customer",
       entity: "customer",
       entityId: customer.id,
-      metadata: { fullName: customer.fullName },
+      metadata: { fullName: customer.fullName, ...(customer.isProfessional ? { isProfessional: true } : {}) },
     });
   }
 
@@ -73,6 +83,8 @@ export interface UpdateCustomerInput {
   address?: string;
   // Plafond de crédit du client (null = plafond par défaut des paramètres).
   creditLimit?: number | null;
+  /** Absent = inchangé. */
+  isProfessional?: boolean;
   createdBy?: number;
 }
 
@@ -84,7 +96,13 @@ export async function updateCustomer(
 ) {
   assertMasterOnly("catalog");
   requirePermission(actingPermissions, "edit_customers");
-  const before = await db.select({ creditLimit: schema.customers.creditLimit }).from(schema.customers).where(eq(schema.customers.id, id)).get();
+  const before = await db
+    .select({ creditLimit: schema.customers.creditLimit, isProfessional: schema.customers.isProfessional })
+    .from(schema.customers)
+    .where(eq(schema.customers.id, id))
+    .get();
+  const professionalChanged = input.isProfessional !== undefined && input.isProfessional !== before?.isProfessional;
+  if (professionalChanged) requireProfessionalRights(actingPermissions);
   const customer = await db
     .update(schema.customers)
     .set({
@@ -93,6 +111,7 @@ export async function updateCustomer(
       email: input.email,
       address: input.address,
       creditLimit: input.creditLimit,
+      isProfessional: input.isProfessional,
     })
     .where(eq(schema.customers.id, id))
     .returning()
@@ -108,6 +127,7 @@ export async function updateCustomer(
         fullName: customer.fullName,
         // Relever un plafond de crédit est une décision de gestion : on garde l'ancien.
         creditLimit: input.creditLimit !== undefined ? { from: before?.creditLimit ?? null, to: customer.creditLimit ?? null } : undefined,
+        isProfessional: professionalChanged ? { from: before?.isProfessional ?? false, to: customer.isProfessional } : undefined,
       },
     });
   }

@@ -304,7 +304,13 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   reste unique, en **unité de base** (pièce, mètre, kg). Un **conditionnement** (`quincaillerie_packagings` : carton,
   rouleau… `factor` unités pour `price`, code-barres propre) se vend comme une ligne de `factor` unités à `price / factor`
   (tuile, scan, mode formulaire ; le ticket imprime « 1 × prix du carton »). Le **prix de gros**
-  (`quincaillerie_wholesale`) s'applique dès que le total du produit dans la vente atteint le seuil. Le calcul est dans
+  (`quincaillerie_wholesale`) s'applique dès que le total du produit dans la vente atteint le seuil, ou **sans minimum
+  pour un client professionnel** (`customers.is_professional`, migration 39 ; le prix d'un carton ne change pas). La
+  marque est portée par le cœur, sans effet propre : la poser exige `manage_products` + `edit_product_prices`
+  (`CustomersService`), la fiche ne la propose que si l'activité déclare `professionalCustomers` (registre web), et la
+  règle de prix reçoit le client de la vente (`PriceContext` de `registerPriceRule`), aussi à la revalidation d'une vente
+  d'appareil relié — **le Maître juge sur SA fiche** (marque retirée entre-temps = vente refusée, comme un prix changé).
+  La caisse simplifiée propose un choix limité aux clients professionnels. Le calcul est dans
   `pricing.ts`, partagé entre l'écran et le contrôle de la vente. **Point d'extension neutre** `registerPriceRule`
   (saleExtensions.ts) : sans lui, un prix sous le catalogue exigerait un responsable ; la règle ne vaut que si
   `sectorType = quincaillerie`. Fixer ces prix exige `edit_product_prices` (+ approbation au-delà du seuil). Les deux
