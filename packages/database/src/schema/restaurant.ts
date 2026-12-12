@@ -1,0 +1,49 @@
+import { sql } from "drizzle-orm";
+import { integer, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { productVariants } from "./products";
+
+// Module « Restaurant » (voir packages/core/src/modules/restaurant). Un plat est une variante de produit ordinaire ;
+// ces tables ne portent que sa fiche technique et les commandes par table.
+
+// Fiche technique : ingrédients pour UNE portion de plat. Un plat qui a une fiche n'a pas de stock propre : ses
+// ingrédients sortent du stock à l'encaissement.
+export const restaurantDishItems = sqliteTable(
+  "restaurant_dish_items",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    dishVariantId: integer("dish_variant_id")
+      .notNull()
+      .references(() => productVariants.id),
+    ingredientVariantId: integer("ingredient_variant_id")
+      .notNull()
+      .references(() => productVariants.id),
+    quantity: real("quantity").notNull(),
+  },
+  (t) => [unique().on(t.dishVariantId, t.ingredientVariantId)],
+);
+
+// Commande d'une table : « open » (en cours) → « paid » (encaissée, `sale_id` renseigné) ou « cancelled ».
+export const restaurantOrders = sqliteTable("restaurant_orders", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  tableLabel: text("table_label").notNull(),
+  status: text("status").notNull().default("open"),
+  saleId: integer("sale_id"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  closedAt: text("closed_at"),
+});
+
+// `sent_at` : posé quand la ligne part en cuisine (ticket cuisine) ; une ligne partie ne se retire plus.
+export const restaurantOrderLines = sqliteTable("restaurant_order_lines", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  orderId: integer("order_id")
+    .notNull()
+    .references(() => restaurantOrders.id),
+  variantId: integer("variant_id")
+    .notNull()
+    .references(() => productVariants.id),
+  quantity: real("quantity").notNull(),
+  note: text("note"),
+  sentAt: text("sent_at"),
+});

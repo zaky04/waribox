@@ -2061,6 +2061,9 @@
           "difference": "Écart"
         }
       }
+    },
+    "kitchenTicket": {
+      "table": "Table {{table}}"
     }
   },
   "roles": {
@@ -3813,6 +3816,82 @@
       "mixed": "Lots frais du même produit : à traiter d'abord",
       "applied": "Démarque lancée sur {{product}}.",
       "promoName": "Démarque {{product}}"
+    }
+  },
+  "restaurant": {
+    "nav": {
+      "dishes": "Fiches techniques",
+      "orders": "Commandes"
+    },
+    "common": {
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "back": "Retour"
+    },
+    "dishes": {
+      "title": "Fiches techniques des plats",
+      "hint": "Un plat est un produit du catalogue. Sa fiche donne les ingrédients d'UNE portion : ils sortent du stock à l'encaissement, et le plat n'a pas de stock propre.",
+      "add": "Ajouter une fiche",
+      "pickDish": "Choisir le plat",
+      "pickIngredient": "Choisir l'ingrédient",
+      "qty": "Quantité par portion",
+      "addIngredient": "Ajouter un ingrédient",
+      "remove": "Retirer",
+      "edit": "Modifier",
+      "delete": "Supprimer la fiche",
+      "ingredients": "Ingrédients (pour une portion)",
+      "empty": "Aucune fiche technique pour l'instant.",
+      "cost": "Coût de revient",
+      "price": "Prix de vente",
+      "margin": "Marge",
+      "estimateHint": "Coût estimé au prix d'achat courant des ingrédients."
+    },
+    "orders": {
+      "title": "Commandes par table",
+      "hint": "Ouvrez une table, ajoutez les plats, envoyez en cuisine, puis encaissez.",
+      "tablePlaceholder": "Table (ex. 4, Terrasse 2)",
+      "open": "Ouvrir la table",
+      "noOpen": "Aucune table ouverte.",
+      "table": "Table {{table}}",
+      "pickProduct": "Choisir un plat ou une boisson",
+      "qty": "Qté",
+      "note": "Remarque (sans piment…)",
+      "addLine": "Ajouter",
+      "sent": "En cuisine",
+      "toSend": "À envoyer",
+      "removeLine": "Retirer",
+      "sendKitchen": "Envoyer en cuisine",
+      "cancelOrder": "Annuler la commande",
+      "pay": "Encaisser",
+      "total": "Total",
+      "empty": "Commande vide.",
+      "payCash": "Espèces",
+      "payCard": "Carte",
+      "payMobile": "Mobile money",
+      "paid": "Commande encaissée (vente {{number}}).",
+      "kitchenTitle": "Ticket cuisine — table {{table}}",
+      "print": "Imprimer",
+      "printerRequired": "Connectez une imprimante pour imprimer.",
+      "paying": "Encaissement…"
+    },
+    "errors": {
+      "itemsRequired": "La fiche doit contenir au moins un ingrédient.",
+      "quantityInvalid": "Quantité invalide.",
+      "selfIngredient": "Un plat ne peut pas être son propre ingrédient.",
+      "duplicateIngredient": "Cet ingrédient est déjà dans la fiche.",
+      "productNotFound": "Produit introuvable.",
+      "ingredientIsDish": "Un ingrédient ne peut pas être un plat qui a sa propre fiche.",
+      "dishIsIngredient": "Ce produit sert d'ingrédient à un autre plat : il ne peut pas avoir de fiche.",
+      "orderNotFound": "Commande introuvable.",
+      "orderClosed": "Cette commande n'est plus ouverte.",
+      "tableRequired": "Indiquez la table.",
+      "tableBusy": "La table {{table}} a déjà une commande ouverte.",
+      "lineNotFound": "Ligne introuvable.",
+      "lineSent": "Cette ligne est déjà partie en cuisine.",
+      "nothingToSend": "Rien de nouveau à envoyer en cuisine.",
+      "orderEmpty": "La commande est vide.",
+      "saleMismatch": "La vente ne correspond pas à la commande."
     }
   }
 }

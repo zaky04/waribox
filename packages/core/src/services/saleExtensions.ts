@@ -97,3 +97,23 @@ export async function runRefundExtensions(
     await handler({ ...base, data: extensions?.[moduleId] });
   }
 }
+
+// Produits SANS stock propre : un module (ex. restaurant, où un plat se prépare à la commande) déclare quelles variantes
+// ne se vendent pas depuis un stock. `createSale` ne contrôle ni ne décrémente alors leur stock ; c'est l'extension de
+// vente du module qui sort ce qui doit l'être (les ingrédients), dans la même transaction.
+export type StockExemption = (db: Database, variantIds: number[]) => Promise<number[]>;
+
+const stockExemptions = new Map<string, StockExemption>();
+
+export function registerStockExemption(moduleId: string, resolver: StockExemption): void {
+  stockExemptions.set(moduleId, resolver);
+}
+
+export async function getStockExemptVariants(db: Database, variantIds: number[]): Promise<Set<number>> {
+  const exempt = new Set<number>();
+  if (variantIds.length === 0) return exempt;
+  for (const resolver of stockExemptions.values()) {
+    for (const id of await resolver(db, variantIds)) exempt.add(id);
+  }
+  return exempt;
+}

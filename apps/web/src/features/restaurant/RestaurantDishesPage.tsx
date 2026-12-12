@@ -1,0 +1,131 @@
+import { listAllVariants, listDishes, listProducts, removeDishSheet, setDishSheet, type DishView } from "@gestion-boutique/core";
+import { schema } from "@gestion-boutique/database";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useDatabase } from "../../app/DatabaseProvider";
+import { cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
+import { formatMoney } from "../../lib/format";
+import { useAuth } from "../auth/useAuth";
+
+type Product = typeof schema.products.$inferSelect;
+type Variant = typeof schema.productVariants.$inferSelect;
+interface Line { variantId: string; quantity: string }
+
+const secondaryButton = { ...primaryButtonStyle, background: "transparent", border: "1px solid var(--color-border)", color: "var(--color-text)" } as const;
+
+// Fiches techniques : un plat (produit du catalogue) et ses ingrédients pour UNE portion.
+export function RestaurantDishesPage() {
+  const { t } = useTranslation();
+  const db = useDatabase();
+  const { user } = useAuth();
+  const permissions = user?.permissions ?? {};
+  const [dishes, setDishes] = useState<DishView[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [variants, setVariants] = useState<Variant[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [dishId, setDishId] = useState("");
+  const [lines, setLines] = useState<Line[]>([{ variantId: "", quantity: "" }]);
+
+  const refresh = useCallback(async () => {
+    const [d, p, v] = await Promise.all([listDishes(db), listProducts(db), listAllVariants(db)]);
+    setDishes(d);
+    setProducts(p);
+    setVariants(v.filter((x) => x.isActive));
+  }, [db]);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const label = (v: Variant) => products.find((p) => p.id === v.productId)?.name ?? `#${v.id}`;
+  const unitOf = (v?: Variant) => products.find((p) => p.id === v?.productId)?.unit ?? "";
+
+  const open = (d?: DishView) => {
+    setError(null);
+    setEditing(true);
+    setDishId(d ? String(d.dishVariantId) : "");
+    setLines(d ? d.ingredients.map((i) => ({ variantId: String(i.ingredientVariantId), quantity: String(i.quantity) })) : [{ variantId: "", quantity: "" }]);
+  };
+
+  const run = async (fn: () => Promise<void>) => {
+    setError(null);
+    try {
+      await fn();
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      await setDishSheet(
+        db,
+        { dishVariantId: Number(dishId), items: lines.filter((l) => l.variantId).map((l) => ({ ingredientVariantId: Number(l.variantId), quantity: Number(l.quantity) })), userId: user?.id },
+        permissions,
+      );
+      setEditing(false);
+    });
+  };
+
+  const setLine = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, ...patch } : l)));
+
+  return (
+    <div style={pageStyle}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <h2 style={{ margin: 0 }}>{t("restaurant.dishes.title")}</h2>
+        {!editing && <button type="button" style={primaryButtonStyle} onClick={() => open()}>{t("restaurant.dishes.add")}</button>}
+      </div>
+      <p style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("restaurant.dishes.hint")}</p>
+      {error && <p role="alert" style={{ color: "var(--color-danger, #b00020)" }}>{error}</p>}
+
+      {editing && (
+        <form style={{ ...cardStyle, alignItems: "stretch", gap: 8, marginBottom: 12 }} onSubmit={save}>
+          <select style={inputStyle} value={dishId} onChange={(e) => setDishId(e.target.value)} required aria-label={t("restaurant.dishes.pickDish")}>
+            <option value="">{t("restaurant.dishes.pickDish")}</option>
+            {variants.map((v) => <option key={v.id} value={v.id}>{label(v)}</option>)}
+          </select>
+          <strong>{t("restaurant.dishes.ingredients")}</strong>
+          {lines.map((l, i) => (
+            <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <select style={{ ...inputStyle, flex: "2 1 160px", marginTop: 0 }} value={l.variantId} onChange={(e) => setLine(i, { variantId: e.target.value })} aria-label={t("restaurant.dishes.pickIngredient")}>
+                <option value="">{t("restaurant.dishes.pickIngredient")}</option>
+                {variants.filter((x) => String(x.id) !== dishId).map((x) => <option key={x.id} value={x.id}>{label(x)}</option>)}
+              </select>
+              <input style={{ ...inputStyle, flex: "1 1 90px", marginTop: 0 }} type="number" min="0" step="any" placeholder={t("restaurant.dishes.qty")} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} />
+              <span style={{ minWidth: 40, color: "var(--color-text-muted)" }}>{unitOf(variants.find((x) => String(x.id) === l.variantId))}</span>
+              <button type="button" style={secondaryButton} onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((_, k) => k !== i) : ls))}>{t("restaurant.dishes.remove")}</button>
+            </div>
+          ))}
+          <div><button type="button" style={secondaryButton} onClick={() => setLines((ls) => [...ls, { variantId: "", quantity: "" }])}>{t("restaurant.dishes.addIngredient")}</button></div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="submit" style={primaryButtonStyle}>{t("restaurant.common.save")}</button>
+            <button type="button" style={secondaryButton} onClick={() => setEditing(false)}>{t("restaurant.common.cancel")}</button>
+          </div>
+        </form>
+      )}
+
+      {dishes.length === 0 ? (
+        <p>{t("restaurant.dishes.empty")}</p>
+      ) : (
+        dishes.map((d) => (
+          <div key={d.dishVariantId} style={{ ...cardStyle, marginTop: 12 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+              <strong>{d.name}</strong>
+              <span style={{ display: "flex", gap: 8 }}>
+                <button type="button" style={secondaryButton} onClick={() => open(d)}>{t("restaurant.dishes.edit")}</button>
+                <button type="button" style={secondaryButton} onClick={() => void run(() => removeDishSheet(db, d.dishVariantId, user?.id, permissions))}>{t("restaurant.dishes.delete")}</button>
+              </span>
+            </div>
+            <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>{d.ingredients.map((i) => `${i.name} ${i.quantity} ${i.unit}`).join(" · ")}</div>
+            <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 14 }}>
+              <span>{t("restaurant.dishes.cost")} : <strong>{formatMoney(d.costPerPortion)}</strong></span>
+              <span>{t("restaurant.dishes.price")} : <strong>{formatMoney(d.salePrice)}</strong></span>
+              <span>{t("restaurant.dishes.margin")} : <strong>{formatMoney(d.marginPerPortion)} ({d.marginPercent} %)</strong></span>
+            </div>
+          </div>
+        ))
+      )}
+      {dishes.length > 0 && <small style={{ color: "var(--color-text-muted)" }}>{t("restaurant.dishes.estimateHint")}</small>}
+    </div>
+  );
+}

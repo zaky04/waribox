@@ -58,8 +58,9 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
   },
   {
     id: "restaurant",
-    required: RETAIL_CORE,
-    suggested: ["stock", "suppliers", "purchases", "promotions", ...EVERYDAY],
+    // Les ingrédients des plats sortent du stock à l'encaissement : le stock n'est pas facultatif ici.
+    required: [...RETAIL_CORE, "stock"],
+    suggested: ["suppliers", "purchases", "promotions", ...EVERYDAY],
     optional: ["multi_store", "quotes"],
   },
   {
