@@ -4587,3 +4587,39 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   mutation) ; l'instantané (horodatages en milieu de journée) est inchangé.
 - **Constat non traité**, à trancher par le propriétaire : le bilan « à la date » borne la trésorerie mais pas le stock,
   les créances ni les dettes.
+
+## 2026-12-12 — Vérification de bout en bout, activité par activité
+
+Navigateur intégré, stockage neuf (`http://e2e.localhost:5201`), données de test. Base : `33f039b`.
+
+**Corrigé** (chaque correction a un test, vérifié par mutation) :
+- **Coût des plats** absent du coût des ventes : les rapports et le compte de résultat ignoraient les ingrédients sortis.
+- **Journaux de vente déséquilibrés** du montant de la TVA ; chiffre d'affaires du compte de résultat TTC au lieu de HT ;
+  remise sur la facture ignorée par les marges et les remboursements (on pouvait rendre plus que ce qui avait été payé).
+  `AccountingReads.snapshot.json` recapturé : seuls CA, total des produits et résultat changent, journaux identiques.
+- **Export comptable** : TVA des feuilles Ventes et Remboursements non arrondie.
+- **Lots fantômes** : après « Tout sortir » (invendus) ou une casse, les lots gardaient leur quantité ; les alertes de
+  péremption et la démarque les affichaient, et « retirer les périmés » les aurait sortis une seconde fois (stock négatif).
+  Correction à la lecture seulement, donc valable aussi pour les pertes déjà enregistrées.
+- **Deuxième onglet** : message technique en anglais remplacé par « WariBox est déjà ouvert… ».
+
+**Vu et correct** : pressing (ticket express, code de pièce, prêt puis retiré) ; boulangerie (fournée qui fabrique la pâte,
+vente, fin de journée) ; gaz (vente avec consigne, bilan équilibré) ; supermarché (étiquette balance, réassort, page
+démarque) ; restaurant (plat au comptoir et à table, remboursement avec remise en stock) ; quincaillerie (conditionnement,
+prix de gros, achat de 3 cartons = 600 unités, vente d'un carton et d'une pièce) ; clôture de caisse avec règlement
+fournisseur en espèces (écart 0) ; compte de résultat et bilan ; contenu de l'export comptable (lu par le service) ;
+migration d'une base créée par `5f70e0a` avec des données (journaux, trésorerie, bilan, caisse et dettes identiques) ;
+largeur mobile 375 px (aucun débordement sur les pages du menu) ; thème sombre (accueil, Comptabilité).
+
+**Pas vu** : impression réelle, téléchargement du fichier Excel, appareils physiques et mode réseau, pharmacie, thème sombre
+et mobile page par page à l'œil (le mobile est vérifié par mesure des débordements).
+
+**Laissé, à trancher par le propriétaire** :
+- La TVA est calculée sur les lignes AVANT la remise sur la facture (touche la validation de synchro et la FNE).
+- Le bilan n'a pas de ligne « TVA due » (capitaux propres résiduels différents du résultat).
+- Les pertes (casse, invendus) ne figurent pas au compte de résultat ; les marges des Rapports restent TTC.
+- Les ingrédients à prix 0 apparaissent dans la grille de vente du restaurant et de la boulangerie.
+- Gaz : la liste « Vente gaz » montre le stock total, la vente ne prend que la surface de vente (noté pour le chantier gaz).
+- Petits : Suivi des tickets affiche « — » tant que la ligne n'est pas dépliée ; l'unité par défaut s'affiche « unite » ;
+  le formulaire de règlement des Dettes est en partie coupé à 800 px ; `tsc` de `packages/core` signale une erreur de type
+  déjà présente dans `SupplierPaymentLegacy.test.ts`.

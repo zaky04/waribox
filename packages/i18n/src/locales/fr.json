@@ -2120,6 +2120,8 @@
     "reload": "Recharger l'application"
   },
   "database": {
+    "openElsewhere": "WariBox est déjà ouvert dans un autre onglet ou une autre fenêtre.",
+    "openElsewhereHint": "Ferme l'autre onglet, puis recharge. Tes données sont intactes.",
     "initError": "Impossible d'initialiser la base de données locale : {{error}}",
     "initializing": "Initialisation de la base locale...",
     "reload": "Recharger",

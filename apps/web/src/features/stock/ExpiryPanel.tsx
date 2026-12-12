@@ -1,6 +1,5 @@
 import {
   expiryTier,
-  getBatchRemainingMap,
   listExpiringBatches,
   todayISO,
   writeOffExpiredBatches,
@@ -61,11 +60,9 @@ export function ExpiryPanel({ products, storeId, canWriteOff, onChanged, onNotif
   const load = useCallback(async () => {
     const today = todayISO();
     const entries = await listExpiringBatches(db, 90, storeId);
-    const remaining = await getBatchRemainingMap(db, entries.map((e) => e.batch.id));
     const next: Row[] = [];
     for (const entry of entries) {
-      const left = remaining.get(entry.batch.id) ?? 0;
-      if (left <= 0) continue;
+      const left = entry.remaining;
       const product = products.find((p) => p.id === entry.variant.productId);
       next.push({
         entry,

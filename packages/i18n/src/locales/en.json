@@ -2120,6 +2120,8 @@
     "reload": "Reload the app"
   },
   "database": {
+    "openElsewhere": "WariBox is already open in another tab or window.",
+    "openElsewhereHint": "Close the other tab, then reload. Your data is safe.",
     "initError": "Could not initialize the local database: {{error}}",
     "initializing": "Initializing local database...",
     "reload": "Reload",

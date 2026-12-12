@@ -1,6 +1,6 @@
 import { useApproval } from "../approval/ApprovalProvider";
 import { formatAmount } from "../../lib/format";
-import { getStockExemptVariants, createRefund, getRefundedQuantities, listSaleItems, type RefundMethod } from "@gestion-boutique/core";
+import { getStockExemptVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listSaleItems, type RefundMethod } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -67,10 +67,12 @@ export function RefundModal({
 
   const remaining = (item: SaleItem) => item.quantity - (refunded[item.id] ?? 0);
 
+  // Une remise sur la facture est répartie sur les lignes (même règle que le service).
+  const paidFactor = invoiceDiscountFactor(sale.discount, items.reduce((sum, item) => sum + item.total, 0));
   const previewTotal = items.reduce((sum, item) => {
     const qty = Number(lines[item.id]?.quantity ?? 0);
     if (!qty || qty <= 0) return sum;
-    return sum + (item.total * qty) / item.quantity;
+    return sum + (item.total * paidFactor * qty) / item.quantity;
   }, 0);
 
   const handleSubmit = async () => {
