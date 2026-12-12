@@ -1949,6 +1949,10 @@
       "fnePending": "Awaiting FNE certification",
       "fneFailed": "FNE certification pending (automatic retry)"
     },
+    "shelfLabel": {
+      "markdown": "-{{percent}} %",
+      "perUnit": "/ {{unit}}"
+    },
     "garmentLabel": {
       "promised": "Pickup: {{date}}",
       "condition": "Condition: {{notes}}"
@@ -3903,7 +3907,8 @@
     "nav": {
       "scale": "Scale",
       "shelf": "Restock",
-      "markdown": "Markdown"
+      "markdown": "Markdown",
+      "labels": "Shelf labels"
     },
     "errors": {
       "pluRange": "The scale code (PLU) must be a whole number from 1 to 99999.",
@@ -3974,6 +3979,29 @@
       "mixed": "Fresh lots of the same product: deal with them first",
       "applied": "Markdown started on {{product}}.",
       "promoName": "Markdown {{product}}"
+    },
+    "labels": {
+      "title": "Shelf labels",
+      "hint": "A4 sheet for the shelf: name, price incl. tax, unit, barcode if there is one, and the crossed-out price with the marked-down price when a markdown is active. Pick products by hand, or those whose price changed since a date.",
+      "modeSelect": "Manual selection",
+      "modeChanged": "Prices changed since a date",
+      "since": "Since",
+      "selectChanged": "Tick the changed products",
+      "selectAll": "Select all",
+      "clearAll": "Clear all",
+      "product": "Product",
+      "price": "Price incl. tax",
+      "barcode": "Barcode",
+      "withBarcode": "yes",
+      "noBarcode": "no",
+      "markdown": "Markdown",
+      "changedOn": "Price changed on",
+      "empty": "No product to show.",
+      "selectedCount": "{{count}} label(s) selected",
+      "generate": "Generate the PDF sheet",
+      "generated": "Sheet generated: {{count}} label(s).",
+      "nothingSelected": "Tick at least one product.",
+      "close": "Close"
     }
   },
   "restaurant": {

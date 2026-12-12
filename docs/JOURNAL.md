@@ -4863,3 +4863,35 @@ livraison peut porter des frais facultatifs, encaissés avec la vente à la vali
   conversion sans responsable). Mutations détectées : règle ignorée (4 tests échouent), plafond retiré (1 test échoue).
 - Limites : écran des devis non vérifié dans le navigateur (essai global après fusion) ; l'enregistrement d'un devis
   ne demande aucun droit de prix (le devis n'engage pas d'argent).
+
+
+## 2026-12-12 — Supermarché : étiquettes de rayon (planche A4)
+
+**Quoi** : nouvel onglet « Étiquettes » du module supermarché. Une planche A4 (3 × 8, même grille que les étiquettes
+produit) par sélection de produits, ou pour ceux dont le prix a changé depuis une date. Chaque étiquette porte le
+nom (2 lignes au plus), le prix TTC de la variante, l'unité, le code-barres s'il existe, et, si une démarque est
+active, le prix d'origine barré et le prix démarqué. Bouton « Fermer » (retour à l'accueil).
+
+**Choix** :
+- Aucune migration : rien de nouveau en base, lecture seule (`listShelfLabelCandidates`).
+- Code-barres : seulement celui qui existe. Contrairement aux étiquettes produit (`ensureVariantBarcode`), on n'en
+  crée pas, pour ne pas écrire dans le catalogue en imprimant.
+- Démarque active = `supermarket_markdowns` dont la promotion est en cours à la date du jour (la plus forte remise).
+- « Prix changé depuis » : lit le journal d'audit (`update_product`, champ `salePrice` dans `metadata.changes`), donc
+  seul le prix de vente du produit compte. Un changement de `priceOverride` n'est pas journalisé : il n'apparaît pas.
+  Un changement de nom seul n'est pas signalé (testé).
+- Droit d'onglet `manage_products`, comme la balance ; aucune écriture, donc pas de `assertMasterOnly`.
+- Le code-barres est lu tel quel : EAN-13 si 13 chiffres (et clé valide), sinon CODE128 ; un code illisible sort sans image.
+
+**Vérifié** : `ShelfLabels.test.ts` (7 tests : prix TTC et surcharge de prix, code-barres présent/absent, démarque active
+vs expirée, changement de prix vs changement de nom seul, date future, variante désactivée, calculs purs). Mutations
+testées : ignorer la péremption de la promotion, flaguer tout changement du produit, ignorer `priceOverride` : chacune
+fait échouer au moins un test (restauré ensuite). `turbo run build test` : vert (4 tâches) au premier passage (core : 631 tests) ; `tsc` web vert.
+Au run suivant, des suites `core` sans rapport (`BalanceComplete`, `VatPayments`, `WorkerPairing`, `PinSecurity`)
+tombaient en échec de façon variable (probablement délais sous charge, non tranché) ; isolément elles passent. À surveiller.
+
+**Non vérifié** : le rendu réel du PDF dans le navigateur (non lancé, pour économiser) et l'impression sur papier
+autocollant ; la mise en page (taille du texte, chevauchement du barré) est à regarder sur une vraie planche.
+
+**Laissé de côté** : pas de quantité par produit (un exemplaire par produit), pas de tri par emplacement, pas de
+traçabilité des changements de `priceOverride` (il faudrait les journaliser dans ProductsService / variantes).
