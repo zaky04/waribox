@@ -264,6 +264,17 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   sort les ingrédients (réserve puis surface, FEFO, jamais bloquant : solde négatif si manque) et la clôt. Boissons/produits
   sans fiche : vente normale depuis le stock de la surface. Limites : coût du plat = estimation au prix d'achat des
   ingrédients, pas de sous-fiches ni de plan de salle/split d'addition, remboursement d'un plat non géré, écritures réservées au Maître.
+- **Quincaillerie** ([modules/quincaillerie](packages/core/src/modules/quincaillerie), onglet « Cartons et gros ») : le stock
+  reste unique, en **unité de base** (pièce, mètre, kg). Un **conditionnement** (`quincaillerie_packagings` : carton,
+  rouleau… `factor` unités pour `price`, code-barres propre) se vend comme une ligne de `factor` unités à `price / factor`
+  (tuile, scan, mode formulaire ; le ticket imprime « 1 × prix du carton »). Le **prix de gros**
+  (`quincaillerie_wholesale`) s'applique dès que le total du produit dans la vente atteint le seuil. Le calcul est dans
+  `pricing.ts`, partagé entre l'écran et le contrôle de la vente. **Point d'extension neutre** `registerPriceRule`
+  (saleExtensions.ts) : sans lui, un prix sous le catalogue exigerait un responsable ; la règle ne vaut que si
+  `sectorType = quincaillerie`. Fixer ces prix exige `edit_product_prices` (+ approbation au-delà du seuil). Les deux
+  tables sont dans l'instantané. La saisie directe des quantités dans le panier (2,5 m) est propre à ce métier. Pas de
+  liste de réapprovisionnement propre : la page Achats en propose déjà une. Limites : achats saisis en unités (pas au
+  carton), devis et bons de service au prix de détail, réimpression depuis l'historique en unités de base.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

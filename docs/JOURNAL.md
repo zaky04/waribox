@@ -4477,3 +4477,24 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   d'achat de la fiche produit (le plat n'a pas de lot, donc la marge des rapports retombe sur `products.purchasePrice` du plat) ;
   remboursement d'un plat non testé (ses ingrédients ne reviennent pas en stock) ; pas de plan de salle, de fusion/transfert de
   table, de découpage de l'addition ni de remise sur l'écran de commande.
+
+## 2026-12-12 — Module Quincaillerie (conditionnements, prix de gros)
+
+- Stock unique en unité de base ; `quincaillerie_packagings` et `quincaillerie_wholesale` (migration 33, dans
+  l'instantané). Pas de variante enfant comme en pharmacie : celle-ci tient un stock séparé et demande de « détailler ».
+- Nouveau point d'extension `registerPriceRule` / `getAuthorizedUnitPrices` : `computeUnauthorizedDiscountForItems`
+  (donc aussi la revalidation d'une vente d'appareil relié) compare au plus bas du catalogue et du prix autorisé.
+- **Défaut du cœur corrigé** : `createSale` contrôlait le stock ligne par ligne ; deux lignes d'un même produit (carton
+  + pièces) pouvaient ensemble dépasser le stock et laisser un solde négatif. Le contrôle porte sur le total par variante.
+- Panier de la page Ventes : lignes identifiées par `key` (variante, ou variante:conditionnement) ; caisse simplifiée
+  adaptée. Quantité saisissable en quincaillerie.
+- Réapprovisionnement : écarté, la page Achats calcule déjà des suggestions (`suggestRestockQuantity`).
+- Tests : `Quincaillerie.test.ts` (13). Mutations vérifiées (seuil, total par ligne, carton partiel, garde d'activité,
+  règle ignorée, contrôle de stock par ligne, droit prix, relais, code-barres, gros pas plus bas, instantané, affichage).
+- **Vérifié dans le navigateur** (port 5201, stockage neuf) : installation, carton + gros, vente 2 cartons + 1 vis au
+  gros + 2,5 m de câble (stock 500 → 299 et 100 → 97,5), scan du code-barres du carton en caisse simplifiée, largeur
+  mobile. Pas essayé : impression réelle, appareil relié physique.
+- **Pas fait** : achat saisi au carton, conditionnement sur devis/bons de service, réimpression d'un ticket depuis
+  l'historique au format carton (elle affiche les unités, prix unitaire éventuellement à décimales), vente au gros par
+  client (seule la quantité compte), import CSV des prix.
+

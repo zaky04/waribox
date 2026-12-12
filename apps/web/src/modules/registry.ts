@@ -127,7 +127,20 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
       },
     ],
   },
-  { id: "quincaillerie", labelKey: "settings.business.sectorQuincaillerie", tabs: [], starterPack: "generic" },
+  {
+    id: "quincaillerie",
+    labelKey: "settings.business.sectorQuincaillerie",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:quincaillerie:pricing",
+        labelKey: "quincaillerie.nav.pricing",
+        icon: IconLayers,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/quincaillerie/QuincailleriePricingPage").then((m) => ({ default: m.QuincailleriePricingPage }))),
+      },
+    ],
+  },
   {
     id: "gaz",
     labelKey: "settings.business.sectorGaz",

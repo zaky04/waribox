@@ -3893,5 +3893,50 @@
       "orderEmpty": "The order is empty.",
       "saleMismatch": "The sale does not match the order."
     }
+  },
+  "quincaillerie": {
+    "nav": {
+      "pricing": "Packs & wholesale"
+    },
+    "title": "Packagings and wholesale prices",
+    "hint": "Stock is still counted in the base unit (piece, metre, kg). A box, pack or roll removes as many units as it contains.",
+    "pickProduct": "Choose a product",
+    "retail": "Retail price: {{price}} / {{unit}}",
+    "packagingsTitle": "Packagings",
+    "noPackaging": "No packaging for this product.",
+    "name": "Name (box, roll…)",
+    "factor": "Contains ({{unit}})",
+    "packPrice": "Pack price",
+    "barcode": "Barcode (optional)",
+    "add": "Add",
+    "update": "Save",
+    "edit": "Edit",
+    "remove": "Remove",
+    "close": "Close",
+    "cancel": "Cancel",
+    "packLine": "{{name}}: {{factor}} {{unit}} for {{price}}",
+    "wholesaleTitle": "Wholesale price",
+    "wholesaleHint": "Applies to every unit once the sale contains at least this quantity.",
+    "minQuantity": "From ({{unit}})",
+    "wholesalePrice": "Wholesale unit price",
+    "saved": "Saved.",
+    "listTitle": "Products with special prices",
+    "listEmpty": "None yet.",
+    "product": "Product",
+    "wholesaleSummary": "Wholesale: {{price}} from {{min}} {{unit}}",
+    "open": "Open",
+    "saleLabel": "{{product}} ({{pack}})",
+    "quantityLabel": "Quantity of {{product}}",
+    "wholesaleApplied": "Wholesale price applied",
+    "errors": {
+      "productNotFound": "Product not found.",
+      "nameRequired": "The packaging name is required.",
+      "factorInvalid": "The content must be greater than zero.",
+      "priceInvalid": "The price must be greater than zero.",
+      "barcodeTaken": "This barcode is already used.",
+      "packagingNotFound": "Packaging not found.",
+      "minQuantityInvalid": "The starting quantity must be greater than zero.",
+      "wholesaleNotLower": "The wholesale price must be lower than the retail price."
+    }
   }
 }
