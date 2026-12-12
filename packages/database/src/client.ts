@@ -658,6 +658,14 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE business_settings ADD COLUMN enable_controls INTEGER NOT NULL DEFAULT 1",
     ],
   },
+  // Boulangerie : sous-recettes (produits intermédiaires) et fournées déclenchées par une fournée parente.
+  {
+    id: 30,
+    statements: [
+      "ALTER TABLE bakery_recipes ADD COLUMN is_intermediate INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE bakery_productions ADD COLUMN parent_production_id INTEGER",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

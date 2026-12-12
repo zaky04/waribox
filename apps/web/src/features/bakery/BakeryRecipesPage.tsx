@@ -29,6 +29,7 @@ export function BakeryRecipesPage() {
   const [yieldQty, setYieldQty] = useState("1");
   const [shelfLife, setShelfLife] = useState("");
   const [notes, setNotes] = useState("");
+  const [isIntermediate, setIsIntermediate] = useState(false);
   const [lines, setLines] = useState<Line[]>([{ variantId: "", quantity: "" }]);
 
   const permissions = user?.permissions ?? {};
@@ -55,10 +56,11 @@ export function BakeryRecipesPage() {
       setYieldQty(String(recipe.yieldQuantity));
       setShelfLife(recipe.shelfLifeDays == null ? "" : String(recipe.shelfLifeDays));
       setNotes(recipe.notes ?? "");
+      setIsIntermediate(recipe.isIntermediate);
       setLines(recipe.ingredients.map((i) => ({ variantId: String(i.ingredientVariantId), quantity: String(i.quantity) })));
     } else {
       setEditing("new");
-      setName(""); setOutputId(""); setYieldQty("1"); setShelfLife(""); setNotes("");
+      setName(""); setOutputId(""); setYieldQty("1"); setShelfLife(""); setNotes(""); setIsIntermediate(false);
       setLines([{ variantId: "", quantity: "" }]);
     }
   };
@@ -72,6 +74,7 @@ export function BakeryRecipesPage() {
         yieldQuantity: Number(yieldQty),
         shelfLifeDays: shelfLife.trim() === "" ? null : Number(shelfLife),
         notes,
+        isIntermediate,
         items: lines.filter((l) => l.variantId).map((l) => ({ ingredientVariantId: Number(l.variantId), quantity: Number(l.quantity) })),
         userId: user?.id,
       };
@@ -117,6 +120,11 @@ export function BakeryRecipesPage() {
           <input style={inputStyle} type="number" min="0" step="any" placeholder={t("bakery.recipes.yield")} value={yieldQty} onChange={(e) => setYieldQty(e.target.value)} required />
           <input style={inputStyle} type="number" min="0" max="365" step="1" placeholder={t("bakery.recipes.shelfLife")} value={shelfLife} onChange={(e) => setShelfLife(e.target.value)} />
           <small style={{ color: "var(--color-text-muted)" }}>{t("bakery.recipes.shelfLifeHint")}</small>
+          <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <input type="checkbox" checked={isIntermediate} onChange={(e) => setIsIntermediate(e.target.checked)} />
+            {t("bakery.recipes.intermediate")}
+          </label>
+          <small style={{ color: "var(--color-text-muted)" }}>{t("bakery.recipes.intermediateHint")}</small>
           <strong>{t("bakery.recipes.ingredients")}</strong>
           {lines.map((l, i) => {
             const v = variants.find((x) => String(x.id) === l.variantId);
@@ -149,6 +157,7 @@ export function BakeryRecipesPage() {
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
               <strong>
                 {r.name} → {r.outputName} ({r.yieldQuantity}){" "}
+                {r.isIntermediate && <span style={badgeStyle("info")}>{t("bakery.recipes.intermediateBadge")}</span>}{" "}
                 {!r.isActive && <span style={badgeStyle("warning")}>{t("bakery.recipes.inactive")}</span>}
               </strong>
               <span style={{ display: "flex", gap: 8 }}>
@@ -157,13 +166,13 @@ export function BakeryRecipesPage() {
               </span>
             </div>
             <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>
-              {r.ingredients.map((i) => `${i.name} ${i.quantity} ${i.unit}`).join(" · ")}
+              {r.ingredients.map((i) => `${i.name} ${i.quantity} ${i.unit}${i.isSubRecipe ? ` (${t("bakery.recipes.subRecipeBadge")})` : ""}`).join(" · ")}
             </div>
             <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 14 }}>
               <span>{t("bakery.recipes.costBatch")} : <strong>{formatMoney(r.costPerBatch)}</strong></span>
               <span>{t("bakery.recipes.costUnit")} : <strong>{formatMoney(r.costPerUnit)}</strong></span>
-              <span>{t("bakery.recipes.price")} : <strong>{formatMoney(r.salePrice)}</strong></span>
-              <span>{t("bakery.recipes.margin")} : <strong>{formatMoney(r.marginPerUnit)} ({r.marginPercent} %)</strong></span>
+              {!r.isIntermediate && <span>{t("bakery.recipes.price")} : <strong>{formatMoney(r.salePrice)}</strong></span>}
+              {!r.isIntermediate && <span>{t("bakery.recipes.margin")} : <strong>{formatMoney(r.marginPerUnit)} ({r.marginPercent} %)</strong></span>}
             </div>
           </div>
         ))

@@ -3454,7 +3454,8 @@
       "productionNotPlanned": "Cette fournée est déjà faite ou annulée.",
       "producedInvalid": "Le nombre de pièces obtenues doit être supérieur à zéro.",
       "shortageLine": "{{name}} : il faut {{needed}}, il reste {{available}}",
-      "shortage": "Il manque des ingrédients en réserve — {{lines}}."
+      "shortage": "Il manque des ingrédients en réserve — {{lines}}.",
+      "cycle": "Boucle dans les recettes : un produit ne peut pas dépendre de lui-même, même par une sous-recette."
     },
     "recipes": {
       "title": "Recettes",
@@ -3481,7 +3482,11 @@
       "disable": "Désactiver",
       "enable": "Réactiver",
       "inactive": "désactivée",
-      "estimateHint": "Coût estimé avec le prix d'achat des fiches produit ; le coût réel d'une fournée vient des lots sortis du stock."
+      "estimateHint": "Coût estimé avec le prix d'achat des fiches produit ; le coût réel d'une fournée vient des lots sortis du stock.",
+      "intermediate": "Produit intermédiaire (pâte, crème… non vendu, gardé en réserve)",
+      "intermediateHint": "Une autre recette peut l'utiliser comme ingrédient ; s'il en manque, il est fabriqué automatiquement.",
+      "intermediateBadge": "intermédiaire",
+      "subRecipeBadge": "sous-recette"
     },
     "production": {
       "title": "Production",
@@ -3513,7 +3518,9 @@
       "suggestPlan": "Planifier {{batches}} fournée(s)",
       "suggestEnough": "Rien à faire : le stock et le planifié suffisent.",
       "suggestShort": "Manque en réserve : {{lines}}",
-      "suggestPlanAll": "Tout planifier"
+      "suggestPlanAll": "Tout planifier",
+      "subBatch": "Fabriqué automatiquement pour « {{parent}} »",
+      "autoHint": "Si un ingrédient est lui-même une recette (pâte…), le manque est fabriqué automatiquement."
     },
     "endOfDay": {
       "title": "Fin de journée",

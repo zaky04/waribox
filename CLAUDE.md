@@ -242,7 +242,11 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   cette activité. Écritures réservées au Maître. **Plan suggéré** (`getSuggestedPlan`, panneau en tête de Production) : ventes
   attendues = moyenne des mêmes jours de semaine des 4 dernières semaines (repli : tous les jours ; rien avant la première
   vente/fournée du produit), moins stock et déjà planifié, arrondi au demi-fournée supérieur, avec alerte d'ingrédient
-  manquant ; une aide, rien n'est planifié sans clic. Limites : pas de sous-recettes (pâte → pain), pas de rendement par
+  manquant ; une aide, rien n'est planifié sans clic. **Sous-recettes** : une recette marquée « intermédiaire » (pâte, crème…, `bakery_recipes.is_intermediate`) entre en RÉSERVE et
+  se consomme comme un ingrédient ; si une fournée en manque, `completeInTx` fabrique d'abord l'intermédiaire (par demi-fournée,
+  récursif, même transaction, ligne d'historique rattachée par `parent_production_id`), et son coût de revient se cumule dans
+  le produit fini ; boucles refusées à la saisie ; intermédiaires exclus de la fin de journée et du plan suggéré (dont les
+  manques sont calculés en matières premières, `explodeRawNeeds`). Limites : pas de rendement par
   taille, le plan ignore jours fériés/météo et les invendus passés, invendus non répliqués.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).

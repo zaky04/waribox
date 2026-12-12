@@ -143,6 +143,7 @@ export function BakeryProductionPage() {
             {selected.ingredients.map((i) => `${i.name} ${Math.round(i.quantity * n * 1000) / 1000} ${i.unit}`).join(" · ")}
           </small>
         )}
+        <small style={{ color: "var(--color-text-muted)" }}>{t("bakery.production.autoHint")}</small>
         <div><button type="submit" style={primaryButtonStyle}>{t("bakery.production.plan")}</button></div>
       </form>
 
@@ -178,8 +179,12 @@ export function BakeryProductionPage() {
           <h3 style={{ marginTop: 24 }}>{t("bakery.production.history")}</h3>
           {history.map((p) => (
             <div key={p.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", padding: "8px 0", borderBottom: "1px solid var(--color-border)" }}>
-              <span>
+              <span style={{ paddingLeft: p.parentProductionId != null ? 16 : 0 }}>
+                {p.parentProductionId != null && "↳ "}
                 {p.recipeName} × {p.batches} <span style={statusBadge(p.status)}>{t(`bakery.production.${p.status}`)}</span>
+                {p.parentProductionId != null && (
+                  <small style={{ color: "var(--color-text-muted)" }}> {t("bakery.production.subBatch", { parent: history.find((h) => h.id === p.parentProductionId)?.recipeName ?? "" })}</small>
+                )}
               </span>
               <span style={{ color: "var(--color-text-muted)" }}>
                 {p.status === "done" && p.producedQuantity != null

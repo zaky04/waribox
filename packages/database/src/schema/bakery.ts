@@ -22,6 +22,8 @@ export const bakeryRecipes = sqliteTable("bakery_recipes", {
   shelfLifeDays: integer("shelf_life_days"),
   notes: text("notes"),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  // Produit intermédiaire (pâte, crème…) : non vendu, entre en RÉSERVE et sert d'ingrédient à d'autres recettes.
+  isIntermediate: integer("is_intermediate", { mode: "boolean" }).notNull().default(false),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 
@@ -56,6 +58,8 @@ export const bakeryProductions = sqliteTable("bakery_productions", {
   ingredientCost: real("ingredient_cost"),
   unitCost: real("unit_cost"),
   stockBatchId: integer("stock_batch_id"),
+  // Fournée d'un intermédiaire déclenchée automatiquement par la fournée parente (NULL = fournée demandée).
+  parentProductionId: integer("parent_production_id"),
   note: text("note"),
   createdBy: integer("created_by").references(() => users.id),
   doneBy: integer("done_by").references(() => users.id),
