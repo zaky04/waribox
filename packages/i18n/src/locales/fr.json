@@ -630,7 +630,9 @@
       "mobileMoney": "Mobile Money",
       "achats": "Achats de marchandises",
       "ventes": "Ventes de marchandises",
-      "services": "Services vendus"
+      "services": "Services vendus",
+      "pertes": "Pertes de stock",
+      "variationStocks": "Variation de stocks (contrepartie des pertes)"
     },
     "heading": "Numéros de compte",
     "hint": "Modifiables à tout moment — le référentiel SYSCOHADA est parfois révisé par l'OHADA, sans que le rôle de chaque compte (Clients, Ventes, Caisse...) ne change.",
@@ -676,7 +678,8 @@
       "unsold": "Invendus",
       "damage": "Casse / Destruction",
       "theft": "Vol",
-      "other": "Autre"
+      "other": "Autre",
+      "inventory": "Écart d'inventaire"
     },
     "actionLabels": {
       "create_sale": "Vente enregistrée",
@@ -1340,6 +1343,9 @@
     "to": "Au",
     "revenue": "CA total",
     "cogs": "Coût des ventes",
+    "losses": "Pertes de stock",
+    "lossesByReason": "Pertes de stock par motif",
+    "lossReason": "Motif",
     "expenses": "Charges",
     "netIncome": "Résultat net",
     "expensesByCategory": "Charges par catégorie",
@@ -1364,12 +1370,14 @@
       "ventes": "Journal des ventes",
       "achats": "Journal des achats",
       "tresorerie": "Journal de trésorerie",
+      "diverses": "Opérations diverses",
       "balance": "Balance générale"
     },
     "titles": {
       "ventes": "Journal des ventes (SYSCOHADA)",
       "achats": "Journal des achats (SYSCOHADA)",
-      "tresorerie": "Journal de trésorerie (SYSCOHADA)"
+      "tresorerie": "Journal de trésorerie (SYSCOHADA)",
+      "diverses": "Journal des opérations diverses (SYSCOHADA)"
     },
     "date": "Date",
     "piece": "Pièce",
@@ -1983,17 +1991,21 @@
       },
       "incomeStatement": {
         "title": "Compte de résultat (simplifié)",
-        "subtitle": "Du {{from}} au {{to}} — CA : {{revenue}} — Coût des ventes : {{cogs}} — Charges : {{expensesTotal}} — Résultat net : {{netIncome}}",
+        "subtitle": "Du {{from}} au {{to}} — CA : {{revenue}} — Coût des ventes : {{cogs}} — Pertes de stock : {{lossesTotal}} — Charges : {{expensesTotal}} — Résultat net : {{netIncome}}",
         "columnCategory": "Catégorie de charge",
         "columnAmount": "Montant",
+        "lossRow": "Pertes — {{reason}}",
         "excel": {
           "summarySheet": "Résumé",
+          "lossesSheet": "Pertes par motif",
+          "reason": "Motif",
           "byCategorySheet": "Charges par catégorie",
           "period": "Période",
           "salesRevenue": "CA ventes",
           "serviceRevenue": "CA services",
           "totalRevenue": "CA total",
           "cogs": "Coût des ventes",
+          "losses": "Pertes de stock",
           "expenses": "Charges",
           "netIncome": "Résultat net",
           "category": "Catégorie",
@@ -2167,7 +2179,9 @@
     "mobileMoney": "Mobile Money",
     "achats": "Achats de marchandises",
     "ventes": "Ventes de marchandises",
-    "services": "Services vendus"
+    "services": "Services vendus",
+    "pertes": "Charges diverses — pertes de stock",
+    "variationStocks": "Variations des stocks de marchandises"
   },
   "syscohadaLabels": {
     "walkInCustomer": "Client comptant",
@@ -2178,7 +2192,9 @@
     "saleRefund": "Remboursement vente {{number}}",
     "purchase": "Achat {{number}} — {{supplier}}",
     "creditRepayment": "Règlement créance — {{label}}",
-    "debtRepayment": "Règlement dette — {{label}}"
+    "debtRepayment": "Règlement dette — {{label}}",
+    "stockLoss": "Perte de stock ({{reason}}) — {{product}}",
+    "inventoryGap": "Écart d'inventaire n° {{id}}"
   },
   "sync": {
     "errors": {

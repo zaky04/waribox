@@ -299,13 +299,21 @@ export interface IncomeStatementReportData {
   serviceRevenue: number;
   revenue: number;
   cogs: number;
+  lossesTotal: number;
+  lossesByReason: { reason: string; amount: number }[];
   expensesTotal: number;
   expensesByCategory: { category: string; amount: number }[];
   netIncome: number;
 }
 
 export function buildIncomeStatementReportPdf(data: IncomeStatementReportData): Blob {
-  const rows = data.expensesByCategory.map((e) => [e.category, formatAmountPlain(e.amount)]);
+  const rows = [
+    ...data.lossesByReason.map((l) => [
+      t("documents.reports.incomeStatement.lossRow", { reason: t(`journals.lossReasons.${l.reason}`, { defaultValue: l.reason }) }),
+      formatAmountPlain(l.amount),
+    ]),
+    ...data.expensesByCategory.map((e) => [e.category, formatAmountPlain(e.amount)]),
+  ];
   return buildReportPdf(
     t("documents.reports.incomeStatement.title"),
     t("documents.reports.incomeStatement.subtitle", {
@@ -313,6 +321,7 @@ export function buildIncomeStatementReportPdf(data: IncomeStatementReportData): 
       to: data.to,
       revenue: formatAmountPlain(data.revenue),
       cogs: formatAmountPlain(data.cogs),
+      lossesTotal: formatAmountPlain(data.lossesTotal),
       expensesTotal: formatAmountPlain(data.expensesTotal),
       netIncome: formatAmountPlain(data.netIncome),
     }),

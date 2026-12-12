@@ -630,7 +630,9 @@
       "mobileMoney": "Mobile Money",
       "achats": "Merchandise purchases",
       "ventes": "Merchandise sales",
-      "services": "Services sold"
+      "services": "Services sold",
+      "pertes": "Stock losses",
+      "variationStocks": "Inventory change (offset of losses)"
     },
     "heading": "Account numbers",
     "hint": "Editable at any time — the SYSCOHADA chart of accounts is occasionally revised by OHADA, without the role of each account (Customers, Sales, Cash...) changing.",
@@ -676,7 +678,8 @@
       "unsold": "Unsold",
       "damage": "Damage / Destruction",
       "theft": "Theft",
-      "other": "Other"
+      "other": "Other",
+      "inventory": "Stock count gap"
     },
     "actionLabels": {
       "create_sale": "Sale recorded",
@@ -1340,6 +1343,9 @@
     "to": "To",
     "revenue": "Total revenue",
     "cogs": "Cost of goods sold",
+    "losses": "Stock losses",
+    "lossesByReason": "Stock losses by reason",
+    "lossReason": "Reason",
     "expenses": "Expenses",
     "netIncome": "Net income",
     "expensesByCategory": "Expenses by category",
@@ -1364,12 +1370,14 @@
       "ventes": "Sales journal",
       "achats": "Purchases journal",
       "tresorerie": "Treasury journal",
+      "diverses": "General journal",
       "balance": "General balance"
     },
     "titles": {
       "ventes": "Sales journal (SYSCOHADA)",
       "achats": "Purchases journal (SYSCOHADA)",
-      "tresorerie": "Treasury journal (SYSCOHADA)"
+      "tresorerie": "Treasury journal (SYSCOHADA)",
+      "diverses": "General journal (SYSCOHADA)"
     },
     "date": "Date",
     "piece": "Document",
@@ -1983,17 +1991,21 @@
       },
       "incomeStatement": {
         "title": "Income statement (simplified)",
-        "subtitle": "From {{from}} to {{to}} — Revenue: {{revenue}} — Cost of goods sold: {{cogs}} — Expenses: {{expensesTotal}} — Net income: {{netIncome}}",
+        "subtitle": "From {{from}} to {{to}} — Revenue: {{revenue}} — Cost of goods sold: {{cogs}} — Stock losses: {{lossesTotal}} — Expenses: {{expensesTotal}} — Net income: {{netIncome}}",
         "columnCategory": "Expense category",
         "columnAmount": "Amount",
+        "lossRow": "Losses — {{reason}}",
         "excel": {
           "summarySheet": "Summary",
+          "lossesSheet": "Losses by reason",
+          "reason": "Reason",
           "byCategorySheet": "Expenses by category",
           "period": "Period",
           "salesRevenue": "Sales revenue",
           "serviceRevenue": "Service revenue",
           "totalRevenue": "Total revenue",
           "cogs": "Cost of goods sold",
+          "losses": "Stock losses",
           "expenses": "Expenses",
           "netIncome": "Net income",
           "category": "Category",
@@ -2167,7 +2179,9 @@
     "mobileMoney": "Mobile Money",
     "achats": "Merchandise purchases",
     "ventes": "Merchandise sales",
-    "services": "Services sold"
+    "services": "Services sold",
+    "pertes": "Sundry expenses — stock losses",
+    "variationStocks": "Change in goods inventory"
   },
   "syscohadaLabels": {
     "walkInCustomer": "Walk-in customer",
@@ -2178,7 +2192,9 @@
     "saleRefund": "Sale refund {{number}}",
     "purchase": "Purchase {{number}} — {{supplier}}",
     "creditRepayment": "Credit repayment — {{label}}",
-    "debtRepayment": "Debt repayment — {{label}}"
+    "debtRepayment": "Debt repayment — {{label}}",
+    "stockLoss": "Stock loss ({{reason}}) — {{product}}",
+    "inventoryGap": "Stock count gap #{{id}}"
   },
   "sync": {
     "errors": {

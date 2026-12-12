@@ -82,7 +82,7 @@ export async function getDailySummary(db: Database, date: string, storeId?: numb
     if (!inDay(m.createdAt) || !storeOk(locationStore.get(m.locationId))) continue;
     const cost = costOfVariant.get(m.variantId) ?? 0;
     if (m.movementType === "loss") {
-      lossCount++;
+      if (m.referenceId == null) lossCount++; // une perte répartie sur plusieurs lots compte pour une
       lossValue += Math.abs(m.quantityDelta) * cost;
     } else if (m.movementType === "adjustment" && m.referenceType === "manual" && m.quantityDelta > 0) {
       entryCount++;

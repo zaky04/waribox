@@ -81,5 +81,6 @@ export * from "./modules/activities";
 export * from "./domain/paymentKinds";
 export * from "./services/saleExtensions";
 export * from "./services/purchaseUnits";
+export * from "./services/LossesService";
 export { invoiceDiscountFactor, roundMoney } from "./domain/money";
 export { saleTaxTotal } from "./domain/tax";

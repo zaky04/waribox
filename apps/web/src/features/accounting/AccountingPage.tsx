@@ -16,6 +16,7 @@ import {
   getIncomeStatement,
   hasPermission,
   getJournalAchats,
+  getJournalOperationsDiverses,
   getJournalTresorerie,
   getJournalVentes,
   getSettings,
@@ -32,7 +33,7 @@ import { saveGeneratedFile } from "../../lib/saveFile";
 import { AccountantExportCard } from "./AccountantExportCard";
 
 type SubTab = "income" | "balance" | "syscohada";
-type SyscohadaView = "ventes" | "achats" | "tresorerie" | "balance";
+type SyscohadaView = "ventes" | "achats" | "tresorerie" | "diverses" | "balance";
 
 function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -91,8 +92,12 @@ export function AccountingPage() {
       setSyscohadaBalance(await getBalanceGenerale(db, range));
       return;
     }
-    const fetcher =
-      syscohadaView === "ventes" ? getJournalVentes : syscohadaView === "achats" ? getJournalAchats : getJournalTresorerie;
+    const fetcher = {
+      ventes: getJournalVentes,
+      achats: getJournalAchats,
+      tresorerie: getJournalTresorerie,
+      diverses: getJournalOperationsDiverses,
+    }[syscohadaView];
     setSyscohadaLines(await fetcher(db, range));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, fromDate, toDate, syscohadaView]);
@@ -129,6 +134,7 @@ export function AccountingPage() {
     ventes: t("accounting.titles.ventes"),
     achats: t("accounting.titles.achats"),
     tresorerie: t("accounting.titles.tresorerie"),
+    diverses: t("accounting.titles.diverses"),
   };
 
   const exportSyscohadaPdf = async () => {
@@ -223,6 +229,10 @@ export function AccountingPage() {
                   <strong style={{ fontSize: 22 }}>{formatAmount(incomeStatement.cogs)}</strong>
                 </div>
                 <div style={cardStyle}>
+                  <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.losses")}</span>
+                  <strong style={{ fontSize: 22 }}>{formatAmount(incomeStatement.lossesTotal)}</strong>
+                </div>
+                <div style={cardStyle}>
                   <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.expenses")}</span>
                   <strong style={{ fontSize: 22 }}>{formatAmount(incomeStatement.expensesTotal)}</strong>
                 </div>
@@ -235,6 +245,30 @@ export function AccountingPage() {
                   </strong>
                 </div>
               </div>
+
+              {incomeStatement.lossesByReason.length > 0 && (
+                <>
+                  <strong style={{ display: "block", marginTop: 24 }}>{t("accounting.lossesByReason")}</strong>
+                  <div className="table-scroll">
+                    <table style={tableStyle}>
+                      <thead>
+                        <tr>
+                          <th style={thStyle}>{t("accounting.lossReason")}</th>
+                          <th style={thStyle}>{t("accounting.amount")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {incomeStatement.lossesByReason.map((l) => (
+                          <tr key={l.reason}>
+                            <td style={tdStyle}>{t(`journals.lossReasons.${l.reason}`, { defaultValue: l.reason })}</td>
+                            <td style={tdStyle}>{formatAmount(l.amount)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
 
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 24, flexWrap: "wrap", gap: 8 }}>
                 <strong>{t("accounting.expensesByCategory")}</strong>
@@ -381,6 +415,7 @@ export function AccountingPage() {
                   { key: "ventes", label: t("accounting.views.ventes") },
                   { key: "achats", label: t("accounting.views.achats") },
                   { key: "tresorerie", label: t("accounting.views.tresorerie") },
+                  { key: "diverses", label: t("accounting.views.diverses") },
                   { key: "balance", label: t("accounting.views.balance") },
                 ] as { key: SyscohadaView; label: string }[]
               ).map((v) => (

@@ -5,6 +5,7 @@ import { roundMoney } from "../domain/money";
 import { byId } from "../domain/periodReads";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 import { listExpenses } from "./ExpensesService";
+import { getStockLosses } from "./LossesService";
 import { listAllVariants, listProducts } from "./ProductsService";
 import { getCashFlow, getMarginsSummary, getTaxCollected, type DateRange } from "./ReportsService";
 import { getStockLevels } from "./StockService";
@@ -16,19 +17,22 @@ export interface IncomeStatement {
   serviceRevenue: number;
   revenue: number;
   cogs: number;
+  // Pertes de stock au coût (casse, invendus, périmés, vol, écarts d'inventaire), voir LossesService.
+  lossesTotal: number;
+  lossesByReason: { reason: string; amount: number }[];
   expensesTotal: number;
   expensesByCategory: { category: string; amount: number }[];
   netIncome: number;
 }
 
 // Compte de résultat simplifié : pas de plan comptable, pas de débit/crédit —
-// une simple agrégation revenu - coût des ventes - charges, dans l'esprit de
+// une simple agrégation revenu - coût des ventes - pertes de stock - charges, dans l'esprit de
 // getCashFlow/getMarginsSummary déjà existants.
 export async function getIncomeStatement(db: Database, range: DateRange): Promise<IncomeStatement> {
   const from10 = range.from.slice(0, 10);
   const to10 = range.to.slice(0, 10);
 
-  const [margins, tax, serviceOrders, expenseRows] = await Promise.all([
+  const [margins, tax, serviceOrders, expenseRows, losses] = await Promise.all([
     getMarginsSummary(db, range),
     getTaxCollected(db, range),
     // Tickets non annulés de la période, en jours locaux (comme les ventes).
@@ -38,6 +42,7 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
       .where(and(isNull(schema.serviceOrders.cancelledAt), gte(schema.serviceOrders.createdAt, localDayStartUtc(from10)), lte(schema.serviceOrders.createdAt, localDayEndUtc(to10))))
       .then(byId),
     listExpenses(db, { from: from10, to: to10 }),
+    getStockLosses(db, { from: from10, to: to10 }),
   ]);
 
   // Prix TTC partout : margins.revenue et serviceOrders.total contiennent la TVA. Le compte de résultat est hors
@@ -63,7 +68,7 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
   }));
   const expensesTotal = expenseRows.reduce((sum, e) => sum + e.amount, 0);
 
-  const netIncome = revenue - cogs - expensesTotal;
+  const netIncome = revenue - cogs - losses.total - expensesTotal;
 
   return {
     from: range.from,
@@ -72,6 +77,8 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
     serviceRevenue,
     revenue,
     cogs,
+    lossesTotal: losses.total,
+    lossesByReason: losses.byReason,
     expensesTotal,
     expensesByCategory,
     netIncome,

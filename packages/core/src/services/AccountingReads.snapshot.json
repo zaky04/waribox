@@ -4927,6 +4927,8 @@
   "serviceRevenue": 3117.98,
   "revenue": 18967.760000000002,
   "cogs": 0,
+  "lossesTotal": 0,
+  "lossesByReason": [],
   "expensesTotal": 8787.77,
   "expensesByCategory": [
    {
@@ -7295,6 +7297,8 @@
   "serviceRevenue": 1057.77,
   "revenue": 7940.5599999999995,
   "cogs": 0,
+  "lossesTotal": 0,
+  "lossesByReason": [],
   "expensesTotal": 4113.54,
   "expensesByCategory": [
    {
@@ -16027,6 +16031,8 @@
   "serviceRevenue": 9244.609999999999,
   "revenue": 34815.50000000001,
   "cogs": 0,
+  "lossesTotal": 0,
+  "lossesByReason": [],
   "expensesTotal": 15169.840000000004,
   "expensesByCategory": [
    {
@@ -16072,6 +16078,8 @@
   "serviceRevenue": 0,
   "revenue": 0,
   "cogs": 0,
+  "lossesTotal": 0,
+  "lossesByReason": [],
   "expensesTotal": 0,
   "expensesByCategory": [],
   "netIncome": 0

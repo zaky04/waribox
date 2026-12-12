@@ -133,10 +133,18 @@ export function buildIncomeStatementReportExcel(data: IncomeStatementReportData)
           [t("documents.reports.incomeStatement.excel.serviceRevenue")]: data.serviceRevenue,
           [t("documents.reports.incomeStatement.excel.totalRevenue")]: data.revenue,
           [t("documents.reports.incomeStatement.excel.cogs")]: data.cogs,
+          [t("documents.reports.incomeStatement.excel.losses")]: data.lossesTotal,
           [t("documents.reports.incomeStatement.excel.expenses")]: data.expensesTotal,
           [t("documents.reports.incomeStatement.excel.netIncome")]: data.netIncome,
         },
       ],
+    },
+    {
+      name: t("documents.reports.incomeStatement.excel.lossesSheet"),
+      rows: data.lossesByReason.map((l) => ({
+        [t("documents.reports.incomeStatement.excel.reason")]: t(`journals.lossReasons.${l.reason}`, { defaultValue: l.reason }),
+        [t("documents.reports.incomeStatement.excel.amount")]: l.amount,
+      })),
     },
     {
       name: t("documents.reports.incomeStatement.excel.byCategorySheet"),
