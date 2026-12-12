@@ -4559,3 +4559,31 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   seule sortie par vente, table comprise ; devis convertis inclus). Une vente sans plat n'exige rien ; sur un appareil relié,
   qui n'a pas les fiches, un plat reste refusé faute de stock. Tests : 12 ; 15 mutations détectées (le repli sur les lignes de
   commande, devenu inutile, a été retiré).
+## 2026-12-12 — Journal SYSCOHADA et rapports comptables : lectures bornées par la période
+
+- **Ce qui relisait des tables entières** : les trois journaux SYSCOHADA (donc la balance), `getCashFlow` (donc la
+  projection et le bilan), les tickets de service du compte de résultat, les créances et dettes du bilan. Ils filtrent
+  maintenant par la date en SQL puis lisent seulement ce que ces lignes référencent (règlements, ventes remboursées même
+  anciennes, créances et dettes réglées). **Aucune écriture ni règle comptable changée.** Le bilan cherche aussi ses
+  produits dans des `Map` au lieu d'un `find` par ligne de stock. `inChunks` déplacé dans `domain/periodReads.ts`.
+- **Migration 35** : index sur `purchases(created_at)`, `service_orders(created_at)`, `credit_repayments(paid_at)`,
+  `supplier_debt_payments(paid_at)`, `supplier_debts(purchase_id)`, `expenses(expense_date)`. Les numéros 33 et 34 sont
+  réservés à des chantiers parallèles : `integrity.test.ts` accepte ces deux trous (et eux seuls).
+- **Preuve** : `AccountingReads.test.ts` — instantané pris avec l'ANCIEN code (ordre des lignes compris, 4 périodes × 3
+  périmètres de boutique) et bornes à la seconde près en UTC+1. 29 mutations injectées, 27 détectées ; les 2 restantes
+  (ordre de parcours des ventes/achats, ordre des règlements d'une même pièce) sont sans effet sur la sortie (les
+  journaux sont retriés par date et pièce, l'index des règlements rend déjà l'ordre de saisie).
+- **Mesures** (harnais `node:sqlite` en mémoire, 200 000 ventes sur 5 ans, dates croissantes ; indicatives, machine
+  partagée) — avant → après : journal des ventes (un mois) 5,9 s → 0,1–0,3 s ; achats 2,0 s → 0,01–0,03 s ; balance
+  (mois) 6,1 s → 0,2–0,4 s ; balance (année) 7,8 s → 1,3–3,6 s ; flux de trésorerie (mois) 1,8 s → 0,02–0,05 s ;
+  bilan 1,2 s → 1,1 s (inchangé, attendu). Sorties identiques (empreintes comparées) sur ce gros jeu aussi.
+- **Vérifié dans le navigateur** : démarrage sur base neuve avec la migration 35, sans erreur. L'écran Comptabilité
+  n'a pas été rejoué à la main, ni la migration sur une base ancienne volumineuse (création d'index une seule fois).
+- **Jours locaux (commit suivant, changement de comportement voulu)** : les tickets de service du compte de résultat
+  étaient comptés par jour UTC (les ventes par jour local) et les écritures des trois journaux SYSCOHADA datées du jour
+  UTC ; les deux suivent maintenant `localDayStartUtc/EndUtc` et `utcToLocalDay`. Sans effet en UTC (Côte d'Ivoire,
+  Ghana, Sénégal) ; en UTC+1 une opération entre 00h et 01h locale change de date, voire de période. Testé aux secondes
+  qui encadrent minuit en `Africa/Lagos` (9 dates de journal et les 2 bornes du compte de résultat, chacune vérifiée par
+  mutation) ; l'instantané (horodatages en milieu de journée) est inchangé.
+- **Constat non traité**, à trancher par le propriétaire : le bilan « à la date » borne la trésorerie mais pas le stock,
+  les créances ni les dettes.

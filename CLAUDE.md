@@ -135,7 +135,10 @@ promotions, etc.), miroir des services de `packages/core`.
   sinon l'alignement du stock l'annulerait.
 - **Réécrire une lecture pour la rendre plus rapide ?** Prendre d'abord un instantané de sa sortie avec
   l'ANCIEN code sur un jeu de données varié, puis comparer (voir `MarginsReports.test.ts`,
-  `ControlsReport.test.ts`, `TaxAndDailyReads.test.ts`), et vérifier par mutation que le test échoue si on casse un filtre.
+  `ControlsReport.test.ts`, `TaxAndDailyReads.test.ts`, `AccountingReads.test.ts`), et vérifier par mutation que le test
+  échoue si on casse un filtre. **Lectures bornées** ([periodReads.ts](packages/core/src/domain/periodReads.ts)) : filtrer
+  par la date en SQL, puis lire ce que les lignes référencent avec `inChunks` ; une lecture filtrée par un index ne
+  revient pas dans l'ordre de saisie, la remettre avec `byId` quand l'ordre compte.
 
 - **Pas d'écran sans sortie** : tout écran, étape, panneau ou modale doit offrir un retour visible (Annuler / Fermer /
   « Retour à l'accueil »). Pour un écran qui bloque la page (ouverture de caisse, porte du code avancé), utiliser
@@ -392,8 +395,8 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `cleanProductImage`). Voix = synthèse du système, facultative, français/anglais.
 - **Android** : `pnpm android:sync` après tout `tauri android init` (réapplique `MainActivity.kt` et le
   trafic non chiffré vers le Maître) ; `gen/` est ignoré par git.
-- **Limites connues, assumées** : le journal SYSCOHADA et quelques rapports relisent encore des tables entières
-  (lents au-delà de quelques dizaines de milliers de lignes) ; pas d'avoir FNE sur remboursement ; achats,
+- **Limites connues, assumées** : le journal SYSCOHADA et les rapports comptables ne lisent que la période, mais le
+  bilan (cumul de trésorerie depuis l'origine, solde du stock) relit par nature tout l'historique ; pas d'avoir FNE sur remboursement ; achats,
   remboursements, règlements, caisse, tickets de service et inventaires ne sont pas répliqués entre appareils.
 - **Journal détaillé de chaque chantier** (décisions, preuves, pièges, ce qui n'a pas été fait) :
   [docs/JOURNAL.md](docs/JOURNAL.md) — à lire avant de toucher au réseau, aux approbations ou aux rapports.

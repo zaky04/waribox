@@ -5,6 +5,7 @@ import { listAllVariants, listProducts } from "./ProductsService";
 import { listSales } from "./SalesService";
 import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../domain/localDay";
 import { getPaymentKind } from "../domain/paymentKinds";
+import { byId, inChunks } from "../domain/periodReads";
 
 export interface DateRange {
   from: string;
@@ -15,10 +16,6 @@ function normalizeRange(range: DateRange): DateRange {
   const from = range.from.length === 10 ? localDayStartUtc(range.from) : range.from;
   const to = range.to.length === 10 ? localDayEndUtc(range.to) : range.to;
   return { from, to };
-}
-
-function inRange(createdAt: string, range: DateRange): boolean {
-  return createdAt >= range.from && createdAt <= range.to;
 }
 
 function dayKey(createdAt: string): string {
@@ -43,16 +40,6 @@ export interface RefundLine {
   restocked: boolean;
   sale: SaleRow;
   saleItem: SaleItemRow;
-}
-
-// Une liste de valeurs passée à `IN (...)` est découpée : SQLite limite le nombre de
-// paramètres d'une requête, et une période d'un an peut compter des dizaines de
-// milliers de ventes.
-const IN_CHUNK = 500;
-async function inChunks<V, R>(values: V[], run: (chunk: V[]) => Promise<R[]>): Promise<R[]> {
-  const out: R[] = [];
-  for (let i = 0; i < values.length; i += IN_CHUNK) out.push(...(await run(values.slice(i, i + IN_CHUNK))));
-  return out;
 }
 
 // Ce dont les rapports de ventes/marges ont besoin pour une période, lu par la base
@@ -556,20 +543,39 @@ export interface CashFlow {
 // répercutés dans payments — voir CreditsService/DebtsService).
 export async function getCashFlow(db: Database, range: DateRange, storeId?: number): Promise<CashFlow> {
   const normalized = normalizeRange(range);
-  const [payments, creditRepayments, debtPayments, credits, debts] = await Promise.all([
-    db.select().from(schema.payments),
-    db.select().from(schema.creditRepayments),
-    db.select().from(schema.supplierDebtPayments),
-    db.select().from(schema.customerCredits),
-    db.select().from(schema.supplierDebts),
+  // Seuls les mouvements de la période sont lus (index sur la date), remis dans l'ordre de saisie.
+  const paymentConditions = [gte(schema.payments.createdAt, normalized.from), lte(schema.payments.createdAt, normalized.to)];
+  if (storeId) paymentConditions.push(eq(schema.payments.storeId, storeId));
+  const [payments, creditRepayments, debtPayments] = await Promise.all([
+    db.select().from(schema.payments).where(and(...paymentConditions)).then(byId),
+    db
+      .select()
+      .from(schema.creditRepayments)
+      .where(and(gte(schema.creditRepayments.paidAt, normalized.from), lte(schema.creditRepayments.paidAt, normalized.to)))
+      .then(byId),
+    db
+      .select()
+      .from(schema.supplierDebtPayments)
+      .where(and(gte(schema.supplierDebtPayments.paidAt, normalized.from), lte(schema.supplierDebtPayments.paidAt, normalized.to)))
+      .then(byId),
   ]);
+  // Les créances/dettes d'origine ne servent qu'à connaître la boutique.
+  const [credits, debts] = storeId
+    ? await Promise.all([
+        inChunks([...new Set(creditRepayments.map((r) => r.creditId))], (ids) =>
+          db.select().from(schema.customerCredits).where(inArray(schema.customerCredits.id, ids)),
+        ),
+        inChunks([...new Set(debtPayments.map((d) => d.debtId))], (ids) =>
+          db.select().from(schema.supplierDebts).where(inArray(schema.supplierDebts.id, ids)),
+        ),
+      ])
+    : [[], []];
   const creditsById = new Map(credits.map((c) => [c.id, c] as const));
   const debtsById = new Map(debts.map((d) => [d.id, d] as const));
 
   const byMonthMap = new Map<string, { cashIn: number; cashOut: number }>();
 
   const bump = (createdAt: string, cashIn: number, cashOut: number) => {
-    if (!inRange(createdAt, normalized)) return;
     const key = monthKey(createdAt);
     const existing = byMonthMap.get(key) ?? { cashIn: 0, cashOut: 0 };
     existing.cashIn += cashIn;
@@ -578,7 +584,6 @@ export async function getCashFlow(db: Database, range: DateRange, storeId?: numb
   };
 
   for (const p of payments) {
-    if (storeId && p.storeId !== storeId) continue;
     if (p.referenceType === "sale") bump(p.createdAt, p.amount, 0);
     else if (p.referenceType === "service_order") bump(p.createdAt, p.amount, 0);
     else if (p.referenceType === "purchase") bump(p.createdAt, 0, p.amount);

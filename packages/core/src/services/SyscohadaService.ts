@@ -1,14 +1,13 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { eq } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, notInArray } from "drizzle-orm";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { listExpenses } from "./ExpensesService";
-import { listPurchases } from "./PurchasesService";
 import type { DateRange } from "./ReportsService";
-import { listSales } from "./SalesService";
 import { getSettings } from "./SettingsService";
-import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
+import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../domain/localDay";
+import { byId, inChunks } from "../domain/periodReads";
 
 // Export comptable au référentiel SYSCOHADA révisé (OHADA, zone UEMOA/CFA) —
 // reclasse les mêmes données déjà utilisées par AccountingService (revenu,
@@ -152,8 +151,30 @@ function normalizeRange(range: DateRange): DateRange {
   return { from, to };
 }
 
-function inRange(createdAt: string, range: DateRange): boolean {
-  return createdAt >= range.from && createdAt <= range.to;
+// Règlements des seules pièces de la période, quelle que soit leur date (un règlement peut tomber après la période),
+// groupés par pièce, dans l'ordre de saisie.
+async function paymentsOf(db: Database, referenceType: string, referenceIds: number[]) {
+  const rows = byId(
+    await inChunks(referenceIds, (ids) =>
+      db
+        .select()
+        .from(schema.payments)
+        .where(and(eq(schema.payments.referenceType, referenceType), inArray(schema.payments.referenceId, ids))),
+    ),
+  );
+  const byReference = new Map<number, typeof rows>();
+  for (const p of rows) {
+    const arr = byReference.get(p.referenceId) ?? [];
+    arr.push(p);
+    byReference.set(p.referenceId, arr);
+  }
+  return byReference;
+}
+
+async function customersByIds(db: Database, customerIds: (number | null | undefined)[]) {
+  const wanted = [...new Set(customerIds.filter((id): id is number => id != null))];
+  const rows = await inChunks(wanted, (ids) => db.select().from(schema.customers).where(inArray(schema.customers.id, ids)));
+  return new Map(rows.map((c) => [c.id, c] as const));
 }
 
 export interface SyscohadaJournalLine {
@@ -212,43 +233,56 @@ export async function getJournalVentes(
 ): Promise<SyscohadaJournalLine[]> {
   const accounts = await loadAccountSettings(db);
   const normalized = normalizeRange(range);
-  const [sales, serviceOrders, allPayments, refunds, customers] = await Promise.all([
-    listSales(db),
-    db.select().from(schema.serviceOrders),
-    db.select().from(schema.payments),
-    db.select().from(schema.refunds),
-    db.select().from(schema.customers),
+  // Seules les pièces de la période sont lues (index sur la date), puis ce qu'elles référencent.
+  const saleConditions = [
+    gte(schema.sales.createdAt, normalized.from),
+    lte(schema.sales.createdAt, normalized.to),
+    notInArray(schema.sales.status, ["cancelled", "draft"]),
+  ];
+  if (storeId) saleConditions.push(eq(schema.sales.storeId, storeId));
+  // Ticket annulé : ni produit ni encaissement.
+  const orderConditions = [
+    gte(schema.serviceOrders.createdAt, normalized.from),
+    lte(schema.serviceOrders.createdAt, normalized.to),
+    isNull(schema.serviceOrders.cancelledAt),
+  ];
+  if (storeId) orderConditions.push(eq(schema.serviceOrders.storeId, storeId));
+  const [sales, serviceOrders, refunds] = await Promise.all([
+    db.select().from(schema.sales).where(and(...saleConditions)).then(byId),
+    db.select().from(schema.serviceOrders).where(and(...orderConditions)).then(byId),
+    db
+      .select()
+      .from(schema.refunds)
+      .where(and(gte(schema.refunds.createdAt, normalized.from), lte(schema.refunds.createdAt, normalized.to)))
+      .then(byId),
   ]);
 
-  const customersById = new Map(customers.map((c) => [c.id, c] as const));
+  // La vente remboursée peut être antérieure à la période.
+  const refundedSales = await inChunks([...new Set(refunds.map((r) => r.saleId))], (ids) =>
+    db.select().from(schema.sales).where(inArray(schema.sales.id, ids)),
+  );
+  const [salePaymentsById, orderPaymentsById, customersById] = await Promise.all([
+    paymentsOf(db, "sale", sales.map((s) => s.id)),
+    paymentsOf(db, "service_order", serviceOrders.map((so) => so.id)),
+    customersByIds(db, [...sales.map((s) => s.customerId), ...serviceOrders.map((so) => so.customerId)]),
+  ]);
+
   const customerLabel = (customerId: number | null) =>
     customerId
       ? (customersById.get(customerId)?.fullName ?? t("syscohadaLabels.customerFallback"))
       : t("syscohadaLabels.walkInCustomer");
 
-  const paymentsByRef = new Map<string, typeof allPayments>();
-  for (const p of allPayments) {
-    const key = `${p.referenceType}:${p.referenceId}`;
-    const arr = paymentsByRef.get(key) ?? [];
-    arr.push(p);
-    paymentsByRef.set(key, arr);
-  }
-
   const lines: SyscohadaJournalLine[] = [];
 
   for (const sale of sales) {
-    if (sale.status === "cancelled" || sale.status === "draft") continue;
-    if (storeId && sale.storeId !== storeId) continue;
-    if (!inRange(sale.createdAt, normalized)) continue;
-
-    const date = sale.createdAt.slice(0, 10);
+    const date = utcToLocalDay(sale.createdAt);
     const libelle = t("syscohadaLabels.sale", { number: sale.number, customer: customerLabel(sale.customerId) });
     const ht = sale.subtotal - sale.discount;
 
-    const salePayments = paymentsByRef.get(`sale:${sale.id}`) ?? [];
+    const salePayments = salePaymentsById.get(sale.id) ?? [];
     const paidTotal = salePayments.reduce((sum, p) => sum + p.amount, 0);
     for (const p of salePayments) {
-      lines.push(line(p.createdAt.slice(0, 10), sale.number, treasuryAccount(accounts, p.method), libelle, p.amount, 0));
+      lines.push(line(utcToLocalDay(p.createdAt), sale.number, treasuryAccount(accounts, p.method), libelle, p.amount, 0));
     }
     const creditPortion = round2(sale.total - paidTotal);
     if (creditPortion > 0.01) lines.push(line(date, sale.number, accounts.clients, libelle, creditPortion, 0));
@@ -258,21 +292,17 @@ export async function getJournalVentes(
   }
 
   for (const so of serviceOrders) {
-    if (so.cancelledAt) continue; // ticket annulé : ni produit ni encaissement
-    if (storeId && so.storeId !== storeId) continue;
-    if (!inRange(so.createdAt, normalized)) continue;
-
-    const date = so.createdAt.slice(0, 10);
+    const date = utcToLocalDay(so.createdAt);
     const libelle = t("syscohadaLabels.serviceTicket", {
       number: so.number,
       customer: customerLabel(so.customerId),
     });
     const ht = so.subtotal - so.discount;
 
-    const soPayments = paymentsByRef.get(`service_order:${so.id}`) ?? [];
+    const soPayments = orderPaymentsById.get(so.id) ?? [];
     const paidTotal = soPayments.reduce((sum, p) => sum + p.amount, 0);
     for (const p of soPayments) {
-      lines.push(line(p.createdAt.slice(0, 10), so.number, treasuryAccount(accounts, p.method), libelle, p.amount, 0));
+      lines.push(line(utcToLocalDay(p.createdAt), so.number, treasuryAccount(accounts, p.method), libelle, p.amount, 0));
     }
     const creditPortion = round2(so.total - paidTotal);
     if (creditPortion > 0.01) lines.push(line(date, so.number, accounts.clients, libelle, creditPortion, 0));
@@ -281,13 +311,12 @@ export async function getJournalVentes(
     if (so.taxTotal > 0) lines.push(line(date, so.number, accounts.tvaServices, libelle, 0, so.taxTotal));
   }
 
-  const salesById = new Map(sales.map((s) => [s.id, s] as const));
+  const salesById = new Map(refundedSales.map((s) => [s.id, s] as const));
   for (const refund of refunds) {
     const sale = salesById.get(refund.saleId);
     if (storeId && sale && sale.storeId !== storeId) continue;
-    if (!inRange(refund.createdAt, normalized)) continue;
 
-    const date = refund.createdAt.slice(0, 10);
+    const date = utcToLocalDay(refund.createdAt);
     const piece = `AV-${sale?.number ?? refund.saleId}`;
     const libelle = t("syscohadaLabels.saleRefund", { number: sale?.number ?? refund.saleId });
 
@@ -313,33 +342,31 @@ export async function getJournalAchats(
 ): Promise<SyscohadaJournalLine[]> {
   const accounts = await loadAccountSettings(db);
   const normalized = normalizeRange(range);
-  const [purchases, allPayments, suppliers, debts] = await Promise.all([
-    listPurchases(db),
-    db.select().from(schema.payments),
+  const purchaseConditions = [
+    gte(schema.purchases.createdAt, normalized.from),
+    lte(schema.purchases.createdAt, normalized.to),
+    eq(schema.purchases.status, "received"),
+  ];
+  if (storeId) purchaseConditions.push(eq(schema.purchases.storeId, storeId));
+  const [purchases, suppliers] = await Promise.all([
+    db.select().from(schema.purchases).where(and(...purchaseConditions)).then(byId),
     db.select().from(schema.suppliers),
-    db.select().from(schema.supplierDebts),
+  ]);
+  const purchaseIds = purchases.map((p) => p.id);
+  const [paymentsByPurchase, debts] = await Promise.all([
+    paymentsOf(db, "purchase", purchaseIds),
+    inChunks(purchaseIds, (ids) => db.select().from(schema.supplierDebts).where(inArray(schema.supplierDebts.purchaseId, ids))).then(byId),
   ]);
 
   const suppliersById = new Map(suppliers.map((s) => [s.id, s] as const));
   const debtByPurchase = new Map(
     debts.filter((d) => d.purchaseId != null).map((d) => [d.purchaseId as number, d] as const),
   );
-  const paymentsByPurchase = new Map<number, typeof allPayments>();
-  for (const p of allPayments) {
-    if (p.referenceType !== "purchase") continue;
-    const arr = paymentsByPurchase.get(p.referenceId) ?? [];
-    arr.push(p);
-    paymentsByPurchase.set(p.referenceId, arr);
-  }
 
   const lines: SyscohadaJournalLine[] = [];
 
   for (const purchase of purchases) {
-    if (purchase.status !== "received") continue;
-    if (storeId && purchase.storeId !== storeId) continue;
-    if (!inRange(purchase.createdAt, normalized)) continue;
-
-    const date = purchase.createdAt.slice(0, 10);
+    const date = utcToLocalDay(purchase.createdAt);
     const supplierLabel = suppliersById.get(purchase.supplierId)?.name ?? t("syscohadaLabels.supplierFallback");
     const libelle = t("syscohadaLabels.purchase", { number: purchase.number, supplier: supplierLabel });
 
@@ -349,7 +376,7 @@ export async function getJournalAchats(
     const paidTotal = purchasePayments.reduce((sum, p) => sum + p.amount, 0);
     for (const p of purchasePayments) {
       lines.push(
-        line(p.createdAt.slice(0, 10), purchase.number, treasuryAccount(accounts, p.method), libelle, 0, p.amount),
+        line(utcToLocalDay(p.createdAt), purchase.number, treasuryAccount(accounts, p.method), libelle, 0, p.amount),
       );
     }
     const debt = debtByPurchase.get(purchase.id);
@@ -373,22 +400,35 @@ export async function getJournalTresorerie(
 ): Promise<SyscohadaJournalLine[]> {
   const accounts = await loadAccountSettings(db);
   const normalized = normalizeRange(range);
-  const [expenseRows, expenseMappings, creditRepayments, debtPayments, credits, debts, customers, suppliers] =
-    await Promise.all([
-      listExpenses(db, { from: range.from.slice(0, 10), to: range.to.slice(0, 10), storeId }),
-      db.select().from(schema.syscohadaExpenseAccounts),
-      db.select().from(schema.creditRepayments),
-      db.select().from(schema.supplierDebtPayments),
-      db.select().from(schema.customerCredits),
-      db.select().from(schema.supplierDebts),
-      db.select().from(schema.customers),
-      db.select().from(schema.suppliers),
-    ]);
+  const [expenseRows, expenseMappings, creditRepayments, debtPayments, suppliers] = await Promise.all([
+    listExpenses(db, { from: range.from.slice(0, 10), to: range.to.slice(0, 10), storeId }),
+    db.select().from(schema.syscohadaExpenseAccounts),
+    db
+      .select()
+      .from(schema.creditRepayments)
+      .where(and(gte(schema.creditRepayments.paidAt, normalized.from), lte(schema.creditRepayments.paidAt, normalized.to)))
+      .then(byId),
+    db
+      .select()
+      .from(schema.supplierDebtPayments)
+      .where(and(gte(schema.supplierDebtPayments.paidAt, normalized.from), lte(schema.supplierDebtPayments.paidAt, normalized.to)))
+      .then(byId),
+    db.select().from(schema.suppliers),
+  ]);
+  // Créances et dettes réglées dans la période (leur boutique et leur tiers), quelle que soit leur ancienneté.
+  const [credits, debts] = await Promise.all([
+    inChunks([...new Set(creditRepayments.map((r) => r.creditId))], (ids) =>
+      db.select().from(schema.customerCredits).where(inArray(schema.customerCredits.id, ids)),
+    ),
+    inChunks([...new Set(debtPayments.map((d) => d.debtId))], (ids) =>
+      db.select().from(schema.supplierDebts).where(inArray(schema.supplierDebts.id, ids)),
+    ),
+  ]);
 
   const expenseAccountByCategory = new Map(expenseMappings.map((m) => [m.category, m] as const));
   const creditsById = new Map(credits.map((c) => [c.id, c] as const));
   const debtsById = new Map(debts.map((d) => [d.id, d] as const));
-  const customersById = new Map(customers.map((c) => [c.id, c] as const));
+  const customersById = await customersByIds(db, credits.map((c) => c.customerId));
   const suppliersById = new Map(suppliers.map((s) => [s.id, s] as const));
 
   const lines: SyscohadaJournalLine[] = [];
@@ -407,9 +447,8 @@ export async function getJournalTresorerie(
   for (const r of creditRepayments) {
     const credit = creditsById.get(r.creditId);
     if (storeId && credit?.storeId !== storeId) continue;
-    if (!inRange(r.paidAt, normalized)) continue;
 
-    const date = r.paidAt.slice(0, 10);
+    const date = utcToLocalDay(r.paidAt);
     const piece = `REG-C${r.creditId}`;
     const label = credit?.customerId
       ? (customersById.get(credit.customerId)?.fullName ?? t("syscohadaLabels.customerFallback"))
@@ -422,9 +461,8 @@ export async function getJournalTresorerie(
   for (const d of debtPayments) {
     const debt = debtsById.get(d.debtId);
     if (storeId && debt?.storeId !== storeId) continue;
-    if (!inRange(d.paidAt, normalized)) continue;
 
-    const date = d.paidAt.slice(0, 10);
+    const date = utcToLocalDay(d.paidAt);
     const piece = `REG-F${d.debtId}`;
     const label = debt?.supplierId
       ? (suppliersById.get(debt.supplierId)?.name ?? t("syscohadaLabels.supplierFallback"))

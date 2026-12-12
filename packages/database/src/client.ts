@@ -747,6 +747,18 @@ export const MIGRATIONS: Migration[] = [
   },
   // Dettes fournisseurs : mode de paiement du règlement (NULL = ancien règlement, mode inconnu).
   { id: 34, statements: ["ALTER TABLE supplier_debt_payments ADD COLUMN method TEXT"] },
+  // Index des lectures par période du journal SYSCOHADA et des rapports comptables.
+  {
+    id: 35,
+    statements: [
+      "CREATE INDEX IF NOT EXISTS idx_purchases_created_at ON purchases(created_at)",
+      "CREATE INDEX IF NOT EXISTS idx_service_orders_created_at ON service_orders(created_at)",
+      "CREATE INDEX IF NOT EXISTS idx_credit_repayments_paid_at ON credit_repayments(paid_at)",
+      "CREATE INDEX IF NOT EXISTS idx_supplier_debt_payments_paid_at ON supplier_debt_payments(paid_at)",
+      "CREATE INDEX IF NOT EXISTS idx_supplier_debts_purchase ON supplier_debts(purchase_id)",
+      "CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expense_date)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
