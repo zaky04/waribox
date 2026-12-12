@@ -362,6 +362,7 @@ export interface BalanceSheetReportData {
   stockValue: number;
   receivables: number;
   ticketReceivables: number;
+  supplierAdvances: number;
   actifTotal: number;
   payables: number;
   vatDue: number;
@@ -378,6 +379,7 @@ export function buildBalanceSheetReportPdf(data: BalanceSheetReportData): Blob {
     [t("documents.reports.balanceSheet.rowStockValue"), formatAmountPlain(data.stockValue)],
     [t("documents.reports.balanceSheet.rowReceivables"), formatAmountPlain(data.receivables)],
     ...(data.ticketReceivables > 0 ? [[t("documents.reports.balanceSheet.rowTicketReceivables"), formatAmountPlain(data.ticketReceivables)]] : []),
+    ...(data.supplierAdvances > 0 ? [[t("documents.reports.balanceSheet.rowSupplierAdvances"), formatAmountPlain(data.supplierAdvances)]] : []),
     [t("documents.reports.balanceSheet.rowTotalAssets"), formatAmountPlain(data.actifTotal)],
     [t("documents.reports.balanceSheet.rowPayables"), formatAmountPlain(data.payables)],
     [t("documents.reports.balanceSheet.rowVatDue"), formatAmountPlain(data.vatDue)],

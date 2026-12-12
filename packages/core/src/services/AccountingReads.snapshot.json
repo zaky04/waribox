@@ -16090,16 +16090,17 @@
   "stockValue": 41595.5,
   "receivables": 11009.24,
   "ticketReceivables": 6998.12,
-  "actifTotal": 45670.630000000005,
-  "payables": 1722.55,
+  "supplierAdvances": 8436.26,
+  "actifTotal": 54106.89000000001,
+  "payables": 1315.56,
   "vatCollected": 1262.54,
   "vatPaid": 0,
   "vatDue": 1262.54,
   "moduleLiabilities": [],
-  "passifTotal": 2985.09,
-  "equity": 42685.54000000001,
+  "passifTotal": 2578.1,
+  "equity": 51528.79000000001,
   "cumulativeResult": 14535.899999999998,
-  "equityGap": 28149.64
+  "equityGap": 36992.89
  },
  "bilan": {
   "asOfDate": "2026-12-31",
@@ -16107,15 +16108,16 @@
   "stockValue": 41595.5,
   "receivables": 11009.24,
   "ticketReceivables": 6998.12,
-  "actifTotal": 48305.89,
-  "payables": 1722.55,
+  "supplierAdvances": 10499.97,
+  "actifTotal": 58805.86,
+  "payables": 1315.56,
   "vatCollected": 1503.68,
   "vatPaid": 0,
   "vatDue": 1503.68,
   "moduleLiabilities": [],
-  "passifTotal": 3226.23,
-  "equity": 45079.659999999996,
+  "passifTotal": 2819.24,
+  "equity": 55986.62,
   "cumulativeResult": 19645.660000000003,
-  "equityGap": 25434
+  "equityGap": 36340.96
  }
 }

@@ -77,8 +77,10 @@ promotions, etc.), miroir des services de `packages/core`.
   crédit **plus les tickets non encaissés** (`getServiceOrdersDueTotal`) ; stock au **coût réel des lots restants**
   ([StockValuationService.ts](packages/core/src/services/StockValuationService.ts), repli prix d'achat) ; dettes propres
   à un métier (consignes de gaz) par `registerBalanceLiability`
-  ([balanceExtensions.ts](packages/core/src/services/balanceExtensions.ts)). Sans saisie à la main, l'écart est nul
-  (`BalanceComplete.test.ts`).
+  ([balanceExtensions.ts](packages/core/src/services/balanceExtensions.ts)). Une commande fournisseur **pas encore
+  reçue** : l'argent versé (à la commande et sur sa dette, à la date du bilan) est à l'actif (`supplierAdvances`) et sa
+  dette reste hors du passif jusqu'à la réception (l'écran Dettes la liste toujours). Sans saisie à la main, l'écart est
+  nul (`BalanceComplete.test.ts`).
 - **Versements de TVA** ([VatPaymentsService.ts](packages/core/src/services/VatPaymentsService.ts), Comptabilité →
   Versements de TVA, droit `manage_vat_payments`, Maître seulement, migration 38) : jamais une charge. Ligne miroir dans
   `payments` datée du versement (types `vat_payment` / `vat_payment_cancel`, voir `vatPaymentKinds.ts`) ; le tiroir les

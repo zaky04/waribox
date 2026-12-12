@@ -334,6 +334,12 @@ export function AccountingPage() {
                 </span>
               )}
             </div>
+            {balanceSheet.supplierAdvances > 0 && (
+              <div style={cardStyle}>
+                <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.supplierAdvances")}</span>
+                <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.supplierAdvances)}</strong>
+              </div>
+            )}
             <div style={cardStyle}>
               <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.totalAssets")}</span>
               <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.actifTotal)}</strong>

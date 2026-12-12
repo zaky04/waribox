@@ -1371,7 +1371,7 @@
     "equity": "Equity (residual)",
     "cumulativeResult": "Net income since the start",
     "equityGap": "Gap with equity",
-    "balanceExplanation": "Equity = assets − liabilities. Stock is valued at the actual purchase cost of each batch, unpaid service tickets are receivables, unpaid VAT and deposits to refund are liabilities. A gap with the result comes from what the result does not count: money or stock brought in by hand (stock entries, opening balances), stock corrections outside an inventory, goods ordered and paid but not yet received, or unbatched stock whose purchase price changed.",
+    "balanceExplanation": "Equity = assets − liabilities. Stock is valued at the actual purchase cost of each batch, unpaid service tickets are receivables, unpaid VAT and deposits to refund are liabilities. An order not yet received only counts for what has been paid (advance to the supplier). A gap with the result comes from what the result does not count: money or stock brought in by hand (stock entries, opening balances), stock corrections outside an inventory, or unbatched stock whose purchase price changed.",
     "syscohadaWarning": "Starting setup, to be validated with an accountant — the chart of accounts and the mapping of expense categories to expense accounts are a standard SYSCOHADA proposal, not yet adjusted for this specific business. Purchases carry no deductible VAT (the current schema does not record VAT on purchases), so account 4452 never appears in these journals — correct manually if your suppliers charge recoverable VAT.",
     "views": {
       "ventes": "Sales journal",
@@ -1429,7 +1429,8 @@
       "saveFailed": "Could not save.",
       "amountPositive": "Enter a positive amount."
     },
-    "ticketReceivables": "of which unpaid tickets: {{amount}}"
+    "ticketReceivables": "of which unpaid tickets: {{amount}}",
+    "supplierAdvances": "Advances to suppliers"
   },
   "reports": {
     "title": "Reports",
@@ -2098,7 +2099,8 @@
         "excel": {
           "sheet": "Balance sheet"
         },
-        "rowTicketReceivables": "  of which unpaid service tickets"
+        "rowTicketReceivables": "  of which unpaid service tickets",
+        "rowSupplierAdvances": "Advances to suppliers (orders not received)"
       },
       "syscohadaJournal": {
         "subtitle": "From {{from}} to {{to}} — Total debit: {{totalDebit}} — Total credit: {{totalCredit}}",

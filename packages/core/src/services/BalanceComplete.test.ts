@@ -11,7 +11,8 @@ import { createDevice, releaseDevices } from "../test/testDb";
 import { getBalanceSheet } from "./AccountingService";
 import { createCustomer } from "./CustomersService";
 import { createProduct } from "./ProductsService";
-import { createPurchase } from "./PurchasesService";
+import { createPurchase, receivePurchase } from "./PurchasesService";
+import { recordDebtPayment } from "./DebtsService";
 import { createSale } from "./SalesService";
 import { cancelServiceOrder, createServiceOrder, listServiceOrderItems, recordServiceOrderPayment, updateServiceOrderItemStatus } from "./ServiceOrdersService";
 import { recordMovement, recordStockLoss, transferStock } from "./StockService";
@@ -123,6 +124,47 @@ describe("bilan complet", () => {
     const got = await getBalanceSheet(db, "2100-01-01");
     expect(got.ticketReceivables).toBe(368);
     expect(got.equityGap).toBeCloseTo(0, 2);
+  });
+
+  it("porte la part payée d'une commande non reçue en avance, sans dette avant la réception", async () => {
+    const { db, biz, perms } = await dataset("balance-orders", false);
+    const before = await getBalanceSheet(db, "2100-01-01");
+    expect(before.supplierAdvances).toBe(0);
+    const variantId = (await createProduct(db, { name: "E", purchasePrice: 100, salePrice: 150, createdBy: biz.admin.id }, perms)).defaultVariant.id;
+    const supplier = (await db.select().from(schema.suppliers))[0]!;
+    await db.update(schema.businessSettings).set({ requirePurchaseReceipt: true }).run();
+    const order = (quantity: number, amountPaid: number) =>
+      createPurchase(db, { userId: biz.admin.id, supplierId: supplier.id, storeId: biz.storeId, paymentMethod: "cash", amountPaid, items: [{ variantId, quantity, unitCost: 100 }] }, perms);
+
+    // Une commande payée en partie (400 sur 1 000), une non payée, une payée entièrement.
+    const partial = await order(10, 400);
+    const unpaid = await order(5, 0);
+    await order(2, 200);
+    const ordered = await getBalanceSheet(db, "2100-01-01");
+    expect(ordered.supplierAdvances).toBe(600);
+    expect(ordered.cash).toBeCloseTo(before.cash - 600, 2);
+    expect(ordered.payables).toBeCloseTo(before.payables, 2);
+    expect(ordered.stockValue).toBeCloseTo(before.stockValue, 2);
+    expect(ordered.actifTotal).toBeCloseTo(before.actifTotal, 2);
+    expect(ordered.equityGap).toBeCloseTo(0, 2);
+
+    // Un règlement de la dette avant la réception grossit l'avance, pas davantage.
+    const debt = (await db.select().from(schema.supplierDebts).where(eq(schema.supplierDebts.purchaseId, partial.id)))[0]!;
+    await recordDebtPayment(db, { debtId: debt.id, amount: 100, method: "cash", userId: biz.admin.id }, perms);
+    const repaid = await getBalanceSheet(db, "2100-01-01");
+    expect(repaid.supplierAdvances).toBe(700);
+    expect(repaid.payables).toBeCloseTo(before.payables, 2);
+    expect(repaid.equityGap).toBeCloseTo(0, 2);
+
+    // À la réception : le stock entre, l'avance disparaît et le reste dû devient une dette.
+    const lines = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.purchaseId, partial.id));
+    await receivePurchase(db, { purchaseId: partial.id, userId: biz.admin.id, lines: [{ purchaseItemId: lines[0]!.id, receivedQuantity: 10 }] }, perms);
+    const received = await getBalanceSheet(db, "2100-01-01");
+    expect(received.supplierAdvances).toBe(200);
+    expect(received.payables).toBeCloseTo(before.payables + 500, 2);
+    expect(received.stockValue).toBeCloseTo(before.stockValue + 1000, 2);
+    expect(received.equityGap).toBeCloseTo(0, 2);
+    expect(unpaid.status).toBe("ordered");
   });
 
   it("ignore les tickets annulés et borne les consignes à la date du bilan", async () => {

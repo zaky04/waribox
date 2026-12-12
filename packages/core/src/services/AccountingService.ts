@@ -1,8 +1,8 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
-import { and, gte, isNull, lte, ne } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { roundMoney } from "../domain/money";
-import { byId } from "../domain/periodReads";
+import { inChunks, byId } from "../domain/periodReads";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 import { listExpenses } from "./ExpensesService";
 import { getStockLosses } from "./LossesService";
@@ -94,6 +94,8 @@ export interface BalanceSheet {
   // Créances clients : ventes et tickets à crédit, plus les tickets de service pas encore encaissés.
   receivables: number;
   ticketReceivables: number;
+  // Part déjà payée des commandes fournisseurs pas encore reçues.
+  supplierAdvances: number;
   actifTotal: number;
   payables: number;
   // TVA collectée depuis l'origine (ventes et tickets de service, avoirs déduits), moins les versements à l'État.
@@ -117,14 +119,37 @@ export interface BalanceSheet {
 // toujours l'état courant, même si asOfDate est une date passée. C'est
 // pourquoi AccountingPage n'expose pas de sélecteur de date sur l'onglet
 // Bilan — pour éviter une fausse précision.
+// Argent versé pour ces commandes jusqu'à `utcTo` : le paiement à la commande et les règlements de leur dette.
+async function getAdvancesPaid(db: Database, purchaseIds: number[], utcTo: string): Promise<number> {
+  const atOrder = await inChunks(purchaseIds, (ids) =>
+    db
+      .select({ amount: schema.payments.amount })
+      .from(schema.payments)
+      .where(and(eq(schema.payments.referenceType, "purchase"), inArray(schema.payments.referenceId, ids), lte(schema.payments.createdAt, utcTo))),
+  );
+  const debts = await inChunks(purchaseIds, (ids) =>
+    db.select({ id: schema.supplierDebts.id }).from(schema.supplierDebts).where(inArray(schema.supplierDebts.purchaseId, ids)),
+  );
+  const repaid = await inChunks(
+    debts.map((d) => d.id),
+    (ids) =>
+      db
+        .select({ amount: schema.supplierDebtPayments.amount })
+        .from(schema.supplierDebtPayments)
+        .where(and(inArray(schema.supplierDebtPayments.debtId, ids), lte(schema.supplierDebtPayments.paidAt, utcTo))),
+  );
+  return roundMoney([...atOrder, ...repaid].reduce((sum, p) => sum + p.amount, 0));
+}
+
 export async function getBalanceSheet(db: Database, asOfDate: string): Promise<BalanceSheet> {
-  const [cashFlowSinceOrigin, stockValue, credits, ticketReceivables, debts, vat, moduleLiabilities, sinceOrigin] = await Promise.all([
+  const [cashFlowSinceOrigin, stockValue, credits, ticketReceivables, debts, orders, vat, moduleLiabilities, sinceOrigin] = await Promise.all([
     getCashFlow(db, { from: "1970-01-01", to: asOfDate }),
     getStockValueAtCost(db),
     // Seules les créances et dettes encore ouvertes comptent : les soldées ne sont pas relues.
     db.select().from(schema.customerCredits).where(ne(schema.customerCredits.status, "settled")).then(byId),
     getServiceOrdersDueTotal(db),
     db.select().from(schema.supplierDebts).where(ne(schema.supplierDebts.status, "settled")).then(byId),
+    db.select({ id: schema.purchases.id }).from(schema.purchases).where(eq(schema.purchases.status, "ordered")),
     getVatPosition(db, asOfDate),
     getModuleLiabilities({ db, utcTo: localDayEndUtc(asOfDate.slice(0, 10)) }),
     getIncomeStatement(db, { from: "1970-01-01", to: asOfDate.slice(0, 10) }),
@@ -136,14 +161,20 @@ export async function getBalanceSheet(db: Database, asOfDate: string): Promise<B
   const cash = cashFlowSinceOrigin.byMonth.reduce((sum, m) => sum + m.net, 0);
 
   const receivables = roundMoney(credits.reduce((sum, c) => sum + c.remainingBalance, 0) + ticketReceivables);
-  const payables = debts.reduce((sum, d) => sum + d.remainingBalance, 0);
+  // Commande pas encore reçue : rien n'est dû pour une marchandise qu'on n'a pas. L'argent réellement versé (à la commande,
+  // puis en réglant sa dette) est une avance au fournisseur, comptée à la date du bilan comme la trésorerie ; le reste de
+  // sa dette n'entre au passif qu'à la réception.
+  const orderIds = orders.map((o) => o.id);
+  const ordered = new Set(orderIds);
+  const payables = debts.filter((d) => d.purchaseId == null || !ordered.has(d.purchaseId)).reduce((sum, d) => sum + d.remainingBalance, 0);
+  const supplierAdvances = await getAdvancesPaid(db, orderIds, localDayEndUtc(asOfDate.slice(0, 10)));
 
   const vatDue = vat.due;
-  const actifTotal = cash + stockValue + receivables;
+  const actifTotal = cash + stockValue + receivables + supplierAdvances;
   const passifTotal = payables + vatDue + moduleLiabilities.reduce((sum, l) => sum + l.amount, 0);
   const equity = actifTotal - passifTotal; // résiduel, pas un compte de capitaux propres suivi
   const cumulativeResult = sinceOrigin.netIncome;
   const equityGap = roundMoney(equity - cumulativeResult);
 
-  return { asOfDate, cash, stockValue, receivables, ticketReceivables, actifTotal, payables, vatCollected: vat.collected, vatPaid: vat.paid, vatDue, moduleLiabilities, passifTotal, equity, cumulativeResult, equityGap };
+  return { asOfDate, cash, stockValue, receivables, ticketReceivables, supplierAdvances, actifTotal, payables, vatCollected: vat.collected, vatPaid: vat.paid, vatDue, moduleLiabilities, passifTotal, equity, cumulativeResult, equityGap };
 }

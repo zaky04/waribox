@@ -4766,11 +4766,25 @@ relié ne reçoit pas les fiches ni les recettes, les ingrédients y restent vis
 - **Stock** : reste de chaque lot (sorties sans lot retirées en FEFO) × coût du lot ; repli sur le prix d'achat, puis
   sur la moyenne des lots pour un article sans prix d'achat. Quatre lectures quel que soit le catalogue.
 - **Écart** : sans saisie à la main, capitaux propres = résultat cumulé. Le reste vient de ce que le résultat ne compte
-  pas (stock ou argent apportés à la main, corrections hors inventaire, commandes payées non reçues, stock sans lot dont
+  pas (stock ou argent apportés à la main, corrections hors inventaire, stock sans lot dont
   le prix a changé) ; l'écran le dit.
 - **Preuve** : `BalanceComplete.test.ts`, instantané pris avec l'ancien `AccountingService` sur un jeu mêlé ; seuls
   stock, créances, passif, capitaux et écart changent, recalculés à la main (écart restant = les corrections manuelles
   du jeu) ; `AccountingReads.snapshot.json` recapturé (mêmes champs) ; 15 mutations, toutes détectées.
-- **Pas fait** : une commande fournisseur « en attente » porte déjà son avance (trésorerie) et sa dette sans stock ni
-  créance en face ; un trop-perçu sur ticket (total corrigé à la baisse) n'est pas une dette au bilan ; les consignes
+- **Pas fait** : un trop-perçu sur ticket (total corrigé à la baisse) n'est pas une dette au bilan ; les consignes
   n'ont pas d'écriture dans les journaux SYSCOHADA ; l'écart n'est pas détaillé poste par poste.
+
+## 2026-12-12 — Bilan : avances sur commandes fournisseurs non reçues
+
+- **Actif** « Avances aux fournisseurs » : l'argent réellement versé pour les commandes « en attente » (paiement à la
+  commande + règlements de leur dette), arrêté à la date du bilan comme la trésorerie. Ligne affichée et exportée
+  seulement si elle n'est pas nulle.
+- **Passif** : la dette d'une commande non reçue n'y figure pas. À la réception, l'avance disparaît, le stock entre et
+  le reste dû redevient une dette : rien ne change par rapport à avant pour une commande reçue.
+- **Inchangé** : l'écran Dettes liste toujours ces dettes (on peut les régler avant la réception) ; son total peut donc
+  dépasser « Dettes fournisseurs » du bilan.
+- **Preuve** : nouveau cas dans `BalanceComplete.test.ts` (commandes partiellement payée, non payée, payée ; règlement
+  avant réception ; réception) ; 14 mutations, toutes détectées ; `AccountingReads.snapshot.json` recapturé (avances,
+  dettes, totaux et écart seulement).
+- **Limites** : les journaux SYSCOHADA ne passent l'achat qu'à la réception et n'isolent pas l'avance ; une réception
+  incomplète laisse la dette entière (l'écart le montre), comme avant.
