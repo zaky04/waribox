@@ -1,6 +1,6 @@
 import { useApproval } from "../approval/ApprovalProvider";
 import { formatAmount } from "../../lib/format";
-import { createRefund, getRefundedQuantities, listSaleItems, type RefundMethod } from "@gestion-boutique/core";
+import { getStockExemptVariants, createRefund, getRefundedQuantities, listSaleItems, type RefundMethod } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,15 +46,19 @@ export function RefundModal({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  // Lignes vendues sans sortie de leur propre stock (ex. plats) : remise en stock décochée par défaut.
+  const [madeToOrder, setMadeToOrder] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     (async () => {
       const [saleItems, refundedQty] = await Promise.all([listSaleItems(db, sale.id), getRefundedQuantities(db, sale.id)]);
+      const exempt = await getStockExemptVariants(db, saleItems.map((i) => i.variantId), sale.id);
+      setMadeToOrder(exempt);
       setItems(saleItems);
       setRefunded(refundedQty);
       const initialLines: Record<number, RefundLineState> = {};
       for (const item of saleItems) {
-        initialLines[item.id] = { quantity: "", restock: true };
+        initialLines[item.id] = { quantity: "", restock: !exempt.has(item.variantId) };
       }
       setLines(initialLines);
       setLoading(false);
@@ -76,7 +80,7 @@ export function RefundModal({
     const selected = items
       .map((item) => {
         const qty = Number(lines[item.id]?.quantity ?? 0);
-        return { saleItemId: item.id, quantity: qty, restock: lines[item.id]?.restock ?? true };
+        return { saleItemId: item.id, quantity: qty, restock: lines[item.id]?.restock ?? !madeToOrder.has(item.variantId) };
       })
       .filter((line) => line.quantity > 0);
 
@@ -159,7 +163,7 @@ export function RefundModal({
                           onChange={(e) =>
                             setLines((prev) => ({
                               ...prev,
-                              [item.id]: { quantity: e.target.value, restock: prev[item.id]?.restock ?? true },
+                              [item.id]: { quantity: e.target.value, restock: prev[item.id]?.restock ?? !madeToOrder.has(item.variantId) },
                             }))
                           }
                         />
@@ -182,6 +186,9 @@ export function RefundModal({
                 })}
               </tbody>
             </table>
+            {items.some((i) => madeToOrder.has(i.variantId)) && (
+              <p style={{ marginTop: 8, fontSize: 13, color: "var(--color-text-muted)" }}>{t("journals.refundModal.madeToOrderHint")}</p>
+            )}
 
             <label style={{ display: "block", marginTop: 12 }}>
               {t("journals.refundModal.reason")}

@@ -782,6 +782,7 @@
       "mobile_money": "Mobile money"
     },
     "refundModal": {
+      "madeToOrderHint": "Préparé à la commande : cochez « Remettre en stock » seulement si les ingrédients n'ont pas été utilisés.",
       "title": "Rembourser la vente {{number}}",
       "loading": "Chargement...",
       "item": "Article",
@@ -3876,6 +3877,7 @@
       "paying": "Encaissement…"
     },
     "errors": {
+      "restockUnavailable": "La remise en stock des ingrédients n'est pas possible pour cette vente (encaissée avec une ancienne version). Décochez « Remettre en stock ».",
       "itemsRequired": "La fiche doit contenir au moins un ingrédient.",
       "quantityInvalid": "Quantité invalide.",
       "selfIngredient": "Un plat ne peut pas être son propre ingrédient.",

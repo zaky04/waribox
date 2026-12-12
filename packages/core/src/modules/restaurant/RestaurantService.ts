@@ -117,8 +117,10 @@ export async function listDishes(db: Database): Promise<DishView[]> {
 /** Variantes qui sont des plats (avec fiche) parmi `variantIds`. */
 export async function getDishVariantIds(db: Database, variantIds: number[]): Promise<number[]> {
   if (variantIds.length === 0) return [];
-  const rows = await db.select({ id: schema.restaurantDishItems.dishVariantId }).from(schema.restaurantDishItems).where(inArray(schema.restaurantDishItems.dishVariantId, variantIds));
-  return [...new Set(rows.map((r) => r.id))];
+  // Table lue en entier puis filtrée : `variantIds` peut être tout le catalogue (alertes de stock bas).
+  const wanted = new Set(variantIds);
+  const rows = await db.select({ id: schema.restaurantDishItems.dishVariantId }).from(schema.restaurantDishItems);
+  return [...new Set(rows.map((r) => r.id))].filter((id) => wanted.has(id));
 }
 
 // ---------------------------------------------------------------------------

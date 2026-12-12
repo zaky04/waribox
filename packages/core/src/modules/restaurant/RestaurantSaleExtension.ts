@@ -1,14 +1,35 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { assertMasterOnly } from "../../domain/relayGuard";
-import { consumeStockFefo, ensureLocationsForStore } from "../../services/StockService";
-import { registerSaleExtension, registerStockExemption } from "../../services/saleExtensions";
+import { consumeStockFefo, ensureLocationsForStore, recordMovement } from "../../services/StockService";
+import { registerRefundExtension, registerSaleExtension, registerStockExemption } from "../../services/saleExtensions";
 import { RESTAURANT_MODULE_ID, getDishVariantIds, ingredientNeeds } from "./RestaurantService";
 
 // Un plat avec fiche technique n'a pas de stock : `createSale` ne le contrôle ni ne le décrémente.
-registerStockExemption(RESTAURANT_MODULE_ID, (db, variantIds) => getDishVariantIds(db, variantIds));
+// Pour une vente donnée (remboursement) : les plats actuels ET les lignes de sa commande (la fiche a pu être retirée
+// depuis), moins tout ce qui est réellement sorti de son propre stock à la vente.
+registerStockExemption(RESTAURANT_MODULE_ID, async (db, variantIds, saleId) => {
+  const dishes = await getDishVariantIds(db, variantIds);
+  if (saleId === undefined) return dishes;
+  const ordered = await db
+    .select({ variantId: schema.restaurantOrderLines.variantId })
+    .from(schema.restaurantOrderLines)
+    .innerJoin(schema.restaurantOrders, eq(schema.restaurantOrders.id, schema.restaurantOrderLines.orderId))
+    .where(eq(schema.restaurantOrders.saleId, saleId));
+  const fromStock = await db
+    .select({ variantId: schema.stockMovements.variantId })
+    .from(schema.stockMovements)
+    .where(and(eq(schema.stockMovements.referenceType, "sale"), eq(schema.stockMovements.referenceId, saleId), eq(schema.stockMovements.movementType, "sale")));
+  const sold = new Set(fromStock.map((m) => m.variantId));
+  const wanted = new Set(variantIds);
+  return [...new Set([...dishes, ...ordered.map((o) => o.variantId)])].filter((id) => wanted.has(id) && !sold.has(id));
+});
+
+// Les sorties d'ingrédients sont notées « dish:<variante du plat> » : un remboursement restitue ainsi exactement ce que CE
+// plat a sorti (mêmes lots, mêmes emplacements), même si la fiche a changé entre-temps.
+const dishTag = (dishVariantId: number) => `dish:${dishVariantId}`;
 
 const balance = async (db: Database, variantId: number, locationId: number) =>
   (
@@ -40,20 +61,83 @@ registerSaleExtension(RESTAURANT_MODULE_ID, async (ctx) => {
   if (ordered.size !== sold.size || [...ordered].some(([v, q]) => sold.get(v) !== q)) throw new Error(t("restaurant.errors.saleMismatch"));
 
   const dishIds = new Set(await getDishVariantIds(ctx.db, [...ordered.keys()]));
-  const needs = await ingredientNeeds(ctx.db, [...ordered].filter(([v]) => dishIds.has(v)).map(([variantId, quantity]) => ({ variantId, quantity })));
   const locations = await ensureLocationsForStore(ctx.db, ctx.storeId);
-  for (const [variantId, needed] of needs) {
-    let remaining = needed;
-    for (const locationId of [locations.reserve, locations.surface_vente]) {
-      const take = Math.min(remaining, Math.max(0, await balance(ctx.db, variantId, locationId)));
-      if (take <= 0) continue;
-      await consumeStockFefo(ctx.db, { variantId, locationId, quantity: take, movementType: "adjustment", referenceType: "restaurant_order", referenceId: ctx.saleId, userId: ctx.userId, includeExpired: true });
-      remaining -= take;
-    }
-    if (remaining > 1e-9) {
-      await consumeStockFefo(ctx.db, { variantId, locationId: locations.reserve, quantity: remaining, movementType: "adjustment", referenceType: "restaurant_order", referenceId: ctx.saleId, userId: ctx.userId, includeExpired: true });
+  for (const [dishVariantId, portions] of [...ordered].filter(([v]) => dishIds.has(v))) {
+    const out = { movementType: "adjustment" as const, referenceType: "restaurant_order", referenceId: ctx.saleId, userId: ctx.userId, includeExpired: true, note: dishTag(dishVariantId) };
+    for (const [variantId, needed] of await ingredientNeeds(ctx.db, [{ variantId: dishVariantId, quantity: portions }])) {
+      let remaining = needed;
+      for (const locationId of [locations.reserve, locations.surface_vente]) {
+        const take = Math.min(remaining, Math.max(0, await balance(ctx.db, variantId, locationId)));
+        if (take <= 0) continue;
+        await consumeStockFefo(ctx.db, { ...out, variantId, locationId, quantity: take });
+        remaining -= take;
+      }
+      if (remaining > 1e-9) await consumeStockFefo(ctx.db, { ...out, variantId, locationId: locations.reserve, quantity: remaining });
     }
   }
 
   await ctx.db.update(schema.restaurantOrders).set({ status: "paid", saleId: ctx.saleId, closedAt: new Date().toISOString() }).where(eq(schema.restaurantOrders.id, orderId));
+});
+
+// Remboursement d'un plat : servi = consommé, les ingrédients ne reviennent PAS, sauf si la remise en stock est demandée
+// (`restock`). Ils retournent alors dans les lots d'où ils sont sortis (donc à leur coût), au prorata des portions, dans la
+// transaction du remboursement. Le plat lui-même ne reçoit aucun mouvement.
+registerRefundExtension(RESTAURANT_MODULE_ID, async (ctx) => {
+  const restocked = new Map<number, number>();
+  for (const l of ctx.lines) if (l.restock) restocked.set(l.variantId, (restocked.get(l.variantId) ?? 0) + l.quantity);
+  if (restocked.size === 0) return;
+
+  const consumed = await ctx.db
+    .select()
+    .from(schema.stockMovements)
+    .where(and(eq(schema.stockMovements.referenceType, "restaurant_order"), eq(schema.stockMovements.referenceId, ctx.saleId)))
+    .orderBy(asc(schema.stockMovements.id));
+  if (consumed.length === 0) return;
+
+  for (const [dishVariantId, portions] of restocked) {
+    const own = consumed.filter((m) => m.note === dishTag(dishVariantId));
+    if (own.length === 0) {
+      // Vente encaissée avant l'étiquetage par plat : impossible de savoir quoi rendre, on refuse plutôt que d'ignorer.
+      const isDish = (await getDishVariantIds(ctx.db, [dishVariantId])).length > 0;
+      if (isDish && consumed.some((m) => m.note == null)) throw new Error(t("restaurant.errors.restockUnavailable"));
+      continue;
+    }
+    const soldRows = await ctx.db
+      .select({ quantity: schema.saleItems.quantity })
+      .from(schema.saleItems)
+      .where(and(eq(schema.saleItems.saleId, ctx.saleId), eq(schema.saleItems.variantId, dishVariantId)));
+    const priorRows = await ctx.db
+      .select({ quantity: schema.refundItems.quantity })
+      .from(schema.refundItems)
+      .innerJoin(schema.saleItems, eq(schema.saleItems.id, schema.refundItems.saleItemId))
+      .where(and(eq(schema.saleItems.saleId, ctx.saleId), eq(schema.saleItems.variantId, dishVariantId), eq(schema.refundItems.restocked, true), ne(schema.refundItems.refundId, ctx.refundId)));
+    const sold = soldRows.reduce((s, r) => s + r.quantity, 0);
+    const prior = priorRows.reduce((s, r) => s + r.quantity, 0);
+
+    for (const ingredientId of new Set(own.map((m) => m.variantId))) {
+      const movements = own.filter((m) => m.variantId === ingredientId);
+      const total = movements.reduce((s, m) => s - m.quantityDelta, 0);
+      // Tranche [from, to] de ce qui est sorti : la suite de ce que les remboursements précédents ont déjà rendu.
+      const from = (total * prior) / sold;
+      const to = (total * (prior + portions)) / sold;
+      let start = 0;
+      for (const m of movements) {
+        const end = start - m.quantityDelta;
+        const back = Math.min(to, end) - Math.max(from, start);
+        start = end;
+        if (back <= 1e-9) continue;
+        await recordMovement(ctx.db, {
+          variantId: ingredientId,
+          locationId: m.locationId,
+          quantityDelta: back,
+          movementType: "return",
+          referenceType: "refund",
+          referenceId: ctx.refundId,
+          batchId: m.batchId ?? undefined,
+          userId: ctx.userId,
+          note: dishTag(dishVariantId),
+        });
+      }
+    }
+  }
 });

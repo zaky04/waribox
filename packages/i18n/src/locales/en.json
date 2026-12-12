@@ -782,6 +782,7 @@
       "mobile_money": "Mobile money"
     },
     "refundModal": {
+      "madeToOrderHint": "Made to order: tick “Restock” only if the ingredients were not used.",
       "title": "Refund sale {{number}}",
       "loading": "Loading...",
       "item": "Item",
@@ -3876,6 +3877,7 @@
       "paying": "Processing…"
     },
     "errors": {
+      "restockUnavailable": "Ingredients cannot be restocked for this sale (collected with an older version). Untick “Restock”.",
       "itemsRequired": "The card needs at least one ingredient.",
       "quantityInvalid": "Invalid quantity.",
       "selfIngredient": "A dish cannot be its own ingredient.",

@@ -8,6 +8,7 @@ import { areEquivalent, breakdownUnitCost } from "../domain/pharmacy";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { buildApprovalRequestCreatedEvent, createApprovalRequest, describeVariant, requireApproval, requireApprovalDeferrable, type ApprovalInput } from "./ApprovalService";
 import { logAction } from "./AuditService";
+import { getStockExemptVariants } from "./saleExtensions";
 import {
   buildSyncEvent,
   emitSyncEvent,
@@ -389,10 +390,14 @@ export async function getLowStockProducts(db: Database, storeId?: number): Promi
   for (const level of levels) {
     stockByVariant.set(level.variantId, (stockByVariant.get(level.variantId) ?? 0) + level.quantity);
   }
+  // Les articles sans stock propre (voir `registerStockExemption`) n'ont rien à réapprovisionner.
+  const exempt = await getStockExemptVariants(db, variants.map((v) => v.id));
 
   const result: LowStockEntry[] = [];
   for (const product of products) {
-    const productVariants = variants.filter((v) => v.productId === product.id);
+    const allVariants = variants.filter((v) => v.productId === product.id);
+    const productVariants = allVariants.filter((v) => !exempt.has(v.id));
+    if (allVariants.length > 0 && productVariants.length === 0) continue;
     const totalStock = productVariants.reduce((sum, v) => sum + (stockByVariant.get(v.id) ?? 0), 0);
     if (totalStock <= product.lowStockThreshold) {
       result.push({ product, variantId: productVariants[0]?.id ?? 0, totalStock });

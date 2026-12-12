@@ -8,7 +8,7 @@ import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { checkApproval, verifyApprovalInput, type ApprovalInput } from "./ApprovalService";
 import { recordMovement } from "./StockService";
 import { assertMasterOnly } from "../domain/relayGuard";
-import { runRefundExtensions } from "./saleExtensions";
+import { getStockExemptVariants, runRefundExtensions } from "./saleExtensions";
 
 // Répartit `amount` unités sur une liste de lots ordonnée (même ordre FEFO
 // que consumeStockFefo, dérivé de l'ordre des mouvements de vente) en
@@ -242,6 +242,9 @@ async function createRefundInTransaction(
         .orderBy(asc(schema.stockMovements.id));
       const firstMovement = saleMovements[0];
       if (!firstMovement) {
+        // Article sans stock propre (ex. plat préparé à la commande) : rien à remettre sur lui — il ne doit jamais gagner
+        // de stock ; son module restitue ce qui doit l'être (extension de remboursement, plus bas).
+        if ((await getStockExemptVariants(db, [line.variantId], input.saleId)).has(line.variantId)) continue;
         throw new Error(t("coreErrors.refunds.cannotFindOriginalLocation"));
       }
       const locationId = firstMovement.locationId;
