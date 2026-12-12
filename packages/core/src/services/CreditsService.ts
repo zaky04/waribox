@@ -4,7 +4,7 @@ import { schema, withTransaction } from "@gestion-boutique/database";
 import { formatAmount, t } from "@gestion-boutique/i18n";
 import { desc, eq } from "drizzle-orm";
 import { logAction } from "./AuditService";
-import { requireAnyPermission, type PermissionSet } from "../domain/permissions";
+import { requireAnyPermission, requirePermission, type PermissionSet } from "../domain/permissions";
 import { assertValidAmount } from "../domain/validation";
 
 export async function listCustomerCredits(db: Database, storeId?: number) {
@@ -29,6 +29,37 @@ export async function listCreditRepayments(db: Database, creditId: number) {
     .from(schema.creditRepayments)
     .where(eq(schema.creditRepayments.creditId, creditId))
     .orderBy(desc(schema.creditRepayments.id));
+}
+
+// Historique affiché sur l'écran Créances : mêmes droit et cantonnement par boutique que la liste.
+// `reducedWithoutPayment` = part du montant initial effacée sans encaissement (retour de marchandise,
+// annulation d'un ticket) : sans elle, l'historique ne recouperait pas le solde restant.
+export async function getCreditRepaymentHistory(
+  db: Database,
+  creditId: number,
+  actingPermissions: PermissionSet,
+  storeId?: number,
+) {
+  requirePermission(actingPermissions, "manage_credits");
+  const credit = await db.select().from(schema.customerCredits).where(eq(schema.customerCredits.id, creditId)).get();
+  if (!credit || (storeId && credit.storeId !== storeId)) {
+    throw new Error(t("coreErrors.credits.notFound"));
+  }
+  const payments = await db
+    .select({
+      id: schema.creditRepayments.id,
+      paidAt: schema.creditRepayments.paidAt,
+      amount: schema.creditRepayments.amount,
+      method: schema.creditRepayments.method,
+      userName: schema.users.fullName,
+    })
+    .from(schema.creditRepayments)
+    .leftJoin(schema.users, eq(schema.users.id, schema.creditRepayments.receivedBy))
+    .where(eq(schema.creditRepayments.creditId, creditId))
+    .orderBy(desc(schema.creditRepayments.paidAt), desc(schema.creditRepayments.id));
+  const paid = payments.reduce((sum, p) => sum + p.amount, 0);
+  const reducedWithoutPayment = Math.max(0, roundMoney(credit.originalAmount - credit.remainingBalance - paid));
+  return { payments, reducedWithoutPayment };
 }
 
 export interface RecordCreditRepaymentInput {

@@ -1102,6 +1102,21 @@
       "paymentFailed": "Impossible d'enregistrer le paiement."
     }
   },
+  "paymentHistory": {
+    "open": "Historique",
+    "title": "Règlements — {{name}}",
+    "loading": "Chargement…",
+    "none": "Aucun règlement enregistré.",
+    "unknownMethod": "Mode inconnu",
+    "unspecifiedCash": "Espèces (mode non précisé)",
+    "unknownUser": "Utilisateur inconnu",
+    "receivedBy": "Encaissé par {{name}}",
+    "paidBy": "Payé par {{name}}",
+    "total": "Total réglé",
+    "reducedWithoutPayment": "Solde réduit sans encaissement (retour ou annulation)",
+    "close": "Fermer",
+    "loadFailed": "Impossible de charger l'historique."
+  },
   "credits": {
     "title": "Créances",
     "hideSettled": "Masquer les soldées",

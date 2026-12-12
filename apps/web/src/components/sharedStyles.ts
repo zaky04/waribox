@@ -43,6 +43,18 @@ export const primaryButtonStyle: CSSProperties = {
   cursor: "pointer",
 };
 
+// Bouton discret d'une ligne de tableau ou d'un panneau (Historique, Fermer).
+export const secondaryButtonStyle: CSSProperties = {
+  padding: "6px 12px",
+  borderRadius: 8,
+  border: "1px solid var(--color-border)",
+  background: "transparent",
+  color: "var(--color-text)",
+  fontSize: 14,
+  cursor: "pointer",
+  whiteSpace: "nowrap",
+};
+
 export const tableStyle: CSSProperties = {
   width: "100%",
   borderCollapse: "collapse",

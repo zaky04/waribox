@@ -21,6 +21,33 @@ export async function listDebtPayments(db: Database, debtId: number) {
     .orderBy(desc(schema.supplierDebtPayments.id));
 }
 
+// Historique affiché sur l'écran Dettes : mêmes droit et cantonnement par boutique que la liste
+// (une dette hors de la boutique courante est « introuvable »). Du plus récent au plus ancien.
+export async function getDebtPaymentHistory(
+  db: Database,
+  debtId: number,
+  actingPermissions: PermissionSet,
+  storeId?: number,
+) {
+  requirePermission(actingPermissions, "manage_debts");
+  const debt = await db.select().from(schema.supplierDebts).where(eq(schema.supplierDebts.id, debtId)).get();
+  if (!debt || (storeId && debt.storeId !== storeId)) {
+    throw new Error(t("coreErrors.debts.notFound"));
+  }
+  return db
+    .select({
+      id: schema.supplierDebtPayments.id,
+      paidAt: schema.supplierDebtPayments.paidAt,
+      amount: schema.supplierDebtPayments.amount,
+      method: schema.supplierDebtPayments.method,
+      userName: schema.users.fullName,
+    })
+    .from(schema.supplierDebtPayments)
+    .leftJoin(schema.users, eq(schema.users.id, schema.supplierDebtPayments.paidBy))
+    .where(eq(schema.supplierDebtPayments.debtId, debtId))
+    .orderBy(desc(schema.supplierDebtPayments.paidAt), desc(schema.supplierDebtPayments.id));
+}
+
 // Mêmes modes que les dépenses (« à crédit » n'a pas de sens pour régler une dette).
 export const DEBT_PAYMENT_METHODS = ["cash", "card", "mobile_money", "bank_transfer", "other"] as const;
 export type DebtPaymentMethod = (typeof DEBT_PAYMENT_METHODS)[number];

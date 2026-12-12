@@ -1102,6 +1102,21 @@
       "paymentFailed": "Could not record the payment."
     }
   },
+  "paymentHistory": {
+    "open": "History",
+    "title": "Payments — {{name}}",
+    "loading": "Loading…",
+    "none": "No payment recorded.",
+    "unknownMethod": "Unknown method",
+    "unspecifiedCash": "Cash (method not specified)",
+    "unknownUser": "Unknown user",
+    "receivedBy": "Received by {{name}}",
+    "paidBy": "Paid by {{name}}",
+    "total": "Total paid",
+    "reducedWithoutPayment": "Balance reduced without payment (return or cancellation)",
+    "close": "Close",
+    "loadFailed": "Could not load the history."
+  },
   "credits": {
     "title": "Credits",
     "hideSettled": "Hide settled",

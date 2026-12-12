@@ -4587,3 +4587,19 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   mutation) ; l'instantané (horodatages en milieu de journée) est inchangé.
 - **Constat non traité**, à trancher par le propriétaire : le bilan « à la date » borne la trésorerie mais pas le stock,
   les créances ni les dettes.
+
+## 2026-12-12 — Historique des règlements (Dettes et Créances)
+
+- **Constat** : aucun des deux écrans ne montrait les règlements déjà saisis (seul le solde restant bougeait).
+- **Fait** : bouton « Historique » sur chaque ligne (soldées comprises), panneau commun
+  `components/PaymentHistoryModal.tsx` avec Fermer : date et heure locales, montant, mode, qui a payé ou encaissé,
+  total. `getDebtPaymentHistory` (droit `manage_debts`) et `getCreditRepaymentHistory` (droit `manage_credits`),
+  cantonnées à la boutique courante comme les listes. Lecture seule, sans migration.
+- **Choix** : une dette réglée sans mode (avant la migration 34) affiche « Mode inconnu » ; une créance encaissée
+  sans mode (le suivi des tickets de service n’en demande pas) affiche « Espèces (mode non précisé) », car le
+  tiroir-caisse la compte en espèces. Sans auteur : « Utilisateur inconnu ». Sur les créances, la part effacée sans encaissement (retour de marchandise, ticket annulé) est affichée à part, sinon
+  total réglé + solde restant ne recoupait pas le montant initial. L’acompte versé à la vente ou à l’achat n est pas
+  un règlement : il n’est pas compris dans le montant initial de la dette ou de la créance.
+- **Vérifié** : `turbo run build test` ; `PaymentHistory.test.ts` avec 10 mutations (droits, boutique, filtre par
+  dette/créance, tri, jointure du nom, part sans encaissement), toutes détectées ; navigateur (port 5204, base
+  neuve, données insérées directement) : les deux panneaux en français, celui des Créances en anglais.
