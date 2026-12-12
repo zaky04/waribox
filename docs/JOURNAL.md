@@ -4809,6 +4809,61 @@ quantité ; la règle de quantité reste pour les autres ; le prix des cartons n
   4 500 au lieu de 5 000, anglais).
 - Limites : devis et bons de service restent au prix de détail ; la marque ne se lit pas sur le ticket ; jamais essayé sur
   deux appareils physiques.
+## 2026-12-12 — Gaz : ticket imprimé et frais de livraison
+
+**Décision** : une vente de gaz a un ticket propre (lignes, vides reprises, consigne hors total) réimprimable, et une
+livraison peut porter des frais facultatifs, encaissés avec la vente à la validation.
+
+- **Migration 40** : `gas_deliveries.delivery_fee` (REAL, 0). Les anciennes commandes valent 0 : total et espèces
+  inchangés.
+- **`createSale({ deliveryFee })`** (SalesService) : TTC, validé par `assertValidAmount`, ajouté au total APRÈS la remise.
+  Les contrôles de remise, de crédit et d'approbation restent sur les articles ; la TVA des articles ne change pas (les
+  frais n'ont pas de taux) ; les points de fidélité se gagnent sur les articles seulement. L'audit `create_sale` porte
+  `deliveryFee` quand il est > 0.
+- **Livraison** : `createDelivery({ deliveryFee })` stocke les frais ; `completeDelivery` les passe à `createSale`. Les
+  espèces du livreur = gaz + frais (+ consigne) si payé en espèces ; à crédit, seule la consigne. `recoverDelivery`
+  recalcule à partir du total de la vente (qui les contient déjà).
+- **Ticket** : `GasReceiptService.ts` (cœur) lit frais, vides reprises (mouvements `exchange`) et consigne
+  (`deposit_sale`) de la vente ; `gasReceiptNotes` produit les lignes imprimées. `ReceiptData.notes` (printer) les
+  affiche sous le paiement, sur ESC/POS comme en PDF. `apps/web/src/features/gas/gasReceipt.ts` assemble le ticket
+  depuis la base (la ligne « Frais de livraison » entre dans le sous-total). Boutons Imprimer / PDF sur Vente gaz après
+  une vente, et Ticket / Imprimer sur les livraisons livrées.
+- **i18n** : clés `gas.receipt.*` et `gas.deliveries.deliveryFee` / `gas.deliveries.receipt`, FR et EN.
+- **Preuves** : `GasReceipt.test.ts` (10 tests : sans frais inchangé, espèces, crédit, frais invalides, extras du ticket,
+  vente sans gaz, notes, createSale avec frais, points de fidélité, refus négatif). Mutations : 5 testées, 4 détectées
+  (total sans frais, espèces du livreur sans frais, consigne ignorée sur le ticket, points gagnés sur les frais). Une
+  mutation n'est pas détectée et sans effet atteignable : le filtre `movementType = deposit_sale` sur les mouvements de
+  consigne d'une vente (seul type possible pour une vente, donc filtre redondant).
+- **Vérification** : `pnpm exec turbo run build test` vert (core : 77 fichiers de test). `pnpm lint` du web vert.
+  `tsc --noEmit` du core signale deux erreurs préexistantes dans `Losses.test.ts` et `VatPayments.test.ts` (non touchés).
+- **Limites** : frais sans TVA (pas de taux saisi) ; le ticket d'une vente gaz ne passe pas par le ticket de l'historique
+  des ventes (PDF `SalesHistoryPage`) : il est réimprimé depuis les pages gaz seulement ; le ticket n'affiche pas la
+  mention « livraison » ni l'adresse ; un appareil relié ne voit pas les frais avant la fusion (gaz = Maître seulement, donc
+  sans effet aujourd'hui) ; aucun essai sur matériel réel.
+
+
+## 2026-12-12 — Quincaillerie : devis au même prix que la vente
+
+- Un devis en quincaillerie applique les prix de la vente : prix de gros selon la quantité, prix de gros sans minimum
+  pour un client professionnel, prix d'un conditionnement quand la ligne contient un nombre entier de cartons. Le calcul
+  n'est pas dupliqué : `quoteUnitPrices` (QuotesService) appelle `getAuthorizedUnitPrices`, donc la règle
+  `registerPriceRule` de `modules/quincaillerie`, la même que `createSale`. Le devis ne va jamais au-dessus du prix
+  demandé. Sans règle (autres activités), le prix est inchangé.
+- `createQuote` enregistre les prix ainsi calculés (le cœur reste l'autorité, l'écran ne fait que les montrer).
+- Écran des devis : le panier affiche les prix calculés par le cœur (`quoteUnitPrices`), et suit le client choisi.
+- Conversion en vente : `convertQuoteToSale` garde les prix du devis. La vente rejoue la même règle sur les mêmes lignes
+  (même total par variante, même client) : pas de responsable tant qu'elle autorise les prix. Si le prix de gros change
+  entre-temps et que le devis est au-dessous, la vente demande un responsable, comme pour tout prix hors règle.
+- **Bons de service non traités** : leurs lignes sont des saisies libres (description, prix, tarif de pressing), sans lien
+  avec le catalogue. Une ligne n'a donc pas de prix de référence à appliquer. Il faudrait un choix d'article dans le
+  formulaire et un lien `variantId` (la colonne existe, `service_order_items.variant_id`, jamais renseignée) : décision
+  produit à prendre avant.
+- Migration : aucune (id 41 non utilisé).
+- Preuves : `QuotePrices.test.ts` (5 tests : gros au professionnel, seuil du passant, carton, plafond au prix demandé,
+  conversion sans responsable). Mutations détectées : règle ignorée (4 tests échouent), plafond retiré (1 test échoue).
+- Limites : écran des devis non vérifié dans le navigateur (essai global après fusion) ; l'enregistrement d'un devis
+  ne demande aucun droit de prix (le devis n'engage pas d'argent).
+
 
 ## 2026-12-12 — Supermarché : étiquettes de rayon (planche A4)
 

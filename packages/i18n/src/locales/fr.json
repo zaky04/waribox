@@ -3876,7 +3876,9 @@
       "recoverReset": "Remettre en attente",
       "recoverResetAnyway": "Ce n'est pas cette livraison : remettre en attente",
       "recoveredAttached": "Vente rattachée, livraison marquée livrée.",
-      "recoveredPending": "Commande remise en attente."
+      "recoveredPending": "Commande remise en attente.",
+      "deliveryFee": "Frais de livraison (facultatif)",
+      "receipt": "Ticket"
     },
     "accountant": {
       "sheet": "Consignes",
@@ -3889,6 +3891,16 @@
     },
     "balance": {
       "deposits": "Consignes à rendre"
+    },
+    "receipt": {
+      "title": "Ticket gaz",
+      "deliveryFee": "Frais de livraison",
+      "emptiesTaken": "Vides reprises : {{count}}",
+      "deposit": "Consigne ({{count}} bouteille(s)) : {{amount}} — hors total",
+      "print": "Imprimer le ticket",
+      "saveAsPdf": "Enregistrer en PDF",
+      "reprint": "Réimprimer le ticket",
+      "noSale": "Aucune vente à imprimer."
     }
   },
   "supermarche": {
