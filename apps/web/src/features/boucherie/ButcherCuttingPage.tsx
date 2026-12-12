@@ -1,0 +1,212 @@
+import { cutPiece, ensureLocationsForStore, getSellableQuantity, listAllVariants, listCuttings, listProducts, type CutLocation, type CuttingView } from "@gestion-boutique/core";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useDatabase } from "../../app/DatabaseProvider";
+import { cardStyle, inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
+import { formatDateTime } from "../../lib/dateTime";
+import { formatMoney } from "../../lib/format";
+import { useApproval } from "../approval/ApprovalProvider";
+import { useAuth } from "../auth/useAuth";
+import { errorStyle, okStyle, secondaryButton, variantLabel, type Product, type Variant } from "../supermarche/common";
+
+interface Line {
+  variantId: string;
+  weight: string;
+  days: string;
+}
+
+const emptyLine: Line = { variantId: "", weight: "", days: "" };
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+// Découpe : une pièce pesée devient des morceaux pesés ; le coût suit la valeur de vente, le manque de poids est une perte.
+export function ButcherCuttingPage() {
+  const { t } = useTranslation();
+  const db = useDatabase();
+  const approval = useApproval();
+  const { user, currentStoreId } = useAuth();
+  const permissions = user?.permissions ?? {};
+  const storeId = currentStoreId ?? undefined;
+
+  const [variants, setVariants] = useState<Variant[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [history, setHistory] = useState<CuttingView[]>([]);
+  const [source, setSource] = useState("");
+  const [from, setFrom] = useState<CutLocation>("reserve");
+  const [inputWeight, setInputWeight] = useState("");
+  const [note, setNote] = useState("");
+  const [lines, setLines] = useState<Line[]>([emptyLine]);
+  const [available, setAvailable] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (storeId === undefined) return;
+    const [v, p, h] = await Promise.all([listAllVariants(db), listProducts(db), listCuttings(db, storeId)]);
+    setVariants(v.filter((x) => x.isActive));
+    setProducts(p);
+    setHistory(h);
+  }, [db, storeId]);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    if (storeId === undefined || !source) {
+      setAvailable(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const locations = await ensureLocationsForStore(db, storeId);
+      const stock = await getSellableQuantity(db, Number(source), locations[from]);
+      if (!cancelled) setAvailable(round3(stock.sellable));
+    })();
+    return () => { cancelled = true; };
+  }, [db, storeId, source, from, history]);
+
+  const perKg = variants.filter((v) => products.find((p) => p.id === v.productId)?.unit === "kg");
+  const total = round3(lines.reduce((n, l) => n + (Number(l.weight) || 0), 0));
+  const piece = Number(inputWeight) || 0;
+  const loss = round3(piece - total);
+  const filled = lines.filter((l) => l.variantId && Number(l.weight) > 0);
+  const lastOfSource = history.find((c) => c.sourceVariantId === Number(source));
+
+  const setLine = (index: number, patch: Partial<Line>) => setLines((all) => all.map((l, i) => (i === index ? { ...l, ...patch } : l)));
+
+  const reset = () => {
+    setSource("");
+    setInputWeight("");
+    setNote("");
+    setLines([emptyLine]);
+  };
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (storeId === undefined) return;
+    setError(null);
+    setInfo(null);
+    setSaving(true);
+    try {
+      await approval.run((a) =>
+        cutPiece(
+          db,
+          {
+            sourceVariantId: Number(source),
+            storeId,
+            inputWeight: piece,
+            from,
+            outputs: filled.map((l) => ({ variantId: Number(l.variantId), weight: Number(l.weight), shelfLifeDays: l.days.trim() === "" ? null : Number(l.days) })),
+            note,
+            userId: user?.id,
+            approval: a,
+          },
+          permissions,
+        ),
+      );
+      reset();
+      setInfo(t("boucherie.cutting.done"));
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div style={pageStyle}>
+      <h2 style={{ margin: 0 }}>{t("boucherie.cutting.title")}</h2>
+      <p style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("boucherie.cutting.hint")}</p>
+      {error && <p role="alert" style={errorStyle}>{error}</p>}
+      {info && <p role="status" style={okStyle}>{info}</p>}
+      {products.length > 0 && perKg.length === 0 && <p>{t("boucherie.cutting.noKg")}</p>}
+
+      <form onSubmit={save} style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+          <label style={{ flex: "2 1 200px" }}>
+            {t("boucherie.cutting.source")}
+            <select style={inputStyle} value={source} onChange={(e) => setSource(e.target.value)} required>
+              <option value="">{t("boucherie.cutting.pickSource")}</option>
+              {perKg.map((v) => <option key={v.id} value={v.id}>{variantLabel(v, products)}</option>)}
+            </select>
+          </label>
+          <label style={{ flex: "1 1 120px" }}>
+            {t("boucherie.cutting.from")}
+            <select style={inputStyle} value={from} onChange={(e) => setFrom(e.target.value === "surface_vente" ? "surface_vente" : "reserve")}>
+              <option value="reserve">{t("boucherie.cutting.reserve")}</option>
+              <option value="surface_vente">{t("boucherie.cutting.surface")}</option>
+            </select>
+          </label>
+          <label style={{ flex: "1 1 120px" }}>
+            {t("boucherie.cutting.inputWeight")}
+            <input style={inputStyle} type="number" min="0" step="any" inputMode="decimal" value={inputWeight} onChange={(e) => setInputWeight(e.target.value)} required />
+          </label>
+        </div>
+        {available !== null && <small style={{ color: "var(--color-text-muted)" }}>{t("boucherie.cutting.available", { quantity: available })}</small>}
+
+        {lines.map((line, i) => (
+          <div key={i} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <select style={{ ...inputStyle, flex: "2 1 200px", marginTop: 0 }} aria-label={t("boucherie.cutting.piece")} value={line.variantId} onChange={(e) => {
+              const variantId = e.target.value;
+              // La durée de vente de la dernière fois est proposée d'office.
+              const previous = history.flatMap((c) => c.outputs).find((o) => o.variantId === Number(variantId));
+              setLine(i, { variantId, days: previous?.shelfLifeDays != null ? String(previous.shelfLifeDays) : line.days });
+            }}>
+              <option value="">{t("boucherie.cutting.pickPiece")}</option>
+              {perKg.filter((v) => String(v.id) !== source).map((v) => <option key={v.id} value={v.id}>{variantLabel(v, products)}</option>)}
+            </select>
+            <input style={{ ...inputStyle, flex: "1 1 100px", marginTop: 0 }} type="number" min="0" step="any" inputMode="decimal" aria-label={t("boucherie.cutting.weight")} placeholder={t("boucherie.cutting.weight")} value={line.weight} onChange={(e) => setLine(i, { weight: e.target.value })} />
+            <input style={{ ...inputStyle, flex: "1 1 100px", marginTop: 0 }} type="number" min="0" max="365" step="1" aria-label={t("boucherie.cutting.days")} placeholder={t("boucherie.cutting.days")} value={line.days} onChange={(e) => setLine(i, { days: e.target.value })} />
+            <button type="button" style={secondaryButton} disabled={lines.length === 1} onClick={() => setLines((all) => all.filter((_, j) => j !== i))}>{t("boucherie.cutting.removeLine")}</button>
+          </div>
+        ))}
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" style={secondaryButton} onClick={() => setLines((all) => [...all, emptyLine])}>{t("boucherie.cutting.addLine")}</button>
+          {lastOfSource && (
+            <button type="button" style={secondaryButton} onClick={() => setLines(lastOfSource.outputs.map((o) => ({ variantId: String(o.variantId), weight: "", days: o.shelfLifeDays != null ? String(o.shelfLifeDays) : "" })))}>
+              {t("boucherie.cutting.reuse")}
+            </button>
+          )}
+        </div>
+
+        {piece > 0 && loss >= 0 && <strong>{t("boucherie.cutting.loss", { weight: loss, percent: Math.round((loss / piece) * 1000) / 10 })}</strong>}
+        {piece > 0 && loss < 0 && <strong style={errorStyle}>{t("boucherie.cutting.over", { weight: -loss })}</strong>}
+        <input style={{ ...inputStyle, marginTop: 0 }} placeholder={t("boucherie.cutting.note")} aria-label={t("boucherie.cutting.note")} value={note} onChange={(e) => setNote(e.target.value)} />
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="submit" style={primaryButtonStyle} disabled={saving || !source || !(piece > 0) || filled.length === 0 || loss < 0}>{t("boucherie.cutting.save")}</button>
+          <button type="button" style={secondaryButton} onClick={reset}>{t("boucherie.cutting.clear")}</button>
+        </div>
+      </form>
+
+      <div style={{ ...cardStyle, marginTop: 12, overflowX: "auto" }}>
+        <strong>{t("boucherie.cutting.history")}</strong>
+        {history.length === 0 ? (
+          <p>{t("boucherie.cutting.empty")}</p>
+        ) : (
+          <table style={tableStyle}>
+            <thead>
+              <tr>
+                <th style={thStyle}>{t("boucherie.cutting.date")}</th>
+                <th style={thStyle}>{t("boucherie.cutting.source")}</th>
+                <th style={thStyle}>{t("boucherie.cutting.pieces")}</th>
+                <th style={thStyle}>{t("boucherie.cutting.cost")}</th>
+                <th style={thStyle}>{t("boucherie.cutting.lossCost")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {history.map((c) => (
+                <tr key={c.id}>
+                  <td style={tdStyle}>{formatDateTime(c.createdAt)}</td>
+                  <td style={tdStyle}>{c.sourceName} — {c.inputWeight} kg</td>
+                  <td style={tdStyle}>{c.outputs.map((o) => <div key={o.variantId}>{o.name} : {o.weight} kg × {formatMoney(o.unitCost)}</div>)}</td>
+                  <td style={tdStyle}>{formatMoney(c.inputCost)}</td>
+                  <td style={tdStyle}>{c.lossWeight} kg · {formatMoney(c.lossCost)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}

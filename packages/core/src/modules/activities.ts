@@ -79,6 +79,13 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["multi_store", "quotes"],
   },
   {
+    // Boucherie / poissonnerie : découpes et dates limites reposent sur le stock, il n'est pas facultatif.
+    id: "boucherie",
+    required: [...RETAIL_CORE, "stock"],
+    suggested: ["suppliers", "purchases", ...EVERYDAY],
+    optional: ["promotions", "multi_store", "quotes"],
+  },
+  {
     id: "quincaillerie",
     required: RETAIL_CORE,
     suggested: ["stock", "suppliers", "purchases", ...EVERYDAY],

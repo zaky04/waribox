@@ -317,8 +317,8 @@ export function SalesPage() {
           addVariantToCart(packVariant, packProduct, 1, pack);
           return;
         }
-        // Supermarché : étiquette de balance (code 13 chiffres « 2 PLU poids/montant ») → produit + quantité pesée.
-        if (businessSettings?.sectorType === "supermarche") {
+        // Supermarché et boucherie : étiquette de balance (code 13 chiffres « 2 PLU poids/montant ») → produit + quantité pesée.
+        if (businessSettings?.sectorType === "supermarche" || businessSettings?.sectorType === "boucherie") {
           void resolveScaleBarcode(db, code, getScaleMode()).then((line) => {
             const scaled = line && variants.find((v) => v.id === line.variantId);
             const scaledProduct = scaled && products.find((p) => p.id === scaled.productId);
@@ -1121,8 +1121,8 @@ export function SalesPage() {
                             >
                               −
                             </button>
-                            {businessSettings?.sectorType === "quincaillerie" ? (
-                              // Saisie directe : 2,5 m ou 150 vis sans cliquer 150 fois.
+                            {businessSettings?.sectorType === "quincaillerie" || businessSettings?.sectorType === "boucherie" ? (
+                              // Saisie directe : 2,5 m, 1,350 kg ou 150 vis sans cliquer 150 fois.
                               <input
                                 key={`${line.key}:${line.quantity}`}
                                 type="number"

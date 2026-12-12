@@ -5039,3 +5039,20 @@ L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.
   remboursement et la vente passent tous deux par le tiroir, le client ne voit que la différence.
 - **Vérifié** : `Habillement.test.ts` (18 tests, mutations), build et tests du monorepo.
 - **Pas vu** : aucun écran essayé dans le navigateur (essai global prévu après les fusions) ; pas d'essai sur deux appareils.
+
+## 2026-12-12 — Activité « Boucherie / poissonnerie »
+
+- **Fait** : activité `boucherie` (profil, stock obligatoire, registre web, pack de départ au kg) ; écran Découpe (pièce pesée,
+  morceaux pesés, perte affichée, reprise de la dernière découpe) ; écran Fraîcheur (dates limites, bilan du jour, périmés et
+  invendus) ; balance du supermarché réutilisée ; saisie du poids dans le panier. Migration 50.
+- **Décisions** : coût réparti sur les morceaux au prorata de leur valeur de vente, APRÈS avoir sorti la part de la perte à son
+  coût de lot (la perte est une charge, pas noyée dans le coût des morceaux, comme demandé) ; un morceau ne dépasse pas la date
+  limite de la pièce ; on ne découpe pas un lot périmé ; une perte de découpe suit le seuil d'approbation « stock » comme toute
+  perte (seuil par défaut 0 : un employé sans droit d'approbation doit appeler un responsable à chaque découpe avec perte, sauf
+  seuil relevé dans Paramètres) ; la production de la boulangerie n'est pas réutilisée telle quelle (plusieurs entrées vers un
+  produit, ici l'inverse) mais ses briques le sont (FEFO, lots au coût, dates, invendus, mouvements du jour).
+- **Cœur touché** : `consumeStockFefo` accepte `movementType: "loss"` ; `getDayMovementTotals` extrait de `getEndOfDay`.
+- **Vérifié** : `Butcher.test.ts` (mutations : répartition, perte, date, périmés, approbation, poids, unité, relais, bilan du
+  jour), build et tests du monorepo. `integrity.test.ts` : 48 et 49 ajoutés TEMPORAIREMENT aux ids inutilisés (chantiers
+  parallèles), à retirer après leur fusion.
+- **Pas vu** : aucun écran essayé dans le navigateur ; pas d'essai avec une vraie balance ni sur deux appareils.

@@ -285,7 +285,8 @@
       "sectorGaz": "Gas depot",
       "sectorSupermarche": "Supermarket / grocery",
       "sectorHabillement": "Clothing and shoes",
-      "sectorBoissons": "Drinks depot / bar"
+      "sectorBoissons": "Drinks depot / bar",
+      "sectorBoucherie": "Butcher / fishmonger"
     },
     "appearance": {
       "heading": "Appearance",
@@ -686,7 +687,8 @@
       "damage": "Damage / Destruction",
       "theft": "Theft",
       "other": "Other",
-      "inventory": "Stock count gap"
+      "inventory": "Stock count gap",
+      "cutting": "Cutting loss"
     },
     "actionLabels": {
       "create_sale": "Sale recorded",
@@ -3585,6 +3587,85 @@
           "unit": "bouteille"
         }
       ]
+    },
+    "boucherie": {
+      "categories": [
+        "Beef",
+        "Lamb and goat",
+        "Pork",
+        "Poultry",
+        "Fish",
+        "Seafood",
+        "Cold cuts and offal",
+        "Pieces to cut"
+      ],
+      "products": [
+        {
+          "name": "Beef quarter",
+          "category": "Pieces to cut",
+          "unit": "kg"
+        },
+        {
+          "name": "Beef fillet",
+          "category": "Beef",
+          "unit": "kg"
+        },
+        {
+          "name": "Stewing beef",
+          "category": "Beef",
+          "unit": "kg"
+        },
+        {
+          "name": "Minced beef",
+          "category": "Beef",
+          "unit": "kg"
+        },
+        {
+          "name": "Bones",
+          "category": "Cold cuts and offal",
+          "unit": "kg"
+        },
+        {
+          "name": "Liver",
+          "category": "Cold cuts and offal",
+          "unit": "kg"
+        },
+        {
+          "name": "Leg of lamb",
+          "category": "Lamb and goat",
+          "unit": "kg"
+        },
+        {
+          "name": "Whole chicken",
+          "category": "Poultry",
+          "unit": "kg"
+        },
+        {
+          "name": "Chicken legs",
+          "category": "Poultry",
+          "unit": "kg"
+        },
+        {
+          "name": "Whole tuna",
+          "category": "Pieces to cut",
+          "unit": "kg"
+        },
+        {
+          "name": "Tuna steak",
+          "category": "Fish",
+          "unit": "kg"
+        },
+        {
+          "name": "Tilapia",
+          "category": "Fish",
+          "unit": "kg"
+        },
+        {
+          "name": "Prawns",
+          "category": "Seafood",
+          "unit": "kg"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -4619,6 +4700,83 @@
     },
     "balance": {
       "deposits": "Container deposits to give back"
+    }
+  },
+  "boucherie": {
+    "nav": {
+      "cutting": "Cutting",
+      "freshness": "Freshness"
+    },
+    "errors": {
+      "weightInvalid": "Every weight must be a number greater than 0.",
+      "outputsRequired": "Add at least one cut.",
+      "selfOutput": "The piece being cut cannot also be one of the cuts.",
+      "duplicateOutput": "The same cut appears twice: add its weights together.",
+      "shelfLifeInvalid": "Shelf life must be a whole number of days, from 0 to 365.",
+      "tooHeavy": "The cuts ({{outputs}}) weigh more than the piece ({{input}}).",
+      "productNotFound": "Product not found.",
+      "unitMismatch": "Cuts must use the same unit as the piece ({{unit}}).",
+      "notEnough": "Not enough \"{{name}}\" at this location: {{available}} available, {{expired}} expired that cannot be cut."
+    },
+    "cutting": {
+      "title": "Cutting",
+      "hint": "Weigh the piece, then each cut. The piece's cost is split by the sale value of the cuts; the missing weight is a loss, booked as an expense. Only products sold by the kg are listed.",
+      "source": "Piece to cut",
+      "pickSource": "Choose the piece",
+      "from": "Taken from",
+      "reserve": "Storeroom",
+      "surface": "Shop floor",
+      "inputWeight": "Piece weight (kg)",
+      "available": "Available: {{quantity}} kg",
+      "piece": "Cut",
+      "pickPiece": "Choose a cut",
+      "weight": "Weight (kg)",
+      "days": "Days on sale",
+      "addLine": "Add a cut",
+      "removeLine": "Remove",
+      "reuse": "Use the cuts from the last cutting",
+      "loss": "Loss: {{weight}} kg ({{percent}}%)",
+      "over": "The cuts exceed the piece weight by {{weight}} kg.",
+      "note": "Note (optional)",
+      "save": "Save cutting",
+      "clear": "Cancel",
+      "done": "Cutting saved. The cuts are on the shop floor.",
+      "history": "Recent cuttings",
+      "empty": "No cutting yet.",
+      "date": "Date",
+      "pieces": "Cuts (weight × cost per kg)",
+      "cost": "Cost",
+      "lossCost": "Loss",
+      "noKg": "First create your per-kg products (Products page)."
+    },
+    "freshness": {
+      "title": "Freshness",
+      "hint": "Lots with a use-by date, and today's figures for each product. An expired lot can no longer be sold: remove it from stock.",
+      "lots": "Use-by dates",
+      "product": "Product",
+      "lot": "Lot",
+      "expiry": "Use by",
+      "left": "Time left",
+      "quantity": "Quantity",
+      "value": "Value at cost",
+      "expired": "Expired",
+      "today": "Today",
+      "daysLeft_one": "{{count}} day",
+      "daysLeft_other": "{{count}} days",
+      "noLots": "No dated lot in stock.",
+      "writeOff": "Remove expired lots from stock",
+      "writtenOff": "Expired removed: {{quantity}} kg, worth {{value}}.",
+      "day": "Today",
+      "cut": "Cut",
+      "sold": "Sold",
+      "lost": "Thrown out",
+      "remaining": "In stock",
+      "unsold": "Unsold to remove",
+      "remove": "Remove",
+      "unsoldHint": "Unsold goods leave the shop floor and are booked as a loss.",
+      "removed": "Unsold goods removed from stock.",
+      "noRows": "Nothing to show for today.",
+      "note": "Butcher unsold"
     }
   }
 }

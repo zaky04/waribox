@@ -920,6 +920,36 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE restaurant_orders ADD COLUMN shares_left INTEGER",
     ],
   },
+  // Boucherie / poissonnerie : découpes (48, 49 et 51 réservés à d'autres chantiers en cours).
+  {
+    id: 50,
+    statements: [
+      `CREATE TABLE butcher_cuttings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        source_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        input_weight REAL NOT NULL,
+        loss_weight REAL NOT NULL DEFAULT 0,
+        input_cost REAL NOT NULL,
+        loss_cost REAL NOT NULL DEFAULT 0,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE butcher_cutting_outputs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cutting_id INTEGER NOT NULL REFERENCES butcher_cuttings(id),
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        weight REAL NOT NULL,
+        sale_price REAL NOT NULL,
+        unit_cost REAL NOT NULL,
+        shelf_life_days INTEGER,
+        expiry_date TEXT,
+        stock_batch_id INTEGER
+      )`,
+      "CREATE INDEX idx_butcher_outputs_cutting ON butcher_cutting_outputs(cutting_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
