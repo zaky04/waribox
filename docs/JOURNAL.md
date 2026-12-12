@@ -4493,4 +4493,8 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
 - Tests : `RestaurantRefund.test.ts` (9). 11 mutations, toutes détectées (deux survivaient d'abord : tests renforcés).
   `turbo run build test` vert. Vérifié dans le navigateur (port 5203, stockage neuf) : accueil, Stock, Plats, remboursement
   d'une portion avec remise en stock (riz −1 → −0,5, plat à 0).
-- **Pas fait** : un plat vendu depuis l'écran Ventes (hors commande par table) ne sort toujours aucun ingrédient.
+- **Vente à la caisse** (décision du 2026-12-12) : un plat vendu depuis l'écran Ventes sort aussi ses ingrédients. La sortie
+  a quitté l'extension « commande » pour un crochet neutre `registerSaleHook`, appelé à chaque vente dans sa transaction (une
+  seule sortie par vente, table comprise ; devis convertis inclus). Une vente sans plat n'exige rien ; sur un appareil relié,
+  qui n'a pas les fiches, un plat reste refusé faute de stock. Tests : 12 ; 15 mutations détectées (le repli sur les lignes de
+  commande, devenu inutile, a été retiré).

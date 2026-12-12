@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { createProduct } from "../../services/ProductsService";
 import { createPurchase } from "../../services/PurchasesService";
 import { createRefund } from "../../services/RefundsService";
+import { setRelayDevice } from "../../domain/relayGuard";
 import { createSale } from "../../services/SalesService";
 import { getLowStockProducts, getStockLevels, transferStock } from "../../services/StockService";
 import { createSupplier } from "../../services/SuppliersService";
@@ -128,17 +129,57 @@ describe("remboursement d'un plat", () => {
     expect(await movements(dish)).toHaveLength(0);
   });
 
-  it("une vente d'un plat hors commande (aucun ingrédient sorti) se rembourse sans rien remettre en stock", async () => {
-    const { rice, dish } = await kitchen();
+  const atTill = async (items: [number, number][]) => {
     const sale = await createSale(
       device.db!,
-      { userId: biz.admin.id, saleMode: "pos", items: [{ variantId: dish, quantity: 1, unitPrice: 2500 }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId },
+      { userId: biz.admin.id, saleMode: "pos", items: items.map(([variantId, quantity]) => ({ variantId, quantity, unitPrice: 2500 })), paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId },
       perms(),
     );
-    const line = (await device.db!.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, sale.id)))[0]!;
-    await refund(sale.id, [{ saleItemId: line.id, quantity: 1, restock: true }]);
-    expect(await stock(rice)).toBe(12);
+    const lines = await device.db!.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, sale.id));
+    return { sale, lines };
+  };
+
+  it("à la caisse (écran Ventes), un plat sort ses ingrédients, même sur deux lignes, et jamais lui-même", async () => {
+    const { rice, chicken, dish } = await kitchen();
+    await atTill([[dish, 1], [dish, 2]]);
+    expect(await stock(rice)).toBe(9);
+    expect(await stock(chicken)).toBe(14);
     expect(await movements(dish)).toHaveLength(0);
+  });
+
+  it("à la caisse, la remise en stock au remboursement marche comme à la table, fiche retirée comprise", async () => {
+    const { rice, chicken, dish } = await kitchen();
+    const { sale, lines } = await atTill([[dish, 3]]);
+    await refund(sale.id, [{ saleItemId: lines[0]!.id, quantity: 1, restock: false }]);
+    expect(await stock(rice)).toBe(9);
+    await removeDishSheet(device.db!, dish, biz.admin.id, perms());
+    await refund(sale.id, [{ saleItemId: lines[0]!.id, quantity: 2, restock: true }]);
+    expect(await stock(rice)).toBe(11);
+    expect(await stock(chicken)).toBe(18);
+    expect(await movements(dish)).toHaveLength(0);
+  });
+
+  it("la commande par table ne sort ses ingrédients qu'une fois", async () => {
+    const { rice, chicken, dish } = await kitchen();
+    await sell([[dish, 3]]);
+    expect(await stock(rice)).toBe(9);
+    expect(await stock(chicken)).toBe(14);
+  });
+
+  it("appareil relié : une vente sans plat passe, une vente de plat (écritures du Maître) est refusée en bloc", async () => {
+    const { rice, dish } = await kitchen();
+    const drink = await mk(400, 1000);
+    await buy(drink, 3, 400);
+    await transferStock(device.db!, { variantId: drink, fromLocationId: biz.locations.reserve, toLocationId: biz.locations.surface, quantity: 3, userId: biz.admin.id }, perms());
+    setRelayDevice(true);
+    try {
+      await atTill([[drink, 1]]);
+      await expect(atTill([[dish, 1]])).rejects.toThrow();
+    } finally {
+      setRelayDevice(false);
+    }
+    expect(await stock(drink)).toBe(2);
+    expect(await stock(rice)).toBe(12);
   });
 
   it("vente sans étiquette par plat (ancienne version) : la remise en stock est refusée, le remboursement simple reste possible", async () => {

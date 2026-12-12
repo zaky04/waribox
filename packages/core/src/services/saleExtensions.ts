@@ -37,6 +37,21 @@ export async function runSaleExtensions(
   }
 }
 
+// Crochet appelé à CHAQUE vente, dans sa transaction, d'où qu'elle vienne (caisse, commande par table, devis, livraison) :
+// ce qu'un module doit faire sans que l'écran ait à le demander (ex. restaurant : sortir les ingrédients des plats vendus).
+// Le module décide seul s'il est concerné, et ne doit rien exiger d'une vente qui ne le concerne pas.
+export type SaleHook = (ctx: Omit<SaleExtensionContext, "data">) => Promise<void>;
+
+const saleHooks = new Map<string, SaleHook>();
+
+export function registerSaleHook(moduleId: string, hook: SaleHook): void {
+  saleHooks.set(moduleId, hook);
+}
+
+export async function runSaleHooks(base: Omit<SaleExtensionContext, "data">): Promise<void> {
+  for (const hook of saleHooks.values()) await hook(base);
+}
+
 // Même principe pour l'achat (réception fournisseur) : le module reçoit ses données dans la transaction de l'achat.
 export interface PurchaseExtensionContext {
   db: Database;
@@ -99,8 +114,8 @@ export async function runRefundExtensions(
 }
 
 // Produits SANS stock propre : un module (ex. restaurant, où un plat se prépare à la commande) déclare quelles variantes
-// ne se vendent pas depuis un stock. `createSale` ne contrôle ni ne décrémente alors leur stock ; c'est l'extension de
-// vente du module qui sort ce qui doit l'être (les ingrédients), dans la même transaction.
+// ne se vendent pas depuis un stock. `createSale` ne contrôle ni ne décrémente alors leur stock ; c'est le crochet de
+// vente du module (`registerSaleHook`) qui sort ce qui doit l'être (les ingrédients), dans la même transaction.
 // `saleId` (remboursement, écran de remboursement) : répondre pour les variantes de CETTE vente — ce qui a alors été vendu
 // sans sortir de son stock, même si la configuration du module a changé depuis.
 export type StockExemption = (db: Database, variantIds: number[], saleId?: number) => Promise<number[]>;

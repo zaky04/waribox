@@ -4,28 +4,33 @@ import { t } from "@gestion-boutique/i18n";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { consumeStockFefo, ensureLocationsForStore, recordMovement } from "../../services/StockService";
-import { registerRefundExtension, registerSaleExtension, registerStockExemption } from "../../services/saleExtensions";
+import { registerRefundExtension, registerSaleExtension, registerSaleHook, registerStockExemption } from "../../services/saleExtensions";
 import { RESTAURANT_MODULE_ID, getDishVariantIds, ingredientNeeds } from "./RestaurantService";
 
 // Un plat avec fiche technique n'a pas de stock : `createSale` ne le contrôle ni ne le décrémente.
-// Pour une vente donnée (remboursement) : les plats actuels ET les lignes de sa commande (la fiche a pu être retirée
-// depuis), moins tout ce qui est réellement sorti de son propre stock à la vente.
+// Pour une vente donnée (remboursement) : les plats actuels ET ceux dont des ingrédients sont sortis à cette vente (la fiche
+// a pu être retirée depuis), moins tout ce qui est réellement sorti de son propre stock à la vente.
 registerStockExemption(RESTAURANT_MODULE_ID, async (db, variantIds, saleId) => {
   const dishes = await getDishVariantIds(db, variantIds);
   if (saleId === undefined) return dishes;
-  const ordered = await db
-    .select({ variantId: schema.restaurantOrderLines.variantId })
-    .from(schema.restaurantOrderLines)
-    .innerJoin(schema.restaurantOrders, eq(schema.restaurantOrders.id, schema.restaurantOrderLines.orderId))
-    .where(eq(schema.restaurantOrders.saleId, saleId));
   const fromStock = await db
     .select({ variantId: schema.stockMovements.variantId })
     .from(schema.stockMovements)
     .where(and(eq(schema.stockMovements.referenceType, "sale"), eq(schema.stockMovements.referenceId, saleId), eq(schema.stockMovements.movementType, "sale")));
+  // Plats dont des ingrédients sont sortis pour cette vente (caisse comprise, où il n'y a pas de commande).
+  const cooked = (await consumption(db, saleId)).filter((m) => m.note?.startsWith("dish:")).map((m) => Number(m.note!.slice(5)));
   const sold = new Set(fromStock.map((m) => m.variantId));
   const wanted = new Set(variantIds);
-  return [...new Set([...dishes, ...ordered.map((o) => o.variantId)])].filter((id) => wanted.has(id) && !sold.has(id));
+  return [...new Set([...dishes, ...cooked])].filter((id) => wanted.has(id) && !sold.has(id));
 });
+
+// Sorties d'ingrédients d'une vente, dans l'ordre où elles ont eu lieu.
+const consumption = (db: Database, saleId: number) =>
+  db
+    .select()
+    .from(schema.stockMovements)
+    .where(and(eq(schema.stockMovements.referenceType, "restaurant_order"), eq(schema.stockMovements.referenceId, saleId)))
+    .orderBy(asc(schema.stockMovements.id));
 
 // Les sorties d'ingrédients sont notées « dish:<variante du plat> » : un remboursement restitue ainsi exactement ce que CE
 // plat a sorti (mêmes lots, mêmes emplacements), même si la fiche a changé entre-temps.
@@ -40,10 +45,34 @@ const balance = async (db: Database, variantId: number, locationId: number) =>
       .get()
   )?.total ?? 0;
 
+// Toute vente d'un plat avec fiche (commande par table ou caisse) sort ses ingrédients : réserve d'abord, puis surface de
+// vente (FEFO). Un manque ne bloque pas l'encaissement (le client a mangé) : le solde de l'ingrédient devient négatif,
+// visible dans le stock.
+registerSaleHook(RESTAURANT_MODULE_ID, async (ctx) => {
+  const sold = new Map<number, number>();
+  for (const i of ctx.items) sold.set(i.variantId, (sold.get(i.variantId) ?? 0) + i.quantity);
+  const dishIds = new Set(await getDishVariantIds(ctx.db, [...sold.keys()]));
+  if (dishIds.size === 0) return; // vente sans plat : rien à exiger (un appareil relié vend ses boissons)
+  assertMasterOnly("operation");
+  const locations = await ensureLocationsForStore(ctx.db, ctx.storeId);
+  for (const [dishVariantId, portions] of [...sold].filter(([v]) => dishIds.has(v))) {
+    const out = { movementType: "adjustment" as const, referenceType: "restaurant_order", referenceId: ctx.saleId, userId: ctx.userId, includeExpired: true, note: dishTag(dishVariantId) };
+    for (const [variantId, needed] of await ingredientNeeds(ctx.db, [{ variantId: dishVariantId, quantity: portions }])) {
+      let remaining = needed;
+      for (const locationId of [locations.reserve, locations.surface_vente]) {
+        const take = Math.min(remaining, Math.max(0, await balance(ctx.db, variantId, locationId)));
+        if (take <= 0) continue;
+        await consumeStockFefo(ctx.db, { ...out, variantId, locationId, quantity: take });
+        remaining -= take;
+      }
+      if (remaining > 1e-9) await consumeStockFefo(ctx.db, { ...out, variantId, locationId: locations.reserve, quantity: remaining });
+    }
+  }
+});
+
 // Encaissement d'une commande (clé `extensions.restaurant = { orderId }`), DANS la transaction de la vente :
-//  - la commande doit être encore ouverte (relue ici : pas de double encaissement) et correspondre à la vente ;
-//  - les ingrédients des plats sortent du stock : réserve d'abord, puis surface de vente (FEFO). Un manque ne bloque
-//    pas l'encaissement (le client a mangé) : le solde de l'ingrédient devient négatif, visible dans le stock.
+// la commande doit être encore ouverte (relue ici : pas de double encaissement) et correspondre à la vente ; elle est
+// ensuite clôturée. Les ingrédients sortent par le crochet de vente ci-dessus (une seule fois).
 registerSaleExtension(RESTAURANT_MODULE_ID, async (ctx) => {
   assertMasterOnly("operation");
   const orderId = (ctx.data as { orderId?: number } | undefined)?.orderId;
@@ -60,22 +89,6 @@ registerSaleExtension(RESTAURANT_MODULE_ID, async (ctx) => {
   for (const i of ctx.items) sold.set(i.variantId, (sold.get(i.variantId) ?? 0) + i.quantity);
   if (ordered.size !== sold.size || [...ordered].some(([v, q]) => sold.get(v) !== q)) throw new Error(t("restaurant.errors.saleMismatch"));
 
-  const dishIds = new Set(await getDishVariantIds(ctx.db, [...ordered.keys()]));
-  const locations = await ensureLocationsForStore(ctx.db, ctx.storeId);
-  for (const [dishVariantId, portions] of [...ordered].filter(([v]) => dishIds.has(v))) {
-    const out = { movementType: "adjustment" as const, referenceType: "restaurant_order", referenceId: ctx.saleId, userId: ctx.userId, includeExpired: true, note: dishTag(dishVariantId) };
-    for (const [variantId, needed] of await ingredientNeeds(ctx.db, [{ variantId: dishVariantId, quantity: portions }])) {
-      let remaining = needed;
-      for (const locationId of [locations.reserve, locations.surface_vente]) {
-        const take = Math.min(remaining, Math.max(0, await balance(ctx.db, variantId, locationId)));
-        if (take <= 0) continue;
-        await consumeStockFefo(ctx.db, { ...out, variantId, locationId, quantity: take });
-        remaining -= take;
-      }
-      if (remaining > 1e-9) await consumeStockFefo(ctx.db, { ...out, variantId, locationId: locations.reserve, quantity: remaining });
-    }
-  }
-
   await ctx.db.update(schema.restaurantOrders).set({ status: "paid", saleId: ctx.saleId, closedAt: new Date().toISOString() }).where(eq(schema.restaurantOrders.id, orderId));
 });
 
@@ -87,11 +100,7 @@ registerRefundExtension(RESTAURANT_MODULE_ID, async (ctx) => {
   for (const l of ctx.lines) if (l.restock) restocked.set(l.variantId, (restocked.get(l.variantId) ?? 0) + l.quantity);
   if (restocked.size === 0) return;
 
-  const consumed = await ctx.db
-    .select()
-    .from(schema.stockMovements)
-    .where(and(eq(schema.stockMovements.referenceType, "restaurant_order"), eq(schema.stockMovements.referenceId, ctx.saleId)))
-    .orderBy(asc(schema.stockMovements.id));
+  const consumed = await consumption(ctx.db, ctx.saleId);
   if (consumed.length === 0) return;
 
   for (const [dishVariantId, portions] of restocked) {
