@@ -64,3 +64,36 @@ export async function runPurchaseExtensions(
     await handler({ ...base, data });
   }
 }
+
+// Et pour le remboursement d'une vente. Contrairement à la vente, TOUS les modules enregistrés sont appelés à chaque
+// remboursement (le module décide seul s'il a quelque chose à faire pour cette vente : ex. la consigne gaz se retrouve
+// depuis la vente d'origine), `data` n'étant que le complément éventuel fourni par l'écran (`extensions[id]`).
+export interface RefundExtensionContext {
+  db: Database;
+  refundId: number;
+  saleId: number;
+  customerId: number | null;
+  storeId: number;
+  userId: number;
+  /** Lignes remboursées (une entrée par ligne de vente), avec ce qui est remis en stock vendable. */
+  lines: { saleItemId: number; variantId: number; quantity: number; restock: boolean }[];
+  data: unknown;
+}
+
+const refundHandlers = new Map<string, (ctx: RefundExtensionContext) => Promise<void>>();
+
+export function registerRefundExtension(moduleId: string, handler: (ctx: RefundExtensionContext) => Promise<void>): void {
+  refundHandlers.set(moduleId, handler);
+}
+
+export async function runRefundExtensions(
+  extensions: Record<string, unknown> | undefined,
+  base: Omit<RefundExtensionContext, "data">,
+): Promise<void> {
+  for (const moduleId of Object.keys(extensions ?? {})) {
+    if (!refundHandlers.has(moduleId)) throw new Error(t("coreErrors.sales.unknownExtension", { module: moduleId }));
+  }
+  for (const [moduleId, handler] of refundHandlers) {
+    await handler({ ...base, data: extensions?.[moduleId] });
+  }
+}

@@ -4434,3 +4434,17 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
    personnalisation allant au-delà de l'accent couleur + icône/libellé de
    l'onglet "Produits" (ex. disposition de page ou contenu spécifique par
    secteur).
+
+## 2026-12-11 — Gaz : le remboursement d'une vente rend la consigne
+
+- Nouveau point d'extension neutre `registerRefundExtension` / `runRefundExtensions` (saleExtensions.ts), appelé par
+  `createRefund` DANS sa transaction (après lignes, stock et créance ; un refus annule tout). Tous les modules
+  enregistrés sont appelés à chaque remboursement (le module décide s'il a à agir), `input.extensions[id]` n'étant qu'un complément.
+- Gaz : consigne retrouvée via les mouvements `deposit_sale` de la vente, rendue au prorata (`deposit_refund`, paiement
+  `gas_deposit_refund` en espèces, hors CA), plafonnée à ce qui reste dû ; vides réintégrées si la bouteille n'est pas
+  remise en stock pleine. Pas de migration.
+- Tests : `GasRefund.test.ts` (partiel, reste, vente sans consigne, annulation). Mutation : sans réintégration des vides
+  et avec « toujours exécuter » le test échoue ; le plafond de sécurité (`issuedAmount - alreadyAmount`) n'est pas
+  atteignable par un test normal (le prorata suffit), il reste défensif.
+- Non fait : remboursement d'une vente d'échange (la vide donnée n'est pas reprise), pas de choix d'UI (l'écran
+  RefundModal n'envoie pas `extensions`, les défauts s'appliquent).

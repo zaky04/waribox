@@ -8,6 +8,7 @@ import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { checkApproval, verifyApprovalInput, type ApprovalInput } from "./ApprovalService";
 import { recordMovement } from "./StockService";
 import { assertMasterOnly } from "../domain/relayGuard";
+import { runRefundExtensions } from "./saleExtensions";
 
 // Répartit `amount` unités sur une liste de lots ordonnée (même ordre FEFO
 // que consumeStockFefo, dérivé de l'ordre des mouvements de vente) en
@@ -60,6 +61,8 @@ export interface CreateRefundInput {
   userId: number;
   // Approbation d'un responsable quand le montant dépasse le plafond.
   approval?: ApprovalInput;
+  // Données propres aux modules d'activité (ex. gaz), exécutées DANS la transaction : un refus annule tout.
+  extensions?: Record<string, unknown>;
 }
 
 // Total déjà remboursé par ligne de vente, toutes remboursements confondus
@@ -341,6 +344,17 @@ async function createRefundInTransaction(
       storeId: sale.storeId,
     });
   }
+
+  // Modules d'activité (consigne gaz…) : dans la même transaction, un refus annule tout le remboursement.
+  await runRefundExtensions(input.extensions, {
+    db,
+    refundId: refund.id,
+    saleId: input.saleId,
+    customerId: sale.customerId ?? null,
+    storeId: sale.storeId ?? 1, // boutique par défaut (id 1) pour une vente sans boutique
+    userId: input.userId,
+    lines: lines.map((l) => ({ saleItemId: l.saleItemId, variantId: l.variantId, quantity: l.quantity, restock: l.restock })),
+  });
 
   // Marque la vente comme intégralement remboursée seulement si la somme de
   // tous ses remboursements (celui-ci inclus) couvre son total — un
