@@ -7,6 +7,7 @@ export * from "./auth/pinProof";
 export * from "./domain/permissions";
 export * from "./domain/stock";
 export * from "./domain/expiry";
+export * from "./domain/databaseErrors";
 export * from "./domain/pharmacy";
 export * from "./domain/focusPolicy";
 export * from "./domain/simpleCash";

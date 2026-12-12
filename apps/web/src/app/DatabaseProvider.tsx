@@ -1,3 +1,4 @@
+import { isDatabaseOpenElsewhere } from "@gestion-boutique/core";
 import { createDatabase, type Database } from "@gestion-boutique/database";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,10 +26,15 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   }, []);
 
   if (error) {
+    const openElsewhere = isDatabaseOpenElsewhere(error);
     return (
       <div role="alert" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12, maxWidth: 560 }}>
-        <span style={{ color: "var(--color-danger)" }}>{t("database.initError", { error })}</span>
-        <span style={{ color: "var(--color-text-muted)" }}>{t("database.initErrorHint")}</span>
+        <span style={{ color: "var(--color-danger)" }}>
+          {openElsewhere ? t("database.openElsewhere") : t("database.initError", { error })}
+        </span>
+        <span style={{ color: "var(--color-text-muted)" }}>
+          {openElsewhere ? t("database.openElsewhereHint") : t("database.initErrorHint")}
+        </span>
         <div>
           <button onClick={() => window.location.reload()}>{t("database.reload")}</button>
         </div>
