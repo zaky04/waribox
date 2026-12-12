@@ -61,6 +61,9 @@ export const saleItems = sqliteTable("sale_items", {
   discount: real("discount").notNull().default(0),
   taxRate: real("tax_rate").notNull().default(0),
   total: real("total").notNull(),
+  // Ligne vendue en conditionnement (voir core domain/pack.ts) : `quantity` et `unitPrice` restent en unité de base.
+  packName: text("pack_name"),
+  packFactor: real("pack_factor"),
 });
 
 export const payments = sqliteTable("payments", {

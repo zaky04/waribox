@@ -11,6 +11,7 @@ import {
   listSales,
   listStores,
   listUsers,
+  packTrace,
   type PaymentMethod,
   hasPermission,
 } from "@gestion-boutique/core";
@@ -24,6 +25,7 @@ import { SearchableSelect } from "../../components/SearchableSelect";
 import { inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
 import { saveGeneratedFile } from "../../lib/saveFile";
 import { formatDateTime } from "../../lib/dateTime";
+import { variantDisplayName } from "../../lib/variantLabel";
 
 type Sale = typeof schema.sales.$inferSelect;
 type Payment = typeof schema.payments.$inferSelect;
@@ -173,18 +175,20 @@ export function SalesHistoryPage() {
         logoDataUrl: settings?.logoDataUrl ?? undefined,
         columns: settings?.receiptColumns,
         saleNumber: sale.number,
-        date: sale.createdAt,
+        date: formatDateTime(sale.createdAt),
         cashierName: userName(sale.userId),
         customerName: customerName(sale.customerId) ?? undefined,
         fneStatus: (sale.fneStatus as ReceiptData["fneStatus"]) ?? undefined,
         fneReference: sale.fneReference ?? undefined,
         prescriptionRef: sale.prescriptionRef ?? undefined,
-        lines: items.map((item) => ({
-          label: variantLabel(item.variantId),
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          total: item.total,
-        })),
+        lines: items.map((item) => {
+          // Ligne vendue en conditionnement : « 1 × carton », comme sur le ticket de caisse.
+          const pack = packTrace(item, item.unitPrice);
+          if (!pack) return { label: variantLabel(item.variantId), quantity: item.quantity, unitPrice: item.unitPrice, total: item.total };
+          const variant = variants.find((v) => v.id === item.variantId);
+          const product = variant ? variantDisplayName(variant, variantLabel(item.variantId)) : variantLabel(item.variantId);
+          return { label: t("sales.packLineLabel", { product, pack: pack.name }), quantity: pack.count, unitPrice: pack.price, total: item.total };
+        }),
         subtotal: sale.subtotal,
         discount: sale.discount,
         tax: sale.taxTotal,

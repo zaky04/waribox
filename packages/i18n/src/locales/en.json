@@ -116,6 +116,7 @@
   },
   "sales": {
     "title": "Sales",
+    "packLineLabel": "{{product}} ({{pack}})",
     "modePos": "Counter Mode",
     "modeForm": "Form Mode",
     "printer": "Printer",
@@ -1141,6 +1142,7 @@
     }
   },
   "purchases": {
+    "packHistoryLine": "{{product}}: {{count}} × {{pack}} at {{price}}",
     "packLabel": "{{product}} ({{pack}}, × {{factor}})",
     "packDetail": "{{pack}}: {{quantity}} units into stock",
     "countedIn": "Counted in",
@@ -2135,6 +2137,8 @@
     "reload": "Reload the app"
   },
   "database": {
+    "openElsewhere": "WariBox is already open in another tab or window.",
+    "openElsewhereHint": "Close the other tab, then reload. Your data is safe.",
     "initError": "Could not initialize the local database: {{error}}",
     "initializing": "Initializing local database...",
     "reload": "Reload",
@@ -3647,7 +3651,12 @@
       "deliveryStock": "Not enough full bottles available for this delivery (available: {{available}}).",
       "deliveryNotPending": "This delivery is no longer pending.",
       "countedInvalid": "The counted amount cannot be negative.",
-      "nothingToSettle": "This driver has no cash to hand over."
+      "nothingToSettle": "This driver has no cash to hand over.",
+      "givenBackExceeds": "At most {{max}} empty bottle(s) to give back to the customer for these items.",
+      "noEmptyToGiveBack": "The customer had brought back an empty bottle: {{needed}} must be given back, but only {{available}} are in store. Adjust the empties (Bottles tab) and try again.",
+      "deliveryNotStuck": "This delivery is not stuck.",
+      "saleMayExist": "A recorded sale looks like this delivery: check it before putting the order back to pending.",
+      "saleNotCandidate": "This sale does not match the delivery."
     },
     "nav": {
       "stock": "Bottles",
@@ -3705,7 +3714,7 @@
       "hint": "Exchange: the customer brings back an empty bottle. With deposit: they keep the bottle and pay a deposit, refunded when they return it.",
       "noProducts": "No gas product. Add some in the Bottles tab.",
       "pickBottle": "Pick the bottle",
-      "inStock": "{{count}} in stock",
+      "inStock": "{{count}} on the shop floor",
       "modeExchange": "Exchange (empty brought back)",
       "modeDeposit": "With deposit",
       "customerRequired": "Customer (required)",
@@ -3719,7 +3728,8 @@
       "toCollect": "To collect: {{amount}}",
       "creditNote": "The gas ({{amount}}) goes on the customer's account; the deposit is paid now.",
       "submit": "Record the sale",
-      "done": "Sale recorded. Gas: {{gas}}, deposit: {{deposit}}."
+      "done": "Sale recorded. Gas: {{gas}}, deposit: {{deposit}}.",
+      "inReserve": "{{count}} in storage"
     },
     "receive": {
       "title": "Gas receiving",
@@ -3763,7 +3773,25 @@
         "delivered": "Delivered",
         "failed": "Failed",
         "cancelled": "Cancelled"
-      }
+      },
+      "recover": "Recover",
+      "recoverTitle": "Recover the delivery for {{customer}}",
+      "recoverHint": "Validation was interrupted. Nothing was sold: you can put the order back to pending.",
+      "recoverSaleHint": "A recorded sale looks like this delivery. If it is the one, attach it: no new sale will be created.",
+      "recoverAttach": "Attach sale {{number}} ({{date}}, {{amount}})",
+      "recoverReset": "Put back to pending",
+      "recoverResetAnyway": "It is not this delivery: put back to pending",
+      "recoveredAttached": "Sale attached, delivery marked delivered.",
+      "recoveredPending": "Order put back to pending."
+    },
+    "accountant": {
+      "sheet": "Deposits",
+      "model": "Model",
+      "bottles": "Bottles",
+      "received": "Deposit received",
+      "returned": "Deposit refunded",
+      "totalReceived": "Deposits received (not revenue)",
+      "totalReturned": "Deposits refunded (not revenue)"
     }
   },
   "supermarche": {
@@ -3951,7 +3979,6 @@
     "product": "Product",
     "wholesaleSummary": "Wholesale: {{price}} from {{min}} {{unit}}",
     "open": "Open",
-    "saleLabel": "{{product}} ({{pack}})",
     "quantityLabel": "Quantity of {{product}}",
     "wholesaleApplied": "Wholesale price applied",
     "errors": {

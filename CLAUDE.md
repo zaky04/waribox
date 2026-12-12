@@ -57,6 +57,11 @@ promotions, etc.), miroir des services de `packages/core`.
   consommation de stock ([StockService.consumeStockFefo](packages/core/src/services/StockService.ts:261))
   suit l'ordre de **péremption la plus proche d'abord** (FEFO), pas l'ordre
   d'entrée en stock.
+- **Reste d'un lot** : une perte saisie sans lot (invendus, casse, vol) ne diminue aucun lot. Tout ce qui AFFICHE ou rebute un
+  reste de lot passe par `getEffectiveBatchRemaining` (ou `listExpiringBatches().remaining`), qui retire l'excédent en FEFO
+  (`deductUntrackedExits`), jamais par la somme brute de `getBatchRemainingMap`.
+- **Comptabilité** : les journaux écrivent HT = total TTC payé - TVA ; le compte de résultat est hors taxe ; une remise sur la
+  facture se répartit sur les lignes (`invoiceDiscountFactor`) pour les marges et les remboursements.
 - **Solde de stock jamais stocké** : toujours recalculé depuis le grand livre
   `stock_movements` (`SUM(quantity_delta)`), comme en comptabilité. Idem pour
   le solde par lot (`stock_batches`).
@@ -277,8 +282,9 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   remboursement rend alors les ingrédients dans les lots sortis (note de mouvement `dish:<variante>`), au prorata des
   portions, dans la transaction ; le plat ne reçoit jamais de stock (vente encaissée avant l'étiquetage : remise refusée).
   **Stock bas** : un article sans stock propre n'est jamais « bas » (`getLowStockProducts`, pages Stock et Produits, via
-  `getStockExemptVariants` ; avec un `saleId`, ce résolveur répond pour ce qui a été vendu sans sortie de stock). Limites : coût
-  du plat = estimation au prix d'achat des ingrédients, pas de sous-fiches ni de plan de salle/split d'addition, écritures
+  `getStockExemptVariants` ; avec un `saleId`, ce résolveur répond pour ce qui a été vendu sans sortie de stock). Dans les rapports, le coût d'un plat vendu = ses
+  mouvements d'ingrédients au coût des lots sortis (`registerSaleCostSource`, saleExtensions.ts). Limites : le coût affiché
+  sur la fiche reste une estimation au prix d'achat des ingrédients, pas de sous-fiches ni de plan de salle/split d'addition, écritures
   réservées au Maître.
 - **Quincaillerie** ([modules/quincaillerie](packages/core/src/modules/quincaillerie), onglet « Cartons et gros ») : le stock
   reste unique, en **unité de base** (pièce, mètre, kg). Un **conditionnement** (`quincaillerie_packagings` : carton,
@@ -292,8 +298,14 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   liste de réapprovisionnement propre : la page Achats en propose déjà une. **Achat au carton** : point d'extension neutre
   `registerPurchaseUnits` / `listPurchaseUnits` ([purchaseUnits.ts](packages/core/src/services/purchaseUnits.ts)) ; la page
   Achats saisit « N cartons à tel prix » (et compte en cartons à la réception en deux temps) puis convertit en unités de
-  base avec `toBaseLine` AVANT `createPurchase`/`receivePurchase`, qui restent inchangés. Limites : l'historique et la
-  facture enregistrée sont en unités (pas de trace du carton), étiquettes à l'unité (une par carton saisi), devis et bons de service au prix de détail, réimpression depuis l'historique en unités de base.
+  base avec `toBaseLine` AVANT `createPurchase`/`receivePurchase`, dont les calculs restent inchangés. **Trace du
+  conditionnement** (neutre, [pack.ts](packages/core/src/domain/pack.ts)) : `sale_items` et `purchase_items` gardent
+  `pack_name` / `pack_factor` au moment de l'opération (NULL = à l'unité ; quantités et prix restent en unité de base,
+  aucun calcul n'en dépend) ; `packTrace` relit « N × carton à tel prix » pour le ticket réimprimé, l'historique des
+  achats et la réception (comptée d'office en cartons). Une vente d'un appareil relié la transporte jusqu'au Maître
+  (un Maître plus ancien l'ignore). Limites : les opérations d'avant la migration 36 restent en unités, étiquettes à
+  l'unité (une par carton saisi), devis et bons de service au prix de détail ; la fenêtre de remboursement et les
+  rapports restent en unité de base.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un
@@ -301,19 +313,28 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
 - **Gaz** : pleines = stock WariBox ; vides et consignes = grands livres `gas_empty_movements` / `gas_deposit_movements`.
   La consigne n'est **pas du chiffre d'affaires** : paiement séparé (`referenceType` `gas_deposit` / `gas_deposit_refund`),
   compté dans le tiroir (`CashSessionService`) et la trésorerie (`getCashFlow`). Limites : écritures réservées au Maître
-  (non répliquées), le remboursement d'une vente d'ÉCHANGE ne reprend pas la vide donnée à la vente, pas de ticket gaz dédié,
-  export comptable sans lignes de consigne.
+  (non répliquées), pas de ticket gaz dédié.
+  **Dossier comptable** : point d'extension neutre `registerAccountantSection`
+  ([accountantExtensions.ts](packages/core/src/services/accountantExtensions.ts)) ; le gaz y ajoute la feuille « Consignes »
+  (une ligne par encaissement ou restitution, boutique et jour local du paiement) et deux totaux au résumé, hors ventes.
   **Remboursement** : `createRefund(..., extensions)` appelle TOUS les modules enregistrés via `registerRefundExtension`
   ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)), dans sa transaction ; le module gaz retrouve la consigne
   de la vente d'origine (`deposit_sale`), rend au prorata des bouteilles remboursées (paiement `gas_deposit_refund`, espèces,
   jamais dans le remboursement de vente) ; bouteille remise en stock = revient pleine, sinon entre en vides (surchargeable par
-  `extensions.gaz.lines[].emptiesReturned`). Vente sans consigne : aucune écriture.
+  `extensions.gaz.lines[].emptiesReturned`). **Échange** : pleine remise en stock = la vide du client lui est rendue
+  (mouvement `exchange_return`, correction par `emptiesGivenBack`) ; sans remise en stock les vides ne bougent pas ; s'il n'y
+  a plus assez de vides en magasin, tout le remboursement est refusé (ajuster les vides puis recommencer). Vente sans
+  consigne ni échange : aucune écriture. Limite : les soldes se calculent par produit, pas par variante (une vente mêlant
+  échange et consigne sur deux variantes d'un même produit n'est pas produite par les écrans).
   **Livraisons** ([GasDeliveryService.ts](packages/core/src/modules/gas/GasDeliveryService.ts)) : une commande « en attente »
   réserve sans toucher au stock ; `completeDelivery` crée la vente via `createSale` (sa propre transaction, non réentrante :
   on « prend » d'abord la commande en `delivering`, et un échec la remet en `pending`), attribuée au LIVREUR — ses espèces
   ne sont pas dans le tiroir de la caisse tant que `settleDriverCash` (`gas_driver_settlement`, ignoré par `getCashFlow` pour
-  ne pas compter deux fois) ne les a pas remises. Une commande restée en `delivering` après un plantage n'a pas d'outil de
-  reprise. **Achats** : `createPurchase(..., extensions: { gaz: { lines: [{ variantId, emptiesReturned }] } })` sort les vides
+  ne pas compter deux fois) ne les a pas remises. Le passage à « livrée » s'écrit DANS la transaction de la vente
+  (`extensions.gaz.delivery`) : une commande restée en `delivering` après un plantage n'a donc pas de vente, et le bouton
+  « Reprendre » (`recoverDelivery`) la remet en attente. Une commande bloquée par une version antérieure peut avoir sa vente :
+  `listRecoveryCandidates` la propose pour la rattacher (écarter cette proposition demande un second choix explicite). La
+  reprise ne crée jamais de vente. **Achats** : `createPurchase(..., extensions: { gaz: { lines: [{ variantId, emptiesReturned }] } })` sort les vides
   rendues dans la même transaction. Pas de frais de livraison, ni tournées multi-arrêts, ni acompte à la commande.
 
 ## Environnement de dev (spécifique à cette machine)

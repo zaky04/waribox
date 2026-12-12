@@ -125,3 +125,19 @@ describe("numérotation des documents", () => {
     expect(numbers).not.toContain(after.number);
   });
 });
+
+describe("vente au conditionnement", () => {
+  it("le conditionnement vendu sur l'appareil relié arrive au Maître", async () => {
+    useDevice(worker);
+    const input = saleInput(2, biz.admin.id);
+    const events = await capture(() =>
+      createSale(worker.db!, { ...input, items: [{ ...input.items[0]!, pack: { name: "Lot de 2", factor: 2 } }] }, biz.admin.permissions),
+    );
+    const event = events.find((e) => e.type === "sale.created")!;
+    expect((await sendToMaster(event)).type).toBe(WsMessageTypes.syncAck);
+
+    const itemSyncId = (event.payload as { items: { syncId: string }[] }).items[0]!.syncId;
+    const received = await master.db!.select().from(schema.saleItems).where(eq(schema.saleItems.syncId, itemSyncId)).get();
+    expect(received).toMatchObject({ quantity: 2, packName: "Lot de 2", packFactor: 2 });
+  });
+});

@@ -52,6 +52,29 @@ export async function runSaleHooks(base: Omit<SaleExtensionContext, "data">): Pr
   for (const hook of saleHooks.values()) await hook(base);
 }
 
+// Coût de revient sorti autrement que par l'article vendu (ex. restaurant : les ingrédients d'un plat, qui n'a pas de
+// stock). Les rapports de marge et le compte de résultat l'ajoutent au coût des sorties de stock de la vente.
+export interface SaleCost {
+  saleId: number;
+  variantId: number; // l'article VENDU auquel le coût se rattache
+  cost: number;
+}
+
+export type SaleCostSource = (db: Database, saleIds: number[]) => Promise<SaleCost[]>;
+
+const saleCostSources = new Map<string, SaleCostSource>();
+
+export function registerSaleCostSource(moduleId: string, source: SaleCostSource): void {
+  saleCostSources.set(moduleId, source);
+}
+
+export async function getExtraSaleCosts(db: Database, saleIds: number[]): Promise<SaleCost[]> {
+  const costs: SaleCost[] = [];
+  if (saleIds.length === 0) return costs;
+  for (const source of saleCostSources.values()) costs.push(...(await source(db, saleIds)));
+  return costs;
+}
+
 // Même principe pour l'achat (réception fournisseur) : le module reçoit ses données dans la transaction de l'achat.
 export interface PurchaseExtensionContext {
   db: Database;

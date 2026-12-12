@@ -52,6 +52,9 @@ export interface SyncSaleItemPayload {
   discount: number;
   taxRate: number;
   total: number;
+  // Conditionnement vendu — absents des événements émis avant son introduction.
+  packName?: string | null;
+  packFactor?: number | null;
 }
 
 export interface SyncStockMovementPayload {
