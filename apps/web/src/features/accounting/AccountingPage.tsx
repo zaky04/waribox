@@ -31,8 +31,9 @@ import { useDatabase } from "../../app/DatabaseProvider";
 import { cardStyle, inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
 import { saveGeneratedFile } from "../../lib/saveFile";
 import { AccountantExportCard } from "./AccountantExportCard";
+import { VatPaymentsPanel } from "./VatPaymentsPanel";
 
-type SubTab = "income" | "balance" | "syscohada";
+type SubTab = "income" | "balance" | "vat" | "syscohada";
 type SyscohadaView = "ventes" | "achats" | "tresorerie" | "diverses" | "balance";
 
 function isoDate(date: Date): string {
@@ -170,6 +171,7 @@ export function AccountingPage() {
   const subTabs: { key: SubTab; label: string }[] = [
     { key: "income", label: t("accounting.tabs.income") },
     { key: "balance", label: t("accounting.tabs.balance") },
+    { key: "vat", label: t("accounting.tabs.vat") },
     ...(syscohadaEnabled ? [{ key: "syscohada" as const, label: t("accounting.tabs.syscohada") }] : []),
   ];
 
@@ -375,6 +377,8 @@ export function AccountingPage() {
           </div>
         </>
       )}
+
+      {subTab === "vat" && <VatPaymentsPanel />}
 
       {subTab === "syscohada" && syscohadaEnabled && (
         <>

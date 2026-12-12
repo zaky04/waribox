@@ -164,6 +164,8 @@ export function JournalsPage() {
     create_expense: t("journals.actionLabels.create_expense"),
     update_expense: t("journals.actionLabels.update_expense"),
     delete_expense: t("journals.actionLabels.delete_expense"),
+    record_vat_payment: t("journals.actionLabels.record_vat_payment"),
+    cancel_vat_payment: t("journals.actionLabels.cancel_vat_payment"),
   };
 
   const refreshReference = useCallback(async () => {

@@ -82,5 +82,8 @@ export * from "./domain/paymentKinds";
 export * from "./services/saleExtensions";
 export * from "./services/purchaseUnits";
 export * from "./services/LossesService";
+export * from "./services/VatPaymentsService";
+export { utcToLocalDay } from "./domain/localDay";
+export * from "./domain/vatPaymentKinds";
 export { invoiceDiscountFactor, roundMoney } from "./domain/money";
 export { saleTaxTotal } from "./domain/tax";

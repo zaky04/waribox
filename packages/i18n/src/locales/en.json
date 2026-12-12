@@ -635,7 +635,8 @@
       "ventes": "Merchandise sales",
       "services": "Services sold",
       "pertes": "Stock losses",
-      "variationStocks": "Inventory change (offset of losses)"
+      "variationStocks": "Inventory change (offset of losses)",
+      "tvaDue": "VAT payable (payments to the State)"
     },
     "heading": "Account numbers",
     "hint": "Editable at any time — the SYSCOHADA chart of accounts is occasionally revised by OHADA, without the role of each account (Customers, Sales, Cash...) changing.",
@@ -734,7 +735,9 @@
       "approval_request_rejected": "Request refused",
       "controls_reviewed": "Review done",
       "set_focus_code": "Focus mode code set",
-      "change_focus_code": "Focus mode code changed"
+      "change_focus_code": "Focus mode code changed",
+      "record_vat_payment": "VAT payment recorded",
+      "cancel_vat_payment": "VAT payment cancelled"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1339,7 +1342,8 @@
     "tabs": {
       "income": "Income statement",
       "balance": "Balance sheet",
-      "syscohada": "SYSCOHADA Export"
+      "syscohada": "SYSCOHADA Export",
+      "vat": "VAT payments"
     },
     "hint": "Simplified accounting view for internal management use — does not replace a balance sheet prepared by an accountant.",
     "from": "From",
@@ -1367,7 +1371,7 @@
     "equity": "Equity (residual)",
     "cumulativeResult": "Net income since the start",
     "equityGap": "Gap with equity",
-    "balanceExplanation": "Equity = assets − liabilities. Collected VAT is not income: it is a debt owed to the tax office (WariBox does not track remittances). The gap with net income comes from what net income leaves out: money and stock added by hand, stock valued at the current purchase price rather than each batch's cost, service tickets not yet paid and deposits collected.",
+    "balanceExplanation": "Equity = assets − liabilities. Collected VAT is not revenue: the part not yet paid to the State is shown as a liability. The gap with the result comes from what the result does not count: money and stock brought in by hand, stock valued at today's purchase price rather than each batch's cost, service tickets not yet collected and deposits received.",
     "syscohadaWarning": "Starting setup, to be validated with an accountant — the chart of accounts and the mapping of expense categories to expense accounts are a standard SYSCOHADA proposal, not yet adjusted for this specific business. Purchases carry no deductible VAT (the current schema does not record VAT on purchases), so account 4452 never appears in these journals — correct manually if your suppliers charge recoverable VAT.",
     "views": {
       "ventes": "Sales journal",
@@ -1391,7 +1395,40 @@
     "credit": "Credit",
     "balanceColumn": "Balance",
     "total": "Total",
-    "noMovements": "No movements for this period."
+    "noMovements": "No movements for this period.",
+    "vat": {
+      "hint": "Collected VAT belongs to the State. Record each payment here: it reduces the VAT payable and the cash (and the cash drawer if paid in cash). It is not an expense.",
+      "collected": "VAT collected since the start",
+      "paid": "VAT paid",
+      "due": "VAT still payable",
+      "credit": "Overpaid (credit with the State)",
+      "new": "Record a payment",
+      "formTitle": "VAT payment to the State",
+      "date": "Payment date",
+      "amount": "Amount paid",
+      "method": "Payment method",
+      "periodFrom": "Declared period — from",
+      "periodTo": "to",
+      "note": "Note (receipt no., tax office…)",
+      "save": "Save",
+      "dismiss": "Cancel",
+      "over": "This amount exceeds the VAT payable: the difference will be an overpayment.",
+      "period": "Period",
+      "status": "Status",
+      "recordedBy": "Recorded by {{name}}",
+      "valid": "Recorded",
+      "cancelled": "Cancelled on {{date}} by {{name}}: {{reason}}",
+      "cancelAction": "Cancel this payment",
+      "cancelTitle": "Cancel a data-entry error",
+      "cancelExplain": "Payment of {{amount}} dated {{date}}. It stays in the list with the reason, and a reversing entry is added at today's date.",
+      "cancelReason": "Reason for cancellation",
+      "cancelConfirm": "Confirm cancellation",
+      "close": "Close",
+      "none": "No payment recorded.",
+      "relay": "VAT payments are recorded on the main device (Master).",
+      "saveFailed": "Could not save.",
+      "amountPositive": "Enter a positive amount."
+    }
   },
   "reports": {
     "title": "Reports",
@@ -1854,6 +1891,15 @@
       "syncApproverNotAllowed": "Synchronization decision refused: approver not allowed.",
       "saleNumberTaken": "Sale number already used: {{number}}.",
       "deviceRevoked": "This device was revoked by the Master: its data has been erased. Link it again if that is intended."
+    },
+    "vatPayments": {
+      "invalidMethod": "Unknown payment method for a VAT payment.",
+      "invalidDate": "Invalid date.",
+      "futureDate": "The payment date cannot be in the future.",
+      "invalidPeriod": "The period starts after it ends.",
+      "cancelReasonRequired": "Give the reason for the cancellation.",
+      "notFound": "Payment not found.",
+      "alreadyCancelled": "This payment is already cancelled."
     }
   },
   "whatsapp": {
@@ -2185,7 +2231,8 @@
     "ventes": "Merchandise sales",
     "services": "Services sold",
     "pertes": "Sundry expenses — stock losses",
-    "variationStocks": "Change in goods inventory"
+    "variationStocks": "Change in goods inventory",
+    "tvaDue": "State, VAT payable"
   },
   "syscohadaLabels": {
     "walkInCustomer": "Walk-in customer",
@@ -2198,7 +2245,9 @@
     "creditRepayment": "Credit repayment — {{label}}",
     "debtRepayment": "Debt repayment — {{label}}",
     "stockLoss": "Stock loss ({{reason}}) — {{product}}",
-    "inventoryGap": "Stock count gap #{{id}}"
+    "inventoryGap": "Stock count gap #{{id}}",
+    "vatPayment": "VAT payment — period {{from}} to {{to}}",
+    "vatPaymentCancel": "Cancellation of VAT payment — period {{from}} to {{to}}"
   },
   "sync": {
     "errors": {
@@ -2551,7 +2600,8 @@
     "export_reports": "Export reports (PDF, Excel)",
     "manage_backups": "Back up and restore data",
     "approve_prices": "Approve price changes",
-    "approve_payments": "Approve supplier payments"
+    "approve_payments": "Approve supplier payments",
+    "manage_vat_payments": "Record VAT payments"
   },
   "purchasesControls": {
     "invoiceReference": "Supplier invoice number",
@@ -3436,7 +3486,8 @@
       "repayments": "Customer repayments",
       "supplierPayments": "Supplier payments",
       "openCredits": "Open credits",
-      "tax": "VAT by day"
+      "tax": "VAT by day",
+      "vatPayments": "VAT payments"
     },
     "summary": {
       "period": "Period",
@@ -3448,7 +3499,8 @@
       "expenses": "Expenses",
       "repayments": "Credit repayments received",
       "supplierPayments": "Supplier debts paid",
-      "creditsOpen": "Customer credits still owed (today)"
+      "creditsOpen": "Customer credits still owed (today)",
+      "vatPayments": "VAT paid to the State"
     },
     "columns": {
       "label": "Label",
@@ -3471,7 +3523,9 @@
       "note": "Note",
       "dueDate": "Due date",
       "original": "Original amount",
-      "remaining": "Remaining"
+      "remaining": "Remaining",
+      "periodFrom": "Period from",
+      "periodTo": "Period to"
     }
   },
   "seasons": {

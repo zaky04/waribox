@@ -4738,3 +4738,22 @@ trois modes de vente, le Suivi, les Dettes à 800 px, une fiche technique et la 
 
 **Limites** : une matière première qui n'est encore dans aucune fiche ni recette reste proposée à 0 F ; un appareil
 relié ne reçoit pas les fiches ni les recettes, les ingrédients y restent visibles. Unités vues seulement en français.
+
+## 2026-12-12 — Versements de TVA à l'État
+
+- **Fait** : Comptabilité → « Versements de TVA » : TVA collectée, versée, restant due ; saisie (date en jour local,
+  montant, mode, période, note) avec Annuler ; liste, annulation d'une erreur avec motif et Fermer. Table
+  `vat_payments`, migration 38 (39 réservée à un autre chantier). Droit `manage_vat_payments` (Admin, Propriétaire,
+  modèle « Comptable » ; pas le Gérant par défaut). Maître seulement, non répliqué.
+- **Effets** : réduit la TVA due et la trésorerie ; sort du tiroir en espèces (à l'heure de saisie) ; aucun effet sur
+  le compte de résultat ; journal de trésorerie débit 4441 / crédit trésorerie ; feuille « Versements TVA » au dossier
+  comptable (seulement s'il y en a).
+- **Annulation** : contrepassation datée du jour (journal et flux de trésorerie montrent les deux mouvements). Pour le
+  tiroir, un versement annulé n'a jamais eu lieu : une caisse déjà clôturée garde son écart, les suivantes ne bougent pas.
+- **Choix** : un trop-versé est accepté (signalé à la saisie, affiché comme crédit sur l'État).
+- **Vérifié** : `VatPayments.test.ts` (5 tests), 26 mutations, 25 détectées, la dernière sans effet (la date par défaut
+  d'une ligne est déjà celle de l'annulation) ; `AccountingReads.snapshot.json` recapturé (deux champs ajoutés au
+  bilan, rien d'autre ne change) ; `turbo run build test` ; navigateur (`tva.localhost:5201`, base neuve) : saisie puis
+  annulation d'un versement.
+- **À voir avec un comptable** : compte 4441 et absence d'écriture de liquidation ; aucune TVA déductible sur les achats,
+  la « TVA due » est donc la TVA collectée ; pénalités de retard à saisir en dépense, pas en versement.

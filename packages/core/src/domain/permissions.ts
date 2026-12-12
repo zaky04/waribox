@@ -60,6 +60,8 @@ export const PERMISSIONS = [
   // Approbation des changements de prix produit et des paiements fournisseurs.
   "approve_prices",
   "approve_payments",
+  // Saisir et annuler les versements de TVA à l'État.
+  "manage_vat_payments",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -73,7 +75,7 @@ export const PERMISSION_CATEGORIES: { key: string; permissions: Permission[] }[]
   { key: "sales", permissions: ["manage_sales", "open_close_cash", "sell_on_credit", "manage_refunds", "manage_quotes", "edit_quotes", "manage_service_orders", "edit_service_orders", "manage_promotions"] },
   { key: "stock", permissions: ["manage_products", "edit_product_prices", "view_costs", "manage_stock", "transfer_stock", "record_stock_losses", "manage_inventory"] },
   { key: "people", permissions: ["manage_customers", "edit_customers", "adjust_loyalty_points", "manage_suppliers", "edit_suppliers", "manage_purchases", "receive_purchases"] },
-  { key: "finance", permissions: ["manage_credits", "manage_debts", "manage_expenses", "edit_expenses", "delete_expenses", "view_margins", "view_accounting"] },
+  { key: "finance", permissions: ["manage_credits", "manage_debts", "manage_expenses", "edit_expenses", "delete_expenses", "manage_vat_payments", "view_margins", "view_accounting"] },
   { key: "reports", permissions: ["view_reports", "export_reports", "view_controls", "view_audit_logs"] },
   { key: "approvals", permissions: ["approve_actions", "approve_refunds", "approve_stock", "approve_credit", "approve_discounts", "approve_expenses", "approve_points", "approve_tickets", "approve_prices", "approve_payments"] },
   { key: "admin", permissions: ["manage_settings", "manage_backups", "manage_users", "switch_store"] },

@@ -105,6 +105,8 @@ export const businessSettings = sqliteTable("business_settings", {
   syscohadaAccountServices: text("syscohada_account_services").notNull().default("706"),
   syscohadaAccountPertes: text("syscohada_account_pertes").notNull().default("658"),
   syscohadaAccountVariationStocks: text("syscohada_account_variation_stocks").notNull().default("6031"),
+  // Compte débité par les versements de TVA à l'État.
+  syscohadaAccountTvaDue: text("syscohada_account_tva_due").notNull().default("4441"),
   // Repli utilisé par SyscohadaService.resolveExpenseAccount quand une
   // catégorie de dépense (texte libre, voir expenses.ts) n'a pas de
   // correspondance dans syscohadaExpenseAccounts.

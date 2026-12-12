@@ -1,7 +1,7 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, eq, gte, inArray, lte, ne } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, ne, or } from "drizzle-orm";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 import { roundMoney } from "../domain/money";
 import { getAccountantSections } from "./accountantExtensions";
@@ -66,7 +66,16 @@ export async function buildAccountantExport(db: Database, range: { from: string;
   const debtPaymentConditions = [gte(schema.supplierDebtPayments.paidAt, utcFrom), lte(schema.supplierDebtPayments.paidAt, utcTo)];
   if (storeId) debtPaymentConditions.push(eq(schema.supplierDebts.storeId, storeId));
 
-  const [sales, refunds, purchases, expenses, repayments, supplierPayments, openCredits, customers, suppliers, tax] = await Promise.all([
+  // Versements de TVA de la période (et ceux annulés pendant la période, même versés avant).
+  const vatConditions = [
+    or(
+      and(gte(schema.vatPayments.paymentDate, from), lte(schema.vatPayments.paymentDate, to)),
+      and(gte(schema.vatPayments.cancelledAt, utcFrom), lte(schema.vatPayments.cancelledAt, utcTo)),
+    )!,
+  ];
+  if (storeId) vatConditions.push(eq(schema.vatPayments.storeId, storeId));
+
+  const [sales, refunds, purchases, expenses, repayments, supplierPayments, openCredits, customers, suppliers, tax, vatPayments] = await Promise.all([
     db.select().from(schema.sales).where(and(...saleConditions)).orderBy(schema.sales.createdAt),
     db.select().from(schema.refunds).where(and(...refundConditions)).orderBy(schema.refunds.createdAt),
     db.select().from(schema.purchases).where(and(...purchaseConditions)).orderBy(schema.purchases.createdAt),
@@ -82,6 +91,7 @@ export async function buildAccountantExport(db: Database, range: { from: string;
     db.select({ id: schema.customers.id, fullName: schema.customers.fullName }).from(schema.customers),
     db.select({ id: schema.suppliers.id, name: schema.suppliers.name }).from(schema.suppliers),
     getTaxCollected(db, { from, to }, storeId),
+    db.select().from(schema.vatPayments).where(and(...vatConditions)).orderBy(schema.vatPayments.paymentDate, schema.vatPayments.id),
   ]);
   const customerName = new Map(customers.map((c) => [c.id, c.fullName] as const));
   const repaidCredits = repayments.length > 0 ? await db.select().from(schema.customerCredits).where(inArray(schema.customerCredits.id, [...new Set(repayments.map((r) => r.creditId))])) : [];
@@ -204,6 +214,23 @@ export async function buildAccountantExport(db: Database, range: { from: string;
       rows: tax.byDay.map((d) => ({ [col("date")]: d.date, [col("tax")]: roundMoney(d.taxCollected) })),
     },
   ];
+  // Versements de TVA à l'État : ni dépense ni charge. Une annulation reste visible et ne compte pas au total.
+  if (vatPayments.length > 0) {
+    const paid = vatPayments.filter((v) => !v.cancelledAt && v.paymentDate >= from && v.paymentDate <= to);
+    sheets[0]!.rows.push({ [col("label")]: t("accountantExport.summary.vatPayments"), [col("amount")]: roundMoney(paid.reduce((sum, v) => sum + v.amount, 0)) });
+    sheets.push({
+      name: t("accountantExport.sheets.vatPayments"),
+      rows: vatPayments.map((v) => ({
+        [col("date")]: v.paymentDate,
+        [col("periodFrom")]: v.periodFrom,
+        [col("periodTo")]: v.periodTo,
+        [col("amount")]: v.amount,
+        [col("method")]: methodLabel(v.method),
+        [col("note")]: v.note ?? "",
+        [col("status")]: v.cancelledAt ? `${t("accountantExport.cancelled")} ${localDateTime(v.cancelledAt)} : ${v.cancelReason ?? ""}` : "",
+      })),
+    });
+  }
   // Pièces propres aux modules d'activité (hors chiffre d'affaires) : après les feuilles du cœur.
   for (const section of await getAccountantSections({ db, from, to, utcFrom, utcTo, storeId })) {
     sheets[0]!.rows.push(...section.summary.map((r) => ({ [col("label")]: r.label, [col("amount")]: r.amount })));
