@@ -120,6 +120,10 @@ promotions, etc.), miroir des services de `packages/core`.
   l'intérieur** de la transaction qui écrit ; une vérification de PIN reste **hors** transaction (un échec doit
   laisser son compteur d'essais). Ne jamais appeler une fonction qui ouvre sa propre transaction depuis
   l'intérieur d'une autre.
+- **Règlements de dettes fournisseurs** : mode obligatoire côté service (espèces par défaut, mêmes modes que les dépenses,
+  `supplier_debt_payments.method`). Seules les espèces sortent du tiroir (du payeur, boutique de la dette). `method` NULL =
+  règlement antérieur : jamais compté dans le tiroir, reste sur la caisse au journal. Ils ne créent PAS de ligne `payments`
+  (`getCashFlow` les lit déjà dans leur table : en ajouter une les compterait deux fois).
 - **Jours locaux, horodatages UTC** : `created_at` & co. sont en UTC ; « aujourd'hui » et les périodes de
   rapport sont des jours LOCAUX. Toute borne de période passe par `localDayStartUtc/EndUtc`, tout
   regroupement par jour par `utcToLocalDay` ([localDay.ts](packages/core/src/domain/localDay.ts)), tout
@@ -273,6 +277,20 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `getStockExemptVariants` ; avec un `saleId`, ce résolveur répond pour ce qui a été vendu sans sortie de stock). Limites : coût
   du plat = estimation au prix d'achat des ingrédients, pas de sous-fiches ni de plan de salle/split d'addition, écritures
   réservées au Maître.
+- **Quincaillerie** ([modules/quincaillerie](packages/core/src/modules/quincaillerie), onglet « Cartons et gros ») : le stock
+  reste unique, en **unité de base** (pièce, mètre, kg). Un **conditionnement** (`quincaillerie_packagings` : carton,
+  rouleau… `factor` unités pour `price`, code-barres propre) se vend comme une ligne de `factor` unités à `price / factor`
+  (tuile, scan, mode formulaire ; le ticket imprime « 1 × prix du carton »). Le **prix de gros**
+  (`quincaillerie_wholesale`) s'applique dès que le total du produit dans la vente atteint le seuil. Le calcul est dans
+  `pricing.ts`, partagé entre l'écran et le contrôle de la vente. **Point d'extension neutre** `registerPriceRule`
+  (saleExtensions.ts) : sans lui, un prix sous le catalogue exigerait un responsable ; la règle ne vaut que si
+  `sectorType = quincaillerie`. Fixer ces prix exige `edit_product_prices` (+ approbation au-delà du seuil). Les deux
+  tables sont dans l'instantané. La saisie directe des quantités dans le panier (2,5 m) est propre à ce métier. Pas de
+  liste de réapprovisionnement propre : la page Achats en propose déjà une. **Achat au carton** : point d'extension neutre
+  `registerPurchaseUnits` / `listPurchaseUnits` ([purchaseUnits.ts](packages/core/src/services/purchaseUnits.ts)) ; la page
+  Achats saisit « N cartons à tel prix » (et compte en cartons à la réception en deux temps) puis convertit en unités de
+  base avec `toBaseLine` AVANT `createPurchase`/`receivePurchase`, qui restent inchangés. Limites : l'historique et la
+  facture enregistrée sont en unités (pas de trace du carton), étiquettes à l'unité (une par carton saisi), devis et bons de service au prix de détail, réimpression depuis l'historique en unités de base.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un
@@ -375,8 +393,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
 - **Android** : `pnpm android:sync` après tout `tauri android init` (réapplique `MainActivity.kt` et le
   trafic non chiffré vers le Maître) ; `gen/` est ignoré par git.
 - **Limites connues, assumées** : le journal SYSCOHADA et quelques rapports relisent encore des tables entières
-  (lents au-delà de quelques dizaines de milliers de lignes) ; les règlements de dettes fournisseurs n'ont pas
-  de mode de paiement et ne comptent pas dans le tiroir (achats et dépenses en espèces, eux, comptent) ; pas d'avoir FNE sur remboursement ; achats,
+  (lents au-delà de quelques dizaines de milliers de lignes) ; pas d'avoir FNE sur remboursement ; achats,
   remboursements, règlements, caisse, tickets de service et inventaires ne sont pas répliqués entre appareils.
 - **Journal détaillé de chaque chantier** (décisions, preuves, pièges, ce qui n'a pas été fait) :
   [docs/JOURNAL.md](docs/JOURNAL.md) — à lire avant de toucher au réseau, aux approbations ou aux rapports.

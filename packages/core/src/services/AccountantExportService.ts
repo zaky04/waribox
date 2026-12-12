@@ -33,7 +33,8 @@ export function localDateTime(createdAt: string | null | undefined): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-const methodLabel = (method: string) => t(`sales.paymentMethods.${method}`, { defaultValue: method });
+// « Virement » et « Autre » n'existent que dans les modes des dépenses (aussi ceux des règlements de dettes).
+const methodLabel = (method: string) => t([`sales.paymentMethods.${method}`, `expenses.paymentMethods.${method}`], { defaultValue: method });
 
 export async function buildAccountantExport(db: Database, range: { from: string; to: string }, storeId?: number): Promise<AccountantExport> {
   const from = range.from.slice(0, 10);
@@ -49,13 +50,34 @@ export async function buildAccountantExport(db: Database, range: { from: string;
   const expenseConditions = [gte(schema.expenses.expenseDate, from), lte(schema.expenses.expenseDate, to)];
   if (storeId) expenseConditions.push(eq(schema.expenses.storeId, storeId));
 
-  const [sales, refunds, purchases, expenses, repayments, openCredits, customers, suppliers, tax] = await Promise.all([
+  // Remboursement : boutique de la vente d'origine (quelle que soit sa date). Règlement client : boutique de la
+  // créance (les anciens règlements n'en portent pas), comme la trésorerie.
+  const refundConditions = [gte(schema.refunds.createdAt, utcFrom), lte(schema.refunds.createdAt, utcTo)];
+  const repaymentConditions = [gte(schema.creditRepayments.paidAt, utcFrom), lte(schema.creditRepayments.paidAt, utcTo)];
+  const openCreditConditions = [ne(schema.customerCredits.status, "settled")];
+  if (storeId) {
+    refundConditions.push(inArray(schema.refunds.saleId, db.select({ id: schema.sales.id }).from(schema.sales).where(eq(schema.sales.storeId, storeId))));
+    repaymentConditions.push(inArray(schema.creditRepayments.creditId, db.select({ id: schema.customerCredits.id }).from(schema.customerCredits).where(eq(schema.customerCredits.storeId, storeId))));
+    openCreditConditions.push(eq(schema.customerCredits.storeId, storeId));
+  }
+
+  // Un règlement de dette n'a pas de boutique propre : c'est celle de la dette.
+  const debtPaymentConditions = [gte(schema.supplierDebtPayments.paidAt, utcFrom), lte(schema.supplierDebtPayments.paidAt, utcTo)];
+  if (storeId) debtPaymentConditions.push(eq(schema.supplierDebts.storeId, storeId));
+
+  const [sales, refunds, purchases, expenses, repayments, supplierPayments, openCredits, customers, suppliers, tax] = await Promise.all([
     db.select().from(schema.sales).where(and(...saleConditions)).orderBy(schema.sales.createdAt),
-    db.select().from(schema.refunds).where(and(gte(schema.refunds.createdAt, utcFrom), lte(schema.refunds.createdAt, utcTo))).orderBy(schema.refunds.createdAt),
+    db.select().from(schema.refunds).where(and(...refundConditions)).orderBy(schema.refunds.createdAt),
     db.select().from(schema.purchases).where(and(...purchaseConditions)).orderBy(schema.purchases.createdAt),
     db.select().from(schema.expenses).where(and(...expenseConditions)).orderBy(schema.expenses.expenseDate),
-    db.select().from(schema.creditRepayments).where(and(gte(schema.creditRepayments.paidAt, utcFrom), lte(schema.creditRepayments.paidAt, utcTo))).orderBy(schema.creditRepayments.paidAt),
-    db.select().from(schema.customerCredits).where(and(ne(schema.customerCredits.status, "settled"))),
+    db.select().from(schema.creditRepayments).where(and(...repaymentConditions)).orderBy(schema.creditRepayments.paidAt),
+    db
+      .select({ paidAt: schema.supplierDebtPayments.paidAt, amount: schema.supplierDebtPayments.amount, method: schema.supplierDebtPayments.method, supplierId: schema.supplierDebts.supplierId })
+      .from(schema.supplierDebtPayments)
+      .innerJoin(schema.supplierDebts, eq(schema.supplierDebts.id, schema.supplierDebtPayments.debtId))
+      .where(and(...debtPaymentConditions))
+      .orderBy(schema.supplierDebtPayments.paidAt),
+    db.select().from(schema.customerCredits).where(and(...openCreditConditions)),
     db.select({ id: schema.customers.id, fullName: schema.customers.fullName }).from(schema.customers),
     db.select({ id: schema.suppliers.id, name: schema.suppliers.name }).from(schema.suppliers),
     getTaxCollected(db, { from, to }, storeId),
@@ -96,6 +118,7 @@ export async function buildAccountantExport(db: Database, range: { from: string;
         { [col("label")]: t("accountantExport.summary.purchases"), [col("amount")]: purchasesTotal },
         { [col("label")]: t("accountantExport.summary.expenses"), [col("amount")]: expensesTotal },
         { [col("label")]: t("accountantExport.summary.repayments"), [col("amount")]: roundMoney(repayments.reduce((sum, r) => sum + r.amount, 0)) },
+        { [col("label")]: t("accountantExport.summary.supplierPayments"), [col("amount")]: roundMoney(supplierPayments.reduce((sum, p) => sum + p.amount, 0)) },
         { [col("label")]: t("accountantExport.summary.creditsOpen"), [col("amount")]: creditsRemaining },
       ],
     },
@@ -153,6 +176,16 @@ export async function buildAccountantExport(db: Database, range: { from: string;
         [col("customer")]: customerName.get(customerOfCredit.get(r.creditId) ?? -1) ?? "",
         [col("amount")]: r.amount,
         [col("method")]: r.method ? methodLabel(r.method) : "",
+      })),
+    },
+    {
+      name: t("accountantExport.sheets.supplierPayments"),
+      rows: supplierPayments.map((p) => ({
+        [col("date")]: localDateTime(p.paidAt),
+        [col("supplier")]: supplierName.get(p.supplierId) ?? "",
+        // Vide pour les règlements enregistrés avant que le mode le soit.
+        [col("method")]: p.method ? methodLabel(p.method) : "",
+        [col("amount")]: p.amount,
       })),
     },
     {

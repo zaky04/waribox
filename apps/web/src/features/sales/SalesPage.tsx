@@ -14,6 +14,11 @@ import {
   listProducts,
   listAllVariants,
   resolveScaleBarcode,
+  cartLinePrice,
+  getHardwarePricing,
+  totalsByVariant,
+  type Packaging,
+  type Wholesale,
   pointsToDiscount,
   type ActivePromotionWithProducts,
   type EquivalentProduct,
@@ -57,6 +62,10 @@ type Variant = typeof schema.productVariants.$inferSelect;
 type Customer = typeof schema.customers.$inferSelect;
 
 interface CartLine {
+  /** Identifie la ligne : la variante, plus le conditionnement pour une ligne « carton » (quincaillerie). */
+  key: string;
+  /** Quincaillerie : ligne vendue par conditionnement ; `quantity` reste en unité de base. */
+  pack?: { id: number; factor: number };
   variantId: number;
   productId: number;
   productName: string;
@@ -138,7 +147,9 @@ export function SalesPage() {
   const [checkedPromotionIds, setCheckedPromotionIds] = useState<Set<number>>(new Set());
 
   const [search, setSearch] = useState("");
-  const [cart, setCart] = useState<CartLine[]>([]);
+  const [rawCart, setCart] = useState<CartLine[]>([]);
+  // Quincaillerie : conditionnements et prix de gros (vide pour les autres activités).
+  const [hardware, setHardware] = useState<{ packagings: Packaging[]; wholesale: Wholesale[] }>({ packagings: [], wholesale: [] });
   const [customerId, setCustomerId] = useState<string>("");
   const [newCustomerName, setNewCustomerName] = useState("");
   const [redeemPointsInput, setRedeemPointsInput] = useState("");
@@ -174,6 +185,7 @@ export function SalesPage() {
     setCustomers(customersRows);
     setLoyaltyRatio(settings.loyaltyPointsRatio);
     setBusinessSettings(settings);
+    setHardware(settings.sectorType === "quincaillerie" ? await getHardwarePricing(db) : { packagings: [], wholesale: [] });
     if (settings.enablePromotions) {
       const promos = await getActivePromotionsWithProducts(db);
       setActivePromotions(promos);
@@ -203,10 +215,13 @@ export function SalesPage() {
     return presentation ? `${product.name} (${presentation})` : product.name;
   };
 
+  const packLabel = (variant: Variant, product: Product, pack: Packaging) =>
+    t("quincaillerie.saleLabel", { product: variantDisplayName(variant, product), pack: pack.name });
+
   // Une tuile par produit (sa variante de base) + une par présentation détaillée.
   const saleTiles = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const tiles: { key: string; product: Product; variant: Variant; label: string; price: number }[] = [];
+    const tiles: { key: string; product: Product; variant: Variant; pack?: Packaging; label: string; price: number }[] = [];
     for (const product of products) {
       const productVariants = variants.filter((v) => v.productId === product.id);
       const base = productVariants.find((v) => v.parentVariantId == null);
@@ -215,9 +230,14 @@ export function SalesPage() {
         tiles.push({ key: `v${v.id}`, product, variant: v, label: variantDisplayName(v, product), price: v.priceOverride ?? product.salePrice });
       }
     }
+    for (const pack of hardware.packagings) {
+      const variant = variants.find((v) => v.id === pack.variantId);
+      const product = variant && products.find((p) => p.id === variant.productId);
+      if (variant && product) tiles.push({ key: `v${variant.id}p${pack.id}`, product, variant, pack, label: packLabel(variant, product, pack), price: pack.price });
+    }
     return term ? tiles.filter((tile) => tile.label.toLowerCase().includes(term)) : tiles;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [products, variants, search]);
+  }, [products, variants, search, hardware]);
 
   // TVA désactivée globalement -> toujours 0, quel que soit le taux
   // configuré sur le produit. Sinon, taux du produit ou, à défaut, taux par
@@ -225,27 +245,41 @@ export function SalesPage() {
   const resolveTaxRate = (product: Product) =>
     businessSettings?.taxEnabled ? (product.taxRate ?? businessSettings.defaultTaxRate ?? 0) : 0;
 
-  const addVariantToCart = (variant: Variant, product: Product, quantity = 1) => {
+  const addVariantToCart = (variant: Variant, product: Product, quantity = 1, pack?: Packaging) => {
+    const key = pack ? `${variant.id}:${pack.id}` : String(variant.id);
+    const added = pack ? quantity * pack.factor : quantity;
     setCart((prev) => {
-      const existing = prev.find((line) => line.variantId === variant.id);
+      const existing = prev.find((line) => line.key === key);
       if (existing) {
         return prev.map((line) =>
-          line.variantId === variant.id ? { ...line, quantity: Math.round((line.quantity + quantity) * 1000) / 1000 } : line,
+          line.key === key ? { ...line, quantity: Math.round((line.quantity + added) * 1000) / 1000 } : line,
         );
       }
       return [
         ...prev,
         {
+          key,
+          pack: pack && { id: pack.id, factor: pack.factor },
           variantId: variant.id,
           productId: product.id,
-          productName: variantDisplayName(variant, product),
-          unitPrice: variant.priceOverride ?? product.salePrice,
-          quantity,
+          productName: pack ? packLabel(variant, product, pack) : variantDisplayName(variant, product),
+          unitPrice: pack ? pack.price / pack.factor : (variant.priceOverride ?? product.salePrice),
+          quantity: added,
           taxRate: resolveTaxRate(product),
         },
       ];
     });
   };
+
+  // Prix de gros : dépend de la quantité totale du produit dans le panier, donc recalculé à chaque changement.
+  const cartTotals = totalsByVariant(rawCart);
+  const cart = rawCart.map((line) => ({
+    ...line,
+    ...cartLinePrice(hardware, { ...line, packagingId: line.pack?.id, retailPrice: line.unitPrice }, cartTotals.get(line.variantId)!),
+  }));
+  /** Quantité telle que le caissier la compte (cartons pour une ligne « carton »). */
+  const shownQuantity = (line: CartLine) => Math.round((line.quantity / (line.pack?.factor ?? 1)) * 1000) / 1000;
+  const lineStep = (line: CartLine) => line.pack?.factor ?? 1;
 
   const addToCart = (product: Product) => {
     const variant = variants.find((v) => v.productId === product.id && v.parentVariantId == null);
@@ -257,6 +291,14 @@ export function SalesPage() {
     (code: string) => {
       const variant = variants.find((v) => v.barcode === code);
       if (!variant) {
+        const pack = hardware.packagings.find((p) => p.barcode === code);
+        const packVariant = pack && variants.find((v) => v.id === pack.variantId);
+        const packProduct = packVariant && products.find((p) => p.id === packVariant.productId);
+        if (pack && packVariant && packProduct) {
+          setCheckoutError(null);
+          addVariantToCart(packVariant, packProduct, 1, pack);
+          return;
+        }
         // Supermarché : étiquette de balance (code 13 chiffres « 2 PLU poids/montant ») → produit + quantité pesée.
         if (businessSettings?.sectorType === "supermarche") {
           void resolveScaleBarcode(db, code, getScaleMode()).then((line) => {
@@ -280,23 +322,23 @@ export function SalesPage() {
       addVariantToCart(variant, product);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [variants, products, t, businessSettings?.sectorType, db],
+    [variants, products, t, businessSettings?.sectorType, db, hardware],
   );
 
   useBarcodeScanner({ onScan: handleBarcodeScan, enabled: !!session });
 
   const [showCameraScanner, setShowCameraScanner] = useState(false);
 
-  const updateQuantity = (variantId: number, quantity: number) => {
+  const updateQuantity = (key: string, quantity: number) => {
     setCart((prev) =>
       quantity <= 0
-        ? prev.filter((line) => line.variantId !== variantId)
-        : prev.map((line) => (line.variantId === variantId ? { ...line, quantity } : line)),
+        ? prev.filter((line) => line.key !== key)
+        : prev.map((line) => (line.key === key ? { ...line, quantity: Math.round(quantity * 1000) / 1000 } : line)),
     );
   };
 
-  const removeLine = (variantId: number) => {
-    setCart((prev) => prev.filter((line) => line.variantId !== variantId));
+  const removeLine = (key: string) => {
+    setCart((prev) => prev.filter((line) => line.key !== key));
   };
 
   const handlePaymentMethodChange = (method: PaymentMethod) => {
@@ -479,8 +521,9 @@ export function SalesPage() {
         prescriptionRef: cartNeedsPrescription ? prescriptionRef.trim() : undefined,
         lines: cart.map((line) => ({
           label: line.productName,
-          quantity: line.quantity,
-          unitPrice: line.unitPrice,
+          // Un carton s'imprime « 1 × prix du carton », pas en unités de base.
+          quantity: shownQuantity(line),
+          unitPrice: line.pack ? line.unitPrice * line.pack.factor : line.unitPrice,
           total: line.quantity * line.unitPrice,
         })),
         subtotal,
@@ -722,25 +765,25 @@ export function SalesPage() {
               imageDataUrl: tile.product.imageDataUrl ?? null,
               tint: (tile.product.id % 5) + 1,
               initials: productMonogram(tile.product.name),
-              inCart: cart.filter((line) => line.variantId === tile.variant.id).reduce((sum, line) => sum + line.quantity, 0),
-              onAdd: () => addVariantToCart(tile.variant, tile.product),
+              inCart: cart.filter((line) => line.variantId === tile.variant.id && line.pack?.id === tile.pack?.id).reduce((sum, line) => sum + shownQuantity(line), 0),
+              onAdd: () => addVariantToCart(tile.variant, tile.product, 1, tile.pack),
             }))}
             search={search}
             onSearch={setSearch}
             lines={cart.map((line) => ({
-              variantId: line.variantId,
+              key: line.key,
               name: line.productName,
-              quantity: line.quantity,
+              quantity: shownQuantity(line),
               total: line.quantity * line.unitPrice * (1 - lineDiscount(line.productId).percent / 100),
             }))}
             total={total}
-            onIncrease={(variantId) => {
-              const line = cart.find((l) => l.variantId === variantId);
-              if (line) updateQuantity(variantId, line.quantity + 1);
+            onIncrease={(key) => {
+              const line = cart.find((l) => l.key === key);
+              if (line) updateQuantity(key, line.quantity + lineStep(line));
             }}
-            onDecrease={(variantId) => {
-              const line = cart.find((l) => l.variantId === variantId);
-              if (line) updateQuantity(variantId, line.quantity - 1);
+            onDecrease={(key) => {
+              const line = cart.find((l) => l.key === key);
+              if (line) updateQuantity(key, line.quantity - lineStep(line));
             }}
             onRemove={removeLine}
             paymentMethod={paymentMethod}
@@ -818,11 +861,11 @@ export function SalesPage() {
                 >
                   {saleTiles.map((tile) => {
                     const { product, variant } = tile;
-                    const inCart = cart.filter((line) => line.variantId === variant.id).reduce((sum, line) => sum + line.quantity, 0);
+                    const inCart = cart.filter((line) => line.variantId === variant.id && line.pack?.id === tile.pack?.id).reduce((sum, line) => sum + shownQuantity(line), 0);
                     return (
                       <button
                         key={tile.key}
-                        onClick={() => addVariantToCart(variant, product)}
+                        onClick={() => addVariantToCart(variant, product, 1, tile.pack)}
                         style={{
                           position: "relative",
                           display: "flex",
@@ -892,10 +935,16 @@ export function SalesPage() {
                   <SearchableSelect
                     value=""
                     onChange={(id) => {
+                      // « pack:<id> » : un conditionnement (quincaillerie) ; sinon un produit.
+                      const tile = id.startsWith("pack:") ? saleTiles.find((x) => `pack:${x.pack?.id}` === id) : undefined;
+                      if (tile) return addVariantToCart(tile.variant, tile.product, 1, tile.pack);
                       const product = products.find((p) => p.id === Number(id));
                       if (product) addToCart(product);
                     }}
-                    options={products.map((p) => ({ value: String(p.id), label: p.name }))}
+                    options={[
+                      ...products.map((p) => ({ value: String(p.id), label: p.name })),
+                      ...saleTiles.filter((x) => x.pack).map((x) => ({ value: `pack:${x.pack!.id}`, label: x.label })),
+                    ]}
                     emptyLabel={t("sales.chooseProduct")}
                     placeholder={t("sales.searchProductPlaceholder")}
                   />
@@ -980,28 +1029,47 @@ export function SalesPage() {
                         cursor: "pointer",
                       } as const;
                       return (
-                        <div key={line.variantId} style={{ padding: "5px 0" }}>
+                        <div key={line.key} style={{ padding: "5px 0" }}>
                           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                             <button
                               type="button"
                               aria-label={t("sales.removeOne")}
                               style={stepper}
                               onClick={() =>
-                                line.quantity > 1
-                                  ? updateQuantity(line.variantId, line.quantity - 1)
-                                  : removeLine(line.variantId)
+                                shownQuantity(line) > 1
+                                  ? updateQuantity(line.key, line.quantity - lineStep(line))
+                                  : removeLine(line.key)
                               }
                             >
                               −
                             </button>
-                            <span style={{ ...amountStyle, minWidth: 22, textAlign: "center", fontSize: 13, fontWeight: 600 }}>
-                              {line.quantity}
-                            </span>
+                            {businessSettings?.sectorType === "quincaillerie" ? (
+                              // Saisie directe : 2,5 m ou 150 vis sans cliquer 150 fois.
+                              <input
+                                key={`${line.key}:${line.quantity}`}
+                                type="number"
+                                min="0"
+                                step="any"
+                                aria-label={t("quincaillerie.quantityLabel", { product: line.productName })}
+                                defaultValue={shownQuantity(line)}
+                                onBlur={(e) => {
+                                  const next = Number(e.target.value);
+                                  if (next > 0) updateQuantity(line.key, next * lineStep(line));
+                                  else e.target.value = String(shownQuantity(line));
+                                }}
+                                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                                style={{ ...inputStyle, ...amountStyle, width: 68, marginTop: 0, padding: "2px 4px", textAlign: "center", fontSize: 13 }}
+                              />
+                            ) : (
+                              <span style={{ ...amountStyle, minWidth: 22, textAlign: "center", fontSize: 13, fontWeight: 600 }}>
+                                {line.quantity}
+                              </span>
+                            )}
                             <button
                               type="button"
                               aria-label={t("sales.addOne")}
                               style={stepper}
-                              onClick={() => updateQuantity(line.variantId, line.quantity + 1)}
+                              onClick={() => updateQuantity(line.key, line.quantity + lineStep(line))}
                             >
                               +
                             </button>
@@ -1025,6 +1093,9 @@ export function SalesPage() {
                               </button>
                             )}
                           </div>
+                          {line.wholesale && (
+                            <div style={{ color: "var(--color-success)", fontSize: 12, marginLeft: 92 }}>{t("quincaillerie.wholesaleApplied")}</div>
+                          )}
                           {promo.percent > 0 && (
                             <div style={{ color: "var(--color-success)", fontSize: 12, marginLeft: 92 }}>
                               {t("sales.promo")}

@@ -17,7 +17,9 @@ describe("migrations de base de données", () => {
     expect(ids).toEqual([...ids].sort((a, b) => a - b));
     expect(ids[0]).toBe(1);
     // Pas de trou : un numéro sauté est presque toujours une migration oubliée.
-    expect(ids).toEqual(ids.map((_, i) => i + 1));
+    const max = Math.max(...ids);
+    const missing = Array.from({ length: max }, (_, i) => i + 1).filter((id) => !ids.includes(id));
+    expect(missing).toEqual([]);
   });
 
   it("s'appliquent toutes sur une base neuve et sont toutes enregistrées", async () => {

@@ -21,9 +21,15 @@ export async function listDebtPayments(db: Database, debtId: number) {
     .orderBy(desc(schema.supplierDebtPayments.id));
 }
 
+// Mêmes modes que les dépenses (« à crédit » n'a pas de sens pour régler une dette).
+export const DEBT_PAYMENT_METHODS = ["cash", "card", "mobile_money", "bank_transfer", "other"] as const;
+export type DebtPaymentMethod = (typeof DEBT_PAYMENT_METHODS)[number];
+
 export interface RecordDebtPaymentInput {
   debtId: number;
   amount: number;
+  // Espèces par défaut, comme les dépenses. En espèces, l'argent sort du tiroir de l'utilisateur.
+  method?: DebtPaymentMethod;
   userId: number;
   approval?: ApprovalInput;
 }
@@ -38,6 +44,10 @@ export async function recordDebtPayment(
     throw new Error(t("coreErrors.debts.amountPositive"));
   }
   assertValidAmount(input.amount);
+  const method = input.method ?? "cash";
+  if (!DEBT_PAYMENT_METHODS.includes(method)) {
+    throw new Error(t("coreErrors.debts.invalidMethod"));
+  }
   // Un paiement fournisseur est une sortie d'argent : seuil d'approbation dédié.
   const approvedBy = await requireApproval(db, { kind: "payment", amount: input.amount, userId: input.userId, actingPermissions, approval: input.approval });
 
@@ -61,6 +71,7 @@ export async function recordDebtPayment(
       debtId: input.debtId,
       amount: input.amount,
       paidBy: input.userId,
+      method,
     });
 
     const remainingBalance = Math.max(0, roundMoney(debt.remainingBalance - input.amount));
@@ -78,7 +89,7 @@ export async function recordDebtPayment(
       action: "record_debt_payment",
       entity: "supplier_debt",
       entityId: debt.id,
-      metadata: { amount: input.amount, remainingBalance, approvedBy },
+      metadata: { amount: input.amount, method, remainingBalance, approvedBy },
     });
 
     return updated;

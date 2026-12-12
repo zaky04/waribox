@@ -1095,6 +1095,7 @@
     "confirm": "Confirm",
     "cancel": "Cancel",
     "recordPayment": "Record a payment",
+    "paymentMethod": "Payment method",
     "none": "No debts.",
     "errors": {
       "amountPositive": "The amount must be greater than zero.",
@@ -1125,6 +1126,11 @@
     }
   },
   "purchases": {
+    "packLabel": "{{product}} ({{pack}}, × {{factor}})",
+    "packDetail": "{{pack}}: {{quantity}} units into stock",
+    "countedIn": "Counted in",
+    "countedByUnit": "single units",
+    "countedByPack": "{{pack}} (× {{factor}})",
     "title": "Purchases",
     "registered": "Purchase recorded:",
     "printingLabels": "Generating...",
@@ -1658,7 +1664,8 @@
     },
     "debts": {
       "notFound": "Debt not found.",
-      "amountPositive": "The payment amount must be greater than zero."
+      "amountPositive": "The payment amount must be greater than zero.",
+      "invalidMethod": "Unknown payment method."
     },
     "loyalty": {
       "customerNotFound": "Customer not found.",
@@ -3371,7 +3378,7 @@
   },
   "accountantExport": {
     "title": "Accountant package",
-    "hint": "An Excel workbook with every document of the period — sales, refunds, purchases, expenses, credit repayments, open credits, VAT — one row per transaction, that your accountant can load into their own software.",
+    "hint": "An Excel workbook with every document of the period — sales, refunds, purchases, expenses, credit and supplier debt repayments, open credits, VAT — one row per transaction, that your accountant can load into their own software.",
     "button": "Download the package (Excel)",
     "cancelled": "Cancelled",
     "sheets": {
@@ -3381,6 +3388,7 @@
       "purchases": "Purchases",
       "expenses": "Expenses",
       "repayments": "Customer repayments",
+      "supplierPayments": "Supplier payments",
       "openCredits": "Open credits",
       "tax": "VAT by day"
     },
@@ -3393,6 +3401,7 @@
       "purchases": "Purchases",
       "expenses": "Expenses",
       "repayments": "Credit repayments received",
+      "supplierPayments": "Supplier debts paid",
       "creditsOpen": "Customer credits still owed (today)"
     },
     "columns": {
@@ -3894,6 +3903,51 @@
       "nothingToSend": "Nothing new to send to the kitchen.",
       "orderEmpty": "The order is empty.",
       "saleMismatch": "The sale does not match the order."
+    }
+  },
+  "quincaillerie": {
+    "nav": {
+      "pricing": "Packs & wholesale"
+    },
+    "title": "Packagings and wholesale prices",
+    "hint": "Stock is still counted in the base unit (piece, metre, kg). A box, pack or roll removes as many units as it contains.",
+    "pickProduct": "Choose a product",
+    "retail": "Retail price: {{price}} / {{unit}}",
+    "packagingsTitle": "Packagings",
+    "noPackaging": "No packaging for this product.",
+    "name": "Name (box, roll…)",
+    "factor": "Contains ({{unit}})",
+    "packPrice": "Pack price",
+    "barcode": "Barcode (optional)",
+    "add": "Add",
+    "update": "Save",
+    "edit": "Edit",
+    "remove": "Remove",
+    "close": "Close",
+    "cancel": "Cancel",
+    "packLine": "{{name}}: {{factor}} {{unit}} for {{price}}",
+    "wholesaleTitle": "Wholesale price",
+    "wholesaleHint": "Applies to every unit once the sale contains at least this quantity.",
+    "minQuantity": "From ({{unit}})",
+    "wholesalePrice": "Wholesale unit price",
+    "saved": "Saved.",
+    "listTitle": "Products with special prices",
+    "listEmpty": "None yet.",
+    "product": "Product",
+    "wholesaleSummary": "Wholesale: {{price}} from {{min}} {{unit}}",
+    "open": "Open",
+    "saleLabel": "{{product}} ({{pack}})",
+    "quantityLabel": "Quantity of {{product}}",
+    "wholesaleApplied": "Wholesale price applied",
+    "errors": {
+      "productNotFound": "Product not found.",
+      "nameRequired": "The packaging name is required.",
+      "factorInvalid": "The content must be greater than zero.",
+      "priceInvalid": "The price must be greater than zero.",
+      "barcodeTaken": "This barcode is already used.",
+      "packagingNotFound": "Packaging not found.",
+      "minQuantityInvalid": "The starting quantity must be greater than zero.",
+      "wholesaleNotLower": "The wholesale price must be lower than the retail price."
     }
   }
 }

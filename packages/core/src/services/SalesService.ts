@@ -1,4 +1,4 @@
-import { getStockExemptVariants, runSaleExtensions, runSaleHooks } from "./saleExtensions";
+import { getAuthorizedUnitPrices, getStockExemptVariants, runSaleExtensions, runSaleHooks } from "./saleExtensions";
 import { roundMoney } from "../domain/money";
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
@@ -106,14 +106,16 @@ export async function computeUnauthorizedDiscountForItems(
       .filter((p) => p.scope === "product" && p.productIds.includes(productId))
       .reduce((best, p) => Math.max(best, p.discountPercent), 0);
   const invoicePromoPercent = activePromos.filter((p) => p.scope === "invoice").reduce((best, p) => Math.max(best, p.discountPercent), 0);
+  // Prix autorisés par un module (prix de gros, conditionnement) : ils remplacent le catalogue s'ils sont plus bas.
+  const authorized = await getAuthorizedUnitPrices(db, items);
   return computeUnauthorizedDiscount({
-    lines: items.map((item) => {
+    lines: items.map((item, index) => {
       const row = catalogByVariant.get(item.variantId);
       return {
         quantity: item.quantity,
         unitPrice: item.unitPrice,
         discount: item.discount,
-        catalogPrice: row ? (row.priceOverride ?? row.salePrice) : item.unitPrice,
+        catalogPrice: row ? Math.min(row.priceOverride ?? row.salePrice, authorized[index] ?? Infinity) : item.unitPrice,
         promoPercent: row ? productPromoPercent(row.productId) : 0,
       };
     }),
@@ -145,7 +147,12 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     const today = todayISO();
     const expiredLines: Array<{ variantId: number; quantity: number; value: number }> = [];
     const stockExempt = await getStockExemptVariants(db, input.items.map((i) => i.variantId));
-    for (const item of input.items) {
+    // Stock contrôlé sur le TOTAL par variante : deux lignes d'un même produit (carton + pièces) ne doivent pas passer
+    // chacune alors qu'ensemble elles dépassent le stock.
+    const wanted = new Map<number, number>();
+    for (const item of input.items) wanted.set(item.variantId, (wanted.get(item.variantId) ?? 0) + item.quantity);
+    for (const [variantId, quantity] of wanted) {
+      const item = { variantId, quantity };
       if (stockExempt.has(item.variantId)) continue;
       const info = await getSellableQuantity(db, item.variantId, input.surfaceLocationId, today);
       if (item.quantity > info.total) {

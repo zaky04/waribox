@@ -4478,6 +4478,67 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   remboursement d'un plat non testé (ses ingrédients ne reviennent pas en stock) ; pas de plan de salle, de fusion/transfert de
   table, de découpage de l'addition ni de remise sur l'écran de commande.
 
+## 2026-12-12 — Module Quincaillerie (conditionnements, prix de gros)
+
+- Stock unique en unité de base ; `quincaillerie_packagings` et `quincaillerie_wholesale` (migration 33, dans
+  l'instantané). Pas de variante enfant comme en pharmacie : celle-ci tient un stock séparé et demande de « détailler ».
+- Nouveau point d'extension `registerPriceRule` / `getAuthorizedUnitPrices` : `computeUnauthorizedDiscountForItems`
+  (donc aussi la revalidation d'une vente d'appareil relié) compare au plus bas du catalogue et du prix autorisé.
+- **Défaut du cœur corrigé** : `createSale` contrôlait le stock ligne par ligne ; deux lignes d'un même produit (carton
+  + pièces) pouvaient ensemble dépasser le stock et laisser un solde négatif. Le contrôle porte sur le total par variante.
+- Panier de la page Ventes : lignes identifiées par `key` (variante, ou variante:conditionnement) ; caisse simplifiée
+  adaptée. Quantité saisissable en quincaillerie.
+- Réapprovisionnement : écarté, la page Achats calcule déjà des suggestions (`suggestRestockQuantity`).
+- Tests : `Quincaillerie.test.ts` (13). Mutations vérifiées (seuil, total par ligne, carton partiel, garde d'activité,
+  règle ignorée, contrôle de stock par ligne, droit prix, relais, code-barres, gros pas plus bas, instantané, affichage).
+- **Vérifié dans le navigateur** (port 5201, stockage neuf) : installation, carton + gros, vente 2 cartons + 1 vis au
+  gros + 2,5 m de câble (stock 500 → 299 et 100 → 97,5), scan du code-barres du carton en caisse simplifiée, largeur
+  mobile. Pas essayé : impression réelle, appareil relié physique.
+- **Pas fait** : achat saisi au carton, conditionnement sur devis/bons de service, réimpression d'un ticket depuis
+  l'historique au format carton (elle affiche les unités, prix unitaire éventuellement à décimales), vente au gros par
+  client (seule la quantité compte), import CSV des prix.
+
+## 2026-12-12 — Quincaillerie : réception au conditionnement dans les Achats
+
+- Décision prise en l'absence du propriétaire (par la session de coordination). Le prix selon le type de client lui reste.
+- Point d'extension neutre `registerPurchaseUnits` ; conversion `toBaseLine` / `toBaseQuantity` côté page Achats, avant
+  le service : transaction, lots, coût par lot, dettes et transferts inchangés. Pas de migration.
+- Saisie en cartons (coût par carton, proposé = prix d'achat de la fiche × contenance, alerte de hausse comparée par
+  carton) et comptage en cartons à la réception en deux temps (aveugle).
+- Tests (17 dans `Quincaillerie.test.ts`) ; mutations vérifiées : coût non divisé, quantité non multipliée, résidu
+  flottant, unités hors quincaillerie, unités absentes.
+- Vérifié dans le navigateur (port 5201) : 5 boîtes de 100 à 600 = 3 000 F, 500 vis en réserve. Réception en deux temps
+  et choix « compté en » : couverts par le test du service, pas essayés à l'écran.
+
+## 2026-12-12 — Mode de paiement des règlements de dettes fournisseurs
+
+- Migration 34 : `supplier_debt_payments.method` (33 est réservé à une branche parallèle). `recordDebtPayment` accepte
+  `method` (espèces par défaut ; `cash`, `card`, `mobile_money`, `bank_transfer`, `other` ; autre valeur refusée) ; sélecteur
+  sur l'écran Dettes. La transaction et la relecture de la dette à l'intérieur existaient déjà, le PIN reste hors transaction.
+- **Tiroir** : un règlement en espèces sort du tiroir de celui qui paie (`getExpectedCashAmount`), boutique = celle de la
+  dette, comme pour les achats et les créances. Les anciens règlements (mode NULL) ne sont jamais comptés : ni une caisse
+  clôturée (montant attendu figé en base) ni une caisse ouverte au moment de la mise à jour ne changent.
+- **Trésorerie** : `getCashFlow` inchangé — il comptait déjà ces règlements depuis leur table, aucun `payments` n'est créé.
+- **SYSCOHADA** : `getJournalTresorerie` crédite caisse / banque / mobile money selon le mode (une ligne changée) ; NULL
+  reste sur la caisse.
+- Test `integrity.test.ts` : la règle « pas de trou dans les numéros de migration » tolère le seul 33 (à retirer après
+  la fusion de la branche qui l'apporte).
+- Tests : `SupplierPayment.test.ts` (4) et `SupplierPaymentLegacy.test.ts` (instantané du tiroir, de la trésorerie, du
+  journal et de la balance pris avec l'ANCIEN code sur des règlements sans mode). 9 mutations vérifiées, toutes détectées.
+- **Vérifié dans le navigateur** (port 5202, stockage neuf) : achat à crédit de 10 000, caisse ouverte à 50 000, règlement
+  de 4 000 en espèces puis 1 000 en Mobile Money, clôture : attendu 46 000.
+- Pas fait : pas d'historique des règlements à l'écran Dettes ; pas de reprise du mode des anciens règlements.
+- **Décision** (session pilote, propriétaire absent) : un règlement en espèces reste rattaché à la boutique de la dette, comme
+  pour les créances clients. Conséquence assumée : réglé depuis le tiroir d'une autre boutique, il n'est déduit d'aucune caisse
+  de celle-ci.
+- **Export comptable** : feuille « Règlements fournisseurs » (date locale, fournisseur, mode — vide pour les anciens — montant)
+  et ligne au résumé, filtrées par la boutique de la dette. Au passage, « Virement » et « Autre » (dépenses comprises)
+  sortaient en code brut (`bank_transfer`) : libellés corrigés. Test dans `AccountantExport.test.ts`, 6 mutations détectées.
+- **Corrigé ensuite** (décision de la session pilote) : ces trois feuilles de l'export, et les lignes du résumé qui en
+  découlent (dont les ventes nettes), ignoraient la boutique demandée. Remboursement = boutique de la vente d'origine ;
+  règlement client = boutique de la créance, comme la trésorerie ; une ligne sans boutique sort de l'export par boutique
+  (comme dans les autres rapports ; les migrations les rattachent à la première). Export global inchangé :
+  `AccountantExportStores.test.ts` (instantané pris avec l'ancien service, 6 mutations détectées).
 ## 2026-12-12 — Restaurant : remboursement d'un plat et alertes de stock bas
 
 - **Remboursement** : servi = consommé ; les ingrédients ne reviennent que si la ligne demande la remise en stock. L'extension

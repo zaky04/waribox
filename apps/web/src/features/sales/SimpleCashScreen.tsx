@@ -24,7 +24,7 @@ export interface SimpleTile {
 }
 
 export interface SimpleLine {
-  variantId: number;
+  key: string;
   name: string;
   quantity: number;
   total: number;
@@ -36,9 +36,9 @@ interface Props {
   onSearch: (value: string) => void;
   lines: SimpleLine[];
   total: number;
-  onIncrease: (variantId: number) => void;
-  onDecrease: (variantId: number) => void;
-  onRemove: (variantId: number) => void;
+  onIncrease: (key: string) => void;
+  onDecrease: (key: string) => void;
+  onRemove: (key: string) => void;
   paymentMethod: PaymentMethod;
   onPaymentMethod: (method: PaymentMethod) => void;
   cashReceived: string;
@@ -335,21 +335,21 @@ export function SimpleCashScreen(props: Props) {
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: 360, overflowY: "auto" }}>
             {lines.map((line) => (
-              <div key={line.variantId} style={{ display: "flex", flexDirection: "column", gap: 6, paddingBottom: 10, borderBottom: "1px dashed var(--color-rule-strong)" }}>
+              <div key={line.key} style={{ display: "flex", flexDirection: "column", gap: 6, paddingBottom: 10, borderBottom: "1px dashed var(--color-rule-strong)" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 17, fontWeight: 600 }}>
                   <span style={{ overflowWrap: "anywhere" }}>{line.name}</span>
                   <span style={{ ...amountStyle, whiteSpace: "nowrap" }}>{formatAmount(line.total)}</span>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <button type="button" aria-label={t("sales.removeOne")} onClick={() => (line.quantity > 1 ? onDecrease(line.variantId) : onRemove(line.variantId))} style={{ ...BIG_BUTTON, width: 56, border: "2px solid var(--color-rule-strong)", background: "transparent", color: "var(--color-text)", fontSize: 28 }}>
+                  <button type="button" aria-label={t("sales.removeOne")} onClick={() => (line.quantity > 1 ? onDecrease(line.key) : onRemove(line.key))} style={{ ...BIG_BUTTON, width: 56, border: "2px solid var(--color-rule-strong)", background: "transparent", color: "var(--color-text)", fontSize: 28 }}>
                     −
                   </button>
                   <span style={{ ...amountStyle, minWidth: 40, textAlign: "center", fontSize: 26, fontWeight: 700 }}>{line.quantity}</span>
-                  <button type="button" aria-label={t("sales.addOne")} onClick={() => onIncrease(line.variantId)} style={{ ...BIG_BUTTON, width: 56, border: "2px solid var(--color-rule-strong)", background: "transparent", color: "var(--color-text)", fontSize: 28 }}>
+                  <button type="button" aria-label={t("sales.addOne")} onClick={() => onIncrease(line.key)} style={{ ...BIG_BUTTON, width: 56, border: "2px solid var(--color-rule-strong)", background: "transparent", color: "var(--color-text)", fontSize: 28 }}>
                     +
                   </button>
                   <span style={{ flex: 1 }} />
-                  <button type="button" aria-label={t("simpleCash.remove")} title={t("simpleCash.remove")} onClick={() => onRemove(line.variantId)} style={{ ...BIG_BUTTON, width: 56, border: "1px solid var(--color-border)", background: "transparent", color: "var(--color-danger)" }}>
+                  <button type="button" aria-label={t("simpleCash.remove")} title={t("simpleCash.remove")} onClick={() => onRemove(line.key)} style={{ ...BIG_BUTTON, width: 56, border: "1px solid var(--color-border)", background: "transparent", color: "var(--color-danger)" }}>
                     <IconTrash size={24} />
                   </button>
                 </div>
