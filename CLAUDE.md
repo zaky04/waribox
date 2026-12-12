@@ -369,7 +369,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   « Reprendre » (`recoverDelivery`) la remet en attente. Une commande bloquée par une version antérieure peut avoir sa vente :
   `listRecoveryCandidates` la propose pour la rattacher (écarter cette proposition demande un second choix explicite). La
   reprise ne crée jamais de vente. **Achats** : `createPurchase(..., extensions: { gaz: { lines: [{ variantId, emptiesReturned }] } })` sort les vides
-  rendues dans la même transaction. Pas de frais de livraison, ni tournées multi-arrêts, ni acompte à la commande.
+  rendues dans la même transaction. **Frais de livraison** (migration 40, `gas_deliveries.delivery_fee`, 0 par défaut) : saisis sur la commande, passés à `createSale({ deliveryFee })` à la validation ; ils sont dans `sales.total` (recette, TVA nulle, pas de points de fidélité), dans les espèces du livreur si payés en espèces, jamais à crédit ni consigne. **Ticket gaz** : [GasReceiptService.ts](packages/core/src/modules/gas/GasReceiptService.ts) relit frais, vides reprises et consigne dans les grands livres ; la consigne est imprimée sous le paiement, hors total ; `apps/web/src/features/gas/gasReceipt.ts` assemble le ticket (réimpression depuis Vente gaz et Livraisons). Pas de tournées multi-arrêts, ni acompte à la commande.
 
 ## Environnement de dev (spécifique à cette machine)
 

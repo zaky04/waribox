@@ -3872,7 +3872,9 @@
       "recoverReset": "Put back to pending",
       "recoverResetAnyway": "It is not this delivery: put back to pending",
       "recoveredAttached": "Sale attached, delivery marked delivered.",
-      "recoveredPending": "Order put back to pending."
+      "recoveredPending": "Order put back to pending.",
+      "deliveryFee": "Delivery fee (optional)",
+      "receipt": "Receipt"
     },
     "accountant": {
       "sheet": "Deposits",
@@ -3885,6 +3887,16 @@
     },
     "balance": {
       "deposits": "Deposits to refund"
+    },
+    "receipt": {
+      "title": "Gas receipt",
+      "deliveryFee": "Delivery fee",
+      "emptiesTaken": "Empty bottles taken back: {{count}}",
+      "deposit": "Deposit ({{count}} bottle(s)): {{amount}} — not in total",
+      "print": "Print receipt",
+      "saveAsPdf": "Save as PDF",
+      "reprint": "Reprint receipt",
+      "noSale": "No sale to print."
     }
   },
   "supermarche": {

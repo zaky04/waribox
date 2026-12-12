@@ -4809,3 +4809,34 @@ quantité ; la règle de quantité reste pour les autres ; le prix des cartons n
   4 500 au lieu de 5 000, anglais).
 - Limites : devis et bons de service restent au prix de détail ; la marque ne se lit pas sur le ticket ; jamais essayé sur
   deux appareils physiques.
+## 2026-12-12 — Gaz : ticket imprimé et frais de livraison
+
+**Décision** : une vente de gaz a un ticket propre (lignes, vides reprises, consigne hors total) réimprimable, et une
+livraison peut porter des frais facultatifs, encaissés avec la vente à la validation.
+
+- **Migration 40** : `gas_deliveries.delivery_fee` (REAL, 0). Les anciennes commandes valent 0 : total et espèces
+  inchangés.
+- **`createSale({ deliveryFee })`** (SalesService) : TTC, validé par `assertValidAmount`, ajouté au total APRÈS la remise.
+  Les contrôles de remise, de crédit et d'approbation restent sur les articles ; la TVA des articles ne change pas (les
+  frais n'ont pas de taux) ; les points de fidélité se gagnent sur les articles seulement. L'audit `create_sale` porte
+  `deliveryFee` quand il est > 0.
+- **Livraison** : `createDelivery({ deliveryFee })` stocke les frais ; `completeDelivery` les passe à `createSale`. Les
+  espèces du livreur = gaz + frais (+ consigne) si payé en espèces ; à crédit, seule la consigne. `recoverDelivery`
+  recalcule à partir du total de la vente (qui les contient déjà).
+- **Ticket** : `GasReceiptService.ts` (cœur) lit frais, vides reprises (mouvements `exchange`) et consigne
+  (`deposit_sale`) de la vente ; `gasReceiptNotes` produit les lignes imprimées. `ReceiptData.notes` (printer) les
+  affiche sous le paiement, sur ESC/POS comme en PDF. `apps/web/src/features/gas/gasReceipt.ts` assemble le ticket
+  depuis la base (la ligne « Frais de livraison » entre dans le sous-total). Boutons Imprimer / PDF sur Vente gaz après
+  une vente, et Ticket / Imprimer sur les livraisons livrées.
+- **i18n** : clés `gas.receipt.*` et `gas.deliveries.deliveryFee` / `gas.deliveries.receipt`, FR et EN.
+- **Preuves** : `GasReceipt.test.ts` (10 tests : sans frais inchangé, espèces, crédit, frais invalides, extras du ticket,
+  vente sans gaz, notes, createSale avec frais, points de fidélité, refus négatif). Mutations : 5 testées, 4 détectées
+  (total sans frais, espèces du livreur sans frais, consigne ignorée sur le ticket, points gagnés sur les frais). Une
+  mutation n'est pas détectée et sans effet atteignable : le filtre `movementType = deposit_sale` sur les mouvements de
+  consigne d'une vente (seul type possible pour une vente, donc filtre redondant).
+- **Vérification** : `pnpm exec turbo run build test` vert (core : 77 fichiers de test). `pnpm lint` du web vert.
+  `tsc --noEmit` du core signale deux erreurs préexistantes dans `Losses.test.ts` et `VatPayments.test.ts` (non touchés).
+- **Limites** : frais sans TVA (pas de taux saisi) ; le ticket d'une vente gaz ne passe pas par le ticket de l'historique
+  des ventes (PDF `SalesHistoryPage`) : il est réimprimé depuis les pages gaz seulement ; le ticket n'affiche pas la
+  mention « livraison » ni l'adresse ; un appareil relié ne voit pas les frais avant la fusion (gaz = Maître seulement, donc
+  sans effet aujourd'hui) ; aucun essai sur matériel réel.

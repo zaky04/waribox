@@ -3,12 +3,17 @@ import {
   listUsers, recoverDelivery, settleDriverCash, type DriverCashRow, type GasDelivery, type GasStockRow, type RecoveryCandidate,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
+import { buildReceipt, buildReceiptPdf } from "@gestion-boutique/printer";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
 import { formatDateTime } from "../../lib/dateTime";
+import { saveGeneratedFile } from "../../lib/saveFile";
 import { useAuth } from "../auth/useAuth";
+import { PrinterPanel } from "../printer/PrinterPanel";
+import { usePrinter } from "../printer/usePrinter";
+import { buildGasReceiptData } from "./gasReceipt";
 
 type Customer = typeof schema.customers.$inferSelect;
 type Row = GasDelivery & { customerName: string; driverName: string | null };
@@ -40,6 +45,9 @@ export function GasDeliveriesPage() {
   const [driverId, setDriverId] = useState("");
   const [address, setAddress] = useState("");
   const [slot, setSlot] = useState<"any" | "morning" | "afternoon" | "evening">("any");
+  // Frais de livraison facultatifs (0 ou vide = aucun).
+  const [deliveryFee, setDeliveryFee] = useState("");
+  const printer = usePrinter();
 
   const storeId = currentStoreId ?? undefined;
   const refresh = useCallback(async () => {
@@ -84,6 +92,7 @@ export function GasDeliveriesPage() {
     <div style={pageStyle}>
       <h2 style={{ margin: 0 }}>{t("gas.deliveries.title")}</h2>
       <p style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("gas.deliveries.hint")}</p>
+      <PrinterPanel />
       {error && <p role="alert" style={{ color: "var(--color-danger, #b00020)" }}>{error}</p>}
       {notice && <p>{notice}</p>}
 
@@ -93,8 +102,8 @@ export function GasDeliveriesPage() {
           e.preventDefault();
           if (!user || storeId === undefined) return;
           void run(async () => {
-            await createDelivery(db, { storeId, customerId: Number(customerId), items: [{ productId: Number(productId), quantity: Number(qty) }], mode, paymentMethod: method, address, slot, driverId: driverId ? Number(driverId) : undefined, userId: user.id }, perms);
-            setQty("1"); setAddress("");
+            await createDelivery(db, { storeId, customerId: Number(customerId), items: [{ productId: Number(productId), quantity: Number(qty) }], mode, paymentMethod: method, address, slot, driverId: driverId ? Number(driverId) : undefined, deliveryFee: Number(deliveryFee) || 0, userId: user.id }, perms);
+            setQty("1"); setAddress(""); setDeliveryFee("");
           });
         }}
       >
@@ -123,6 +132,7 @@ export function GasDeliveriesPage() {
           {drivers.map((d) => <option key={d.id} value={d.id}>{d.fullName}</option>)}
         </select>
         <input style={inputStyle} placeholder={t("gas.deliveries.address")} value={address} onChange={(e) => setAddress(e.target.value)} />
+        <input style={inputStyle} type="number" min="0" step="1" placeholder={t("gas.deliveries.deliveryFee")} value={deliveryFee} onChange={(e) => setDeliveryFee(e.target.value)} />
         <select style={inputStyle} value={slot} onChange={(e) => setSlot(e.target.value as typeof slot)}>
           {(["any", "morning", "afternoon", "evening"] as const).map((s) => <option key={s} value={s}>{t(`gas.deliveries.slot.${s}`)}</option>)}
         </select>
@@ -185,11 +195,19 @@ export function GasDeliveriesPage() {
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td style={tdStyle}>{r.customerName}<div style={{ fontSize: 12, color: "var(--color-text-muted)" }}>{[r.address, r.driverName].filter(Boolean).join(" · ")}</div></td>
-                  <td style={tdStyle}>{r.items.map((i) => `${i.quantity} × ${productName(i.productId)}`).join(", ")} ({t(r.mode === "deposit" ? "gas.sale.modeDeposit" : "gas.sale.modeExchange")})</td>
+                  <td style={tdStyle}>{r.items.map((i) => `${i.quantity} × ${productName(i.productId)}`).join(", ")} ({t(r.mode === "deposit" ? "gas.sale.modeDeposit" : "gas.sale.modeExchange")}){r.deliveryFee > 0 ? ` + ${t("gas.receipt.deliveryFee")} ${r.deliveryFee}` : ""}</td>
                   <td style={tdStyle}><span style={badgeStyle(r.status === "delivered" ? "ok" : r.status === "failed" ? "danger" : "warning")}>{t(`gas.deliveries.state.${r.status}`)}</span></td>
                   <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
                     {r.status === "delivering" && user && (
                       <button type="button" style={primaryButtonStyle} onClick={() => void run(async () => setRecovering({ row: r, sales: await listRecoveryCandidates(db, r.id) }))}>{t("gas.deliveries.recover")}</button>
+                    )}
+                    {r.status === "delivered" && r.saleId != null && (
+                      <>
+                        <button type="button" style={secondary} onClick={() => void run(async () => { const data = await buildGasReceiptData(db, r.saleId!); if (data) await saveGeneratedFile(buildReceiptPdf(data), `ticket-gaz-${data.saleNumber}.pdf`); })}>{t("gas.deliveries.receipt")}</button>{" "}
+                        {printer.connected && (
+                          <button type="button" style={secondary} onClick={() => void run(async () => { const data = await buildGasReceiptData(db, r.saleId!); if (data) await printer.print(await buildReceipt(data)); })}>{t("gas.receipt.print")}</button>
+                        )}
+                      </>
                     )}
                     {r.status === "pending" && user && (
                       <>
