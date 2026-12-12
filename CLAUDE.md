@@ -262,12 +262,21 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
 - **Restaurant** ([RestaurantService.ts](packages/core/src/modules/restaurant/RestaurantService.ts), onglets Commandes / Fiches
   techniques) : un **plat** = un produit du catalogue + une fiche (`restaurant_dish_items`, ingrédients PAR PORTION, coût via
   `computeRecipeCost` de la boulangerie). Un plat avec fiche n'a **pas de stock** : il est déclaré par `registerStockExemption`
-  ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)), `createSale` ne le contrôle ni ne le décrémente. **Commandes
+  ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)), `createSale` ne le contrôle ni ne le décrémente. **Toute vente
+  d'un plat** (table ou écran Ventes) sort ses ingrédients par `registerSaleHook` (neutre, appelé à chaque vente dans sa
+  transaction) ; un appareil relié n'a pas les fiches et ne peut pas vendre un plat. **Commandes
   par table** (`restaurant_orders`, une ouverte par table) → `sendToKitchen` (ticket cuisine, lignes nouvelles seulement) →
-  `payOrder` = `createSale` + extension `restaurant` qui, dans la transaction de la vente, relit que la commande est ouverte,
-  sort les ingrédients (réserve puis surface, FEFO, jamais bloquant : solde négatif si manque) et la clôt. Boissons/produits
-  sans fiche : vente normale depuis le stock de la surface. Limites : coût du plat = estimation au prix d'achat des
-  ingrédients, pas de sous-fiches ni de plan de salle/split d'addition, remboursement d'un plat non géré, écritures réservées au Maître.
+  `payOrder` = `createSale` + extension `restaurant` qui, dans la transaction de la vente, relit que la commande est ouverte
+  et la clôt. La sortie des ingrédients (crochet de vente) : réserve puis surface, FEFO, jamais bloquante (solde négatif si
+  manque). Boissons/produits
+  sans fiche : vente normale depuis le stock de la surface. **Remboursement** : servi = consommé, rien ne revient sauf si la
+  ligne demande la remise en stock (`restock`, décochée par défaut pour un plat dans `RefundModal`) ; l'extension de
+  remboursement rend alors les ingrédients dans les lots sortis (note de mouvement `dish:<variante>`), au prorata des
+  portions, dans la transaction ; le plat ne reçoit jamais de stock (vente encaissée avant l'étiquetage : remise refusée).
+  **Stock bas** : un article sans stock propre n'est jamais « bas » (`getLowStockProducts`, pages Stock et Produits, via
+  `getStockExemptVariants` ; avec un `saleId`, ce résolveur répond pour ce qui a été vendu sans sortie de stock). Limites : coût
+  du plat = estimation au prix d'achat des ingrédients, pas de sous-fiches ni de plan de salle/split d'addition, écritures
+  réservées au Maître.
 - **Quincaillerie** ([modules/quincaillerie](packages/core/src/modules/quincaillerie), onglet « Cartons et gros ») : le stock
   reste unique, en **unité de base** (pièce, mètre, kg). Un **conditionnement** (`quincaillerie_packagings` : carton,
   rouleau… `factor` unités pour `price`, code-barres propre) se vend comme une ligne de `factor` unités à `price / factor`

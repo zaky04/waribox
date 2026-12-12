@@ -1,4 +1,4 @@
-import { getAuthorizedUnitPrices, getStockExemptVariants, runSaleExtensions } from "./saleExtensions";
+import { getAuthorizedUnitPrices, getStockExemptVariants, runSaleExtensions, runSaleHooks } from "./saleExtensions";
 import { roundMoney } from "../domain/money";
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
@@ -418,7 +418,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
       creditEvent = { syncId: creditSyncId, originalAmount: roundMoney(total - amountPaid), remainingBalance: roundMoney(total - amountPaid), storeId: input.storeId };
     }
 
-    await runSaleExtensions(input.extensions, {
+    const saleContext = {
       db,
       saleId: sale.id,
       customerId,
@@ -426,7 +426,9 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
       userId: input.userId,
       items: input.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
       paymentMethod: input.paymentMethod,
-    });
+    };
+    await runSaleHooks(saleContext);
+    await runSaleExtensions(input.extensions, saleContext);
 
     let loyaltyRedeemEvent: SaleCreatedEventPayload["loyaltyRedeem"];
     if (input.redeemPoints && customerId) {

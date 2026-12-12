@@ -4539,3 +4539,23 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   règlement client = boutique de la créance, comme la trésorerie ; une ligne sans boutique sort de l'export par boutique
   (comme dans les autres rapports ; les migrations les rattachent à la première). Export global inchangé :
   `AccountantExportStores.test.ts` (instantané pris avec l'ancien service, 6 mutations détectées).
+## 2026-12-12 — Restaurant : remboursement d'un plat et alertes de stock bas
+
+- **Remboursement** : servi = consommé ; les ingrédients ne reviennent que si la ligne demande la remise en stock. L'extension
+  `restaurant` de remboursement les rend dans les lots et emplacements sortis (donc à leur coût), au prorata des portions déjà
+  remises, dans la transaction. Chaque sortie d'ingrédient porte la note `dish:<variante du plat>` (pas de migration) : la fiche
+  peut changer ou disparaître ensuite sans fausser le retour. Vente encaissée sans étiquette : remise en stock refusée avec un
+  message, remboursement simple possible.
+- **Bug corrigé au passage** : « Remettre en stock » (coché par défaut) sur un plat faisait échouer tout le remboursement
+  (« emplacement d'origine introuvable »). Le cœur ignore désormais la remise sur un article sans stock propre, et la fenêtre
+  de remboursement la décoche par défaut pour ces articles, avec une explication.
+- **Stock bas** : les articles sans stock propre sont exclus de `getLowStockProducts` et des badges des pages Stock et Produits
+  (le cœur interroge `getStockExemptVariants`, il ne connaît pas le restaurant). Le seuil du produit n'est pas modifié.
+- Tests : `RestaurantRefund.test.ts` (9). 11 mutations, toutes détectées (deux survivaient d'abord : tests renforcés).
+  `turbo run build test` vert. Vérifié dans le navigateur (port 5203, stockage neuf) : accueil, Stock, Plats, remboursement
+  d'une portion avec remise en stock (riz −1 → −0,5, plat à 0).
+- **Vente à la caisse** (décision du 2026-12-12) : un plat vendu depuis l'écran Ventes sort aussi ses ingrédients. La sortie
+  a quitté l'extension « commande » pour un crochet neutre `registerSaleHook`, appelé à chaque vente dans sa transaction (une
+  seule sortie par vente, table comprise ; devis convertis inclus). Une vente sans plat n'exige rien ; sur un appareil relié,
+  qui n'a pas les fiches, un plat reste refusé faute de stock. Tests : 12 ; 15 mutations détectées (le repli sur les lignes de
+  commande, devenu inutile, a été retiré).
