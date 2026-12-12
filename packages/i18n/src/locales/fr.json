@@ -285,7 +285,8 @@
       "sectorGaz": "Dépôt de gaz",
       "sectorSupermarche": "Supermarché / épicerie",
       "sectorHabillement": "Habillement et chaussures",
-      "sectorBoissons": "Dépôt de boissons / buvette"
+      "sectorBoissons": "Dépôt de boissons / buvette",
+      "sectorGarage": "Garage / mécanique"
     },
     "appearance": {
       "heading": "Apparence",
@@ -740,7 +741,14 @@
       "set_focus_code": "Code du mode focus défini",
       "change_focus_code": "Code du mode focus changé",
       "record_vat_payment": "Versement de TVA saisi",
-      "cancel_vat_payment": "Versement de TVA annulé"
+      "cancel_vat_payment": "Versement de TVA annulé",
+      "create_vehicle": "Véhicule enregistré",
+      "update_vehicle": "Véhicule modifié",
+      "create_repair_order": "Devis de réparation créé",
+      "update_repair_order": "Ordre de réparation modifié",
+      "set_repair_status": "État de réparation changé",
+      "add_repair_deposit": "Acompte atelier encaissé",
+      "cancel_repair_order": "Ordre de réparation annulé"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -3585,6 +3593,58 @@
           "unit": "bouteille"
         }
       ]
+    },
+    "garage": {
+      "categories": [
+        "Huiles et fluides",
+        "Filtres",
+        "Freinage",
+        "Pneus",
+        "Électricité",
+        "Pièces moteur"
+      ],
+      "products": [
+        {
+          "name": "Huile moteur 5W40",
+          "category": "Huiles et fluides",
+          "unit": "litre"
+        },
+        {
+          "name": "Liquide de refroidissement",
+          "category": "Huiles et fluides",
+          "unit": "litre"
+        },
+        {
+          "name": "Filtre à huile",
+          "category": "Filtres",
+          "unit": "unité"
+        },
+        {
+          "name": "Filtre à air",
+          "category": "Filtres",
+          "unit": "unité"
+        },
+        {
+          "name": "Plaquettes de frein (jeu)",
+          "category": "Freinage",
+          "unit": "unité"
+        },
+        {
+          "name": "Pneu",
+          "category": "Pneus",
+          "unit": "unité"
+        },
+        {
+          "name": "Batterie",
+          "category": "Électricité",
+          "unit": "unité"
+        },
+        {
+          "name": "Bougie d'allumage",
+          "category": "Pièces moteur",
+          "unit": "unité"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -4619,6 +4679,127 @@
     },
     "balance": {
       "deposits": "Consignes d'emballages à rendre"
+    }
+  },
+  "garage": {
+    "nav": {
+      "orders": "Réparations",
+      "vehicles": "Véhicules"
+    },
+    "errors": {
+      "orderClosed": "Cet ordre de réparation est introuvable, déjà facturé ou annulé.",
+      "quoteNotAccepted": "Ce devis n'est pas encore accepté : marquez-le « Accepté » avant de facturer.",
+      "saleMismatch": "La vente ne correspond pas à l'ordre de réparation (il a peut-être été modifié). Recommencez.",
+      "methodInvalid": "Mode de paiement non pris en charge.",
+      "mileageInvalid": "Le kilométrage doit être un nombre entier positif.",
+      "plateRequired": "Saisissez l'immatriculation.",
+      "modelRequired": "Saisissez la marque et le modèle.",
+      "plateTaken": "L'immatriculation {{plate}} est déjà enregistrée ({{customer}}).",
+      "customerRequired": "Choisissez ou saisissez le client.",
+      "vehicleMissing": "Véhicule introuvable.",
+      "laborLabelRequired": "Décrivez la main-d'œuvre.",
+      "partRequired": "Choisissez la pièce.",
+      "totalBelowDeposit": "Le total ne peut pas descendre sous l'acompte déjà encaissé.",
+      "descriptionRequired": "Décrivez la panne ou le travail demandé.",
+      "statusInvalid": "État non pris en charge.",
+      "depositTooHigh": "L'acompte ne peut pas dépasser le total de l'ordre : ajoutez d'abord les lignes.",
+      "noLines": "Ajoutez au moins une pièce ou une main-d'œuvre avant de facturer.",
+      "depositChoiceRequired": "Un acompte a été versé : indiquez s'il est rendu ou conservé."
+    },
+    "laborProductName": "Prestation atelier",
+    "balanceLiability": "Acomptes reçus (réparations en cours)",
+    "journal": {
+      "deposit": "Acompte réparation — {{customer}}",
+      "refund": "Acompte rendu — {{customer}}"
+    },
+    "export": {
+      "sheet": "Acomptes atelier",
+      "totalReceived": "Acomptes atelier reçus",
+      "totalRefunded": "Acomptes atelier rendus",
+      "received": "Reçu",
+      "refunded": "Rendu",
+      "applied": "Imputé sur la facture",
+      "kept": "Conservé (annulation)"
+    },
+    "status": {
+      "quote": "Devis",
+      "accepted": "Accepté",
+      "in_progress": "En cours",
+      "done": "Terminé",
+      "invoiced": "Facturé",
+      "cancelled": "Annulé"
+    },
+    "common": {
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "save": "Enregistrer"
+    },
+    "vehicles": {
+      "title": "Véhicules",
+      "new": "Nouveau véhicule",
+      "search": "Immatriculation, modèle ou client...",
+      "empty": "Aucun véhicule.",
+      "customer": "Client",
+      "newCustomer": "— Nouveau client —",
+      "customerName": "Nom du client",
+      "phone": "Téléphone",
+      "plate": "Immatriculation",
+      "model": "Marque et modèle",
+      "mileage": "Kilométrage",
+      "notes": "Notes",
+      "edit": "Modifier",
+      "history": "Historique",
+      "noHistory": "Aucune intervention enregistrée.",
+      "km": "{{km}} km"
+    },
+    "orders": {
+      "title": "Réparations",
+      "hint": "Devis d'abord ; les pièces sortent du stock de la surface de vente à la facturation seulement.",
+      "relay": "Appareil relié : consultation seule, les réparations se gèrent sur l'appareil principal.",
+      "new": "Nouveau devis",
+      "noVehicle": "Enregistrez d'abord le véhicule dans l'onglet Véhicules.",
+      "empty": "Aucune réparation en cours.",
+      "vehicle": "Véhicule",
+      "choose": "— Choisir —",
+      "description": "Panne ou travail demandé",
+      "mileage": "Kilométrage à la réception",
+      "part": "Pièce",
+      "labor": "Main-d'œuvre",
+      "laborLabel": "Travail",
+      "quantity": "Quantité",
+      "unitPrice": "Prix unitaire TTC",
+      "addPart": "Ajouter une pièce",
+      "addLabor": "Ajouter de la main-d'œuvre",
+      "remove": "Retirer",
+      "stock": "En rayon : {{count}}",
+      "total": "Total : {{total}}",
+      "summary": "Total {{total}} · acompte {{deposit}} · reste {{balance}}",
+      "edit": "Modifier",
+      "statusLabel": "État",
+      "accept": "Accepter le devis",
+      "deposit": "Acompte",
+      "depositAmount": "Montant",
+      "depositConfirm": "Encaisser l'acompte",
+      "method": "Mode de paiement",
+      "invoice": "Facturer",
+      "invoiceTitle": "Facturer : reste à payer {{balance}}",
+      "invoiceConfirm": "Valider la facture",
+      "invoiced": "Ordre {{number}} facturé.",
+      "cancelOrder": "Annuler l'ordre",
+      "cancelTitle": "Annuler {{number}}",
+      "cancelChoose": "Que devient l'acompte de {{amount}} ?",
+      "cancelRefund": "Le rendre au client",
+      "cancelKeep": "Le conserver",
+      "cancelNoDeposit": "Aucun acompte versé.",
+      "cancelNoRefundRight": "Rendre un acompte demande le droit de remboursement.",
+      "cancelConfirm": "Confirmer l'annulation",
+      "back": "Retour",
+      "history": "Facturés et annulés",
+      "quotePdf": "Devis PDF",
+      "ticketPrint": "Imprimer le ticket",
+      "ticketPdf": "Ticket PDF",
+      "refunded": "Acompte rendu",
+      "kept": "Acompte conservé"
     }
   }
 }

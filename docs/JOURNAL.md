@@ -5039,3 +5039,11 @@ L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.
   remboursement et la vente passent tous deux par le tiroir, le client ne voit que la différence.
 - **Vérifié** : `Habillement.test.ts` (18 tests, mutations), build et tests du monorepo.
 - **Pas vu** : aucun écran essayé dans le navigateur (essai global prévu après les fusions) ; pas d'essai sur deux appareils.
+
+## 2026-12-12 — Module garage / mécanique
+
+- Activité `garage` : véhicules par client, ordres de réparation, acompte, facturation par la vente normale (voir CLAUDE.md).
+- Migration 51. `integrity.test.ts` accepte TEMPORAIREMENT le trou 48-50 (réservés à d'autres sessions) : à retirer à la fusion.
+- Tests : `Garage.test.ts` (19), vérifiés par mutation. Suite core : 749/749 avec `--testTimeout=60000` ; au délai par défaut
+  (5 s), des tests de bilan existants dépassent parfois le délai sur cette machine chargée.
+- Non vu : aucun écran essayé dans le navigateur, ni PDF ni ticket imprimés, ni deux appareils.

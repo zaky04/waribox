@@ -920,6 +920,57 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE restaurant_orders ADD COLUMN shares_left INTEGER",
     ],
   },
+  // Garage : véhicules, ordres de réparation et leurs lignes (48 à 50 réservés à d'autres chantiers en cours).
+  {
+    id: 51,
+    statements: [
+      `CREATE TABLE garage_vehicles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL,
+        customer_name TEXT NOT NULL,
+        customer_phone TEXT,
+        plate TEXT NOT NULL,
+        plate_key TEXT NOT NULL UNIQUE,
+        model TEXT NOT NULL,
+        mileage INTEGER,
+        notes TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE garage_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        vehicle_id INTEGER NOT NULL REFERENCES garage_vehicles(id),
+        customer_id INTEGER NOT NULL,
+        customer_name TEXT NOT NULL,
+        customer_phone TEXT,
+        description TEXT NOT NULL,
+        mileage INTEGER,
+        status TEXT NOT NULL DEFAULT 'quote',
+        deposit REAL NOT NULL DEFAULT 0,
+        deposit_outcome TEXT,
+        sale_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER REFERENCES users(id),
+        closed_at TEXT
+      )`,
+      `CREATE TABLE garage_order_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL REFERENCES garage_orders(id),
+        kind TEXT NOT NULL,
+        variant_id INTEGER REFERENCES product_variants(id),
+        label TEXT NOT NULL,
+        quantity REAL NOT NULL,
+        unit_price REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_garage_orders_store ON garage_orders(store_id, status)",
+      "CREATE INDEX idx_garage_orders_vehicle ON garage_orders(vehicle_id)",
+      "CREATE INDEX idx_garage_order_lines_order ON garage_order_lines(order_id)",
+      "ALTER TABLE business_settings ADD COLUMN garage_labor_variant_id INTEGER",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

@@ -224,6 +224,27 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "garage",
+    labelKey: "settings.business.sectorGarage",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:garage:orders",
+        labelKey: "garage.nav.orders",
+        icon: IconLayers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/garage/GarageOrdersPage").then((m) => ({ default: m.GarageOrdersPage }))),
+      },
+      {
+        key: "module:garage:vehicles",
+        labelKey: "garage.nav.vehicles",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/garage/GarageVehiclesPage").then((m) => ({ default: m.GarageVehiclesPage }))),
+      },
+    ],
+  },
+  {
     id: "gaz",
     labelKey: "settings.business.sectorGaz",
     tabs: [

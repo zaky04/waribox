@@ -107,6 +107,13 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["promotions", "multi_store", "quotes"],
   },
   {
+    // Garage / mécanique : les pièces sortent du stock à la facturation ; chaque véhicule appartient à un client.
+    id: "garage",
+    required: [...RETAIL_CORE, "stock", "customers"],
+    suggested: ["suppliers", "purchases", "expenses", "controls"],
+    optional: ["quotes", "multi_store", "promotions"],
+  },
+  {
     // Le gaz suit des bouteilles (pleines = stock, vides = grand livre) et se réapprovisionne chez un fournisseur.
     id: "gaz",
     // Les consignes appartiennent à un client : le module Clients est obligatoire.

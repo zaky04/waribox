@@ -408,6 +408,17 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   Limites : promotions « facture » et points non appliqués à la vente de remplacement, pas de ticket imprimé depuis
   l'échange (réimpression par l'historique), le code-barres et les étiquettes de la page Produits ne visent que la première
   case (les étiquettes par case sont sur la page Tailles et couleurs), pas de prix par taille dans l'écran.
+- **Garage / mécanique** ([modules/garage](packages/core/src/modules/garage), onglets Réparations / Véhicules, migration 51) :
+  `garage_vehicles` (immatriculation unique, comparée sans espaces ni tirets), `garage_orders` + `garage_order_lines` (pièces =
+  variantes du catalogue, main-d'œuvre = libellé libre). États devis → accepté → en cours → terminé → facturé / annulé.
+  Rien ne sort du stock avant la **facturation** (`invoiceRepairOrder` = `createSale` + extension `garage` qui relit l'ordre et
+  compare articles et total dans la transaction : une seule sortie). La main-d'œuvre est vendue sous un article interne sans
+  stock (`business_settings.garage_labor_variant_id`, « Prestation atelier » dans l'historique des ventes). **Acompte**
+  (`garage_order_deposit`) : hors chiffre d'affaires, dette au bilan, journal de trésorerie, dossier comptable ; jamais
+  au-dessus du total ; à l'annulation il est rendu (droit et plafond de remboursement) ou conservé (vente sans TVA). Écritures
+  réservées au Maître ; trois tables dans l'instantané, sans clé étrangère vers les clients (numérotation différente). Limites :
+  un seul acompte rendu en bloc, pas de remise à la facture, pièces prises en surface de vente seulement, prix figé au devis
+  (sous le catalogue = approbation).
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un
