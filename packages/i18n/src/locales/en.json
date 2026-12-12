@@ -4038,7 +4038,57 @@
       "lineSent": "This line has already gone to the kitchen.",
       "nothingToSend": "Nothing new to send to the kitchen.",
       "orderEmpty": "The order is empty.",
-      "saleMismatch": "The sale does not match the order."
+      "saleMismatch": "The sale does not match the order.",
+      "tableNameTooLong": "Name or zone too long ({{max}} characters at most).",
+      "tableExists": "Table {{table}} already exists.",
+      "tableNotFound": "Table not found.",
+      "sameTable": "Pick another table.",
+      "discountOnSplit": "No discount on a split bill.",
+      "selectionInvalid": "Pick dishes from the order, within the available quantity.",
+      "unsentSplit": "Send the lines concerned to the kitchen first.",
+      "sharesInvalid": "Invalid number of shares."
+    },
+    "floor": {
+      "title": "Floor plan",
+      "manage": "Manage tables",
+      "manageTitle": "Dining room tables",
+      "name": "Table name",
+      "zone": "Area (optional)",
+      "add": "Add table",
+      "edit": "Edit",
+      "update": "Save",
+      "delete": "Delete",
+      "noTables": "No table defined yet: the free entry above still works.",
+      "offPlan": "Not on the plan",
+      "noZone": "No area",
+      "state": {
+        "free": "Free",
+        "occupied": "Occupied",
+        "kitchen": "In kitchen"
+      }
+    },
+    "split": {
+      "transfer": "Transfer",
+      "transferTitle": "Move to another table",
+      "transferTo": "Destination table",
+      "transferFree": "Pick a free table",
+      "transferConfirm": "Move",
+      "merge": "Merge",
+      "mergeTitle": "Add this order to another one",
+      "mergeWith": "Order receiving the lines",
+      "mergeConfirm": "Merge",
+      "open": "Split the bill",
+      "title": "Split the bill",
+      "byLines": "By dish",
+      "equal": "Equal shares",
+      "take": "Quantity to pay — {{name}}",
+      "all": "All",
+      "parts": "Shares left to pay",
+      "partAmount": "This share",
+      "selected": "Selection",
+      "sharesLeft": "Split in progress: {{count}} share(s) left to pay.",
+      "paidPart": "Share paid (sale {{number}}), {{amount}}.",
+      "hint": "Each payment makes a sale; the rest of the order stays on the table."
     }
   },
   "quincaillerie": {

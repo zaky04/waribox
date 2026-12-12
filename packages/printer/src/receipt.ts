@@ -97,7 +97,8 @@ export async function buildReceipt(data: ReceiptData): Promise<Uint8Array> {
   builder.text(separator).newline();
 
   for (const line of data.lines) {
-    const left = `${line.quantity} x ${line.label}`;
+    // Trois décimales : une addition partagée vend des fractions de plat.
+    const left = `${Math.round(line.quantity * 1000) / 1000} x ${line.label}`;
     const right = formatAmountPlain(line.total);
     const combined = padLine(left, right, columns);
     if (combined) {

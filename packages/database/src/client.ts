@@ -802,6 +802,21 @@ export const MIGRATIONS: Migration[] = [
   },
   // Client professionnel : en quincaillerie, prix de gros sans minimum de quantité.
   { id: 39, statements: ["ALTER TABLE customers ADD COLUMN is_professional INTEGER NOT NULL DEFAULT 0"] },
+  // Restaurant : tables définies (nom, zone), fusion de commandes et addition en parts égales.
+  {
+    id: 47,
+    statements: [
+      `CREATE TABLE restaurant_tables (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        name TEXT NOT NULL,
+        zone TEXT,
+        UNIQUE (store_id, name)
+      )`,
+      "ALTER TABLE restaurant_orders ADD COLUMN merged_into_id INTEGER",
+      "ALTER TABLE restaurant_orders ADD COLUMN shares_left INTEGER",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

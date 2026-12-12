@@ -155,10 +155,11 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
       const item = { variantId, quantity };
       if (stockExempt.has(item.variantId)) continue;
       const info = await getSellableQuantity(db, item.variantId, input.surfaceLocationId, today);
-      if (item.quantity > info.total) {
+      // Tolérance : une quantité fractionnaire (addition partagée) laisse un solde à 1e-16 près.
+      if (item.quantity > info.total + 1e-9) {
         throw new Error(t("coreErrors.sales.insufficientStock", { available: info.total }));
       }
-      if (item.quantity > info.sellable) {
+      if (item.quantity > info.sellable + 1e-9) {
         if (!input.expiredOverride) {
           throw new ExpiredStockError(
             t("coreErrors.pharmacy.expiredStock", { available: info.sellable, expired: info.expiredRemaining }),

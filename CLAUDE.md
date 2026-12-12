@@ -310,8 +310,17 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   **Stock bas** : un article sans stock propre n'est jamais « bas » (`getLowStockProducts`, pages Stock et Produits, via
   `getStockExemptVariants` ; avec un `saleId`, ce résolveur répond pour ce qui a été vendu sans sortie de stock). Dans les rapports, le coût d'un plat vendu = ses
   mouvements d'ingrédients au coût des lots sortis (`registerSaleCostSource`, saleExtensions.ts). Limites : le coût affiché
-  sur la fiche reste une estimation au prix d'achat des ingrédients, pas de sous-fiches ni de plan de salle/split d'addition, écritures
-  réservées au Maître.
+  sur la fiche reste une estimation au prix d'achat des ingrédients, pas de sous-fiches, écritures réservées au Maître.
+  **Plan de salle** (migration 47, `restaurant_tables` : nom + zone par boutique ; `RestaurantFloorService`, `floor.ts`) :
+  grille par zone (libre / occupée / en cuisine = tout est parti), la saisie libre reste (commandes « hors plan »), le nom
+  d'une table définie l'emporte sans tenir compte de la casse ; une table occupée ne se renomme ni ne se supprime.
+  `transferOrder` (vers une table libre) et `mergeOrders` (lignes déplacées telles quelles, source `merged`).
+  **Addition partagée** (`payOrder(..., split)`, calcul pur `planPayment` dans `payment.ts`, relu dans la transaction de la
+  vente) : **une vente par encaissement** ; par plats choisis, ou en parts égales (`shares_left`). Une part égale est
+  remplie ligne après ligne au montant exact (arrondi à la devise), la dernière ligne touchée étant vendue en fraction
+  (9 décimales) : les parts s'additionnent au total et chaque ingrédient sort une seule fois. La partie payée passe dans
+  une commande `paid` distincte (aucune ligne perdue). Exige que ce qui est encaissé partiellement soit parti en cuisine
+  (parts égales : toute la commande) ; pas de remise sur une partie. `createSale` tolère 1e-9 sur le contrôle de stock.
 - **Matières premières** : un module dont des produits entrent dans une préparation les déclare par
   `registerIngredientSource` (saleExtensions.ts) ; la page Ventes ne propose pas celles qui n'ont pas de prix de vente.
 - **Quincaillerie** ([modules/quincaillerie](packages/core/src/modules/quincaillerie), onglet « Cartons et gros ») : le stock
