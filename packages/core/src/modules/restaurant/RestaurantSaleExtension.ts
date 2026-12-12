@@ -6,7 +6,8 @@ import { inChunks } from "../../domain/periodReads";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { consumeStockFefo, ensureLocationsForStore, recordMovement } from "../../services/StockService";
 import { registerIngredientSource, registerRefundExtension, registerSaleCostSource, registerSaleExtension, registerSaleHook, registerStockExemption } from "../../services/saleExtensions";
-import { RESTAURANT_MODULE_ID, getDishVariantIds, ingredientNeeds } from "./RestaurantService";
+import { quantitiesByVariant, roundQuantity, type OrderSplit } from "./payment";
+import { RESTAURANT_MODULE_ID, getDishVariantIds, ingredientNeeds, planOrderPayment } from "./RestaurantService";
 
 // Un plat avec fiche technique n'a pas de stock : `createSale` ne le contrôle ni ne le décrémente.
 // Pour une vente donnée (remboursement) : les plats actuels ET ceux dont des ingrédients sont sortis à cette vente (la fiche
@@ -120,26 +121,47 @@ registerSaleCostSource(RESTAURANT_MODULE_ID, async (db, saleIds) => {
   return costs;
 });
 
-// Encaissement d'une commande (clé `extensions.restaurant = { orderId }`), DANS la transaction de la vente :
-// la commande doit être encore ouverte (relue ici : pas de double encaissement) et correspondre à la vente ; elle est
-// ensuite clôturée. Les ingrédients sortent par le crochet de vente ci-dessus (une seule fois).
+// Encaissement d'une commande (clé `extensions.restaurant = { orderId, split? }`), DANS la transaction de la vente :
+// la commande doit être encore ouverte et la vente correspondre à ce qu'on prend (relus ici : pas de double
+// encaissement). Tout pris : la commande est clôturée. Une partie : elle passe dans une commande « payée » à part et le
+// reste demeure ouvert. Les ingrédients sortent par le crochet de vente ci-dessus, pour les seules quantités vendues.
 registerSaleExtension(RESTAURANT_MODULE_ID, async (ctx) => {
   assertMasterOnly("operation");
-  const orderId = (ctx.data as { orderId?: number } | undefined)?.orderId;
+  const data = ctx.data as { orderId?: number; split?: OrderSplit } | undefined;
+  const orderId = data?.orderId;
   if (!orderId) throw new Error(t("restaurant.errors.orderNotFound"));
   const order = await ctx.db.select().from(schema.restaurantOrders).where(eq(schema.restaurantOrders.id, orderId)).get();
   if (!order) throw new Error(t("restaurant.errors.orderNotFound"));
   if (order.status !== "open") throw new Error(t("restaurant.errors.orderClosed"));
   if (order.storeId !== ctx.storeId) throw new Error(t("restaurant.errors.orderNotFound"));
 
-  const lines = await ctx.db.select().from(schema.restaurantOrderLines).where(eq(schema.restaurantOrderLines.orderId, orderId));
-  const ordered = new Map<number, number>();
-  for (const l of lines) ordered.set(l.variantId, (ordered.get(l.variantId) ?? 0) + l.quantity);
-  const sold = new Map<number, number>();
-  for (const i of ctx.items) sold.set(i.variantId, (sold.get(i.variantId) ?? 0) + i.quantity);
-  if (ordered.size !== sold.size || [...ordered].some(([v, q]) => sold.get(v) !== q)) throw new Error(t("restaurant.errors.saleMismatch"));
+  const plan = await planOrderPayment(ctx.db, orderId, data.split);
+  const expected = quantitiesByVariant(plan.portions);
+  const sold = quantitiesByVariant(ctx.items.map((i) => ({ lineId: 0, variantId: i.variantId, quantity: i.quantity })));
+  if (expected.size !== sold.size || [...expected].some(([v, q]) => sold.get(v) !== q)) throw new Error(t("restaurant.errors.saleMismatch"));
 
-  await ctx.db.update(schema.restaurantOrders).set({ status: "paid", saleId: ctx.saleId, closedAt: new Date().toISOString() }).where(eq(schema.restaurantOrders.id, orderId));
+  const closed = { status: "paid", saleId: ctx.saleId, closedAt: new Date().toISOString() } as const;
+  if (plan.everything) {
+    await ctx.db.update(schema.restaurantOrders).set({ ...closed, sharesLeft: null }).where(eq(schema.restaurantOrders.id, orderId));
+    return;
+  }
+  const part = await ctx.db
+    .insert(schema.restaurantOrders)
+    .values({ ...closed, storeId: order.storeId, tableLabel: order.tableLabel, createdBy: ctx.userId })
+    .returning()
+    .get();
+  for (const portion of plan.portions) {
+    const line = (await ctx.db.select().from(schema.restaurantOrderLines).where(eq(schema.restaurantOrderLines.id, portion.lineId)).get())!;
+    const rest = roundQuantity(line.quantity - portion.quantity);
+    if (rest <= 0) {
+      await ctx.db.update(schema.restaurantOrderLines).set({ orderId: part.id }).where(eq(schema.restaurantOrderLines.id, line.id));
+    } else {
+      await ctx.db.update(schema.restaurantOrderLines).set({ quantity: rest }).where(eq(schema.restaurantOrderLines.id, line.id));
+      await ctx.db.insert(schema.restaurantOrderLines).values({ orderId: part.id, variantId: line.variantId, quantity: portion.quantity, note: line.note, sentAt: line.sentAt });
+    }
+  }
+  const sharesLeft = data.split?.kind === "equal" ? data.split.parts - 1 : null;
+  await ctx.db.update(schema.restaurantOrders).set({ sharesLeft }).where(eq(schema.restaurantOrders.id, orderId));
 });
 
 // Remboursement d'un plat : servi = consommé, les ingrédients ne reviennent PAS, sauf si la remise en stock est demandée

@@ -2,6 +2,7 @@ import { t, formatMoneyPlain, formatAmountPlain } from "@gestion-boutique/i18n";
 import { jsPDF } from "jspdf";
 import { padLine, type ReceiptData } from "./receipt";
 import type { ServiceOrderTicketData } from "./serviceTicket";
+import { bakeryOrderTicketLines, type BakeryOrderTicketData } from "./bakeryOrderTicket";
 
 // 58mm/80mm sont les deux presets réels du secteur (voir ReceiptData.columns)
 // — un réglage personnalisé est simplement rattaché au plus proche des deux,
@@ -178,7 +179,8 @@ export function buildReceiptPdf(data: ReceiptData): Blob {
 
   lines.push({ text: separator });
   for (const line of data.lines) {
-    const left = `${line.quantity} x ${line.label}`;
+    // Trois décimales : une addition partagée vend des fractions de plat.
+    const left = `${Math.round(line.quantity * 1000) / 1000} x ${line.label}`;
     const right = formatAmountPlain(line.total);
     const combined = padLine(left, right, columns);
     if (combined) {
@@ -203,6 +205,7 @@ export function buildReceiptPdf(data: ReceiptData): Blob {
     }),
     maxWidthMm,
   );
+  for (const note of data.notes ?? []) pushWrapped(lines, measure, note, maxWidthMm);
   lines.push({ text: "" });
   lines.push({ text: t("documents.receipt.thanks"), align: "center" });
 
@@ -283,4 +286,15 @@ export function buildServiceOrderTicketPdf(data: ServiceOrderTicketData): Blob {
   pushWrapped(lines, measure, t("documents.serviceTicket.keepTicket"), maxWidthMm, { align: "center" });
 
   return renderLines(lines, widthMm, columns, data.logoDataUrl);
+}
+
+// Copie PDF d'un ticket de commande spéciale — mêmes lignes que buildBakeryOrderTicket (ESC/POS).
+export function buildBakeryOrderTicketPdf(data: BakeryOrderTicketData): Blob {
+  const columns = data.columns ?? 32;
+  const widthMm = widthMmFromColumns(columns);
+  const usableWidthMm = widthMm - MARGIN_MM * 2;
+  const measure = createMeasurer(widthMm, computeFontSize(usableWidthMm, columns));
+  const lines: PdfLine[] = [];
+  for (const { text, ...style } of bakeryOrderTicketLines(data)) pushWrapped(lines, measure, text, usableWidthMm * WRAP_SAFETY_MARGIN, style);
+  return renderLines(lines, widthMm, columns);
 }

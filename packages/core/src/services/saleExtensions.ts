@@ -209,3 +209,31 @@ export async function getAuthorizedUnitPrices(
   }
   return best;
 }
+
+// Argent encaissé AVANT la vente (acompte) : la vente ne l'encaisse pas une seconde fois. `collect` est appelé DANS la
+// transaction de la vente avec les données de l'extension du même module ; il relit et vérifie ce qui a été encaissé
+// (l'écran ne donne jamais le montant). `paidFor` sert à réimprimer le ticket d'une vente déjà enregistrée.
+export interface SalePrepayment {
+  collect: (db: Database, data: unknown) => Promise<number>;
+  paidFor: (db: Database, saleId: number) => Promise<number>;
+}
+
+const prepayments = new Map<string, SalePrepayment>();
+
+export function registerSalePrepayment(moduleId: string, prepayment: SalePrepayment): void {
+  prepayments.set(moduleId, prepayment);
+}
+
+export async function getSalePrepayment(db: Database, extensions: Record<string, unknown> | undefined): Promise<number> {
+  let amount = 0;
+  for (const [moduleId, data] of Object.entries(extensions ?? {})) {
+    amount += (await prepayments.get(moduleId)?.collect(db, data)) ?? 0;
+  }
+  return amount;
+}
+
+export async function getPrepaidAmountForSale(db: Database, saleId: number): Promise<number> {
+  let amount = 0;
+  for (const prepayment of prepayments.values()) amount += await prepayment.paidFor(db, saleId);
+  return amount;
+}

@@ -1,10 +1,15 @@
 import { createSale, ensureLocationsForStore, listCustomers, listGasStock, type GasSaleData, type GasStockRow } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
+import { buildReceipt, buildReceiptPdf } from "@gestion-boutique/printer";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
+import { saveGeneratedFile } from "../../lib/saveFile";
 import { useAuth } from "../auth/useAuth";
+import { PrinterPanel } from "../printer/PrinterPanel";
+import { usePrinter } from "../printer/usePrinter";
+import { buildGasReceiptData } from "./gasReceipt";
 
 type Customer = typeof schema.customers.$inferSelect;
 type Mode = "exchange" | "deposit";
@@ -25,6 +30,9 @@ export function GasSalePage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [lastSaleId, setLastSaleId] = useState<number | null>(null);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const printer = usePrinter();
 
   const refresh = useCallback(async () => {
     if (currentStoreId == null) return;
@@ -54,7 +62,7 @@ export function GasSalePage() {
     try {
       const locations = await ensureLocationsForStore(db, currentStoreId);
       const gas: GasSaleData = { lines: [{ variantId: row.variantId, mode }] };
-      await createSale(
+      const sale = await createSale(
         db,
         {
           userId: user.id,
@@ -70,6 +78,8 @@ export function GasSalePage() {
         user.permissions,
       );
       setNotice(t("gas.sale.done", { gas: gasTotal, deposit: depositTotal }));
+      setLastSaleId(sale.id);
+      setReceiptError(null);
       setQty("1");
       await refresh();
     } catch (err) {
@@ -120,6 +130,49 @@ export function GasSalePage() {
           {notice && <p style={{ margin: 0 }}>{notice}</p>}
           <button type="submit" style={primaryButtonStyle} disabled={busy || !row || quantity < 1}>{t("gas.sale.submit")}</button>
         </form>
+      )}
+      {lastSaleId != null && (
+        <div style={{ ...cardStyle, flexDirection: "column", alignItems: "stretch", gap: 8 }}>
+          <strong>{t("gas.receipt.title")}</strong>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              style={primaryButtonStyle}
+              disabled={!printer.connected}
+              title={!printer.connected ? t("sales.printerRequiredTooltip") : undefined}
+              onClick={async () => {
+                setReceiptError(null);
+                try {
+                  const data = await buildGasReceiptData(db, lastSaleId);
+                  if (!data) throw new Error(t("gas.receipt.noSale"));
+                  await printer.print(await buildReceipt(data));
+                } catch (err) {
+                  setReceiptError(err instanceof Error ? err.message : String(err));
+                }
+              }}
+            >
+              {t("gas.receipt.print")}
+            </button>
+            <button
+              type="button"
+              style={primaryButtonStyle}
+              onClick={async () => {
+                setReceiptError(null);
+                try {
+                  const data = await buildGasReceiptData(db, lastSaleId);
+                  if (!data) throw new Error(t("gas.receipt.noSale"));
+                  await saveGeneratedFile(buildReceiptPdf(data), `ticket-gaz-${data.saleNumber}.pdf`);
+                } catch (err) {
+                  setReceiptError(err instanceof Error ? err.message : String(err));
+                }
+              }}
+            >
+              {t("gas.receipt.saveAsPdf")}
+            </button>
+          </div>
+          {receiptError && <p role="alert" style={{ color: "var(--color-danger, #b00020)", margin: 0 }}>{receiptError}</p>}
+          <PrinterPanel />
+        </div>
       )}
     </div>
   );

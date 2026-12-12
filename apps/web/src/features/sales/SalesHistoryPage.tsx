@@ -8,6 +8,7 @@ import {
   listProducts,
   listSaleItems,
   listSalePayments,
+  getPrepaidAmountForSale,
   listSales,
   listStores,
   listUsers,
@@ -167,6 +168,8 @@ export function SalesHistoryPage() {
     try {
       const items = await listSaleItems(db, sale.id);
       const payment = paymentForSale(sale.id);
+      // Acompte versé avant la vente (commande) : il fait partie de ce que le client a payé.
+      const prepaid = await getPrepaidAmountForSale(db, sale.id);
       const receiptData: ReceiptData = {
         businessName: settings?.businessName ?? undefined,
         businessAddress: settings?.address ?? undefined,
@@ -194,7 +197,7 @@ export function SalesHistoryPage() {
         tax: sale.taxTotal,
         total: sale.total,
         paymentMethod: payment?.method ?? "cash",
-        amountPaid: payment?.amount ?? sale.total,
+        amountPaid: prepaid > 0 ? prepaid + (payment?.amount ?? 0) : (payment?.amount ?? sale.total),
       };
       const blob = buildReceiptPdf(receiptData);
       await saveGeneratedFile(blob, `rapport-vente-${sale.number}-${timestampForFilename()}.pdf`);

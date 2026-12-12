@@ -1,6 +1,6 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
-import { t } from "@gestion-boutique/i18n";
+import { getCurrency, t } from "@gestion-boutique/i18n";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { roundMoney } from "../../domain/money";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
@@ -9,6 +9,8 @@ import { logAction } from "../../services/AuditService";
 import { createSale, type PaymentMethod } from "../../services/SalesService";
 import { ensureLocationsForStore } from "../../services/StockService";
 import { computeRecipeCost } from "../bakery/BakeryService";
+import { tableKey } from "./floor";
+import { planPayment, quantitiesByVariant, type OrderSplit, type PayableLine, type PaymentPlan } from "./payment";
 
 // Module « Restaurant / maquis » — fiches techniques des plats et commandes par table.
 //
@@ -147,19 +149,21 @@ export interface OrderView {
   createdAt: string;
   lines: OrderLineView[];
   total: number;
+  /** Addition en parts égales : parts encore à encaisser (null = pas de partage en cours). */
+  sharesLeft: number | null;
 }
 
-const getOrderRow = async (db: Database, orderId: number) => {
+export const getOrderRow = async (db: Database, orderId: number) => {
   const order = await db.select().from(schema.restaurantOrders).where(eq(schema.restaurantOrders.id, orderId)).get();
   if (!order) throw new Error(t("restaurant.errors.orderNotFound"));
   return order;
 };
 
-const assertOpen = (order: { status: string }) => {
+export const assertOpen = (order: { status: string }) => {
   if (order.status !== "open") throw new Error(t("restaurant.errors.orderClosed"));
 };
 
-async function priceOf(db: Database, variantIds: number[]) {
+export async function priceOf(db: Database, variantIds: number[]) {
   if (variantIds.length === 0) return new Map<number, { name: string; unitPrice: number; taxRate: number }>();
   const rows = await db
     .select({ id: schema.productVariants.id, name: schema.products.name, salePrice: schema.products.salePrice, override: schema.productVariants.priceOverride, taxRate: schema.products.taxRate })
@@ -178,7 +182,7 @@ export async function getOrder(db: Database, orderId: number): Promise<OrderView
     const unitPrice = p?.unitPrice ?? 0;
     return { id: l.id, variantId: l.variantId, name: p?.name ?? `#${l.variantId}`, quantity: l.quantity, unitPrice, total: roundMoney(l.quantity * unitPrice), note: l.note, sent: l.sentAt != null };
   });
-  return { id: order.id, storeId: order.storeId, tableLabel: order.tableLabel, status: order.status, saleId: order.saleId, createdAt: order.createdAt, lines: views, total: roundMoney(views.reduce((s, l) => s + l.total, 0)) };
+  return { id: order.id, storeId: order.storeId, tableLabel: order.tableLabel, status: order.status, saleId: order.saleId, createdAt: order.createdAt, lines: views, total: roundMoney(views.reduce((s, l) => s + l.total, 0)), sharesLeft: order.sharesLeft };
 }
 
 export async function listOpenOrders(db: Database, storeId: number): Promise<OrderView[]> {
@@ -190,19 +194,28 @@ export async function listOpenOrders(db: Database, storeId: number): Promise<Ord
   return Promise.all(rows.map((r) => getOrder(db, r.id)));
 }
 
+/** Le nom d'une table définie fait foi sur sa saisie libre (« terrasse 1 » rejoint « Terrasse 1 »). */
+export async function canonicalTableLabel(db: Database, storeId: number, label: string) {
+  const tables = await db.select({ name: schema.restaurantTables.name }).from(schema.restaurantTables).where(eq(schema.restaurantTables.storeId, storeId));
+  return tables.find((x) => tableKey(x.name) === tableKey(label))?.name ?? label.trim();
+}
+
+/** Une seule commande ouverte par table (à relire dans la transaction qui écrit). */
+export async function assertTableFree(db: Database, storeId: number, label: string) {
+  const open = await db
+    .select({ label: schema.restaurantOrders.tableLabel })
+    .from(schema.restaurantOrders)
+    .where(and(eq(schema.restaurantOrders.storeId, storeId), eq(schema.restaurantOrders.status, "open")));
+  if (open.some((o) => tableKey(o.label) === tableKey(label))) throw new Error(t("restaurant.errors.tableBusy", { table: label }));
+}
+
 export async function openOrder(db: Database, input: { storeId: number; tableLabel: string; userId: number }, actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
-  const label = input.tableLabel.trim();
-  if (!label) throw new Error(t("restaurant.errors.tableRequired"));
+  if (!input.tableLabel.trim()) throw new Error(t("restaurant.errors.tableRequired"));
   return withTransaction(async () => {
-    // Une seule commande ouverte par table : on la reprend plutôt que d'en créer une seconde.
-    const existing = await db
-      .select()
-      .from(schema.restaurantOrders)
-      .where(and(eq(schema.restaurantOrders.storeId, input.storeId), eq(schema.restaurantOrders.tableLabel, label), eq(schema.restaurantOrders.status, "open")))
-      .get();
-    if (existing) throw new Error(t("restaurant.errors.tableBusy", { table: label }));
+    const label = await canonicalTableLabel(db, input.storeId, input.tableLabel);
+    await assertTableFree(db, input.storeId, label);
     return db.insert(schema.restaurantOrders).values({ storeId: input.storeId, tableLabel: label, createdBy: input.userId }).returning().get();
   });
 }
@@ -277,25 +290,37 @@ export interface PayOrderInput {
   paymentMethod: PaymentMethod;
   amountPaid?: number;
   customerId?: number | null;
-  /** Remise en montant, comme à la caisse. */
+  /** Remise en montant, comme à la caisse (pas sur une addition partagée). */
   discount?: number;
+  /** N'encaisser qu'une partie : des plats choisis, ou une part égale. */
+  split?: OrderSplit;
+}
+
+/** Ce que prendrait cet encaissement, aux prix du moment (relu aussi dans la transaction de la vente). */
+export async function planOrderPayment(db: Database, orderId: number, split: OrderSplit | undefined): Promise<PaymentPlan> {
+  const rows = await db.select().from(schema.restaurantOrderLines).where(eq(schema.restaurantOrderLines.orderId, orderId)).orderBy(asc(schema.restaurantOrderLines.id));
+  const prices = await priceOf(db, [...new Set(rows.map((l) => l.variantId))]);
+  const lines: PayableLine[] = rows.map((l) => ({ id: l.id, variantId: l.variantId, quantity: l.quantity, unitPrice: prices.get(l.variantId)?.unitPrice ?? 0, sent: l.sentAt != null }));
+  const plan = planPayment(lines, split, getCurrency().decimals);
+  if (typeof plan === "string") throw new Error(t(`restaurant.errors.${plan}`));
+  return plan;
 }
 
 /**
  * Encaisse la commande : une vente ordinaire (`createSale`) dont l'extension « restaurant » sort les ingrédients des
- * plats et clôt la commande, dans la même transaction. Ne s'appelle pas depuis une autre transaction.
+ * plats et clôt la commande (ou en retire la part payée), dans la même transaction. Ne s'appelle pas depuis une autre
+ * transaction.
  */
 export async function payOrder(db: Database, input: PayOrderInput, actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   const order = await getOrderRow(db, input.orderId);
   assertOpen(order);
-  const lines = await db.select().from(schema.restaurantOrderLines).where(eq(schema.restaurantOrderLines.orderId, order.id));
-  if (lines.length === 0) throw new Error(t("restaurant.errors.orderEmpty"));
-  const prices = await priceOf(db, [...new Set(lines.map((l) => l.variantId))]);
+  const plan = await planOrderPayment(db, order.id, input.split);
+  if (!plan.everything && input.discount) throw new Error(t("restaurant.errors.discountOnSplit"));
   // Une ligne par variante dans la vente (les remarques ne concernent que la cuisine).
-  const qty = new Map<number, number>();
-  for (const l of lines) qty.set(l.variantId, (qty.get(l.variantId) ?? 0) + l.quantity);
+  const qty = quantitiesByVariant(plan.portions);
+  const prices = await priceOf(db, [...qty.keys()]);
   const locations = await ensureLocationsForStore(db, order.storeId);
   return createSale(
     db,
@@ -309,7 +334,7 @@ export async function payOrder(db: Database, input: PayOrderInput, actingPermiss
       amountPaid: input.amountPaid,
       surfaceLocationId: locations.surface_vente,
       storeId: order.storeId,
-      extensions: { [RESTAURANT_MODULE_ID]: { orderId: order.id } },
+      extensions: { [RESTAURANT_MODULE_ID]: { orderId: order.id, split: input.split } },
     },
     actingPermissions,
   );

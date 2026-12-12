@@ -14,6 +14,7 @@ import { earnPoints } from "./LoyaltyService";
 import { getSettings } from "./SettingsService";
 import { byId, inChunks } from "../domain/periodReads";
 import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../domain/localDay";
+import { listLostItemIds, hasLostIncident } from "./ServiceIncidentsService";
 
 // Même algorithme que SalesService.nextSaleNumber/PurchasesService.nextPurchaseNumber
 // (COUNT(*)+1, pas MAX(id)) — compteur simple, cohérent avec le reste de l'app.
@@ -461,6 +462,8 @@ export async function updateServiceOrderItemStatus(
   if (!current) throw new Error(t("coreErrors.serviceOrders.itemNotFound"));
   const order = await db.select().from(schema.serviceOrders).where(eq(schema.serviceOrders.id, current.serviceOrderId)).get();
   if (order?.cancelledAt) throw new Error(t("coreErrors.serviceOrders.cancelled"));
+  // Une pièce déclarée perdue ne bouge plus : son statut ne se change pas (la déclaration fait foi).
+  if (await hasLostIncident(db, current.id)) throw new Error(t("coreErrors.serviceIncidents.itemLost"));
   // Un article ne part pas tant que le ticket n'est pas soldé, et un retrait
   // enregistré ne se défait pas sans un responsable : sinon il suffirait de
   // « reprendre » l'article après avoir gardé l'argent.
@@ -788,15 +791,17 @@ export async function listServiceOrderReminders(
   options: { today: string; storeId?: number },
 ): Promise<ServiceReminder[]> {
   const settings = await getSettings(db);
-  const [orders, items, customers, due] = await Promise.all([
+  const [orders, items, customers, due, lost] = await Promise.all([
     db.select().from(schema.serviceOrders),
     db.select().from(schema.serviceOrderItems),
     db.select().from(schema.customers),
     listServiceOrderBalancesDue(db),
+    listLostItemIds(db),
   ]);
   const customerById = new Map(customers.map((c) => [c.id, c] as const));
   const itemsByOrder = new Map<number, (typeof items)[number][]>();
-  for (const i of items) itemsByOrder.set(i.serviceOrderId, [...(itemsByOrder.get(i.serviceOrderId) ?? []), i]);
+  // Une pièce perdue ne reçoit plus de relance (ni « prête » ni « en retard »).
+  for (const i of items) if (!lost.has(i.id)) itemsByOrder.set(i.serviceOrderId, [...(itemsByOrder.get(i.serviceOrderId) ?? []), i]);
 
   const out: ServiceReminder[] = [];
   for (const order of orders) {

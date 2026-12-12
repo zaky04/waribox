@@ -4,11 +4,15 @@ import {
   listAllVariants,
   listOpenOrders,
   listProducts,
+  listRestaurantTables,
+  mergeOrders,
   openOrder,
   payOrder,
   removeOrderLine,
   sendToKitchen,
+  transferOrder,
   type KitchenTicket,
+  type OrderSplit,
   type OrderView,
   type PaymentMethod,
 } from "@gestion-boutique/core";
@@ -21,13 +25,16 @@ import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle } from
 import { formatMoney } from "../../lib/format";
 import { useAuth } from "../auth/useAuth";
 import { usePrinter } from "../printer/usePrinter";
+import { MergePanel, SplitPanel, TransferPanel } from "./OrderPanels";
+import { formatQuantity } from "./quantity";
+import { FloorGrid, TableManager } from "./RestaurantFloor";
+import { secondaryButton } from "./styles";
 
 type Product = typeof schema.products.$inferSelect;
 type Variant = typeof schema.productVariants.$inferSelect;
 
-const secondaryButton = { ...primaryButtonStyle, background: "transparent", border: "1px solid var(--color-border)", color: "var(--color-text)" } as const;
-
-// Commandes par table : ouvrir, ajouter des plats, envoyer en cuisine (ticket), encaisser.
+// Commandes par table : plan de salle, ajout de plats, envoi en cuisine (ticket), transfert, fusion, encaissement
+// (entier ou partagé).
 export function RestaurantOrdersPage() {
   const { t } = useTranslation();
   const db = useDatabase();
@@ -38,7 +45,10 @@ export function RestaurantOrdersPage() {
   const [orders, setOrders] = useState<OrderView[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]);
+  const [tables, setTables] = useState<(typeof schema.restaurantTables.$inferSelect)[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
+  const [panel, setPanel] = useState<"transfer" | "merge" | "split" | null>(null);
+  const [managing, setManaging] = useState(false);
   const [tableLabel, setTableLabel] = useState("");
   const [variantId, setVariantId] = useState("");
   const [qty, setQty] = useState("1");
@@ -50,7 +60,8 @@ export function RestaurantOrdersPage() {
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
-    const [o, p, v] = await Promise.all([listOpenOrders(db, storeId), listProducts(db), listAllVariants(db)]);
+    const [o, p, v, tb] = await Promise.all([listOpenOrders(db, storeId), listProducts(db), listAllVariants(db), listRestaurantTables(db, storeId)]);
+    setTables(tb);
     setOrders(o);
     setProducts(p);
     setVariants(v.filter((x) => x.isActive));
@@ -77,14 +88,23 @@ export function RestaurantOrdersPage() {
     }
   };
 
-  const open = (e: React.FormEvent) => {
-    e.preventDefault();
+  const select = (orderId: number | null) => {
+    setSelected(orderId);
+    setPanel(null);
+  };
+
+  const openTable = (name: string) => {
     if (storeId === undefined || !user) return;
     void run(async () => {
-      const order = await openOrder(db, { storeId, tableLabel, userId: user.id }, permissions);
+      const order = await openOrder(db, { storeId, tableLabel: name, userId: user.id }, permissions);
       setTableLabel("");
-      setSelected(order.id);
+      select(order.id);
     });
+  };
+
+  const open = (e: React.FormEvent) => {
+    e.preventDefault();
+    openTable(tableLabel);
   };
 
   const add = (e: React.FormEvent) => {
@@ -97,12 +117,31 @@ export function RestaurantOrdersPage() {
     });
   };
 
-  const pay = (method: PaymentMethod) => {
+  const pay = (method: PaymentMethod, split?: OrderSplit) => {
     if (!current || !user) return;
     void run(async () => {
-      const sale = await payOrder(db, { orderId: current.id, userId: user.id, paymentMethod: method }, permissions);
-      setInfo(t("restaurant.orders.paid", { number: sale.number }));
-      setSelected(null);
+      const sale = await payOrder(db, { orderId: current.id, userId: user.id, paymentMethod: method, split }, permissions);
+      const left = (await listOpenOrders(db, current.storeId)).some((o) => o.id === current.id);
+      setInfo(left ? t("restaurant.split.paidPart", { number: sale.number, amount: formatMoney(sale.total) }) : t("restaurant.orders.paid", { number: sale.number }));
+      select(left ? current.id : null);
+      setTicket(null);
+    });
+  };
+
+  const transfer = (label: string) => {
+    if (!current) return;
+    void run(async () => {
+      await transferOrder(db, { orderId: current.id, tableLabel: label, userId: user?.id }, permissions);
+      setPanel(null);
+      setTicket(null);
+    });
+  };
+
+  const merge = (targetId: number) => {
+    if (!current) return;
+    void run(async () => {
+      await mergeOrders(db, { sourceId: current.id, targetId, userId: user?.id }, permissions);
+      select(targetId);
       setTicket(null);
     });
   };
@@ -128,22 +167,19 @@ export function RestaurantOrdersPage() {
       <form style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }} onSubmit={open}>
         <input style={{ ...inputStyle, flex: "1 1 180px", marginTop: 0 }} placeholder={t("restaurant.orders.tablePlaceholder")} value={tableLabel} onChange={(e) => setTableLabel(e.target.value)} required />
         <button type="submit" style={primaryButtonStyle} disabled={busy}>{t("restaurant.orders.open")}</button>
+        {permissions.manage_products && <button type="button" style={secondaryButton} onClick={() => setManaging((m) => !m)}>{t("restaurant.floor.manage")}</button>}
       </form>
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        {orders.length === 0 && <span>{t("restaurant.orders.noOpen")}</span>}
-        {orders.map((o) => (
-          <button key={o.id} type="button" style={o.id === selected ? primaryButtonStyle : secondaryButton} onClick={() => setSelected(o.id)}>
-            {t("restaurant.orders.table", { table: o.tableLabel })} · {formatMoney(o.total)}
-          </button>
-        ))}
-      </div>
+      {managing && storeId !== undefined && <TableManager tables={tables} storeId={storeId} onChange={refresh} onClose={() => setManaging(false)} />}
+
+      {orders.length === 0 && <p style={{ margin: "0 0 8px" }}>{t("restaurant.orders.noOpen")}</p>}
+      <FloorGrid tables={tables} orders={orders} selected={selected} busy={busy} onOpen={openTable} onSelect={select} />
 
       {ticket && (
         <div style={{ ...cardStyle, marginBottom: 12, alignItems: "stretch", gap: 4 }}>
           <strong>{t("restaurant.orders.kitchenTitle", { table: ticket.tableLabel })}</strong>
           {ticket.lines.map((l, i) => (
-            <div key={i}>{l.quantity} × {l.name}{l.note ? ` — ${l.note}` : ""}</div>
+            <div key={i}>{formatQuantity(l.quantity)} × {l.name}{l.note ? ` — ${l.note}` : ""}</div>
           ))}
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <button type="button" style={primaryButtonStyle} disabled={!printer.connected} onClick={() => void print(ticket)}>{t("restaurant.orders.print")}</button>
@@ -172,7 +208,7 @@ export function RestaurantOrdersPage() {
             current.lines.map((l) => (
               <div key={l.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                 <span>
-                  {l.quantity} × {l.name}{l.note ? ` — ${l.note}` : ""}{" "}
+                  {formatQuantity(l.quantity)} × {l.name}{l.note ? ` — ${l.note}` : ""}{" "}
                   <span style={badgeStyle(l.sent ? "ok" : "warning")}>{l.sent ? t("restaurant.orders.sent") : t("restaurant.orders.toSend")}</span>
                 </span>
                 <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -183,15 +219,24 @@ export function RestaurantOrdersPage() {
             ))
           )}
           <div><strong>{t("restaurant.orders.total")} : {formatMoney(current.total)}</strong></div>
+          {current.sharesLeft ? <small>{t("restaurant.split.sharesLeft", { count: current.sharesLeft })}</small> : null}
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" style={primaryButtonStyle} disabled={busy || !hasUnsent} onClick={() => void run(async () => setTicket(await sendToKitchen(db, current.id, user?.id, permissions)))}>{t("restaurant.orders.sendKitchen")}</button>
             <button type="button" style={primaryButtonStyle} disabled={busy || current.lines.length === 0} onClick={() => pay("cash")}>{t("restaurant.orders.pay")} — {t("restaurant.orders.payCash")}</button>
             <button type="button" style={secondaryButton} disabled={busy || current.lines.length === 0} onClick={() => pay("mobile_money")}>{t("restaurant.orders.payMobile")}</button>
             <button type="button" style={secondaryButton} disabled={busy || current.lines.length === 0} onClick={() => pay("card")}>{t("restaurant.orders.payCard")}</button>
-            <button type="button" style={secondaryButton} disabled={busy} onClick={() => void run(async () => { await cancelOrder(db, current.id, user?.id, permissions); setSelected(null); setTicket(null); })}>{t("restaurant.orders.cancelOrder")}</button>
-            <button type="button" style={secondaryButton} onClick={() => setSelected(null)}>{t("restaurant.common.close")}</button>
+            <button type="button" style={secondaryButton} disabled={busy} onClick={() => void run(async () => { await cancelOrder(db, current.id, user?.id, permissions); select(null); setTicket(null); })}>{t("restaurant.orders.cancelOrder")}</button>
+            <button type="button" style={secondaryButton} onClick={() => select(null)}>{t("restaurant.common.close")}</button>
           </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" style={secondaryButton} disabled={busy} onClick={() => setPanel("transfer")}>{t("restaurant.split.transfer")}</button>
+            <button type="button" style={secondaryButton} disabled={busy || orders.length < 2} onClick={() => setPanel("merge")}>{t("restaurant.split.merge")}</button>
+            <button type="button" style={secondaryButton} disabled={busy || current.lines.length === 0} onClick={() => setPanel("split")}>{t("restaurant.split.open")}</button>
+          </div>
+          {panel === "transfer" && <TransferPanel key={current.id} order={current} orders={orders} tables={tables} busy={busy} onConfirm={transfer} onCancel={() => setPanel(null)} />}
+          {panel === "merge" && <MergePanel key={current.id} order={current} orders={orders} busy={busy} onConfirm={merge} onCancel={() => setPanel(null)} />}
+          {panel === "split" && <SplitPanel key={`${current.id}:${current.total}`} order={current} busy={busy} onPay={(split, method) => pay(method, split)} onCancel={() => setPanel(null)} />}
         </div>
       )}
     </div>
