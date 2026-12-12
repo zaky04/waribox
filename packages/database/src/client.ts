@@ -745,6 +745,8 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  // Dettes fournisseurs : mode de paiement du règlement (NULL = ancien règlement, mode inconnu).
+  { id: 34, statements: ["ALTER TABLE supplier_debt_payments ADD COLUMN method TEXT"] },
 ];
 
 async function runMigrations(): Promise<void> {

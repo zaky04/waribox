@@ -4510,3 +4510,32 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
 - Vérifié dans le navigateur (port 5201) : 5 boîtes de 100 à 600 = 3 000 F, 500 vis en réserve. Réception en deux temps
   et choix « compté en » : couverts par le test du service, pas essayés à l'écran.
 
+## 2026-12-12 — Mode de paiement des règlements de dettes fournisseurs
+
+- Migration 34 : `supplier_debt_payments.method` (33 est réservé à une branche parallèle). `recordDebtPayment` accepte
+  `method` (espèces par défaut ; `cash`, `card`, `mobile_money`, `bank_transfer`, `other` ; autre valeur refusée) ; sélecteur
+  sur l'écran Dettes. La transaction et la relecture de la dette à l'intérieur existaient déjà, le PIN reste hors transaction.
+- **Tiroir** : un règlement en espèces sort du tiroir de celui qui paie (`getExpectedCashAmount`), boutique = celle de la
+  dette, comme pour les achats et les créances. Les anciens règlements (mode NULL) ne sont jamais comptés : ni une caisse
+  clôturée (montant attendu figé en base) ni une caisse ouverte au moment de la mise à jour ne changent.
+- **Trésorerie** : `getCashFlow` inchangé — il comptait déjà ces règlements depuis leur table, aucun `payments` n'est créé.
+- **SYSCOHADA** : `getJournalTresorerie` crédite caisse / banque / mobile money selon le mode (une ligne changée) ; NULL
+  reste sur la caisse.
+- Test `integrity.test.ts` : la règle « pas de trou dans les numéros de migration » tolère le seul 33 (à retirer après
+  la fusion de la branche qui l'apporte).
+- Tests : `SupplierPayment.test.ts` (4) et `SupplierPaymentLegacy.test.ts` (instantané du tiroir, de la trésorerie, du
+  journal et de la balance pris avec l'ANCIEN code sur des règlements sans mode). 9 mutations vérifiées, toutes détectées.
+- **Vérifié dans le navigateur** (port 5202, stockage neuf) : achat à crédit de 10 000, caisse ouverte à 50 000, règlement
+  de 4 000 en espèces puis 1 000 en Mobile Money, clôture : attendu 46 000.
+- Pas fait : pas d'historique des règlements à l'écran Dettes ; pas de reprise du mode des anciens règlements.
+- **Décision** (session pilote, propriétaire absent) : un règlement en espèces reste rattaché à la boutique de la dette, comme
+  pour les créances clients. Conséquence assumée : réglé depuis le tiroir d'une autre boutique, il n'est déduit d'aucune caisse
+  de celle-ci.
+- **Export comptable** : feuille « Règlements fournisseurs » (date locale, fournisseur, mode — vide pour les anciens — montant)
+  et ligne au résumé, filtrées par la boutique de la dette. Au passage, « Virement » et « Autre » (dépenses comprises)
+  sortaient en code brut (`bank_transfer`) : libellés corrigés. Test dans `AccountantExport.test.ts`, 6 mutations détectées.
+- **Corrigé ensuite** (décision de la session pilote) : ces trois feuilles de l'export, et les lignes du résumé qui en
+  découlent (dont les ventes nettes), ignoraient la boutique demandée. Remboursement = boutique de la vente d'origine ;
+  règlement client = boutique de la créance, comme la trésorerie ; une ligne sans boutique sort de l'export par boutique
+  (comme dans les autres rapports ; les migrations les rattachent à la première). Export global inchangé :
+  `AccountantExportStores.test.ts` (instantané pris avec l'ancien service, 6 mutations détectées).

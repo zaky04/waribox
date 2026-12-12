@@ -120,6 +120,10 @@ promotions, etc.), miroir des services de `packages/core`.
   l'intérieur** de la transaction qui écrit ; une vérification de PIN reste **hors** transaction (un échec doit
   laisser son compteur d'essais). Ne jamais appeler une fonction qui ouvre sa propre transaction depuis
   l'intérieur d'une autre.
+- **Règlements de dettes fournisseurs** : mode obligatoire côté service (espèces par défaut, mêmes modes que les dépenses,
+  `supplier_debt_payments.method`). Seules les espèces sortent du tiroir (du payeur, boutique de la dette). `method` NULL =
+  règlement antérieur : jamais compté dans le tiroir, reste sur la caisse au journal. Ils ne créent PAS de ligne `payments`
+  (`getCashFlow` les lit déjà dans leur table : en ajouter une les compterait deux fois).
 - **Jours locaux, horodatages UTC** : `created_at` & co. sont en UTC ; « aujourd'hui » et les périodes de
   rapport sont des jours LOCAUX. Toute borne de période passe par `localDayStartUtc/EndUtc`, tout
   regroupement par jour par `utcToLocalDay` ([localDay.ts](packages/core/src/domain/localDay.ts)), tout
@@ -380,8 +384,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
 - **Android** : `pnpm android:sync` après tout `tauri android init` (réapplique `MainActivity.kt` et le
   trafic non chiffré vers le Maître) ; `gen/` est ignoré par git.
 - **Limites connues, assumées** : le journal SYSCOHADA et quelques rapports relisent encore des tables entières
-  (lents au-delà de quelques dizaines de milliers de lignes) ; les règlements de dettes fournisseurs n'ont pas
-  de mode de paiement et ne comptent pas dans le tiroir (achats et dépenses en espèces, eux, comptent) ; pas d'avoir FNE sur remboursement ; achats,
+  (lents au-delà de quelques dizaines de milliers de lignes) ; pas d'avoir FNE sur remboursement ; achats,
   remboursements, règlements, caisse, tickets de service et inventaires ne sont pas répliqués entre appareils.
 - **Journal détaillé de chaque chantier** (décisions, preuves, pièges, ce qui n'a pas été fait) :
   [docs/JOURNAL.md](docs/JOURNAL.md) — à lire avant de toucher au réseau, aux approbations ou aux rapports.

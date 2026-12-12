@@ -1094,6 +1094,7 @@
     "confirm": "Confirm",
     "cancel": "Cancel",
     "recordPayment": "Record a payment",
+    "paymentMethod": "Payment method",
     "none": "No debts.",
     "errors": {
       "amountPositive": "The amount must be greater than zero.",
@@ -1662,7 +1663,8 @@
     },
     "debts": {
       "notFound": "Debt not found.",
-      "amountPositive": "The payment amount must be greater than zero."
+      "amountPositive": "The payment amount must be greater than zero.",
+      "invalidMethod": "Unknown payment method."
     },
     "loyalty": {
       "customerNotFound": "Customer not found.",
@@ -3375,7 +3377,7 @@
   },
   "accountantExport": {
     "title": "Accountant package",
-    "hint": "An Excel workbook with every document of the period — sales, refunds, purchases, expenses, credit repayments, open credits, VAT — one row per transaction, that your accountant can load into their own software.",
+    "hint": "An Excel workbook with every document of the period — sales, refunds, purchases, expenses, credit and supplier debt repayments, open credits, VAT — one row per transaction, that your accountant can load into their own software.",
     "button": "Download the package (Excel)",
     "cancelled": "Cancelled",
     "sheets": {
@@ -3385,6 +3387,7 @@
       "purchases": "Purchases",
       "expenses": "Expenses",
       "repayments": "Customer repayments",
+      "supplierPayments": "Supplier payments",
       "openCredits": "Open credits",
       "tax": "VAT by day"
     },
@@ -3397,6 +3400,7 @@
       "purchases": "Purchases",
       "expenses": "Expenses",
       "repayments": "Credit repayments received",
+      "supplierPayments": "Supplier debts paid",
       "creditsOpen": "Customer credits still owed (today)"
     },
     "columns": {

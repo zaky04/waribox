@@ -1,11 +1,13 @@
 import { formatAmount } from "../../lib/format";
 import {
+  DEBT_PAYMENT_METHODS,
   listAllVariants,
   listProducts,
   listPurchases,
   listSupplierDebts,
   listSuppliers,
   recordDebtPayment,
+  type DebtPaymentMethod,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
@@ -53,6 +55,7 @@ export function DebtsPage() {
 
   const [payingId, setPayingId] = useState<number | null>(null);
   const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<DebtPaymentMethod>("cash");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -97,6 +100,7 @@ export function DebtsPage() {
   const startPayment = (debt: Debt) => {
     setPayingId(debt.id);
     setAmount(String(debt.remainingBalance));
+    setMethod("cash");
     setError(null);
   };
 
@@ -111,7 +115,7 @@ export function DebtsPage() {
 
     setSaving(true);
     try {
-      await approval.run((a) => recordDebtPayment(db, { debtId: debt.id, amount: value, userId: user.id, approval: a }, user.permissions));
+      await approval.run((a) => recordDebtPayment(db, { debtId: debt.id, amount: value, method, userId: user.id, approval: a }, user.permissions));
       setPayingId(null);
       setAmount("");
       await refresh();
@@ -177,6 +181,18 @@ export function DebtsPage() {
                           value={amount}
                           onChange={(e) => setAmount(e.target.value)}
                         />
+                        <select
+                          style={{ ...inputStyle, width: "auto", marginTop: 0 }}
+                          aria-label={t("debts.paymentMethod")}
+                          value={method}
+                          onChange={(e) => setMethod(e.target.value as DebtPaymentMethod)}
+                        >
+                          {DEBT_PAYMENT_METHODS.map((m) => (
+                            <option key={m} value={m}>
+                              {t(`expenses.paymentMethods.${m}`)}
+                            </option>
+                          ))}
+                        </select>
                         <button
                           style={{ ...primaryButtonStyle, padding: "6px 12px", fontSize: 14 }}
                           onClick={() => handleSubmit(debt)}

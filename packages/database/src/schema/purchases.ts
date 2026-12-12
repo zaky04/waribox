@@ -67,5 +67,8 @@ export const supplierDebtPayments = sqliteTable("supplier_debt_payments", {
     .references(() => supplierDebts.id),
   amount: real("amount").notNull(),
   paidBy: integer("paid_by"),
+  // 'cash' | 'card' | 'mobile_money' | 'bank_transfer' | 'other'. NULL = règlement antérieur à la migration 34 :
+  // mode inconnu, donc jamais compté dans le tiroir-caisse.
+  method: text("method"),
   paidAt: text("paid_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
