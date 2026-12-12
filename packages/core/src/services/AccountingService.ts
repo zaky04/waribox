@@ -7,7 +7,7 @@ import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 import { listExpenses } from "./ExpensesService";
 import { getStockLosses } from "./LossesService";
 import { listAllVariants, listProducts } from "./ProductsService";
-import { getCashFlow, getMarginsSummary, getTaxCollected, type DateRange } from "./ReportsService";
+import { computeMargins, getCashFlow, getTaxCollected, type DateRange } from "./ReportsService";
 import { getStockLevels } from "./StockService";
 
 export interface IncomeStatement {
@@ -27,13 +27,13 @@ export interface IncomeStatement {
 
 // Compte de résultat simplifié : pas de plan comptable, pas de débit/crédit —
 // une simple agrégation revenu - coût des ventes - pertes de stock - charges, dans l'esprit de
-// getCashFlow/getMarginsSummary déjà existants.
+// getCashFlow/computeMargins déjà existants.
 export async function getIncomeStatement(db: Database, range: DateRange): Promise<IncomeStatement> {
   const from10 = range.from.slice(0, 10);
   const to10 = range.to.slice(0, 10);
 
   const [margins, tax, serviceOrders, expenseRows, losses] = await Promise.all([
-    getMarginsSummary(db, range),
+    computeMargins(db, range),
     getTaxCollected(db, range),
     // Tickets non annulés de la période, en jours locaux (comme les ventes).
     db
@@ -45,7 +45,7 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
     getStockLosses(db, { from: from10, to: to10 }),
   ]);
 
-  // Prix TTC partout : margins.revenue et serviceOrders.total contiennent la TVA. Le compte de résultat est hors
+  // Prix TTC partout : margins.revenueTtc et serviceOrders.total contiennent la TVA. Le compte de résultat est hors
   // taxe : on la retire des ventes (nette des avoirs) comme des tickets de service.
   //
   // Les tickets de service n'ont par ailleurs aucun coût de revient
@@ -56,9 +56,9 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
   // getMarginsSummary le fait déjà pour purchasePrice).
   const serviceRevenue = serviceOrders.reduce((sum, so) => sum + (so.total - so.taxTotal), 0);
 
-  const salesRevenue = margins.revenue - tax.totalTaxCollected;
+  const salesRevenue = margins.revenueTtc - tax.totalTaxCollected;
   const revenue = salesRevenue + serviceRevenue;
-  const cogs = margins.cost;
+  const cogs = margins.summary.cost;
 
   const byCategory = new Map<string, number>();
   for (const e of expenseRows) byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + e.amount);
