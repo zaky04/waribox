@@ -78,6 +78,22 @@ export function selectBatchesForConsumption<T extends BatchWithRemaining>(
     });
 }
 
+// Restes des lots d'UN article à UN emplacement, sorties sans lot déduites : une perte
+// (invendus, casse, vol) ne désigne pas de lot, les lots comptent alors plus que le
+// stock réel. L'excédent est retiré dans l'ordre FEFO, comme computeSellableQuantity
+// le suppose déjà — sinon un lot déjà jeté resterait proposé au retrait des périmés.
+export function deductUntrackedExits<T extends BatchWithRemaining>(items: T[], total: number): Map<number, number> {
+  const ordered = selectBatchesForConsumption(items, "", { includeExpired: true });
+  let excess = ordered.reduce((sum, item) => sum + item.remaining, 0) - Math.max(0, total);
+  const result = new Map<number, number>();
+  for (const { batch, remaining } of ordered) {
+    const gone = Math.max(0, Math.min(remaining, excess));
+    excess -= gone;
+    result.set(batch.id, remaining - gone);
+  }
+  return result;
+}
+
 // Quantité réellement vendable à un emplacement = solde - lots périmés.
 //
 // `untagged = total - Σ(tous les lots)` : du stock sans lot (produits jamais
