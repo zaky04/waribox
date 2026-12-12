@@ -1949,6 +1949,10 @@
       "fnePending": "En attente de certification FNE",
       "fneFailed": "Certification FNE en attente (nouvelle tentative automatique)"
     },
+    "shelfLabel": {
+      "markdown": "-{{percent}} %",
+      "perUnit": "/ {{unit}}"
+    },
     "garmentLabel": {
       "promised": "Retrait : {{date}}",
       "condition": "Etat : {{notes}}"
@@ -3891,7 +3895,8 @@
     "nav": {
       "scale": "Balance",
       "shelf": "Réassort",
-      "markdown": "Démarque"
+      "markdown": "Démarque",
+      "labels": "Étiquettes"
     },
     "errors": {
       "pluRange": "Le code balance (PLU) doit être un nombre entier de 1 à 99999.",
@@ -3962,6 +3967,29 @@
       "mixed": "Lots frais du même produit : à traiter d'abord",
       "applied": "Démarque lancée sur {{product}}.",
       "promoName": "Démarque {{product}}"
+    },
+    "labels": {
+      "title": "Étiquettes de rayon",
+      "hint": "Planche A4 pour le rayon : nom, prix TTC, unité, code-barres s'il existe, et prix barré avec le prix démarqué quand une démarque est active. Choisissez les produits à la main, ou ceux dont le prix a changé depuis une date.",
+      "modeSelect": "Sélection manuelle",
+      "modeChanged": "Prix changés depuis une date",
+      "since": "Depuis le",
+      "selectChanged": "Cocher les produits modifiés",
+      "selectAll": "Tout cocher",
+      "clearAll": "Tout décocher",
+      "product": "Produit",
+      "price": "Prix TTC",
+      "barcode": "Code-barres",
+      "withBarcode": "oui",
+      "noBarcode": "non",
+      "markdown": "Démarque",
+      "changedOn": "Prix changé le",
+      "empty": "Aucun produit à afficher.",
+      "selectedCount": "{{count}} étiquette(s) sélectionnée(s)",
+      "generate": "Générer la planche PDF",
+      "generated": "Planche générée : {{count}} étiquette(s).",
+      "nothingSelected": "Cochez au moins un produit.",
+      "close": "Fermer"
     }
   },
   "restaurant": {

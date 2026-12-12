@@ -292,7 +292,12 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   recherche d'un code-barres produit exact. **Réassort** : seuils `supermarket_shelf_rules`, `replenish` = suite de `transferStock`
   (une transaction par ligne, pas de tout-ou-rien). **Démarque** : paliers 50/30/15 % à 1/3/7 jours, `applyMarkdown` crée une
   promotion de produit jusqu'à la péremption et refuse s'il reste des lots frais du même produit. Écritures de réglage réservées
-  au Maître ; PLU/seuils hors instantané (un appareil relié ne lit pas les étiquettes).
+  au Maître ; PLU/seuils hors instantané (un appareil relié ne lit pas les étiquettes). **Étiquettes de rayon** (onglet
+  Étiquettes) : planche A4 3 × 8 via `buildShelfLabelsPdf` ([shelfLabels.ts](packages/printer/src/shelfLabels.ts)), données
+  par `listShelfLabelCandidates` ([ShelfLabelsService.ts](packages/core/src/modules/supermarche/ShelfLabelsService.ts)) :
+  lecture seule, prix TTC de la variante, code-barres seulement s'il existe (jamais créé ici), prix barré + prix démarqué si
+  une démarque (`supermarket_markdowns`, promotion en cours) est active. « Prix changé depuis une date » lit le journal
+  d'audit (`update_product` avec un changement de `salePrice`) : un changement de `priceOverride` n'y figure pas.
 - **Restaurant** ([RestaurantService.ts](packages/core/src/modules/restaurant/RestaurantService.ts), onglets Commandes / Fiches
   techniques) : un **plat** = un produit du catalogue + une fiche (`restaurant_dish_items`, ingrédients PAR PORTION, coût via
   `computeRecipeCost` de la boulangerie). Un plat avec fiche n'a **pas de stock** : il est déclaré par `registerStockExemption`
