@@ -1371,7 +1371,7 @@
     "equity": "Equity (residual)",
     "cumulativeResult": "Net income since the start",
     "equityGap": "Gap with equity",
-    "balanceExplanation": "Equity = assets − liabilities. Collected VAT is not revenue: the part not yet paid to the State is shown as a liability. The gap with the result comes from what the result does not count: money and stock brought in by hand, stock valued at today's purchase price rather than each batch's cost, service tickets not yet collected and deposits received.",
+    "balanceExplanation": "Equity = assets − liabilities. Stock is valued at the actual purchase cost of each batch, unpaid service tickets are receivables, unpaid VAT and deposits to refund are liabilities. A gap with the result comes from what the result does not count: money or stock brought in by hand (stock entries, opening balances), stock corrections outside an inventory, goods ordered and paid but not yet received, or unbatched stock whose purchase price changed.",
     "syscohadaWarning": "Starting setup, to be validated with an accountant — the chart of accounts and the mapping of expense categories to expense accounts are a standard SYSCOHADA proposal, not yet adjusted for this specific business. Purchases carry no deductible VAT (the current schema does not record VAT on purchases), so account 4452 never appears in these journals — correct manually if your suppliers charge recoverable VAT.",
     "views": {
       "ventes": "Sales journal",
@@ -1428,7 +1428,8 @@
       "relay": "VAT payments are recorded on the main device (Master).",
       "saveFailed": "Could not save.",
       "amountPositive": "Enter a positive amount."
-    }
+    },
+    "ticketReceivables": "of which unpaid tickets: {{amount}}"
   },
   "reports": {
     "title": "Reports",
@@ -2096,7 +2097,8 @@
         "rowEquityGap": "Gap between equity and net income",
         "excel": {
           "sheet": "Balance sheet"
-        }
+        },
+        "rowTicketReceivables": "  of which unpaid service tickets"
       },
       "syscohadaJournal": {
         "subtitle": "From {{from}} to {{to}} — Total debit: {{totalDebit}} — Total credit: {{totalCredit}}",
@@ -3873,6 +3875,9 @@
       "returned": "Deposit refunded",
       "totalReceived": "Deposits received (not revenue)",
       "totalReturned": "Deposits refunded (not revenue)"
+    },
+    "balance": {
+      "deposits": "Deposits to refund"
     }
   },
   "supermarche": {

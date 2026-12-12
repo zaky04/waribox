@@ -1,0 +1,15 @@
+{
+  "asOfDate": "2100-01-01",
+  "cash": 15885,
+  "stockValue": 12210,
+  "receivables": 400,
+  "actifTotal": 28495,
+  "payables": 1150,
+  "vatCollected": 988.93,
+  "vatPaid": 100,
+  "vatDue": 888.93,
+  "passifTotal": 2038.9299999999998,
+  "equity": 26456.07,
+  "cumulativeResult": 7499.069322033898,
+  "equityGap": 18957
+}

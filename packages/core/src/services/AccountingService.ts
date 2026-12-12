@@ -6,9 +6,10 @@ import { byId } from "../domain/periodReads";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 import { listExpenses } from "./ExpensesService";
 import { getStockLosses } from "./LossesService";
-import { listAllVariants, listProducts } from "./ProductsService";
+import { getModuleLiabilities, type BalanceLiability } from "./balanceExtensions";
+import { getServiceOrdersDueTotal } from "./ServiceOrdersService";
 import { computeMargins, getCashFlow, getTaxCollected, type DateRange } from "./ReportsService";
-import { getStockLevels } from "./StockService";
+import { getStockValueAtCost } from "./StockValuationService";
 import { getVatPosition } from "./VatPaymentsService";
 
 export interface IncomeStatement {
@@ -90,7 +91,9 @@ export interface BalanceSheet {
   asOfDate: string;
   cash: number;
   stockValue: number;
+  // Créances clients : ventes et tickets à crédit, plus les tickets de service pas encore encaissés.
   receivables: number;
+  ticketReceivables: number;
   actifTotal: number;
   payables: number;
   // TVA collectée depuis l'origine (ventes et tickets de service, avoirs déduits), moins les versements à l'État.
@@ -98,6 +101,8 @@ export interface BalanceSheet {
   vatCollected: number;
   vatPaid: number;
   vatDue: number;
+  // Dettes propres aux modules d'activité (voir balanceExtensions), ex. les consignes de gaz à rendre.
+  moduleLiabilities: (BalanceLiability & { id: string })[];
   passifTotal: number;
   equity: number;
   // Résultat net depuis l'origine et écart avec les capitaux propres (voir l'explication à l'écran).
@@ -106,22 +111,22 @@ export interface BalanceSheet {
 }
 
 // Bilan simplifié — vue managériale, pas un bilan certifié. Seule la
-// trésorerie est réellement reconstituée "à la date" (cumul des flux) ; le
-// stock, les créances et les dettes sont des soldes VIVANTS (aucun mécanisme
+// trésorerie, la TVA et les dettes des modules sont reconstituées "à la date" ; le
+// stock, les créances et les dettes fournisseurs sont des soldes VIVANTS (aucun mécanisme
 // d'historisation dans le schéma actuel), donc ces trois postes reflètent
 // toujours l'état courant, même si asOfDate est une date passée. C'est
 // pourquoi AccountingPage n'expose pas de sélecteur de date sur l'onglet
 // Bilan — pour éviter une fausse précision.
 export async function getBalanceSheet(db: Database, asOfDate: string): Promise<BalanceSheet> {
-  const [cashFlowSinceOrigin, levels, variants, products, credits, debts, vat, sinceOrigin] = await Promise.all([
+  const [cashFlowSinceOrigin, stockValue, credits, ticketReceivables, debts, vat, moduleLiabilities, sinceOrigin] = await Promise.all([
     getCashFlow(db, { from: "1970-01-01", to: asOfDate }),
-    getStockLevels(db),
-    listAllVariants(db),
-    listProducts(db),
+    getStockValueAtCost(db),
     // Seules les créances et dettes encore ouvertes comptent : les soldées ne sont pas relues.
     db.select().from(schema.customerCredits).where(ne(schema.customerCredits.status, "settled")).then(byId),
+    getServiceOrdersDueTotal(db),
     db.select().from(schema.supplierDebts).where(ne(schema.supplierDebts.status, "settled")).then(byId),
     getVatPosition(db, asOfDate),
+    getModuleLiabilities({ db, utcTo: localDayEndUtc(asOfDate.slice(0, 10)) }),
     getIncomeStatement(db, { from: "1970-01-01", to: asOfDate.slice(0, 10) }),
   ]);
 
@@ -130,23 +135,15 @@ export async function getBalanceSheet(db: Database, asOfDate: string): Promise<B
   // caisse injecté par le propriétaire hors du système (jamais un "payment").
   const cash = cashFlowSinceOrigin.byMonth.reduce((sum, m) => sum + m.net, 0);
 
-  const variantById = new Map(variants.map((v) => [v.id, v] as const));
-  const productById = new Map(products.map((p) => [p.id, p] as const));
-  const stockValue = levels.reduce((sum, level) => {
-    const variant = variantById.get(level.variantId);
-    const product = variant ? productById.get(variant.productId) : undefined;
-    return sum + (product ? level.quantity * product.purchasePrice : 0);
-  }, 0);
-
-  const receivables = credits.reduce((sum, c) => sum + c.remainingBalance, 0);
+  const receivables = roundMoney(credits.reduce((sum, c) => sum + c.remainingBalance, 0) + ticketReceivables);
   const payables = debts.reduce((sum, d) => sum + d.remainingBalance, 0);
 
   const vatDue = vat.due;
   const actifTotal = cash + stockValue + receivables;
-  const passifTotal = payables + vatDue;
+  const passifTotal = payables + vatDue + moduleLiabilities.reduce((sum, l) => sum + l.amount, 0);
   const equity = actifTotal - passifTotal; // résiduel, pas un compte de capitaux propres suivi
   const cumulativeResult = sinceOrigin.netIncome;
   const equityGap = roundMoney(equity - cumulativeResult);
 
-  return { asOfDate, cash, stockValue, receivables, actifTotal, payables, vatCollected: vat.collected, vatPaid: vat.paid, vatDue, passifTotal, equity, cumulativeResult, equityGap };
+  return { asOfDate, cash, stockValue, receivables, ticketReceivables, actifTotal, payables, vatCollected: vat.collected, vatPaid: vat.paid, vatDue, moduleLiabilities, passifTotal, equity, cumulativeResult, equityGap };
 }

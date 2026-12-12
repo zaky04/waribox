@@ -51,7 +51,7 @@ const secondaryButtonStyle = {
 
 export function AccountingPage() {
   const db = useDatabase();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user: authUser } = useAuth();
   const canExport = hasPermission(authUser?.permissions ?? {}, "export_reports");
 
@@ -85,8 +85,9 @@ export function AccountingPage() {
 
   // Le bilan relit tout l'historique : calculé seulement quand son onglet est ouvert.
   useEffect(() => {
+    // La langue : les libellés des dettes des modules sont traduits au moment du calcul.
     if (subTab === "balance") getBalanceSheet(db, isoDate(new Date())).then(setBalanceSheet);
-  }, [db, subTab]);
+  }, [db, subTab, i18n.language]);
 
   const refreshSyscohada = useCallback(async () => {
     if (syscohadaView === "balance") {
@@ -327,6 +328,11 @@ export function AccountingPage() {
             <div style={cardStyle}>
               <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.receivables")}</span>
               <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.receivables)}</strong>
+              {balanceSheet.ticketReceivables > 0 && (
+                <span style={{ color: "var(--color-text-muted)", fontSize: 13 }}>
+                  {t("accounting.ticketReceivables", { amount: formatAmount(balanceSheet.ticketReceivables) })}
+                </span>
+              )}
             </div>
             <div style={cardStyle}>
               <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.totalAssets")}</span>
@@ -343,6 +349,12 @@ export function AccountingPage() {
               <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.vatDue")}</span>
               <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.vatDue)}</strong>
             </div>
+            {balanceSheet.moduleLiabilities.map((l) => (
+              <div key={l.id} style={cardStyle}>
+                <span style={{ color: "var(--color-text-muted)" }}>{l.label}</span>
+                <strong style={{ fontSize: 22 }}>{formatAmount(l.amount)}</strong>
+              </div>
+            ))}
             <div style={cardStyle}>
               <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.totalLiabilities")}</span>
               <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.passifTotal)}</strong>

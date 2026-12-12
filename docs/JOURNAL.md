@@ -4757,3 +4757,20 @@ relié ne reçoit pas les fiches ni les recettes, les ingrédients y restent vis
   annulation d'un versement.
 - **À voir avec un comptable** : compte 4441 et absence d'écriture de liquidation ; aucune TVA déductible sur les achats,
   la « TVA due » est donc la TVA collectée ; pénalités de retard à saisir en dépense, pas en versement.
+
+## 2026-12-12 — Bilan complet : tickets non encaissés, consignes, stock au coût des lots
+
+- **Créances** : les soldes à payer des tickets de service (non annulés) s'ajoutent aux créances, avec « dont tickets ».
+- **Consignes** : dette « Consignes à rendre » fournie par le module gaz via le nouveau point d'extension
+  `registerBalanceLiability` (cumul du grand livre à la date ; la ligne disparaît à zéro).
+- **Stock** : reste de chaque lot (sorties sans lot retirées en FEFO) × coût du lot ; repli sur le prix d'achat, puis
+  sur la moyenne des lots pour un article sans prix d'achat. Quatre lectures quel que soit le catalogue.
+- **Écart** : sans saisie à la main, capitaux propres = résultat cumulé. Le reste vient de ce que le résultat ne compte
+  pas (stock ou argent apportés à la main, corrections hors inventaire, commandes payées non reçues, stock sans lot dont
+  le prix a changé) ; l'écran le dit.
+- **Preuve** : `BalanceComplete.test.ts`, instantané pris avec l'ancien `AccountingService` sur un jeu mêlé ; seuls
+  stock, créances, passif, capitaux et écart changent, recalculés à la main (écart restant = les corrections manuelles
+  du jeu) ; `AccountingReads.snapshot.json` recapturé (mêmes champs) ; 15 mutations, toutes détectées.
+- **Pas fait** : une commande fournisseur « en attente » porte déjà son avance (trésorerie) et sa dette sans stock ni
+  créance en face ; un trop-perçu sur ticket (total corrigé à la baisse) n'est pas une dette au bilan ; les consignes
+  n'ont pas d'écriture dans les journaux SYSCOHADA ; l'écart n'est pas détaillé poste par poste.

@@ -64,8 +64,8 @@ describe("pertes au compte de résultat", () => {
     expect(income.netIncome).toBeCloseTo(income.revenue - 250 - 500 - income.expensesTotal, 6);
     // Une saisie répartie sur deux lots reste une perte.
     expect((await getDailySummary(db(), new Date().toLocaleDateString("sv-SE"))).lossCount).toBe(1);
-    // Stock restant au prix d'achat de la fiche : 3 × 40 contre 3 × 50 au coût des lots, seul écart attendu.
-    expect((await getBalanceSheet(db(), "2100-01-01")).equityGap).toBeCloseTo(3 * 40 - 3 * 50, 2);
+    // Stock restant (3 à 50) évalué au coût de son lot, comme le coût des ventes et les pertes : aucun écart.
+    expect((await getBalanceSheet(db(), "2100-01-01")).equityGap).toBeCloseTo(0, 2);
   });
 
   it("comptent les périmés rebutés, les écarts d'inventaire (surplus déduits) et ignorent un remboursement sans remise en stock", async () => {

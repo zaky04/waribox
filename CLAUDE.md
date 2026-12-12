@@ -73,7 +73,12 @@ promotions, etc.), miroir des services de `packages/core`.
   résultat, à part du coût des ventes. Au journal « Opérations diverses » : débit 658 / crédit 6031 (comptes modifiables,
   migration 37). Ce n'est pas un décaissement : les achats sont déjà passés en charge au 601.
 - **Bilan** : la TVA collectée est une dette (« TVA due », cumulée depuis l'origine, moins les versements à l'État).
-  `equityGap` = capitaux propres − résultat cumulé ; l'écran explique d'où il vient.
+  `equityGap` = capitaux propres − résultat cumulé ; l'écran explique d'où il vient. Créances = ventes et tickets à
+  crédit **plus les tickets non encaissés** (`getServiceOrdersDueTotal`) ; stock au **coût réel des lots restants**
+  ([StockValuationService.ts](packages/core/src/services/StockValuationService.ts), repli prix d'achat) ; dettes propres
+  à un métier (consignes de gaz) par `registerBalanceLiability`
+  ([balanceExtensions.ts](packages/core/src/services/balanceExtensions.ts)). Sans saisie à la main, l'écart est nul
+  (`BalanceComplete.test.ts`).
 - **Versements de TVA** ([VatPaymentsService.ts](packages/core/src/services/VatPaymentsService.ts), Comptabilité →
   Versements de TVA, droit `manage_vat_payments`, Maître seulement, migration 38) : jamais une charge. Ligne miroir dans
   `payments` datée du versement (types `vat_payment` / `vat_payment_cancel`, voir `vatPaymentKinds.ts`) ; le tiroir les

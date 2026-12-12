@@ -1371,7 +1371,7 @@
     "equity": "Capitaux propres (résiduel)",
     "cumulativeResult": "Résultat net depuis le début",
     "equityGap": "Écart avec les capitaux propres",
-    "balanceExplanation": "Capitaux propres = actif − dettes. La TVA collectée n'est pas un revenu : la part non encore versée à l'État figure en dette. L'écart avec le résultat vient de ce qu'il ne compte pas : l'argent et le stock apportés à la main, le stock évalué au prix d'achat actuel plutôt qu'au coût de chaque lot, les tickets de service pas encore encaissés et les consignes encaissées.",
+    "balanceExplanation": "Capitaux propres = actif − dettes. Le stock est évalué au coût d'achat réel de chaque lot, les tickets de service non encaissés sont des créances, la TVA non versée et les consignes à rendre sont des dettes. Un écart avec le résultat vient de ce que le résultat ne compte pas : argent ou stock apportés à la main (entrées de stock, soldes repris), corrections de stock hors inventaire, marchandise commandée et payée mais pas encore reçue, ou stock sans lot dont le prix d'achat a changé.",
     "syscohadaWarning": "Base de départ, à valider avec un comptable — le plan de comptes et le rattachement des catégories de dépenses aux comptes de charge sont une proposition standard SYSCOHADA, pas encore ajustés pour ce commerce précis. Les achats ne portent aucune TVA déductible (le schéma actuel n'enregistre pas de TVA sur les achats), donc le compte 4452 n'apparaît jamais dans ces journaux — à corriger manuellement si vos fournisseurs facturent de la TVA récupérable.",
     "views": {
       "ventes": "Journal des ventes",
@@ -1428,7 +1428,8 @@
       "relay": "Les versements de TVA se saisissent sur l'appareil principal (Maître).",
       "saveFailed": "Enregistrement impossible.",
       "amountPositive": "Saisissez un montant positif."
-    }
+    },
+    "ticketReceivables": "dont tickets non encaissés : {{amount}}"
   },
   "reports": {
     "title": "Rapports",
@@ -2096,7 +2097,8 @@
         "rowEquityGap": "Écart entre capitaux propres et résultat",
         "excel": {
           "sheet": "Bilan"
-        }
+        },
+        "rowTicketReceivables": "  dont tickets de service non encaissés"
       },
       "syscohadaJournal": {
         "subtitle": "Du {{from}} au {{to}} — Total débit : {{totalDebit}} — Total crédit : {{totalCredit}}",
@@ -3873,6 +3875,9 @@
       "returned": "Consigne rendue",
       "totalReceived": "Consignes encaissées (hors chiffre d'affaires)",
       "totalReturned": "Consignes rendues (hors chiffre d'affaires)"
+    },
+    "balance": {
+      "deposits": "Consignes à rendre"
     }
   },
   "supermarche": {
