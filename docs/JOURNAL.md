@@ -4495,5 +4495,12 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   journal et de la balance pris avec l'ANCIEN code sur des règlements sans mode). 9 mutations vérifiées, toutes détectées.
 - **Vérifié dans le navigateur** (port 5202, stockage neuf) : achat à crédit de 10 000, caisse ouverte à 50 000, règlement
   de 4 000 en espèces puis 1 000 en Mobile Money, clôture : attendu 46 000.
-- Pas fait : pas d'historique des règlements à l'écran Dettes ; l'export comptable (Excel/PDF pour le comptable) ne liste
-  toujours pas les règlements fournisseurs ; pas de reprise du mode des anciens règlements.
+- Pas fait : pas d'historique des règlements à l'écran Dettes ; pas de reprise du mode des anciens règlements.
+- **Décision** (session pilote, propriétaire absent) : un règlement en espèces reste rattaché à la boutique de la dette, comme
+  pour les créances clients. Conséquence assumée : réglé depuis le tiroir d'une autre boutique, il n'est déduit d'aucune caisse
+  de celle-ci.
+- **Export comptable** : feuille « Règlements fournisseurs » (date locale, fournisseur, mode — vide pour les anciens — montant)
+  et ligne au résumé, filtrées par la boutique de la dette. Au passage, « Virement » et « Autre » (dépenses comprises)
+  sortaient en code brut (`bank_transfer`) : libellés corrigés. Test dans `AccountantExport.test.ts`, 6 mutations détectées.
+- Repéré, non modifié : les feuilles Règlements clients, Créances ouvertes et Remboursements de cet export ne sont pas
+  filtrées par boutique.

@@ -3372,7 +3372,7 @@
   },
   "accountantExport": {
     "title": "Dossier pour l'expert-comptable",
-    "hint": "Un classeur Excel avec toutes les pièces de la période — ventes, remboursements, achats, dépenses, règlements de créances, créances ouvertes, TVA — une ligne par opération, que votre comptable peut reprendre dans son logiciel.",
+    "hint": "Un classeur Excel avec toutes les pièces de la période — ventes, remboursements, achats, dépenses, règlements de créances et de dettes fournisseurs, créances ouvertes, TVA — une ligne par opération, que votre comptable peut reprendre dans son logiciel.",
     "button": "Télécharger le dossier (Excel)",
     "cancelled": "Annulée",
     "sheets": {
@@ -3382,6 +3382,7 @@
       "purchases": "Achats",
       "expenses": "Dépenses",
       "repayments": "Règlements clients",
+      "supplierPayments": "Règlements fournisseurs",
       "openCredits": "Créances ouvertes",
       "tax": "TVA par jour"
     },
@@ -3394,6 +3395,7 @@
       "purchases": "Achats",
       "expenses": "Dépenses",
       "repayments": "Règlements de créances reçus",
+      "supplierPayments": "Règlements de dettes fournisseurs payés",
       "creditsOpen": "Créances clients restant dues (aujourd'hui)"
     },
     "columns": {
