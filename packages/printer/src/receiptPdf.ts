@@ -2,6 +2,7 @@ import { t, formatMoneyPlain, formatAmountPlain } from "@gestion-boutique/i18n";
 import { jsPDF } from "jspdf";
 import { padLine, type ReceiptData } from "./receipt";
 import type { ServiceOrderTicketData } from "./serviceTicket";
+import { bakeryOrderTicketLines, type BakeryOrderTicketData } from "./bakeryOrderTicket";
 
 // 58mm/80mm sont les deux presets réels du secteur (voir ReceiptData.columns)
 // — un réglage personnalisé est simplement rattaché au plus proche des deux,
@@ -283,4 +284,15 @@ export function buildServiceOrderTicketPdf(data: ServiceOrderTicketData): Blob {
   pushWrapped(lines, measure, t("documents.serviceTicket.keepTicket"), maxWidthMm, { align: "center" });
 
   return renderLines(lines, widthMm, columns, data.logoDataUrl);
+}
+
+// Copie PDF d'un ticket de commande spéciale — mêmes lignes que buildBakeryOrderTicket (ESC/POS).
+export function buildBakeryOrderTicketPdf(data: BakeryOrderTicketData): Blob {
+  const columns = data.columns ?? 32;
+  const widthMm = widthMmFromColumns(columns);
+  const usableWidthMm = widthMm - MARGIN_MM * 2;
+  const measure = createMeasurer(widthMm, computeFontSize(usableWidthMm, columns));
+  const lines: PdfLine[] = [];
+  for (const { text, ...style } of bakeryOrderTicketLines(data)) pushWrapped(lines, measure, text, usableWidthMm * WRAP_SAFETY_MARGIN, style);
+  return renderLines(lines, widthMm, columns);
 }

@@ -23,6 +23,7 @@ export * from "./import/catalogImport";
 export * from "./services/AccountantExportService";
 export * from "./services/accountantExtensions";
 export * from "./services/balanceExtensions";
+export * from "./services/journalExtensions";
 export * from "./domain/productImage";
 export * from "./services/AccountingService";
 export * from "./services/ApprovalService";

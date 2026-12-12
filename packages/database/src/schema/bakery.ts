@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { customers } from "./customers";
 import { productVariants } from "./products";
 import { stores } from "./stores";
 import { users } from "./users";
@@ -65,4 +66,34 @@ export const bakeryProductions = sqliteTable("bakery_productions", {
   doneBy: integer("done_by").references(() => users.id),
   doneAt: text("done_at"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Commandes spéciales (gâteaux…). L'acompte est de l'argent encaissé qui n'est pas encore du chiffre d'affaires : la
+// vente n'existe qu'à la remise (ou quand l'acompte est conservé après annulation).
+export const bakeryOrders = sqliteTable("bakery_orders", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  number: text("number").notNull().unique(),
+  storeId: integer("store_id")
+    .notNull()
+    .references(() => stores.id),
+  customerId: integer("customer_id")
+    .notNull()
+    .references(() => customers.id),
+  // Copie du nom : les identifiants de clients diffèrent d'un appareil à l'autre (fusion par syncId).
+  customerName: text("customer_name").notNull(),
+  customerPhone: text("customer_phone"),
+  description: text("description").notNull(),
+  pickupDate: text("pickup_date").notNull(), // jour local AAAA-MM-JJ
+  pickupTime: text("pickup_time").notNull(), // HH:MM
+  price: real("price").notNull(), // TTC
+  deposit: real("deposit").notNull().default(0),
+  depositMethod: text("deposit_method"),
+  status: text("status").notNull().default("pending"), // 'pending' | 'delivered' | 'cancelled'
+  // Sort de l'acompte à l'annulation : 'refunded' | 'kept' (NULL sinon).
+  depositOutcome: text("deposit_outcome"),
+  saleId: integer("sale_id"),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  closedBy: integer("closed_by").references(() => users.id),
+  closedAt: text("closed_at"),
 });

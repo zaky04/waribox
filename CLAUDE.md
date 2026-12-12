@@ -270,8 +270,8 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   ([garmentLabels.ts](packages/printer/src/garmentLabels.ts)), code-barres CODE128 du `tag_code` — ESC/POS (une étiquette
   coupée par pièce, `EscPosBuilder.barcode128`) ou planche A4 PDF 3×8 ; à l'enregistrement du ticket et en réimpression
   depuis Suivi. Les anciennes pièces sans code n'ont pas d'étiquette.
-- **Boulangerie** ([BakeryService.ts](packages/core/src/modules/bakery/BakeryService.ts), onglets Recettes / Production / Fin de
-  journée) : une **recette** = un produit fini (variante) + ingrédients PAR FOURNÉE + pièces par fournée + jours de vente.
+- **Boulangerie** ([BakeryService.ts](packages/core/src/modules/bakery/BakeryService.ts), onglets Commandes spéciales / Recettes /
+  Production / Fin de journée) : une **recette** = un produit fini (variante) + ingrédients PAR FOURNÉE + pièces par fournée + jours de vente.
   `completeProduction` (transaction propre, non réentrante) vérifie TOUS les ingrédients en réserve avant de toucher au stock
   (tout ou rien), les sort en FEFO, puis entre le produit fini en surface de vente dans un lot au **coût de revient réel**
   (coût des lots sortis ÷ pièces obtenues) avec sa date limite (`shelf_life_days`, 0 = jour même) — la marge des rapports en
@@ -293,6 +293,15 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (une transaction par ligne, pas de tout-ou-rien). **Démarque** : paliers 50/30/15 % à 1/3/7 jours, `applyMarkdown` crée une
   promotion de produit jusqu'à la péremption et refuse s'il reste des lots frais du même produit. Écritures de réglage réservées
   au Maître ; PLU/seuils hors instantané (un appareil relié ne lit pas les étiquettes).
+- **Commandes spéciales** (boulangerie, [BakeryOrdersService.ts](packages/core/src/modules/bakery/BakeryOrdersService.ts),
+  table `bakery_orders`) : l'acompte est un paiement `bakery_order_deposit` (pas du chiffre d'affaires, dette au bilan, journal
+  de trésorerie) ; la **remise** crée la vente du prix entier par `createSale` sous un article interne sans stock
+  (`business_settings.bakery_order_variant_id`) et n'encaisse que le solde. Annuler avec acompte exige de choisir : le rendre
+  (droit et plafond de remboursement) ou le conserver (vente sans TVA ni client). Déclarations au cœur dans
+  `BakeryOrderExtensions.ts`. Instantané réseau ; écritures réservées au Maître. Limite : aucun ingrédient ne sort du stock.
+- **Argent encaissé avant la vente** : `registerSalePrepayment` (saleExtensions.ts) — `createSale` relit le montant dans sa
+  transaction et n'encaisse que le reste ; une réimpression ajoute `getPrepaidAmountForSale`. Écritures de trésorerie d'un
+  module : `registerTreasuryEntries` ([journalExtensions.ts](packages/core/src/services/journalExtensions.ts)).
 - **Restaurant** ([RestaurantService.ts](packages/core/src/modules/restaurant/RestaurantService.ts), onglets Commandes / Fiches
   techniques) : un **plat** = un produit du catalogue + une fiche (`restaurant_dish_items`, ingrédients PAR PORTION, coût via
   `computeRecipeCost` de la boulangerie). Un plat avec fiche n'a **pas de stock** : il est déclaré par `registerStockExemption`
