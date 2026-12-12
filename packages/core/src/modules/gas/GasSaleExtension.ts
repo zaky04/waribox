@@ -4,7 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { roundMoney } from "../../domain/money";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { registerPurchaseExtension, registerRefundExtension, registerSaleExtension } from "../../services/saleExtensions";
-import { recordDepositIssuedInTx, recordEmptyMovementInTx, recordExchangeInTx } from "./GasService";
+import { getEmptyBalance, recordDepositIssuedInTx, recordEmptyMovementInTx, recordExchangeInTx } from "./GasService";
 
 export const GAS_MODULE_ID = "gaz";
 
@@ -14,6 +14,11 @@ export const GAS_MODULE_ID = "gaz";
 //    (jamais dans le total de la vente, qui reste du chiffre d'affaires) et rattachée au client.
 export interface GasSaleData {
   lines: { variantId: number; mode: "exchange" | "deposit" }[];
+  /**
+   * Vente issue d'une livraison (voir GasDeliveryService) : la commande passe à « livrée » DANS la transaction de la
+   * vente, de sorte qu'un arrêt brutal laisse soit les deux, soit aucun des deux, et qu'elle ne soit vendue qu'une fois.
+   */
+  delivery?: { id: number; driverId: number; collectedCash: number };
 }
 
 registerSaleExtension(GAS_MODULE_ID, async (ctx) => {
@@ -21,6 +26,16 @@ registerSaleExtension(GAS_MODULE_ID, async (ctx) => {
   if (!data || !Array.isArray(data.lines) || data.lines.length === 0) return;
   // Ces écritures ne sont pas répliquées vers un appareil relié.
   assertMasterOnly("operation");
+  if (data.delivery) {
+    const { id, driverId, collectedCash } = data.delivery;
+    const row = await ctx.db.select().from(schema.gasDeliveries).where(eq(schema.gasDeliveries.id, id)).get();
+    if (!row || row.status !== "delivering") throw new Error(t("gas.errors.deliveryNotPending"));
+    await ctx.db
+      .update(schema.gasDeliveries)
+      .set({ status: "delivered", saleId: ctx.saleId, collectedCash, driverId, deliveredAt: new Date().toISOString() })
+      .where(eq(schema.gasDeliveries.id, id))
+      .run();
+  }
   // Le crédit ne s'applique pas à la consigne : elle est payée tout de suite, en espèces par défaut.
   const method = ctx.paymentMethod === "credit" ? "cash" : ctx.paymentMethod;
 
@@ -75,13 +90,18 @@ registerPurchaseExtension(GAS_MODULE_ID, async (ctx) => {
   }
 });
 
-// Remboursement d'une vente avec consigne : le client rend la bouteille, on lui rend la consigne versée à la vente
-// (au prorata des bouteilles remboursées, jamais plus que ce qui reste dû sur cette vente). Une bouteille remise en stock
-// vendable (restock) revient PLEINE dans le stock normal ; sinon elle revient vide et entre dans les vides du magasin.
-// `data.lines[{ variantId, emptiesReturned }]` permet de corriger ce nombre de vides (ex. bouteille jamais rendue).
-// Une vente sans consigne n'est pas touchée (ni contrôle Maître, ni écriture).
+// Remboursement d'une vente gaz. Une vente sans consigne ni échange n'est pas touchée (ni contrôle Maître, ni écriture).
+//
+//  - Consigne : le client rend la bouteille, on lui rend la consigne versée à la vente (au prorata des bouteilles
+//    remboursées, jamais plus que ce qui reste dû sur cette vente). Une bouteille remise en stock vendable (restock)
+//    revient PLEINE dans le stock normal ; sinon elle revient vide et entre dans les vides du magasin.
+//    `data.lines[{ variantId, emptiesReturned }]` corrige ce nombre de vides (ex. bouteille jamais rendue).
+//  - Échange : le client avait donné une vide. S'il rend la pleine (remise en stock), on lui rend sa vide : elle sort des
+//    vides du magasin. Sans remise en stock (bouteille défectueuse rapportée contre sa vide, ou geste commercial), les
+//    vides ne bougent pas. `data.lines[{ variantId, emptiesGivenBack }]` corrige ce nombre. On ne rend jamais plus de
+//    vides que le magasin n'en a : le remboursement est alors refusé en entier.
 export interface GasRefundData {
-  lines?: { variantId: number; emptiesReturned: number }[];
+  lines?: { variantId: number; emptiesReturned?: number; emptiesGivenBack?: number }[];
 }
 
 registerRefundExtension(GAS_MODULE_ID, async (ctx) => {
@@ -95,11 +115,21 @@ registerRefundExtension(GAS_MODULE_ID, async (ctx) => {
         eq(schema.gasDepositMovements.movementType, "deposit_sale"),
       ),
     );
-  if (issued.length === 0) return;
+  const exchanged = await ctx.db
+    .select()
+    .from(schema.gasEmptyMovements)
+    .where(
+      and(
+        eq(schema.gasEmptyMovements.referenceType, "sale"),
+        eq(schema.gasEmptyMovements.referenceId, ctx.saleId),
+        eq(schema.gasEmptyMovements.movementType, "exchange"),
+      ),
+    );
+  if (issued.length === 0 && exchanged.length === 0) return;
   assertMasterOnly("operation");
   const data = (ctx.data ?? {}) as GasRefundData;
 
-  // Consigne déjà rendue pour cette vente par un remboursement précédent.
+  // Ce qui a déjà été rendu pour cette vente par des remboursements précédents.
   const priorRefunds = await ctx.db.select({ id: schema.refunds.id }).from(schema.refunds).where(eq(schema.refunds.saleId, ctx.saleId));
   const priorIds = priorRefunds.map((r) => r.id).filter((id) => id !== ctx.refundId);
   const returned = priorIds.length
@@ -114,61 +144,111 @@ registerRefundExtension(GAS_MODULE_ID, async (ctx) => {
           ),
         )
     : [];
+  const givenBack = priorIds.length
+    ? await ctx.db
+        .select()
+        .from(schema.gasEmptyMovements)
+        .where(
+          and(
+            eq(schema.gasEmptyMovements.referenceType, "refund"),
+            eq(schema.gasEmptyMovements.movementType, "exchange_return"),
+            inArray(schema.gasEmptyMovements.referenceId, priorIds),
+          ),
+        )
+    : [];
+
+  // Soldes encore dus par produit, mis à jour ligne après ligne (deux lignes du même produit ne rendent pas deux fois).
+  const rest = new Map<number, { bottles: number; amount: number; empties: number }>();
+  const restOf = (productId: number) => {
+    let entry = rest.get(productId);
+    if (!entry) {
+      const sum = <T extends { productId: number }>(rows: T[], value: (row: T) => number) =>
+        rows.filter((r) => r.productId === productId).reduce((n, r) => n + value(r), 0);
+      entry = {
+        bottles: sum(issued, (m) => m.bottlesDelta) + sum(returned, (m) => m.bottlesDelta),
+        amount: sum(issued, (m) => m.amountDelta) + sum(returned, (m) => m.amountDelta),
+        empties: sum(exchanged, (m) => m.quantityDelta) + sum(givenBack, (m) => m.quantityDelta),
+      };
+      rest.set(productId, entry);
+    }
+    return entry;
+  };
 
   for (const line of ctx.lines) {
     const variant = await ctx.db.select().from(schema.productVariants).where(eq(schema.productVariants.id, line.variantId)).get();
     if (!variant) continue;
     const productId = variant.productId;
-    const mine = issued.filter((m) => m.productId === productId);
-    if (mine.length === 0) continue;
-    const issuedBottles = mine.reduce((n, m) => n + m.bottlesDelta, 0);
-    const issuedAmount = mine.reduce((n, m) => n + m.amountDelta, 0);
-    const alreadyBottles = returned.filter((m) => m.productId === productId).reduce((n, m) => n - m.bottlesDelta, 0);
-    const alreadyAmount = returned.filter((m) => m.productId === productId).reduce((n, m) => n - m.amountDelta, 0);
-    // Les bouteilles de la vente qui n'étaient pas à consigne (échange) ne rendent pas de consigne.
-    const bottles = Math.min(line.quantity, issuedBottles - alreadyBottles);
-    if (bottles <= 0) continue;
-    const amount = roundMoney(Math.min((issuedAmount / issuedBottles) * bottles, issuedAmount - alreadyAmount));
-    const customerId = mine[0]!.customerId;
+    const due = restOf(productId);
+    const override = data.lines?.find((l) => l.variantId === line.variantId);
+    const bottles = Math.max(0, Math.min(line.quantity, due.bottles));
+    // Les bouteilles de la ligne qui n'étaient pas à consigne viennent d'un échange.
+    const swapped = Math.max(0, Math.min(line.quantity - bottles, due.empties));
 
-    const movement = await ctx.db
-      .insert(schema.gasDepositMovements)
-      .values({
-        customerId,
-        productId,
-        bottlesDelta: -bottles,
-        amountDelta: -amount,
-        movementType: "deposit_refund",
-        referenceType: "refund",
-        referenceId: ctx.refundId,
-        createdBy: ctx.userId,
-      })
-      .returning()
-      .get();
-    // La consigne rendue sort du tiroir ; ce n'est pas du chiffre d'affaires (voir GasPaymentKinds).
-    if (amount > 0) {
-      await ctx.db.insert(schema.payments).values({
-        referenceType: "gas_deposit_refund",
-        referenceId: movement.id,
-        method: "cash",
-        amount,
-        receivedBy: ctx.userId,
-        storeId: ctx.storeId,
-      });
+    if (bottles > 0) {
+      const mine = issued.filter((m) => m.productId === productId);
+      const issuedBottles = mine.reduce((n, m) => n + m.bottlesDelta, 0);
+      const issuedAmount = mine.reduce((n, m) => n + m.amountDelta, 0);
+      const amount = roundMoney(Math.min((issuedAmount / issuedBottles) * bottles, due.amount));
+      due.bottles -= bottles;
+      due.amount -= amount;
+
+      const movement = await ctx.db
+        .insert(schema.gasDepositMovements)
+        .values({
+          customerId: mine[0]!.customerId,
+          productId,
+          bottlesDelta: -bottles,
+          amountDelta: -amount,
+          movementType: "deposit_refund",
+          referenceType: "refund",
+          referenceId: ctx.refundId,
+          createdBy: ctx.userId,
+        })
+        .returning()
+        .get();
+      // La consigne rendue sort du tiroir ; ce n'est pas du chiffre d'affaires (voir GasPaymentKinds).
+      if (amount > 0) {
+        await ctx.db.insert(schema.payments).values({
+          referenceType: "gas_deposit_refund",
+          referenceId: movement.id,
+          method: "cash",
+          amount,
+          receivedBy: ctx.userId,
+          storeId: ctx.storeId,
+        });
+      }
+      const empties = override?.emptiesReturned ?? (line.restock ? 0 : bottles);
+      if (!Number.isInteger(empties) || empties < 0 || empties > bottles) throw new Error(t("gas.errors.returnExceedsHeld", { held: bottles }));
+      if (empties > 0) {
+        await recordEmptyMovementInTx(ctx.db, {
+          productId,
+          storeId: ctx.storeId,
+          delta: empties,
+          movementType: "customer_return",
+          referenceType: "refund",
+          referenceId: ctx.refundId,
+          userId: ctx.userId,
+        });
+      }
     }
-    const override = data.lines?.find((l) => l.variantId === line.variantId)?.emptiesReturned;
-    const empties = override ?? (line.restock ? 0 : bottles);
-    if (!Number.isInteger(empties) || empties < 0 || empties > bottles) throw new Error(t("gas.errors.returnExceedsHeld", { held: bottles }));
-    if (empties > 0) {
-      await recordEmptyMovementInTx(ctx.db, {
-        productId,
-        storeId: ctx.storeId,
-        delta: empties,
-        movementType: "customer_return",
-        referenceType: "refund",
-        referenceId: ctx.refundId,
-        userId: ctx.userId,
-      });
+
+    if (swapped > 0) {
+      const back = override?.emptiesGivenBack ?? (line.restock ? swapped : 0);
+      if (!Number.isInteger(back) || back < 0 || back > swapped) throw new Error(t("gas.errors.givenBackExceeds", { max: swapped }));
+      if (back > 0) {
+        const available = await getEmptyBalance(ctx.db, productId, ctx.storeId);
+        if (back > available) throw new Error(t("gas.errors.noEmptyToGiveBack", { needed: back, available }));
+        due.empties -= back;
+        await recordEmptyMovementInTx(ctx.db, {
+          productId,
+          storeId: ctx.storeId,
+          delta: -back,
+          movementType: "exchange_return",
+          referenceType: "refund",
+          referenceId: ctx.refundId,
+          userId: ctx.userId,
+        });
+      }
     }
   }
 });

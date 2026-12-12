@@ -1,12 +1,13 @@
 import {
-  cancelDelivery, completeDelivery, createDelivery, failDelivery, listCustomers, listDeliveries, listDriverCashDue, listGasStock, listUsers, settleDriverCash,
-  type DriverCashRow, type GasDelivery, type GasStockRow,
+  cancelDelivery, completeDelivery, createDelivery, failDelivery, listCustomers, listDeliveries, listDriverCashDue, listGasStock, listRecoveryCandidates,
+  listUsers, recoverDelivery, settleDriverCash, type DriverCashRow, type GasDelivery, type GasStockRow, type RecoveryCandidate,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
+import { formatDateTime } from "../../lib/dateTime";
 import { useAuth } from "../auth/useAuth";
 
 type Customer = typeof schema.customers.$inferSelect;
@@ -29,6 +30,7 @@ export function GasDeliveriesPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [counting, setCounting] = useState<DriverCashRow | null>(null);
   const [counted, setCounted] = useState("");
+  const [recovering, setRecovering] = useState<{ row: Row; sales: RecoveryCandidate[] } | null>(null);
 
   const [customerId, setCustomerId] = useState("");
   const [productId, setProductId] = useState("");
@@ -43,9 +45,10 @@ export function GasDeliveriesPage() {
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
     const [list, gas, people, users, cash] = await Promise.all([
-      listDeliveries(db, storeId, ["pending", "delivered", "failed"]), listGasStock(db, storeId), listCustomers(db), listUsers(db), listDriverCashDue(db, storeId),
+      listDeliveries(db, storeId, ["pending", "delivering", "delivered", "failed"]), listGasStock(db, storeId), listCustomers(db), listUsers(db), listDriverCashDue(db, storeId),
     ]);
-    setRows(list.slice(0, 50));
+    // Les commandes bloquées en cours de validation restent en tête, quel que soit leur âge.
+    setRows([...list.filter((r) => r.status === "delivering"), ...list.filter((r) => r.status !== "delivering").slice(0, 50)]);
     setStock(gas);
     setCustomers(people);
     setDrivers(users.filter((u) => u.isActive).map((u) => ({ id: u.id, fullName: u.fullName })));
@@ -66,6 +69,15 @@ export function GasDeliveriesPage() {
   };
 
   const perms = user?.permissions ?? {};
+  const recover = (saleId?: number) => {
+    if (!user || !recovering) return;
+    const { row, sales } = recovering;
+    setRecovering(null);
+    void run(async () => {
+      const outcome = await recoverDelivery(db, { deliveryId: row.id, userId: user.id, saleId, confirmNoSale: saleId === undefined && sales.length > 0 }, perms);
+      setNotice(t(outcome === "delivered" ? "gas.deliveries.recoveredAttached" : "gas.deliveries.recoveredPending"));
+    });
+  };
   const productName = (id: number) => { const r = stock.find((s) => s.productId === id); return r ? `${r.brand || r.name} ${r.sizeKg} kg` : String(id); };
 
   return (
@@ -147,6 +159,22 @@ export function GasDeliveriesPage() {
         </div>
       )}
 
+      {recovering && (
+        <div style={{ ...cardStyle, flexDirection: "column", alignItems: "stretch", gap: 8, marginBottom: 16 }}>
+          <strong>{t("gas.deliveries.recoverTitle", { customer: recovering.row.customerName })}</strong>
+          <span>{t(recovering.sales.length > 0 ? "gas.deliveries.recoverSaleHint" : "gas.deliveries.recoverHint")}</span>
+          {recovering.sales.map((s) => (
+            <button key={s.saleId} type="button" style={primaryButtonStyle} onClick={() => recover(s.saleId)}>
+              {t("gas.deliveries.recoverAttach", { number: s.number, date: formatDateTime(s.createdAt), amount: s.total })}
+            </button>
+          ))}
+          <button type="button" style={recovering.sales.length > 0 ? secondary : primaryButtonStyle} onClick={() => recover()}>
+            {t(recovering.sales.length > 0 ? "gas.deliveries.recoverResetAnyway" : "gas.deliveries.recoverReset")}
+          </button>
+          <button type="button" style={secondary} onClick={() => setRecovering(null)}>{t("gas.common.close")}</button>
+        </div>
+      )}
+
       {rows.length === 0 ? (
         <p>{t("gas.deliveries.empty")}</p>
       ) : (
@@ -160,6 +188,9 @@ export function GasDeliveriesPage() {
                   <td style={tdStyle}>{r.items.map((i) => `${i.quantity} × ${productName(i.productId)}`).join(", ")} ({t(r.mode === "deposit" ? "gas.sale.modeDeposit" : "gas.sale.modeExchange")})</td>
                   <td style={tdStyle}><span style={badgeStyle(r.status === "delivered" ? "ok" : r.status === "failed" ? "danger" : "warning")}>{t(`gas.deliveries.state.${r.status}`)}</span></td>
                   <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
+                    {r.status === "delivering" && user && (
+                      <button type="button" style={primaryButtonStyle} onClick={() => void run(async () => setRecovering({ row: r, sales: await listRecoveryCandidates(db, r.id) }))}>{t("gas.deliveries.recover")}</button>
+                    )}
                     {r.status === "pending" && user && (
                       <>
                         <button type="button" style={primaryButtonStyle} onClick={() => void run(() => completeDelivery(db, { deliveryId: r.id, userId: user.id }, perms), t("gas.deliveries.completed"))}>{t("gas.deliveries.complete")}</button>{" "}

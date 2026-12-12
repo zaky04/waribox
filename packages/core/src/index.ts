@@ -21,6 +21,7 @@ export * from "./services/ReminderService";
 export * from "./backup/verifyBackup";
 export * from "./import/catalogImport";
 export * from "./services/AccountantExportService";
+export * from "./services/accountantExtensions";
 export * from "./domain/productImage";
 export * from "./services/AccountingService";
 export * from "./services/ApprovalService";

@@ -4642,3 +4642,25 @@ et mobile page par page à l'œil (le mobile est vérifié par mesure des débor
   Non essayé à l'écran : impression ESC/POS réelle, ancienne base avec données, deux appareils.
 - **Date du ticket réimprimé** (commit suivant) : elle sortait brute, en UTC ; elle passe par `formatDateTime`
   (heure locale). Sans effet en UTC.
+## 2026-12-12 — Gaz : remboursement d'un échange, consignes au dossier comptable, reprise des livraisons
+
+- **Remboursement d'une vente d'échange** : si la pleine revient en stock, la vide donnée par le client lui est rendue
+  (`exchange_return`), jamais plus que ce qu'il avait donné ; sans remise en stock, rien ne bouge (bouteille défectueuse
+  rapportée contre sa vide, ou geste commercial). S'il ne reste pas assez de vides, le remboursement est **refusé en entier**
+  plutôt que de fausser le stock de vides. Deux lignes d'un même produit ne rendent plus deux fois la même consigne.
+- **Dossier comptable** : nouveau point d'extension `registerAccountantSection`, le cœur reste neutre. Feuille « Consignes » et
+  deux totaux au résumé, seulement s'il y en a sur la période ; lus dans `payments` (boutique, jour local), donc alignés sur
+  le tiroir. Les règlements des livreurs n'y figurent pas (déjà comptés dans la vente et la consigne).
+- **Reprise des livraisons** : la cause est corrigée (vente et « livrée » dans la même transaction) ; l'échec après la vente
+  ne remet plus la commande en attente. L'écran Livraisons affiche les commandes bloquées (auparavant invisibles) avec
+  « Reprendre ». Aucune migration.
+- **Preuve** : `GasLimits.test.ts` (11 tests) ; 26 mutations injectées, 24 détectées. Les 2 restantes (cumul des vides déjà
+  rendues, borne de la correction) sont sans effet tant qu'une vente n'est pas mixte échange + consigne sur un même produit.
+- **Vente gaz (commit suivant)** : la liste des bouteilles affichait le stock total alors que la vente ne prend que la
+  surface de vente. Elle affiche maintenant « en rayon », plus « en réserve » s'il y en a (`GasStockRow.surface`). La
+  commande de livraison vérifie toujours le stock total (réserve comprise) : la validation échoue et la commande reste en
+  attente tant que les bouteilles ne sont pas transférées en surface.
+- **Défaut trouvé au passage (cœur)** : `ensureLocationsForStore` ne retrouvait pas les emplacements suffixés d'une
+  boutique supplémentaire et tentait de les recréer (« UNIQUE constraint failed »). Vente gaz, livraisons, boulangerie,
+  restaurant et supermarché échouaient donc hors de la première boutique. Corrigé, couvert par le test du stock vendable.
+

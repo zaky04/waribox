@@ -40,7 +40,8 @@ export async function ensureLocationsForStore(
     const existingForStore = await db
       .select()
       .from(schema.stockLocations)
-      .where(and(eq(schema.stockLocations.storeId, storeId), eq(schema.stockLocations.type, location.type)))
+      // Le type de cette boutique est soit le type nu, soit le type suffixé par son id (voir plus haut).
+      .where(and(eq(schema.stockLocations.storeId, storeId), inArray(schema.stockLocations.type, [location.type, `${location.type}#${storeId}`])))
       .get();
     if (existingForStore) {
       result[key] = existingForStore.id;

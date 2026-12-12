@@ -37,6 +37,10 @@ export function GasSalePage() {
     void refresh();
   }, [refresh]);
 
+  // La vente ne prend que la surface de vente ; la réserve est indiquée à part (à transférer d'abord).
+  const stockLabel = (r: GasStockRow) =>
+    [t("gas.sale.inStock", { count: r.surface }), ...(r.full > r.surface ? [t("gas.sale.inReserve", { count: r.full - r.surface })] : [])].join(", ");
+
   const row = rows.find((r) => String(r.productId) === productId);
   const quantity = Math.max(0, Math.floor(Number(qty) || 0));
   const gasTotal = row ? row.salePrice * quantity : 0;
@@ -86,7 +90,7 @@ export function GasSalePage() {
           <select style={inputStyle} value={productId} onChange={(e) => setProductId(e.target.value)} required>
             <option value="">{t("gas.sale.pickBottle")}</option>
             {rows.map((r) => (
-              <option key={r.productId} value={r.productId}>{`${r.brand || r.name} ${r.sizeKg} kg — ${r.salePrice} (${t("gas.sale.inStock", { count: r.full })})`}</option>
+              <option key={r.productId} value={r.productId}>{`${r.brand || r.name} ${r.sizeKg} kg — ${r.salePrice} (${stockLabel(r)})`}</option>
             ))}
           </select>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

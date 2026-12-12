@@ -4,6 +4,7 @@ import { t } from "@gestion-boutique/i18n";
 import { and, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 import { roundMoney } from "../domain/money";
+import { getAccountantSections } from "./accountantExtensions";
 import { getTaxCollected } from "./ReportsService";
 
 // Dossier pour l'expert-comptable : tout ce qui s'est passé sur la période, en tableaux simples (une ligne par
@@ -203,5 +204,10 @@ export async function buildAccountantExport(db: Database, range: { from: string;
       rows: tax.byDay.map((d) => ({ [col("date")]: d.date, [col("tax")]: roundMoney(d.taxCollected) })),
     },
   ];
+  // Pièces propres aux modules d'activité (hors chiffre d'affaires) : après les feuilles du cœur.
+  for (const section of await getAccountantSections({ db, from, to, utcFrom, utcTo, storeId })) {
+    sheets[0]!.rows.push(...section.summary.map((r) => ({ [col("label")]: r.label, [col("amount")]: r.amount })));
+    sheets.push(...section.sheets);
+  }
   return { from, to, sheets };
 }
