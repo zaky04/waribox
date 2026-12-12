@@ -8,3 +8,4 @@ export * from "./labelsPdf";
 export * from "./garmentLabels";
 export * from "./serviceTicket";
 export * from "./transport";
+export * from "./kitchenTicket";

@@ -2061,6 +2061,9 @@
           "difference": "Difference"
         }
       }
+    },
+    "kitchenTicket": {
+      "table": "Table {{table}}"
     }
   },
   "roles": {
@@ -3813,6 +3816,82 @@
       "mixed": "Fresh lots of the same product: deal with them first",
       "applied": "Markdown started on {{product}}.",
       "promoName": "Markdown {{product}}"
+    }
+  },
+  "restaurant": {
+    "nav": {
+      "dishes": "Recipe cards",
+      "orders": "Orders"
+    },
+    "common": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "close": "Close",
+      "back": "Back"
+    },
+    "dishes": {
+      "title": "Dish recipe cards",
+      "hint": "A dish is a catalogue product. Its card lists the ingredients for ONE portion: they leave stock at payment, and the dish has no stock of its own.",
+      "add": "Add a card",
+      "pickDish": "Pick the dish",
+      "pickIngredient": "Pick the ingredient",
+      "qty": "Quantity per portion",
+      "addIngredient": "Add an ingredient",
+      "remove": "Remove",
+      "edit": "Edit",
+      "delete": "Delete card",
+      "ingredients": "Ingredients (for one portion)",
+      "empty": "No recipe card yet.",
+      "cost": "Cost",
+      "price": "Sale price",
+      "margin": "Margin",
+      "estimateHint": "Cost estimated at the ingredients' current purchase price."
+    },
+    "orders": {
+      "title": "Table orders",
+      "hint": "Open a table, add dishes, send to the kitchen, then take payment.",
+      "tablePlaceholder": "Table (e.g. 4, Terrace 2)",
+      "open": "Open table",
+      "noOpen": "No open table.",
+      "table": "Table {{table}}",
+      "pickProduct": "Pick a dish or drink",
+      "qty": "Qty",
+      "note": "Note (no chili…)",
+      "addLine": "Add",
+      "sent": "In kitchen",
+      "toSend": "To send",
+      "removeLine": "Remove",
+      "sendKitchen": "Send to kitchen",
+      "cancelOrder": "Cancel order",
+      "pay": "Take payment",
+      "total": "Total",
+      "empty": "Empty order.",
+      "payCash": "Cash",
+      "payCard": "Card",
+      "payMobile": "Mobile money",
+      "paid": "Order paid (sale {{number}}).",
+      "kitchenTitle": "Kitchen ticket — table {{table}}",
+      "print": "Print",
+      "printerRequired": "Connect a printer to print.",
+      "paying": "Processing…"
+    },
+    "errors": {
+      "itemsRequired": "The card needs at least one ingredient.",
+      "quantityInvalid": "Invalid quantity.",
+      "selfIngredient": "A dish cannot be its own ingredient.",
+      "duplicateIngredient": "This ingredient is already on the card.",
+      "productNotFound": "Product not found.",
+      "ingredientIsDish": "An ingredient cannot be a dish that has its own card.",
+      "dishIsIngredient": "This product is an ingredient of another dish: it cannot have a card.",
+      "orderNotFound": "Order not found.",
+      "orderClosed": "This order is no longer open.",
+      "tableRequired": "Enter the table.",
+      "tableBusy": "Table {{table}} already has an open order.",
+      "lineNotFound": "Line not found.",
+      "lineSent": "This line has already gone to the kitchen.",
+      "nothingToSend": "Nothing new to send to the kitchen.",
+      "orderEmpty": "The order is empty.",
+      "saleMismatch": "The sale does not match the order."
     }
   }
 }

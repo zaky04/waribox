@@ -255,6 +255,15 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (une transaction par ligne, pas de tout-ou-rien). **Démarque** : paliers 50/30/15 % à 1/3/7 jours, `applyMarkdown` crée une
   promotion de produit jusqu'à la péremption et refuse s'il reste des lots frais du même produit. Écritures de réglage réservées
   au Maître ; PLU/seuils hors instantané (un appareil relié ne lit pas les étiquettes).
+- **Restaurant** ([RestaurantService.ts](packages/core/src/modules/restaurant/RestaurantService.ts), onglets Commandes / Fiches
+  techniques) : un **plat** = un produit du catalogue + une fiche (`restaurant_dish_items`, ingrédients PAR PORTION, coût via
+  `computeRecipeCost` de la boulangerie). Un plat avec fiche n'a **pas de stock** : il est déclaré par `registerStockExemption`
+  ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)), `createSale` ne le contrôle ni ne le décrémente. **Commandes
+  par table** (`restaurant_orders`, une ouverte par table) → `sendToKitchen` (ticket cuisine, lignes nouvelles seulement) →
+  `payOrder` = `createSale` + extension `restaurant` qui, dans la transaction de la vente, relit que la commande est ouverte,
+  sort les ingrédients (réserve puis surface, FEFO, jamais bloquant : solde négatif si manque) et la clôt. Boissons/produits
+  sans fiche : vente normale depuis le stock de la surface. Limites : coût du plat = estimation au prix d'achat des
+  ingrédients, pas de sous-fiches ni de plan de salle/split d'addition, remboursement d'un plat non géré, écritures réservées au Maître.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

@@ -692,6 +692,38 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  // Restaurant : fiches techniques des plats (ingrédients par portion) et commandes par table.
+  {
+    id: 32,
+    statements: [
+      `CREATE TABLE restaurant_dish_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        dish_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        ingredient_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        quantity REAL NOT NULL,
+        UNIQUE (dish_variant_id, ingredient_variant_id)
+      )`,
+      `CREATE TABLE restaurant_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        table_label TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open',
+        sale_id INTEGER,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_at TEXT
+      )`,
+      `CREATE TABLE restaurant_order_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL REFERENCES restaurant_orders(id),
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        quantity REAL NOT NULL,
+        note TEXT,
+        sent_at TEXT
+      )`,
+      "CREATE INDEX idx_restaurant_orders_status ON restaurant_orders(store_id, status)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

@@ -4448,3 +4448,32 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   atteignable par un test normal (le prorata suffit), il reste défensif.
 - Non fait : remboursement d'une vente d'échange (la vide donnée n'est pas reprise), pas de choix d'UI (l'écran
   RefundModal n'envoie pas `extensions`, les défauts s'appliquent).
+
+## 2026-12-12 — Module Restaurant / maquis (fiches techniques, commandes par table, ticket cuisine)
+
+- **Plats = produits ordinaires + fiche technique** (`restaurant_dish_items`, migration 32 : ingrédients pour UNE portion).
+  Le coût réutilise `computeRecipeCost` de la boulangerie (rendement = 1) ; pas de table de recettes dupliquée, pas de
+  sous-fiches (un ingrédient doit être un produit en stock ; un ingrédient ne peut pas être un plat, et inversement).
+- **Nouveau point d'extension neutre** `registerStockExemption` (saleExtensions.ts) : `createSale` ne contrôle ni ne décrémente
+  le stock des variantes qu'un module déclare « sans stock propre » (ici les plats avec fiche). Le cœur ne sait rien du restaurant.
+  Un plat dont on retire la fiche retrouve son contrôle de stock habituel ; boissons et produits sans fiche se vendent normalement.
+- **Commandes par table** (`restaurant_orders` / `restaurant_order_lines`) : une seule commande ouverte par table ; lignes
+  identiques additionnées tant qu'elles ne sont pas parties ; `sendToKitchen` marque les lignes nouvelles et renvoie le ticket
+  cuisine (écran + ESC/POS `buildKitchenTicket`) ; une ligne partie ne se retire plus ; annulation de la commande.
+- **Encaissement** `payOrder` → `createSale` avec `extensions.restaurant = { orderId }`. L'extension, DANS la transaction de la
+  vente : relit que la commande est encore ouverte (pas de double encaissement), vérifie que la vente correspond aux lignes,
+  sort les ingrédients (réserve d'abord, puis surface, FEFO, mouvement `adjustment` / `restaurant_order`) et clôt la commande.
+  **Un manque d'ingrédient ne bloque pas l'encaissement** (le client a mangé) : le solde passe négatif, visible dans Stock.
+- Profil d'activité : `stock` devient obligatoire pour `restaurant`. Onglets `module:restaurant:orders` / `:dishes`.
+  Écritures réservées au Maître (`assertMasterOnly`), non répliquées.
+- Tests : `Restaurant.test.ts` (12). Mutations vérifiées : sans l'exemption de stock, sans relecture du statut dans la
+  transaction, sans consommation, sans repli sur la surface, ligne envoyée retirable → chacune fait échouer un test.
+- **Vérifié dans le navigateur** (port neuf 5199 = stockage vide, rien effacé ; compte de test aux valeurs de `test/seed.ts`) :
+  profil restaurant à l'installation, fiche (coût 1 100 / marge 56 %), commande, ticket cuisine, refus d'une boisson sans
+  stock, encaissement (stock riz −0,4 kg, poulet −0,6 kg), largeur mobile. Deux défauts trouvés et corrigés : le ticket
+  cuisine restait affiché après encaissement/annulation ; les ingrédients (prix de vente 0) étaient proposés à la commande.
+  Impression ESC/POS non essayée (pas d'imprimante).
+- **Pas fait / limites** : un plat apparaît dans les alertes de stock bas (stock 0, seuil par défaut 5) ; coût du plat estimé au prix
+  d'achat de la fiche produit (le plat n'a pas de lot, donc la marge des rapports retombe sur `products.purchasePrice` du plat) ;
+  remboursement d'un plat non testé (ses ingrédients ne reviennent pas en stock) ; pas de plan de salle, de fusion/transfert de
+  table, de découpage de l'addition ni de remise sur l'écran de commande.

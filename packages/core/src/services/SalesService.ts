@@ -1,4 +1,4 @@
-import { runSaleExtensions } from "./saleExtensions";
+import { getStockExemptVariants, runSaleExtensions } from "./saleExtensions";
 import { roundMoney } from "../domain/money";
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
@@ -144,7 +144,9 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     // responsable (toujours exigée, même sans seuil configuré) la laisse passer.
     const today = todayISO();
     const expiredLines: Array<{ variantId: number; quantity: number; value: number }> = [];
+    const stockExempt = await getStockExemptVariants(db, input.items.map((i) => i.variantId));
     for (const item of input.items) {
+      if (stockExempt.has(item.variantId)) continue;
       const info = await getSellableQuantity(db, item.variantId, input.surfaceLocationId, today);
       if (item.quantity > info.total) {
         throw new Error(t("coreErrors.sales.insufficientStock", { available: info.total }));
@@ -338,6 +340,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         total: computeItemTotal(item),
       });
 
+      if (stockExempt.has(item.variantId)) continue;
       const movements = await consumeStockFefo(db, {
         variantId: item.variantId,
         locationId: input.surfaceLocationId,

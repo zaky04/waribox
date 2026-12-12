@@ -45,7 +45,22 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
   {
     id: "restaurant",
     labelKey: "settings.business.sectorRestaurant",
-    tabs: [],
+    tabs: [
+      {
+        key: "module:restaurant:orders",
+        labelKey: "restaurant.nav.orders",
+        icon: IconUtensils,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/restaurant/RestaurantOrdersPage").then((m) => ({ default: m.RestaurantOrdersPage }))),
+      },
+      {
+        key: "module:restaurant:dishes",
+        labelKey: "restaurant.nav.dishes",
+        icon: IconLayers,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/restaurant/RestaurantDishesPage").then((m) => ({ default: m.RestaurantDishesPage }))),
+      },
+    ],
     productsTab: { icon: IconUtensils, labelKey: "nav.productsRestaurant" },
     starterPack: "generic",
   },
