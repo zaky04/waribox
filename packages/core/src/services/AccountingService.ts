@@ -1,5 +1,7 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
+import { and, gte, isNull, lt, ne } from "drizzle-orm";
+import { byId } from "../domain/periodReads";
 import { listExpenses } from "./ExpensesService";
 import { listAllVariants, listProducts } from "./ProductsService";
 import { getCashFlow, getMarginsSummary, type DateRange } from "./ReportsService";
@@ -26,7 +28,12 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
 
   const [margins, serviceOrders, expenseRows] = await Promise.all([
     getMarginsSummary(db, range),
-    db.select().from(schema.serviceOrders),
+    // Tickets non annulés dont la date (AAAA-MM-JJ, UTC) tombe dans la période : « ~ » suit toute heure de ce jour.
+    db
+      .select()
+      .from(schema.serviceOrders)
+      .where(and(isNull(schema.serviceOrders.cancelledAt), gte(schema.serviceOrders.createdAt, from10), lt(schema.serviceOrders.createdAt, `${to10}~`)))
+      .then(byId),
     listExpenses(db, { from: from10, to: to10 }),
   ]);
 
@@ -42,9 +49,7 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
   // — ils contribuent donc au revenu mais jamais au COGS. Approximation
   // volontaire assumée, documentée plutôt que masquée (comme
   // getMarginsSummary le fait déjà pour purchasePrice).
-  const serviceRevenue = serviceOrders
-    .filter((so) => !so.cancelledAt && so.createdAt.slice(0, 10) >= from10 && so.createdAt.slice(0, 10) <= to10)
-    .reduce((sum, so) => sum + (so.total - so.taxTotal), 0);
+  const serviceRevenue = serviceOrders.reduce((sum, so) => sum + (so.total - so.taxTotal), 0);
 
   const salesRevenue = margins.revenue;
   const revenue = salesRevenue + serviceRevenue;
@@ -97,8 +102,9 @@ export async function getBalanceSheet(db: Database, asOfDate: string): Promise<B
     getStockLevels(db),
     listAllVariants(db),
     listProducts(db),
-    db.select().from(schema.customerCredits),
-    db.select().from(schema.supplierDebts),
+    // Seules les créances et dettes encore ouvertes comptent : les soldées ne sont pas relues.
+    db.select().from(schema.customerCredits).where(ne(schema.customerCredits.status, "settled")).then(byId),
+    db.select().from(schema.supplierDebts).where(ne(schema.supplierDebts.status, "settled")).then(byId),
   ]);
 
   // Trésorerie approximée par le cumul net de tous les flux de paiement
@@ -106,18 +112,16 @@ export async function getBalanceSheet(db: Database, asOfDate: string): Promise<B
   // caisse injecté par le propriétaire hors du système (jamais un "payment").
   const cash = cashFlowSinceOrigin.byMonth.reduce((sum, m) => sum + m.net, 0);
 
+  const variantById = new Map(variants.map((v) => [v.id, v] as const));
+  const productById = new Map(products.map((p) => [p.id, p] as const));
   const stockValue = levels.reduce((sum, level) => {
-    const variant = variants.find((v) => v.id === level.variantId);
-    const product = variant ? products.find((p) => p.id === variant.productId) : undefined;
+    const variant = variantById.get(level.variantId);
+    const product = variant ? productById.get(variant.productId) : undefined;
     return sum + (product ? level.quantity * product.purchasePrice : 0);
   }, 0);
 
-  const receivables = credits
-    .filter((c) => c.status !== "settled")
-    .reduce((sum, c) => sum + c.remainingBalance, 0);
-  const payables = debts
-    .filter((d) => d.status !== "settled")
-    .reduce((sum, d) => sum + d.remainingBalance, 0);
+  const receivables = credits.reduce((sum, c) => sum + c.remainingBalance, 0);
+  const payables = debts.reduce((sum, d) => sum + d.remainingBalance, 0);
 
   const actifTotal = cash + stockValue + receivables;
   const passifTotal = payables;
