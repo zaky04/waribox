@@ -152,6 +152,41 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "boissons",
+    labelKey: "settings.business.sectorBoissons",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:boissons:sale",
+        labelKey: "boissons.nav.sale",
+        icon: IconCart,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/boissons/BoissonsSalePage").then((m) => ({ default: m.BoissonsSalePage }))),
+      },
+      {
+        key: "module:boissons:receive",
+        labelKey: "boissons.nav.receive",
+        icon: IconBag,
+        permission: "manage_purchases",
+        Page: lazy(() => import("../features/boissons/BoissonsReceivePage").then((m) => ({ default: m.BoissonsReceivePage }))),
+      },
+      {
+        key: "module:boissons:containers",
+        labelKey: "boissons.nav.containers",
+        icon: IconLayers,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/boissons/BoissonsContainersPage").then((m) => ({ default: m.BoissonsContainersPage }))),
+      },
+      {
+        key: "module:boissons:deposits",
+        labelKey: "boissons.nav.deposits",
+        icon: IconBox,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/boissons/BoissonsDepositsPage").then((m) => ({ default: m.BoissonsDepositsPage }))),
+      },
+    ],
+  },
+  {
     id: "gaz",
     labelKey: "settings.business.sectorGaz",
     tabs: [

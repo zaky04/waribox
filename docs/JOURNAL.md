@@ -4917,3 +4917,33 @@ d'autres sessions, pas encore fusionnées) ; à retirer dès qu'elles sont dans 
 le journal SYSCOHADA ne porte pas encore ce dédommagement ; un ticket dont une pièce est perdue ne se clôt pas tant que cette pièce
 n'est pas réglée (pas de statut « perdue » sur la pièce, seulement la déclaration) ; pas d'approbation d'un responsable pour le
 dédommagement (à décider) ; déclarations non répliquées (Maître seulement).
+
+
+## 2026-12-12 — Nouvelle activité : dépôt de boissons / buvette (consignes de casiers et bouteilles)
+
+**Fait** : activité `boissons` (profil + registre web, 4 onglets), module `packages/core/src/modules/boissons/`,
+migration 44 (types d'emballages, fiches produits, vides, consignes), vente au casier ou à la bouteille sur un stock en
+bouteilles, retour client, remboursement, achat avec vides rendues, bilan, dossier comptable, pack de catégories FR/EN.
+
+**Décisions** (logique métier) :
+- Les vides et les consignes se comptent par **type d'emballage**, pas par produit : plusieurs boissons partagent la même
+  bouteille ou le même casier (différence avec le gaz, qui compte par modèle).
+- Une bouteille bue sur place et une vide rendue en échange sont le même fait : elle reste au magasin.
+- Consigne = client obligatoire ; la consigne n'est jamais à crédit (espèces).
+- Retour rendu à la consigne moyenne versée ; au remboursement, jamais plus que ce que le client détient encore.
+- Gaz non généralisé : ses grands livres sont par produit et ses écrans propres ; le refactorer aurait risqué de casser
+  l'existant pour peu de code partagé. Seuls les points d'extension du cœur sont réutilisés.
+- Retours et mouvements de vides : droit `manage_stock`, comme le gaz (un caissier sans ce droit ne peut pas rendre une
+  consigne).
+
+**Migration** : les ids 40 à 43 sont réservés à d'autres chantiers en parallèle ; `integrity.test.ts` les tolère
+absents (**exception temporaire à retirer après fusion**, et remettre les migrations dans l'ordre des ids).
+
+**Vérifié** : `Boissons.test.ts` (parcours sur vraie base SQLite), vérification par mutation, `turbo run build test`.
+**Pas vu** : aucun écran ouvert dans le navigateur (essai global prévu après les fusions) ; rien testé sur deux appareils.
+
+**Laissé de côté** : consigne versée au fournisseur, promotions et ticket dédié sur l'écran boissons, emballages pour une
+vente faite depuis l'écran Ventes normal, plusieurs variantes d'un même produit.
+
+**À vérifier à part (gaz, lu dans le code, non testé)** : le remboursement d'une vente gaz avec consigne ne tient pas
+compte d'un retour de bouteille enregistré avant : la consigne pourrait être rendue deux fois.
