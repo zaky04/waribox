@@ -1,5 +1,6 @@
 import { getAuthorizedUnitPrices, getStockExemptVariants, runSaleExtensions, runSaleHooks } from "./saleExtensions";
 import { roundMoney } from "../domain/money";
+import { computeTaxAmount, saleTaxTotal } from "../domain/tax";
 import { packColumns, type PackInput } from "../domain/pack";
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
@@ -74,13 +75,8 @@ function computeItemTotal(item: SaleItemInput): number {
 // niveau du package (index.ts fait `export *` sur tous les services).
 export { computeItemTotal as computeSaleItemTotal };
 
-// Extrait la TVA incluse dans un montant TTC : HT = TTC / (1 + taux/100),
-// TVA = TTC - HT — ne jamais utiliser gross * taux/100, qui ajouterait la
-// taxe au lieu de l'extraire.
-export function computeTaxAmount(grossTtc: number, taxRate: number): number {
-  if (taxRate <= 0) return 0;
-  return grossTtc * (taxRate / (100 + taxRate));
-}
+// Définie dans domain/tax.ts (partagée avec le remboursement et la synchro).
+export { computeTaxAmount };
 
 // Part de remise NON couverte par une promotion programmée, calculée côté « serveur »
 // à partir du catalogue et des promotions en cours (jamais sur la foi de l'écran).
@@ -250,10 +246,6 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     }
 
     const subtotal = roundMoney(input.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0));
-    const taxTotal = input.items.reduce((sum, item) => {
-      const gross = item.quantity * item.unitPrice - (item.discount ?? 0);
-      return sum + computeTaxAmount(gross, item.taxRate ?? 0);
-    }, 0);
     const itemsTotal = roundMoney(input.items.reduce((sum, item) => sum + computeItemTotal(item), 0));
     const redemptionDiscount = input.redeemPoints ? pointsToDiscount(input.redeemPoints, ratio) : 0;
     const discount = roundMoney((input.discount ?? 0) + redemptionDiscount);
@@ -261,6 +253,11 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
       throw new Error(t("coreErrors.sales.discountExceedsTotal"));
     }
     const total = roundMoney(Math.max(0, itemsTotal - discount));
+    // TVA extraite APRÈS la remise sur la facture (voir domain/tax.ts) : hors taxe + TVA = total payé.
+    const taxTotal = saleTaxTotal(
+      input.items.map((item) => ({ total: computeItemTotal(item), taxRate: item.taxRate ?? 0 })),
+      discount,
+    );
 
     // Aucune réduction ne doit venir d'ailleurs que d'une promotion programmée
     // (ou de l'échange de points de fidélité) sans l'approbation d'un

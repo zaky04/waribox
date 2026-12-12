@@ -62,7 +62,9 @@ export function buildFneInvoicePayload(
     discount: toDiscountPercent(item.discount, item.quantity * item.unitPrice),
   }));
 
-  const itemsTotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+  // La remise sur la facture s'exprime en % du total APRÈS les remises de ligne : sur le brut, la FNE appliquerait un
+  // pourcentage trop petit et taxerait un montant supérieur à celui de la vente.
+  const itemsTotal = items.reduce((sum, item) => sum + item.total, 0);
 
   return {
     invoiceType: "sale",

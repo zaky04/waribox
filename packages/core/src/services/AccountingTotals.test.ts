@@ -59,7 +59,7 @@ async function expectBalanced() {
   for (const l of await getJournalVentes(device.db!, range)) byPiece.set(l.piece, (byPiece.get(l.piece) ?? 0) + l.debit - l.credit);
   expect([...byPiece].filter(([, gap]) => Math.abs(gap) > 0.005)).toEqual([]);
   const balance = await getBalanceGenerale(device.db!, range);
-  expect(round(balance.reduce((s, l) => s + l.debit - l.credit, 0))).toBe(0);
+  expect(balance.reduce((s, l) => s + l.debit - l.credit, 0)).toBeCloseTo(0, 2);
 }
 
 describe("totaux comptables", () => {
