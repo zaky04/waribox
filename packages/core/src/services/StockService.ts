@@ -624,17 +624,46 @@ export async function recordStockLoss(
   // écriture ici, mais la cohérence de convention avec les autres
   // opérations réplicables importe plus que la brièveté.
   let requestEvent: SyncEvent | undefined;
-  const event = await withTransaction(async () => {
-    const movement = await recordMovement(db, {
-      variantId: input.variantId,
-      locationId: input.locationId,
-      quantityDelta: -input.quantity,
-      movementType: "loss",
-      referenceType: input.reason,
-      userId: input.userId,
-      note: input.note?.trim() || undefined,
-      approvedBy: approvedBy ?? undefined,
-    });
+  const events = await withTransaction(async () => {
+    // La perte sort des lots (FEFO, périmés compris, restes réels) pour être comptée au coût de chacun ; le reliquat
+    // d'un article sans lot part sans lot. Les mouvements suivant le premier le citent en référence : une saisie
+    // reste UNE perte dans les compteurs.
+    const movements: (typeof schema.stockMovements.$inferSelect)[] = [];
+    const batches = await db
+      .select()
+      .from(schema.stockBatches)
+      .where(and(eq(schema.stockBatches.variantId, input.variantId), eq(schema.stockBatches.locationId, input.locationId)));
+    const effective = await getEffectiveBatchRemaining(db, [input.variantId]);
+    const ordered = selectBatchesForConsumption(
+      batches.map((batch) => ({ batch, remaining: effective.get(batch.id) ?? 0 })),
+      todayISO(),
+      { includeExpired: true },
+    );
+    let toLose = input.quantity;
+    const lose = async (quantity: number, batchId?: number) => {
+      movements.push(
+        await recordMovement(db, {
+          variantId: input.variantId,
+          locationId: input.locationId,
+          quantityDelta: -quantity,
+          movementType: "loss",
+          referenceType: input.reason,
+          referenceId: movements[0]?.id,
+          batchId,
+          userId: input.userId,
+          note: input.note?.trim() || undefined,
+          approvedBy: approvedBy ?? undefined,
+        }),
+      );
+    };
+    for (const { batch, remaining } of ordered) {
+      const take = Math.min(toLose, remaining);
+      if (take <= 0) continue;
+      await lose(take, batch.id);
+      toLose -= take;
+    }
+    if (toLose > 1e-9) await lose(toLose);
+    const batchSyncId = new Map(batches.map((b) => [b.id, b.syncId] as const));
 
     if (deferred) {
       const request = await createApprovalRequest(db, {
@@ -642,25 +671,27 @@ export async function recordStockLoss(
         amount: value,
         requestedBy: input.userId,
         summary: t("approvalRequests.summary.stockLoss", { quantity: input.quantity, product: productName, value: formatMoneyPlain(value), reason: t(`journals.lossReasons.${input.reason}`, { defaultValue: input.reason }) }),
-        payload: { movementIds: [movement.id], movementSyncIds: [movement.syncId] },
+        payload: { movementIds: movements.map((m) => m.id), movementSyncIds: movements.map((m) => m.syncId) },
       });
       requestEvent = buildApprovalRequestCreatedEvent(request);
     }
 
-    return buildSyncEvent<StockLossCreatedEventPayload>("stockLoss.created", {
-      movement: {
-        syncId: movement.syncId!,
-        variantId: movement.variantId,
-        locationId: movement.locationId,
-        batchSyncId: null,
-        quantityDelta: movement.quantityDelta,
-        movementType: movement.movementType,
-        referenceType: movement.referenceType,
-      },
-    }, { actorId: input.userId, approverId: approvedBy });
+    return movements.map((movement) =>
+      buildSyncEvent<StockLossCreatedEventPayload>("stockLoss.created", {
+        movement: {
+          syncId: movement.syncId!,
+          variantId: movement.variantId,
+          locationId: movement.locationId,
+          batchSyncId: movement.batchId != null ? (batchSyncId.get(movement.batchId) ?? null) : null,
+          quantityDelta: movement.quantityDelta,
+          movementType: movement.movementType,
+          referenceType: movement.referenceType,
+        },
+      }, { actorId: input.userId, approverId: approvedBy }),
+    );
   });
 
-  emitSyncEvent(event);
+  for (const event of events) emitSyncEvent(event);
   if (requestEvent) emitSyncEvent(requestEvent);
 
   await logAction(db, {

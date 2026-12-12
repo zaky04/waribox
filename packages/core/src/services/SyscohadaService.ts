@@ -4,6 +4,7 @@ import { t } from "@gestion-boutique/i18n";
 import { and, eq, gte, inArray, isNull, lte, notInArray } from "drizzle-orm";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { listExpenses } from "./ExpensesService";
+import { getStockLosses } from "./LossesService";
 import type { DateRange } from "./ReportsService";
 import { getSettings } from "./SettingsService";
 import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../domain/localDay";
@@ -33,7 +34,9 @@ type AccountRole =
   | "mobileMoney"
   | "achats"
   | "ventes"
-  | "services";
+  | "services"
+  | "pertes"
+  | "variationStocks";
 
 export interface SyscohadaAccount {
   code: string;
@@ -62,6 +65,8 @@ async function loadAccountSettings(db: Database): Promise<SyscohadaAccountSettin
     achats: account("achats", s.syscohadaAccountAchats),
     ventes: account("ventes", s.syscohadaAccountVentes),
     services: account("services", s.syscohadaAccountServices),
+    pertes: account("pertes", s.syscohadaAccountPertes),
+    variationStocks: account("variationStocks", s.syscohadaAccountVariationStocks),
     defaultExpenseAccount: { code: s.syscohadaDefaultExpenseAccountCode, label: s.syscohadaDefaultExpenseAccountLabel },
   };
 }
@@ -82,6 +87,8 @@ export interface UpdateSyscohadaAccountsInput {
   syscohadaAccountAchats?: string;
   syscohadaAccountVentes?: string;
   syscohadaAccountServices?: string;
+  syscohadaAccountPertes?: string;
+  syscohadaAccountVariationStocks?: string;
   syscohadaDefaultExpenseAccountCode?: string;
   syscohadaDefaultExpenseAccountLabel?: string;
 }
@@ -481,6 +488,55 @@ export async function getJournalTresorerie(
   return sortLines(lines);
 }
 
+// Journal des opérations diverses : les pertes de stock, sans mouvement d'argent. Les achats sont passés en charge à
+// la réception (compte 601) et le stock n'est pas tenu en comptabilité : la marchandise perdue est donc DÉJÀ dans les
+// charges. L'écriture la reclasse seulement (débit « pertes », crédit « variation de stocks ») — elle isole la perte
+// sans la compter deux fois. Un surplus d'inventaire ou une perte refusée s'écrit à l'envers.
+export async function getJournalOperationsDiverses(
+  db: Database,
+  range: DateRange,
+  storeId?: number,
+): Promise<SyscohadaJournalLine[]> {
+  const accounts = await loadAccountSettings(db);
+  const losses = await getStockLosses(db, range, storeId);
+  const variantIds = [...new Set(losses.entries.map((e) => e.variantId))];
+  const names = await inChunks(variantIds, (ids) =>
+    db
+      .select({ id: schema.productVariants.id, name: schema.products.name })
+      .from(schema.productVariants)
+      .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+      .where(inArray(schema.productVariants.id, ids)),
+  );
+  const nameOf = new Map(names.map((n) => [n.id, n.name] as const));
+
+  // Une pièce par perte, une seule par inventaire.
+  const pieces = new Map<string, { date: string; libelle: string; amount: number }>();
+  for (const e of losses.entries) {
+    const piece = e.countId != null ? `INV-${e.countId}` : `PRT-${e.movementId}`;
+    const existing = pieces.get(piece);
+    if (existing) {
+      existing.amount += e.cost;
+      continue;
+    }
+    const reason = t(`journals.lossReasons.${e.reason}`, { defaultValue: e.reason });
+    const libelle =
+      e.countId != null
+        ? t("syscohadaLabels.inventoryGap", { id: e.countId })
+        : t("syscohadaLabels.stockLoss", { reason, product: nameOf.get(e.variantId) ?? "" });
+    pieces.set(piece, { date: utcToLocalDay(e.createdAt), libelle, amount: e.cost });
+  }
+
+  const lines: SyscohadaJournalLine[] = [];
+  for (const [piece, { date, libelle, amount }] of pieces) {
+    const value = round2(Math.abs(amount));
+    if (value <= 0) continue;
+    const [debit, credit] = amount > 0 ? [accounts.pertes, accounts.variationStocks] : [accounts.variationStocks, accounts.pertes];
+    lines.push(line(date, piece, debit, libelle, value, 0));
+    lines.push(line(date, piece, credit, libelle, 0, value));
+  }
+  return sortLines(lines);
+}
+
 export interface SyscohadaBalanceRow {
   compte: string;
   intitule: string;
@@ -489,7 +545,7 @@ export interface SyscohadaBalanceRow {
   solde: number; // débit - crédit (positif = solde débiteur)
 }
 
-// Balance générale : agrégation par compte des trois journaux ci-dessus — le
+// Balance générale : agrégation par compte des quatre journaux ci-dessus — le
 // document de base qu'un cabinet comptable utilise pour reconstituer le bilan
 // et le compte de résultat SYSCOHADA (classes 1-5 → bilan, classes 6-7 →
 // compte de résultat), ou pour l'importer directement dans un logiciel
@@ -499,14 +555,15 @@ export async function getBalanceGenerale(
   range: DateRange,
   storeId?: number,
 ): Promise<SyscohadaBalanceRow[]> {
-  const [ventes, achats, tresorerie] = await Promise.all([
+  const [ventes, achats, tresorerie, diverses] = await Promise.all([
     getJournalVentes(db, range, storeId),
     getJournalAchats(db, range, storeId),
     getJournalTresorerie(db, range, storeId),
+    getJournalOperationsDiverses(db, range, storeId),
   ]);
 
   const byAccount = new Map<string, { intitule: string; debit: number; credit: number }>();
-  for (const l of [...ventes, ...achats, ...tresorerie]) {
+  for (const l of [...ventes, ...achats, ...tresorerie, ...diverses]) {
     const existing = byAccount.get(l.compte) ?? { intitule: l.intitule, debit: 0, credit: 0 };
     existing.debit += l.debit;
     existing.credit += l.credit;

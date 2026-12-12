@@ -4692,6 +4692,32 @@ et mobile page par page à l'œil (le mobile est vérifié par mesure des débor
   Créances, et libellé « Espèces (mode non précisé) » sur un règlement ancien inséré directement.
 
 
+## 2026-12-12 — Comptabilité : TVA après remise, TVA due, pertes en charge, marges hors taxe
+
+Quatre décisions du propriétaire, à la suite de la vérification de bout en bout. Un commit par décision.
+
+- **TVA après la remise sur la facture** (`domain/tax.ts`) : remise répartie au prorata des lignes, taux différents
+  compris, arrondi au centime sur le total de la vente. Remboursement : part de la TVA ENREGISTRÉE (les anciennes ventes
+  restent cohérentes), avec correction du résidu quand tout est rendu. La synchro accepte l'ancien calcul d'un appareil
+  pas à jour. FNE : la remise globale en % se calcule sur la somme des lignes après leurs remises.
+- **Bilan** : ligne « TVA due » au passif (ventes et tickets, moins remboursements, depuis l'origine), résultat cumulé,
+  écart avec les capitaux propres et son explication.
+- **Pertes** : casse, invendus, périmés et écarts d'inventaire en charge au compte de résultat, au coût des lots, détaillés
+  par motif ; journal « Opérations diverses » 658 / 6031 (modifiables, migration 37). `recordStockLoss` sort désormais
+  les lots en FEFO. Le coût des ventes ne change pas : pas de double comptage. La « démarque » au sens d'une promotion
+  de prix n'est pas une perte (le chiffre d'affaires est simplement plus bas).
+- **Marges** des Rapports et des exports : hors taxe, libellés « HT ».
+- **Vérifié** : sortie comparée avant/après sur un jeu de données mêlé ; `AccountingReads.snapshot.json` recapturé après
+  lecture des différences (nouveaux champs et bilan seulement) ; tests `VatAfterDiscount`, `BalanceVat`, `Losses`,
+  `MarginsExclVat`, chacun vérifié par mutation ; `turbo run build test` ; navigateur (port 5201, base neuve) : achat de
+  10 à 600, vente de 5 à 1 180 avec -10 % (TVA 810), perte de 2 : résultat 4 500 − 3 000 − 1 200 = 300, bilan avec TVA
+  due 810 et écart 0, journaux équilibrés, marges 4 500 / 3 000, en français et en anglais.
+- **Pas fait / à voir avec un comptable** : versements de TVA non suivis (les saisir en dépense compterait deux fois) ;
+  stock du bilan au prix d'achat actuel et non au coût des lots ; tickets non encaissés absents des créances du bilan ;
+  consignes en trésorerie sans dette en face ; aucune TVA déductible sur les achats ; pas d'écriture de stock final dans les
+  journaux ; résumé du jour et rapport Contrôles valorisent les pertes au prix d'achat ; pas de feuille « pertes » au
+  dossier comptable ; marge affichée sur la fiche technique d'un plat non modifiée ; choix des comptes 658/6031 à
+  confirmer ; remise globale FNE non essayée contre la vraie API.
 ## 2026-12-12 — Petits défauts d'écran relevés à la vérification de bout en bout
 
 - **Ingrédients à 0 F dans la grille de vente** : point d'extension neutre `registerIngredientSource` /

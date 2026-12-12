@@ -8,6 +8,7 @@ import { getPaymentKind } from "../domain/paymentKinds";
 import { byId, inChunks } from "../domain/periodReads";
 import { getExtraSaleCosts } from "./saleExtensions";
 import { invoiceDiscountFactor } from "../domain/money";
+import { apportionTax } from "../domain/tax";
 
 export interface DateRange {
   from: string;
@@ -42,6 +43,8 @@ export interface RefundLine {
   restocked: boolean;
   sale: SaleRow;
   saleItem: SaleItemRow;
+  // TVA contenue dans `total` (part de la TVA enregistrée sur le remboursement).
+  tax?: number;
 }
 
 // Ce dont les rapports de ventes/marges ont besoin pour une période, lu par la base
@@ -57,6 +60,8 @@ interface PeriodData {
   saleIds: number[]; // toutes les ventes concernées (période + remboursées)
   // Part payée d'une ligne des ventes de la période (remise sur la facture répartie).
   paidFactor: (saleId: number) => number;
+  // TVA contenue dans une ligne des ventes de la période : sa part de la TVA enregistrée sur la vente.
+  taxOfItem: (itemId: number) => number;
 }
 
 async function loadPeriodData(db: Database, range: DateRange, storeId?: number): Promise<PeriodData> {
@@ -84,6 +89,15 @@ async function loadPeriodData(db: Database, range: DateRange, storeId?: number):
   const missingSaleIds = refundedSaleIds.filter((id) => !salesInRange.has(id));
   const otherItems = await inChunks(missingSaleIds, (ids) => db.select().from(schema.saleItems).where(inArray(schema.saleItems.saleId, ids)));
 
+  // La TVA de chaque remboursement répartie sur ses lignes.
+  const itemsOfRefund = new Map<number, typeof refundItems>();
+  for (const ri of refundItems) itemsOfRefund.set(ri.refundId, [...(itemsOfRefund.get(ri.refundId) ?? []), ri]);
+  const refundTax = new Map<number, number>();
+  for (const [refundId, lines] of itemsOfRefund) {
+    const shares = apportionTax(refundById.get(refundId)?.taxTotal ?? 0, lines);
+    lines.forEach((line, index) => refundTax.set(line.id, shares[index]!));
+  }
+
   const refundLines: RefundLine[] = [];
   for (const ri of refundItems) {
     const refund = refundById.get(ri.refundId);
@@ -91,15 +105,24 @@ async function loadPeriodData(db: Database, range: DateRange, storeId?: number):
     const sale = saleItem ? refundedSaleById.get(saleItem.saleId) : undefined;
     if (!refund || !saleItem || !sale) continue;
     if (storeId && sale.storeId !== storeId) continue;
-    refundLines.push({ refundDate: refund.createdAt, quantity: ri.quantity, total: ri.total, restocked: ri.restocked, sale, saleItem });
+    refundLines.push({ refundDate: refund.createdAt, quantity: ri.quantity, total: ri.total, restocked: ri.restocked, sale, saleItem, tax: refundTax.get(ri.id) });
   }
 
   const itemsTotal = new Map<number, number>();
   for (const i of items) itemsTotal.set(i.saleId, (itemsTotal.get(i.saleId) ?? 0) + i.total);
 
+  const itemsOfSale = new Map<number, SaleItemRow[]>();
+  for (const i of items) itemsOfSale.set(i.saleId, [...(itemsOfSale.get(i.saleId) ?? []), i]);
+  const itemTax = new Map<number, number>();
+  for (const [saleId, lines] of itemsOfSale) {
+    const shares = apportionTax(salesInRange.get(saleId)?.taxTotal ?? 0, lines);
+    lines.forEach((line, index) => itemTax.set(line.id, shares[index]!));
+  }
+
   return {
     salesInRange,
     paidFactor: (saleId) => invoiceDiscountFactor(salesInRange.get(saleId)?.discount ?? 0, itemsTotal.get(saleId) ?? 0),
+    taxOfItem: (itemId) => itemTax.get(itemId) ?? 0,
     items,
     refundLines,
     qtyBySaleVariant: totalQuantityBySaleVariant([...items, ...otherItems]),
@@ -322,16 +345,23 @@ export function refundedCost(
   return itemCost * (line.quantity / line.saleItem.quantity);
 }
 
-export async function getMarginsSummary(
+// Les marges sont HORS TAXE : revenu moins la TVA qu'il contient (la TVA est due à l'État, ce n'est pas un gain).
+export async function getMarginsSummary(db: Database, range: DateRange, storeId?: number): Promise<MarginsSummary> {
+  return (await computeMargins(db, range, storeId)).summary;
+}
+
+// `revenueTtc` (mêmes lignes, taxe comprise) sert au compte de résultat, qui retire la TVA déclarée de la période.
+export async function computeMargins(
   db: Database,
   range: DateRange,
   storeId?: number,
-): Promise<MarginsSummary> {
+): Promise<{ summary: MarginsSummary; revenueTtc: number }> {
   const normalized = normalizeRange(range);
   const [data, variants, products] = await Promise.all([loadPeriodData(db, normalized, storeId), listAllVariants(db), listProducts(db)]);
   const costBySaleVariant = await getCostOfGoodsSoldBySaleAndVariant(db, data.saleIds, variants, products);
 
   let revenue = 0;
+  let revenueTtc = 0;
   let cost = 0;
   const byDayMap = new Map<string, number>();
 
@@ -340,7 +370,8 @@ export async function getMarginsSummary(
     if (!sale) continue;
 
     const key = `${item.saleId}:${item.variantId}`;
-    const itemRevenue = (item.quantity * item.unitPrice - item.discount) * data.paidFactor(item.saleId);
+    const itemPaid = (item.quantity * item.unitPrice - item.discount) * data.paidFactor(item.saleId);
+    const itemRevenue = itemPaid - data.taxOfItem(item.id);
     const itemCost = allocateCostByQuantityShare(
       costBySaleVariant.get(key) ?? 0,
       item.quantity,
@@ -348,6 +379,7 @@ export async function getMarginsSummary(
     );
     const itemMargin = itemRevenue - itemCost;
 
+    revenueTtc += itemPaid;
     revenue += itemRevenue;
     cost += itemCost;
 
@@ -358,10 +390,12 @@ export async function getMarginsSummary(
   // Net des remboursements de la période : revenu et coût des articles remis en stock.
   for (const line of data.refundLines) {
     const lineCost = refundedCost(line, costBySaleVariant, data.qtyBySaleVariant);
-    revenue -= line.total;
+    const lineRevenue = line.total - (line.tax ?? 0);
+    revenueTtc -= line.total;
+    revenue -= lineRevenue;
     cost -= lineCost;
     const key = dayKey(line.refundDate);
-    byDayMap.set(key, (byDayMap.get(key) ?? 0) - (line.total - lineCost));
+    byDayMap.set(key, (byDayMap.get(key) ?? 0) - (lineRevenue - lineCost));
   }
 
   const margin = revenue - cost;
@@ -370,7 +404,7 @@ export async function getMarginsSummary(
     .map(([date, margin]) => ({ date, margin }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  return { revenue, cost, margin, marginRate, byDay };
+  return { summary: { revenue, cost, margin, marginRate, byDay }, revenueTtc };
 }
 
 export interface ProductMarginBreakdown {
@@ -412,7 +446,7 @@ export async function getProductMarginsBreakdown(
     if (!product) continue;
 
     const key = `${item.saleId}:${item.variantId}`;
-    const itemRevenue = (item.quantity * item.unitPrice - item.discount) * data.paidFactor(item.saleId);
+    const itemRevenue = (item.quantity * item.unitPrice - item.discount) * data.paidFactor(item.saleId) - data.taxOfItem(item.id);
     const itemCost = allocateCostByQuantityShare(
       costBySaleVariant.get(key) ?? 0,
       item.quantity,
@@ -437,7 +471,7 @@ export async function getProductMarginsBreakdown(
     if (!product) continue;
     const existing = byProduct.get(product.id) ?? { name: product.name, quantity: 0, revenue: 0, cost: 0 };
     existing.quantity -= line.quantity;
-    existing.revenue -= line.total;
+    existing.revenue -= line.total - (line.tax ?? 0);
     existing.cost -= refundedCost(line, costBySaleVariant, data.qtyBySaleVariant);
     byProduct.set(product.id, existing);
   }

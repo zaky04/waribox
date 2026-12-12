@@ -4,7 +4,8 @@ import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { eq, sql } from "drizzle-orm";
 import { uniqueSaleNumber } from "../services/documentNumber";
-import { computeSaleItemTotal, computeTaxAmount } from "../services/SalesService";
+import { computeSaleItemTotal } from "../services/SalesService";
+import { computeTaxAmount, saleTaxTotal } from "../domain/tax";
 import { applyApprovalRequestCreated, applyApprovalRequestDecided } from "../services/ApprovalRequestsService";
 import { APPROVAL_GATED_EVENT_TYPES, assertWorkerEventApproved, isEventAlreadyApplied } from "./workerApproval";
 import type {
@@ -154,7 +155,9 @@ async function validateSaleCreated(db: Database, payload: SaleCreatedEventPayloa
 
   let itemsTotal = 0;
   let subtotal = 0;
-  let taxTotal = 0;
+  // Ancien calcul (avant la remise sur la facture) : accepté pour les ventes faites par un appareil pas encore mis à jour.
+  let taxBeforeDiscount = 0;
+  const taxedLines: { total: number; taxRate: number }[] = [];
   const consumedByVariant = new Map<number, number>();
 
   for (const item of payload.items) {
@@ -168,12 +171,16 @@ async function validateSaleCreated(db: Database, payload: SaleCreatedEventPayloa
 
     subtotal += item.quantity * item.unitPrice;
     itemsTotal += expectedItemTotal;
-    taxTotal += computeTaxAmount(expectedItemTotal, item.taxRate ?? 0);
+    taxBeforeDiscount += computeTaxAmount(expectedItemTotal, item.taxRate ?? 0);
+    taxedLines.push({ total: expectedItemTotal, taxRate: item.taxRate ?? 0 });
     consumedByVariant.set(item.variantId, (consumedByVariant.get(item.variantId) ?? 0) + item.quantity);
   }
 
   assertSync(approxEqual(payload.sale.subtotal, subtotal), () => t("syncChecks.subtotalMismatch"));
-  assertSync(approxEqual(payload.sale.taxTotal, taxTotal), () => t("syncChecks.taxMismatch"));
+  assertSync(
+    approxEqual(payload.sale.taxTotal, saleTaxTotal(taxedLines, payload.sale.discount)) || approxEqual(payload.sale.taxTotal, taxBeforeDiscount),
+    () => t("syncChecks.taxMismatch"),
+  );
   assertSync(payload.sale.discount >= 0, () => t("syncChecks.discountNegative"));
   assertSync(payload.sale.discount <= itemsTotal + AMOUNT_EPSILON, () => t("syncChecks.discountTooHigh"));
   const expectedTotal = Math.max(0, itemsTotal - payload.sale.discount);

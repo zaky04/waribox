@@ -633,7 +633,9 @@
       "mobileMoney": "Mobile Money",
       "achats": "Achats de marchandises",
       "ventes": "Ventes de marchandises",
-      "services": "Services vendus"
+      "services": "Services vendus",
+      "pertes": "Pertes de stock",
+      "variationStocks": "Variation de stocks (contrepartie des pertes)"
     },
     "heading": "Numéros de compte",
     "hint": "Modifiables à tout moment — le référentiel SYSCOHADA est parfois révisé par l'OHADA, sans que le rôle de chaque compte (Clients, Ventes, Caisse...) ne change.",
@@ -679,7 +681,8 @@
       "unsold": "Invendus",
       "damage": "Casse / Destruction",
       "theft": "Vol",
-      "other": "Autre"
+      "other": "Autre",
+      "inventory": "Écart d'inventaire"
     },
     "actionLabels": {
       "create_sale": "Vente enregistrée",
@@ -1343,6 +1346,9 @@
     "to": "Au",
     "revenue": "CA total",
     "cogs": "Coût des ventes",
+    "losses": "Pertes de stock",
+    "lossesByReason": "Pertes de stock par motif",
+    "lossReason": "Motif",
     "expenses": "Charges",
     "netIncome": "Résultat net",
     "expensesByCategory": "Charges par catégorie",
@@ -1356,19 +1362,25 @@
     "receivables": "Créances clients",
     "totalAssets": "Total Actif",
     "payables": "Dettes fournisseurs",
+    "vatDue": "TVA due",
     "totalLiabilities": "Total Passif",
     "equity": "Capitaux propres (résiduel)",
+    "cumulativeResult": "Résultat net depuis le début",
+    "equityGap": "Écart avec les capitaux propres",
+    "balanceExplanation": "Capitaux propres = actif − dettes. La TVA collectée n'est pas un revenu : elle figure en dette, à reverser à l'État (WariBox ne suit pas les versements). L'écart avec le résultat vient de ce qu'il ne compte pas : l'argent et le stock apportés à la main, le stock évalué au prix d'achat actuel plutôt qu'au coût de chaque lot, les tickets de service pas encore encaissés et les consignes encaissées.",
     "syscohadaWarning": "Base de départ, à valider avec un comptable — le plan de comptes et le rattachement des catégories de dépenses aux comptes de charge sont une proposition standard SYSCOHADA, pas encore ajustés pour ce commerce précis. Les achats ne portent aucune TVA déductible (le schéma actuel n'enregistre pas de TVA sur les achats), donc le compte 4452 n'apparaît jamais dans ces journaux — à corriger manuellement si vos fournisseurs facturent de la TVA récupérable.",
     "views": {
       "ventes": "Journal des ventes",
       "achats": "Journal des achats",
       "tresorerie": "Journal de trésorerie",
+      "diverses": "Opérations diverses",
       "balance": "Balance générale"
     },
     "titles": {
       "ventes": "Journal des ventes (SYSCOHADA)",
       "achats": "Journal des achats (SYSCOHADA)",
-      "tresorerie": "Journal de trésorerie (SYSCOHADA)"
+      "tresorerie": "Journal de trésorerie (SYSCOHADA)",
+      "diverses": "Journal des opérations diverses (SYSCOHADA)"
     },
     "date": "Date",
     "piece": "Pièce",
@@ -1406,12 +1418,13 @@
     "quantity": "Quantité",
     "revenueColumn": "Revenu",
     "noSalesPeriod": "Aucune vente sur cette période.",
-    "marginRevenue": "Revenu",
+    "marginRevenue": "Revenu HT",
     "marginCost": "Coût",
-    "margin": "Marge",
-    "marginByDay": "Marge par jour",
+    "margin": "Marge HT",
+    "marginByDay": "Marge HT par jour",
+    "marginHint": "Marges hors taxe : la TVA contenue dans les prix est due à l'État, elle n'est pas comptée comme un gain.",
     "abcHeading": "Produits les plus rentables (analyse ABC)",
-    "abcHint": "Classement par marge (pas par chiffre d'affaires) : Classe A = les produits qui, ensemble, génèrent 80% de la marge totale — ceux à ne jamais laisser en rupture. Classe B = les 15% suivants. Classe C = le reste, contribution marginale.",
+    "abcHint": "Classement par marge hors taxe (pas par chiffre d'affaires) : Classe A = les produits qui, ensemble, génèrent 80% de la marge totale — ceux à ne jamais laisser en rupture. Classe B = les 15% suivants. Classe C = le reste, contribution marginale.",
     "quantitySold": "Qté vendue",
     "rate": "Taux",
     "cumulativeShare": "Part cumulée",
@@ -1934,9 +1947,9 @@
       },
       "margins": {
         "title": "Rapport des marges",
-        "subtitle": "Du {{from}} au {{to}} — Revenu : {{revenue}} — Coût : {{cost}} — Marge : {{margin}} ({{marginRate}}%)",
+        "subtitle": "Du {{from}} au {{to}} — Revenu HT : {{revenue}} — Coût : {{cost}} — Marge HT : {{margin}} ({{marginRate}}%)",
         "columnDate": "Date",
-        "columnMargin": "Marge",
+        "columnMargin": "Marge HT",
         "breakdownHeading": "Produits les plus rentables (analyse ABC)",
         "columnProduct": "Produit",
         "columnQty": "Qté",
@@ -1948,9 +1961,9 @@
           "byDaySheet": "Par jour",
           "productsSheet": "Produits (ABC)",
           "period": "Période",
-          "revenue": "Revenu",
+          "revenue": "Revenu HT",
           "cost": "Coût",
-          "margin": "Marge",
+          "margin": "Marge HT",
           "ratePercent": "Taux (%)",
           "date": "Date",
           "product": "Produit",
@@ -1982,17 +1995,21 @@
       },
       "incomeStatement": {
         "title": "Compte de résultat (simplifié)",
-        "subtitle": "Du {{from}} au {{to}} — CA : {{revenue}} — Coût des ventes : {{cogs}} — Charges : {{expensesTotal}} — Résultat net : {{netIncome}}",
+        "subtitle": "Du {{from}} au {{to}} — CA : {{revenue}} — Coût des ventes : {{cogs}} — Pertes de stock : {{lossesTotal}} — Charges : {{expensesTotal}} — Résultat net : {{netIncome}}",
         "columnCategory": "Catégorie de charge",
         "columnAmount": "Montant",
+        "lossRow": "Pertes — {{reason}}",
         "excel": {
           "summarySheet": "Résumé",
+          "lossesSheet": "Pertes par motif",
+          "reason": "Motif",
           "byCategorySheet": "Charges par catégorie",
           "period": "Période",
           "salesRevenue": "CA ventes",
           "serviceRevenue": "CA services",
           "totalRevenue": "CA total",
           "cogs": "Coût des ventes",
+          "losses": "Pertes de stock",
           "expenses": "Charges",
           "netIncome": "Résultat net",
           "category": "Catégorie",
@@ -2026,8 +2043,11 @@
         "rowReceivables": "Créances clients",
         "rowTotalAssets": "Total Actif",
         "rowPayables": "Dettes fournisseurs",
+        "rowVatDue": "TVA due",
         "rowTotalLiabilities": "Total Passif",
         "rowEquity": "Capitaux propres (résiduel)",
+        "rowCumulativeResult": "Résultat net depuis le début",
+        "rowEquityGap": "Écart entre capitaux propres et résultat",
         "excel": {
           "sheet": "Bilan"
         }
@@ -2163,7 +2183,9 @@
     "mobileMoney": "Mobile Money",
     "achats": "Achats de marchandises",
     "ventes": "Ventes de marchandises",
-    "services": "Services vendus"
+    "services": "Services vendus",
+    "pertes": "Charges diverses — pertes de stock",
+    "variationStocks": "Variations des stocks de marchandises"
   },
   "syscohadaLabels": {
     "walkInCustomer": "Client comptant",
@@ -2174,7 +2196,9 @@
     "saleRefund": "Remboursement vente {{number}}",
     "purchase": "Achat {{number}} — {{supplier}}",
     "creditRepayment": "Règlement créance — {{label}}",
-    "debtRepayment": "Règlement dette — {{label}}"
+    "debtRepayment": "Règlement dette — {{label}}",
+    "stockLoss": "Perte de stock ({{reason}}) — {{product}}",
+    "inventoryGap": "Écart d'inventaire n° {{id}}"
   },
   "sync": {
     "errors": {

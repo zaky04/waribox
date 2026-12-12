@@ -51,17 +51,29 @@ promotions, etc.), miroir des services de `packages/core`.
 
 - **Prix TTC partout** : les prix saisis/affichés incluent déjà la taxe. Le taux
   ne sert qu'à *extraire* la TVA contenue (`gross * taux/(100+taux)`), jamais à
-  l'ajouter par-dessus. Voir `computeTaxAmount` dans
-  [SalesService.ts](packages/core/src/services/SalesService.ts).
+  l'ajouter par-dessus. Voir [tax.ts](packages/core/src/domain/tax.ts).
+- **TVA après la remise sur la facture** : `saleTaxTotal` répartit la remise au prorata des lignes avant d'extraire la TVA
+  (écran, ticket, vente). **La TVA enregistrée sur la vente (`sales.tax_total`) fait foi** : remboursements, marges et
+  journaux la répartissent (`apportionTax`), ne la recalculent jamais. Les ventes d'avant gardent leur TVA (calculée avant
+  remise) sans marqueur ni migration ; la synchro accepte encore ce calcul d'un appareil pas à jour.
 - **FEFO, pas FIFO** : malgré le nom des commits ("FIFO lot tracking"), la
   consommation de stock ([StockService.consumeStockFefo](packages/core/src/services/StockService.ts:261))
   suit l'ordre de **péremption la plus proche d'abord** (FEFO), pas l'ordre
   d'entrée en stock.
-- **Reste d'un lot** : une perte saisie sans lot (invendus, casse, vol) ne diminue aucun lot. Tout ce qui AFFICHE ou rebute un
+- **Reste d'un lot** : `recordStockLoss` consomme les lots en FEFO (un mouvement par lot ; les suivants portent en
+  `reference_id` l'id du premier : ne compter « une perte » que sur `referenceId == null`). Les pertes plus anciennes,
+  les ajustements d'inventaire et d'autres sorties n'ont pas de lot. Tout ce qui AFFICHE ou rebute un
   reste de lot passe par `getEffectiveBatchRemaining` (ou `listExpiringBatches().remaining`), qui retire l'excédent en FEFO
   (`deductUntrackedExits`), jamais par la somme brute de `getBatchRemainingMap`.
 - **Comptabilité** : les journaux écrivent HT = total TTC payé - TVA ; le compte de résultat est hors taxe ; une remise sur la
-  facture se répartit sur les lignes (`invoiceDiscountFactor`) pour les marges et les remboursements.
+  facture se répartit sur les lignes (`invoiceDiscountFactor`) pour les marges et les remboursements. Les **marges** (écran
+  Rapports et exports) sont hors taxe et le disent ; « Produits les plus vendus » reste en TTC.
+- **Pertes de stock** ([LossesService.ts](packages/core/src/services/LossesService.ts)) : pertes déclarées + écarts
+  d'inventaire (surplus déduits), au coût du lot (repli : prix d'achat, puis coût moyen des lots), en charge au compte de
+  résultat, à part du coût des ventes. Au journal « Opérations diverses » : débit 658 / crédit 6031 (comptes modifiables,
+  migration 37). Ce n'est pas un décaissement : les achats sont déjà passés en charge au 601.
+- **Bilan** : la TVA collectée est une dette (« TVA due », cumulée depuis l'origine : les versements à l'État ne sont pas
+  suivis). `equityGap` = capitaux propres − résultat cumulé ; l'écran explique d'où il vient.
 - **Solde de stock jamais stocké** : toujours recalculé depuis le grand livre
   `stock_movements` (`SUM(quantity_delta)`), comme en comptabilité. Idem pour
   le solde par lot (`stock_batches`).
