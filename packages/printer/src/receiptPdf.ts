@@ -203,6 +203,7 @@ export function buildReceiptPdf(data: ReceiptData): Blob {
     }),
     maxWidthMm,
   );
+  for (const note of data.notes ?? []) pushWrapped(lines, measure, note, maxWidthMm);
   lines.push({ text: "" });
   lines.push({ text: t("documents.receipt.thanks"), align: "center" });
 
