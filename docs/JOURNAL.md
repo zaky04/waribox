@@ -5056,6 +5056,8 @@ L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.
 - Commandes de gâteaux : bon de commande PDF, acompte rendu ou conservé, remise, réimpression ; tiroir et bilan justes.
 - Pharmacie : recherche par molécule dans les trois modes (le mode Simple filtre les tuiles), équivalents,
   ordonnance exigée, date future refusée, registre et sa recherche.
+- Restaurant : tables par zone (doublon et suppression d'une table occupée refusés), transfert, fusion, addition en
+  parts égales (refusée tant que tout n'est pas en cuisine) et par plats ; ventes, ingrédients et bilan justes.
 
 **Corrigé** (test + mutation) :
 - Compte de résultat : les dédommagements clients n'apparaissaient pas parmi les charges.
@@ -5068,5 +5070,5 @@ L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.
   Instantané des lectures comptables recapturé. La base d'essai gaz garde l'ancienne double consigne : aucune
   correction rétroactive des données existantes n'est faite.
 
-**PAS vu** : restaurant, habillement, largeur mobile, anglais, « pas d'écran sans sortie » (à part les écrans
+**PAS vu** : habillement, largeur mobile, anglais, « pas d'écran sans sortie » (à part les écrans
 ci-dessus), `turbo run build test` complet après les corrections.
