@@ -102,10 +102,12 @@ export async function recordCreditRepayment(
       throw new Error(t("coreErrors.common.amountExceedsBalance", { balance: formatAmount(credit.remainingBalance) }));
     }
 
+    // Espèces par défaut, comme le tiroir-caisse et le journal comptent un règlement sans mode.
+    const method = input.method ?? "cash";
     await db.insert(schema.creditRepayments).values({
       creditId: input.creditId,
       amount: input.amount,
-      method: input.method,
+      method,
       // Qui a encaissé, et où : permet de rapprocher le règlement du tiroir-caisse.
       receivedBy: input.userId,
       storeId: credit.storeId,
@@ -138,7 +140,7 @@ export async function recordCreditRepayment(
       action: "record_credit_repayment",
       entity: "customer_credit",
       entityId: credit.id,
-      metadata: { amount: input.amount, remainingBalance },
+      metadata: { amount: input.amount, method, remainingBalance },
     });
 
     return updated;

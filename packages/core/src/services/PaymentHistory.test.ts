@@ -3,8 +3,10 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedBusiness, type SeededBusiness } from "../test/seed";
 import { createDevice, releaseDevices, type TestDevice } from "../test/testDb";
+import { getExpectedCashAmount, openSession } from "./CashSessionService";
 import { getCreditRepaymentHistory, recordCreditRepayment } from "./CreditsService";
 import { getDebtPaymentHistory, recordDebtPayment } from "./DebtsService";
+import { getJournalTresorerie, getSyscohadaAccountSettings } from "./SyscohadaService";
 
 let device: TestDevice;
 let biz: SeededBusiness;
@@ -92,5 +94,38 @@ describe("historique des règlements d'une créance client", () => {
     await expect(getCreditRepaymentHistory(db(), credit.id, biz.admin.permissions, biz.storeId)).rejects.toThrow();
     await expect(getCreditRepaymentHistory(db(), credit.id, biz.admin.permissions, otherStore)).resolves.toEqual({ payments: [], reducedWithoutPayment: 0 });
     await expect(getCreditRepaymentHistory(db(), 999_999, biz.admin.permissions)).rejects.toThrow();
+  });
+});
+
+describe("mode d'encaissement d'une créance (suivi des tickets de service)", () => {
+  it("le mode choisi est enregistré ; seules les espèces (défaut) entrent dans le tiroir, le journal suit le mode", async () => {
+    // Droit du suivi des tickets seul : il suffit pour encaisser.
+    const permissions = { manage_service_orders: true };
+    const session = await openSession(db(), { userId: biz.manager.id, storeId: biz.storeId, openingAmount: 1000 }, biz.manager.permissions);
+    const expected = async () => {
+      const current = (await db().select().from(schema.cashSessions)).find((s) => s.id === session.id)!;
+      return getExpectedCashAmount(db(), current);
+    };
+    const credit = await newCredit(10_000);
+    const pay = (amount: number, method?: string) =>
+      recordCreditRepayment(db(), { creditId: credit.id, amount, method, userId: biz.manager.id }, permissions);
+
+    await pay(2000, "mobile_money");
+    await pay(1500, "card");
+    expect(await expected()).toBe(1000);
+    await pay(700);
+    expect(await expected()).toBe(1700);
+
+    const stored = (await db().select().from(schema.creditRepayments)).filter((r) => r.creditId === credit.id);
+    expect(stored.map((r) => r.method)).toEqual(["mobile_money", "card", "cash"]);
+
+    const accounts = await getSyscohadaAccountSettings(db());
+    const lines = await getJournalTresorerie(db(), { from: "2000-01-01", to: "2100-01-01" });
+    const debits = lines.filter((l) => l.piece === `REG-C${credit.id}` && l.debit > 0).map((l) => [l.compte, l.debit]);
+    expect(debits).toEqual([
+      [accounts.mobileMoney.code, 2000],
+      [accounts.banque.code, 1500],
+      [accounts.caisse.code, 700],
+    ]);
   });
 });

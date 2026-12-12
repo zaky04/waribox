@@ -4603,3 +4603,14 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
 - **Vérifié** : `turbo run build test` ; `PaymentHistory.test.ts` avec 10 mutations (droits, boutique, filtre par
   dette/créance, tri, jointure du nom, part sans encaissement), toutes détectées ; navigateur (port 5204, base
   neuve, données insérées directement) : les deux panneaux en français, celui des Créances en anglais.
+
+## 2026-12-12 — Mode de paiement à l’encaissement d’une créance depuis les tickets de service
+
+- **Problème** : le suivi des tickets encaissait une créance sans demander le mode ; un paiement Mobile Money ou
+  carte était donc compté en espèces dans le tiroir et porté à la caisse au journal.
+- **Fait** : sélecteur de mode (espèces, carte, Mobile Money ; espèces par défaut, remis à zéro à chaque ticket
+  ouvert). `recordCreditRepayment` enregistre désormais « cash » quand aucun mode n’est donné, et note le mode au
+  journal d’activité. Les anciens règlements restent sans mode (toujours traités en espèces), sans migration.
+- **Vérifié** : `turbo run build test` ; test du tiroir, du mode enregistré et du compte débité au journal de
+  trésorerie, 5 mutations détectées ; navigateur : encaissement Mobile Money sur un ticket, puis historique dans
+  Créances, et libellé « Espèces (mode non précisé) » sur un règlement ancien inséré directement.

@@ -186,6 +186,8 @@ export function ServiceOrdersPage() {
   // Soldes « à payer » (ni encaissés ni encore transformés en créance), par ticket.
   const [dueByOrder, setDueByOrder] = useState<Map<number, number>>(new Map());
   const [payMethod, setPayMethod] = useState<ServiceOrderPaymentMethod>("cash");
+  // Mode d'encaissement d'une créance née d'un ticket : remis à « espèces » à chaque ticket ouvert.
+  const [repayMethod, setRepayMethod] = useState<ServiceOrderPaymentMethod>("cash");
   const [itemsByOrder, setItemsByOrder] = useState<Record<number, ServiceOrderItem[]>>({});
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
   const [repayAmount, setRepayAmount] = useState("");
@@ -397,6 +399,7 @@ export function ServiceOrdersPage() {
     }
     setExpandedOrderId(orderId);
     setRepayAmount("");
+    setRepayMethod("cash");
     setRepayError(null);
     if (!itemsByOrder[orderId]) {
       const items = await listServiceOrderItems(db, orderId);
@@ -411,6 +414,7 @@ export function ServiceOrdersPage() {
     if (expandedOrderId === orderId) return;
     setExpandedOrderId(orderId);
     setRepayAmount("");
+    setRepayMethod("cash");
     setRepayError(null);
     if (!itemsByOrder[orderId]) {
       const items = await listServiceOrderItems(db, orderId);
@@ -584,7 +588,7 @@ export function ServiceOrdersPage() {
     }
     setRepaying(true);
     try {
-      await recordCreditRepayment(db, { creditId: credit.id, amount: value, userId: user.id }, user.permissions);
+      await recordCreditRepayment(db, { creditId: credit.id, amount: value, method: repayMethod, userId: user.id }, user.permissions);
       setRepayAmount("");
       await refreshTrack();
     } catch (err) {
@@ -1210,6 +1214,16 @@ export function ServiceOrdersPage() {
                                     onChange={(e) => setRepayAmount(e.target.value)}
                                     placeholder={credit.remainingBalance.toFixed(0)}
                                   />
+                                  <select
+                                    aria-label={t("serviceOrders.paymentMethod")}
+                                    style={{ ...inputStyle, width: "auto", marginTop: 0 }}
+                                    value={repayMethod}
+                                    onChange={(e) => setRepayMethod(e.target.value as ServiceOrderPaymentMethod)}
+                                  >
+                                    {PAYMENT_METHODS.filter((m) => m.value !== "credit").map((m) => (
+                                      <option key={m.value} value={m.value}>{m.label}</option>
+                                    ))}
+                                  </select>
                                   <button
                                     style={{ ...primaryButtonStyle, padding: "6px 12px", fontSize: 14 }}
                                     onClick={() => handleRepay(credit)}
