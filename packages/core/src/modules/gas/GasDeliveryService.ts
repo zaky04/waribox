@@ -1,7 +1,7 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import "./GasPaymentKinds";
@@ -155,7 +155,11 @@ export async function completeDelivery(db: Database, input: { deliveryId: number
     const depositTotal = lines.reduce((n, l) => n + l.row.depositAmount * l.item.quantity, 0);
     const driverId = claimed.driverId ?? input.userId;
     const locations = await ensureLocationsForStore(db, claimed.storeId);
-    const gas: GasSaleData = { lines: claimed.items.map((i) => ({ variantId: i.variantId, mode: claimed.mode as "exchange" | "deposit" })) };
+    const cashDue = computeCashDue(claimed.paymentMethod, claimed.mode as "exchange" | "deposit", gasTotal, depositTotal);
+    const gas: GasSaleData = {
+      lines: claimed.items.map((i) => ({ variantId: i.variantId, mode: claimed.mode as "exchange" | "deposit" })),
+      delivery: { id: claimed.id, driverId, collectedCash: cashDue },
+    };
     const sale = await createSale(
       db,
       {
@@ -172,19 +176,127 @@ export async function completeDelivery(db: Database, input: { deliveryId: number
       },
       actingPermissions,
     );
-    const cashDue = computeCashDue(claimed.paymentMethod, claimed.mode as "exchange" | "deposit", gasTotal, depositTotal);
-    await db
-      .update(schema.gasDeliveries)
-      .set({ status: "delivered", saleId: sale.id, collectedCash: cashDue, deliveredAt: new Date().toISOString(), driverId })
-      .where(eq(schema.gasDeliveries.id, claimed.id))
-      .run();
     await logAction(db, { userId: input.userId, action: "gas_complete_delivery", entity: "gas_delivery", entityId: claimed.id, metadata: { saleId: sale.id, cashDue } });
     return { saleId: sale.id, cashDue };
   } catch (err) {
-    // La vente a été annulée avec sa transaction : la commande redevient en attente.
-    await db.update(schema.gasDeliveries).set({ status: "pending" }).where(eq(schema.gasDeliveries.id, claimed.id)).run();
+    // La vente a été annulée avec sa transaction : la commande redevient en attente. Une commande déjà « livrée »
+    // (échec après la vente enregistrée) ne doit surtout pas redevenir vendable.
+    await db
+      .update(schema.gasDeliveries)
+      .set({ status: "pending" })
+      .where(and(eq(schema.gasDeliveries.id, claimed.id), eq(schema.gasDeliveries.status, "delivering")))
+      .run();
     throw err;
   }
+}
+
+// Reprise d'une livraison restée « en cours » (application fermée pendant la validation). La vente et le passage à
+// « livrée » s'écrivent dans la même transaction : une commande encore « en cours » n'a donc pas de vente. Seule une
+// commande bloquée par une version antérieure peut en avoir une ; on la propose alors pour la rattacher. La reprise ne
+// crée JAMAIS de vente.
+
+export interface RecoveryCandidate {
+  saleId: number;
+  number: string;
+  createdAt: string;
+  total: number;
+}
+
+function sameQuantities(a: { variantId: number; quantity: number }[], b: { variantId: number; quantity: number }[]): boolean {
+  const key = (lines: { variantId: number; quantity: number }[]) => {
+    const totals = new Map<number, number>();
+    for (const l of lines) totals.set(l.variantId, (totals.get(l.variantId) ?? 0) + l.quantity);
+    return JSON.stringify([...totals].sort((x, y) => x[0] - y[0]));
+  };
+  return key(a) === key(b);
+}
+
+/**
+ * Ventes qui pourraient être celle de cette livraison : même boutique, client, articles, mode gaz et mode de paiement,
+ * enregistrées après la commande, et rattachées à aucune autre livraison.
+ */
+export async function listRecoveryCandidates(db: Database, deliveryId: number): Promise<RecoveryCandidate[]> {
+  const row = await db.select().from(schema.gasDeliveries).where(eq(schema.gasDeliveries.id, deliveryId)).get();
+  if (!row || row.status !== "delivering") return [];
+  const delivery = parse(row);
+  const conditions = [
+    eq(schema.sales.storeId, delivery.storeId),
+    eq(schema.sales.customerId, delivery.customerId),
+    gte(schema.sales.createdAt, delivery.createdAt),
+    ne(schema.sales.status, "cancelled"),
+  ];
+  if (delivery.driverId != null) conditions.push(eq(schema.sales.userId, delivery.driverId));
+  const sales = await db.select().from(schema.sales).where(and(...conditions)).orderBy(schema.sales.id);
+
+  const candidates: RecoveryCandidate[] = [];
+  for (const sale of sales) {
+    if (await db.select({ id: schema.gasDeliveries.id }).from(schema.gasDeliveries).where(eq(schema.gasDeliveries.saleId, sale.id)).get()) continue;
+    const items = await db.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, sale.id));
+    if (!sameQuantities(items, delivery.items)) continue;
+    const gasRows =
+      delivery.mode === "deposit"
+        ? await db.select({ id: schema.gasDepositMovements.id }).from(schema.gasDepositMovements).where(and(eq(schema.gasDepositMovements.referenceType, "sale"), eq(schema.gasDepositMovements.referenceId, sale.id)))
+        : await db.select({ id: schema.gasEmptyMovements.id }).from(schema.gasEmptyMovements).where(and(eq(schema.gasEmptyMovements.referenceType, "sale"), eq(schema.gasEmptyMovements.referenceId, sale.id)));
+    if (gasRows.length === 0) continue;
+    if (delivery.paymentMethod === "credit") {
+      if (sale.paymentStatus !== "credit") continue;
+    } else {
+      const paid = await db
+        .select({ id: schema.payments.id })
+        .from(schema.payments)
+        .where(and(eq(schema.payments.referenceType, "sale"), eq(schema.payments.referenceId, sale.id), eq(schema.payments.method, delivery.paymentMethod)))
+        .get();
+      if (!paid) continue;
+    }
+    candidates.push({ saleId: sale.id, number: sale.number, createdAt: sale.createdAt, total: sale.total });
+  }
+  return candidates;
+}
+
+export interface RecoverDeliveryInput {
+  deliveryId: number;
+  userId: number;
+  /** Rattacher cette vente (une de `listRecoveryCandidates`) ; sinon la commande redevient en attente. */
+  saleId?: number;
+  /** Obligatoire pour remettre en attente alors que des ventes ressemblent à la commande. */
+  confirmNoSale?: boolean;
+}
+
+export async function recoverDelivery(db: Database, input: RecoverDeliveryInput, actingPermissions: PermissionSet): Promise<"delivered" | "pending"> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  const outcome = await withTransaction(async () => {
+    const row = await db.select().from(schema.gasDeliveries).where(eq(schema.gasDeliveries.id, input.deliveryId)).get();
+    if (!row || row.status !== "delivering") throw new Error(t("gas.errors.deliveryNotStuck"));
+    const candidates = await listRecoveryCandidates(db, row.id);
+    if (input.saleId === undefined) {
+      if (candidates.length > 0 && !input.confirmNoSale) throw new Error(t("gas.errors.saleMayExist"));
+      await db.update(schema.gasDeliveries).set({ status: "pending" }).where(eq(schema.gasDeliveries.id, row.id)).run();
+      return "pending" as const;
+    }
+    if (!candidates.some((c) => c.saleId === input.saleId)) throw new Error(t("gas.errors.saleNotCandidate"));
+    const sale = (await db.select().from(schema.sales).where(eq(schema.sales.id, input.saleId)).get())!;
+    const deposits = await db
+      .select({ amount: schema.gasDepositMovements.amountDelta })
+      .from(schema.gasDepositMovements)
+      .where(and(eq(schema.gasDepositMovements.referenceType, "sale"), eq(schema.gasDepositMovements.referenceId, sale.id)));
+    const depositTotal = deposits.reduce((n, d) => n + d.amount, 0);
+    await db
+      .update(schema.gasDeliveries)
+      .set({
+        status: "delivered",
+        saleId: sale.id,
+        driverId: sale.userId,
+        collectedCash: computeCashDue(row.paymentMethod, row.mode as "exchange" | "deposit", sale.total, depositTotal),
+        // Horodatage UTC « AAAA-MM-JJ HH:MM:SS » de la vente, au format ISO des validations normales.
+        deliveredAt: sale.createdAt.includes("T") ? sale.createdAt : `${sale.createdAt.replace(" ", "T")}Z`,
+      })
+      .where(eq(schema.gasDeliveries.id, row.id))
+      .run();
+    return "delivered" as const;
+  });
+  await logAction(db, { userId: input.userId, action: "gas_recover_delivery", entity: "gas_delivery", entityId: input.deliveryId, metadata: { outcome, saleId: input.saleId } });
+  return outcome;
 }
 
 export interface DriverCashRow {

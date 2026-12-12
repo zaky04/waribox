@@ -3632,7 +3632,12 @@
       "deliveryStock": "Pas assez de bouteilles pleines disponibles pour cette livraison (disponible : {{available}}).",
       "deliveryNotPending": "Cette livraison n'est plus en attente.",
       "countedInvalid": "Le montant compté ne peut pas être négatif.",
-      "nothingToSettle": "Ce livreur n'a aucune espèce à remettre."
+      "nothingToSettle": "Ce livreur n'a aucune espèce à remettre.",
+      "givenBackExceeds": "Au plus {{max}} bouteille(s) vide(s) à rendre au client pour ces articles.",
+      "noEmptyToGiveBack": "Le client avait rapporté une bouteille vide : il faut lui en rendre {{needed}}, mais il n'y en a que {{available}} en magasin. Ajustez les vides (onglet Bouteilles) puis recommencez.",
+      "deliveryNotStuck": "Cette livraison n'est pas bloquée.",
+      "saleMayExist": "Une vente enregistrée ressemble à cette livraison : vérifiez-la avant de remettre la commande en attente.",
+      "saleNotCandidate": "Cette vente ne correspond pas à la livraison."
     },
     "nav": {
       "stock": "Bouteilles",
@@ -3748,7 +3753,25 @@
         "delivered": "Livrée",
         "failed": "Échec",
         "cancelled": "Annulée"
-      }
+      },
+      "recover": "Reprendre",
+      "recoverTitle": "Reprendre la livraison de {{customer}}",
+      "recoverHint": "La validation a été interrompue. Rien n'a été vendu : vous pouvez remettre la commande en attente.",
+      "recoverSaleHint": "Une vente enregistrée ressemble à cette livraison. Si c'est bien elle, rattachez-la : aucune nouvelle vente ne sera créée.",
+      "recoverAttach": "Rattacher la vente {{number}} ({{date}}, {{amount}})",
+      "recoverReset": "Remettre en attente",
+      "recoverResetAnyway": "Ce n'est pas cette livraison : remettre en attente",
+      "recoveredAttached": "Vente rattachée, livraison marquée livrée.",
+      "recoveredPending": "Commande remise en attente."
+    },
+    "accountant": {
+      "sheet": "Consignes",
+      "model": "Modèle",
+      "bottles": "Bouteilles",
+      "received": "Consigne encaissée",
+      "returned": "Consigne rendue",
+      "totalReceived": "Consignes encaissées (hors chiffre d'affaires)",
+      "totalReturned": "Consignes rendues (hors chiffre d'affaires)"
     }
   },
   "supermarche": {

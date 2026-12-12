@@ -31,7 +31,7 @@ export const gasEmptyMovements = sqliteTable("gas_empty_movements", {
     .notNull()
     .references(() => stores.id),
   quantityDelta: integer("quantity_delta").notNull(),
-  // 'exchange' | 'customer_return' | 'supplier_return' | 'adjustment'
+  // 'exchange' | 'exchange_return' | 'customer_return' | 'supplier_return' | 'adjustment'
   movementType: text("movement_type").notNull(),
   referenceType: text("reference_type"),
   referenceId: integer("reference_id"),

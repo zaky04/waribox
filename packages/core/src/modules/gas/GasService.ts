@@ -135,7 +135,7 @@ export interface EmptyMovementInput {
   storeId: number;
   /** Positif = des vides entrent en magasin, négatif = ils en sortent. */
   delta: number;
-  movementType: "exchange" | "customer_return" | "supplier_return" | "adjustment";
+  movementType: "exchange" | "exchange_return" | "customer_return" | "supplier_return" | "adjustment";
   referenceType?: string;
   referenceId?: number;
   note?: string;

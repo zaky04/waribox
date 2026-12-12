@@ -4587,3 +4587,19 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   mutation) ; l'instantané (horodatages en milieu de journée) est inchangé.
 - **Constat non traité**, à trancher par le propriétaire : le bilan « à la date » borne la trésorerie mais pas le stock,
   les créances ni les dettes.
+
+## 2026-12-12 — Gaz : remboursement d'un échange, consignes au dossier comptable, reprise des livraisons
+
+- **Remboursement d'une vente d'échange** : si la pleine revient en stock, la vide donnée par le client lui est rendue
+  (`exchange_return`), jamais plus que ce qu'il avait donné ; sans remise en stock, rien ne bouge (bouteille défectueuse
+  rapportée contre sa vide, ou geste commercial). S'il ne reste pas assez de vides, le remboursement est **refusé en entier**
+  plutôt que de fausser le stock de vides. Deux lignes d'un même produit ne rendent plus deux fois la même consigne.
+- **Dossier comptable** : nouveau point d'extension `registerAccountantSection`, le cœur reste neutre. Feuille « Consignes » et
+  deux totaux au résumé, seulement s'il y en a sur la période ; lus dans `payments` (boutique, jour local), donc alignés sur
+  le tiroir. Les règlements des livreurs n'y figurent pas (déjà comptés dans la vente et la consigne).
+- **Reprise des livraisons** : la cause est corrigée (vente et « livrée » dans la même transaction) ; l'échec après la vente
+  ne remet plus la commande en attente. L'écran Livraisons affiche les commandes bloquées (auparavant invisibles) avec
+  « Reprendre ». Aucune migration.
+- **Preuve** : `GasLimits.test.ts` (11 tests) ; 26 mutations injectées, 24 détectées. Les 2 restantes (cumul des vides déjà
+  rendues, borne de la correction) sont sans effet tant qu'une vente n'est pas mixte échange + consigne sur un même produit.
+
