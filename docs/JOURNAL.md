@@ -4664,3 +4664,29 @@ et mobile page par page à l'œil (le mobile est vérifié par mesure des débor
   boutique supplémentaire et tentait de les recréer (« UNIQUE constraint failed »). Vente gaz, livraisons, boulangerie,
   restaurant et supermarché échouaient donc hors de la première boutique. Corrigé, couvert par le test du stock vendable.
 
+## 2026-12-12 — Historique des règlements (Dettes et Créances)
+
+- **Constat** : aucun des deux écrans ne montrait les règlements déjà saisis (seul le solde restant bougeait).
+- **Fait** : bouton « Historique » sur chaque ligne (soldées comprises), panneau commun
+  `components/PaymentHistoryModal.tsx` avec Fermer : date et heure locales, montant, mode, qui a payé ou encaissé,
+  total. `getDebtPaymentHistory` (droit `manage_debts`) et `getCreditRepaymentHistory` (droit `manage_credits`),
+  cantonnées à la boutique courante comme les listes. Lecture seule, sans migration.
+- **Choix** : une dette réglée sans mode (avant la migration 34) affiche « Mode inconnu » ; une créance encaissée
+  sans mode (le suivi des tickets de service n’en demande pas) affiche « Espèces (mode non précisé) », car le
+  tiroir-caisse la compte en espèces. Sans auteur : « Utilisateur inconnu ». Sur les créances, la part effacée sans encaissement (retour de marchandise, ticket annulé) est affichée à part, sinon
+  total réglé + solde restant ne recoupait pas le montant initial. L’acompte versé à la vente ou à l’achat n est pas
+  un règlement : il n’est pas compris dans le montant initial de la dette ou de la créance.
+- **Vérifié** : `turbo run build test` ; `PaymentHistory.test.ts` avec 10 mutations (droits, boutique, filtre par
+  dette/créance, tri, jointure du nom, part sans encaissement), toutes détectées ; navigateur (port 5204, base
+  neuve, données insérées directement) : les deux panneaux en français, celui des Créances en anglais.
+
+## 2026-12-12 — Mode de paiement à l’encaissement d’une créance depuis les tickets de service
+
+- **Problème** : le suivi des tickets encaissait une créance sans demander le mode ; un paiement Mobile Money ou
+  carte était donc compté en espèces dans le tiroir et porté à la caisse au journal.
+- **Fait** : sélecteur de mode (espèces, carte, Mobile Money ; espèces par défaut, remis à zéro à chaque ticket
+  ouvert). `recordCreditRepayment` enregistre désormais « cash » quand aucun mode n’est donné, et note le mode au
+  journal d’activité. Les anciens règlements restent sans mode (toujours traités en espèces), sans migration.
+- **Vérifié** : `turbo run build test` ; test du tiroir, du mode enregistré et du compte débité au journal de
+  trésorerie, 5 mutations détectées ; navigateur : encaissement Mobile Money sur un ticket, puis historique dans
+  Créances, et libellé « Espèces (mode non précisé) » sur un règlement ancien inséré directement.

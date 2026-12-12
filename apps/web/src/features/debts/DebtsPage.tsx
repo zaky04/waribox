@@ -1,6 +1,7 @@
 import { formatAmount } from "../../lib/format";
 import {
   DEBT_PAYMENT_METHODS,
+  getDebtPaymentHistory,
   listAllVariants,
   listProducts,
   listPurchases,
@@ -18,10 +19,12 @@ import {
   inputStyle,
   pageStyle,
   primaryButtonStyle,
+  secondaryButtonStyle,
   tableStyle,
   tdStyle,
   thStyle,
 } from "../../components/sharedStyles";
+import { PaymentHistoryModal } from "../../components/PaymentHistoryModal";
 import { useApproval } from "../approval/ApprovalProvider";
 import { useAuth } from "../auth/useAuth";
 import { formatDateTime } from "../../lib/dateTime";
@@ -54,6 +57,7 @@ export function DebtsPage() {
   const [showSettled, setShowSettled] = useState(false);
 
   const [payingId, setPayingId] = useState<number | null>(null);
+  const [historyId, setHistoryId] = useState<number | null>(null);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<DebtPaymentMethod>("cash");
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +100,14 @@ export function DebtsPage() {
   };
 
   const visibleDebts = debts.filter((d) => showSettled || d.status !== "settled");
+
+  // Retrouvée dans la liste de la boutique courante : un changement de boutique ferme le panneau.
+  const historyDebt = debts.find((d) => d.id === historyId);
+  const loadHistory = useCallback(async () => {
+    if (!user || historyId === null) return { payments: [], reducedWithoutPayment: 0 };
+    const payments = await getDebtPaymentHistory(db, historyId, user.permissions, currentStoreId ?? undefined);
+    return { payments, reducedWithoutPayment: 0 };
+  }, [db, historyId, user, currentStoreId]);
 
   const startPayment = (debt: Debt) => {
     setPayingId(debt.id);
@@ -172,49 +184,54 @@ export function DebtsPage() {
                   </span>
                 </td>
                 <td style={tdStyle}>
-                  {debt.status !== "settled" &&
-                    (payingId === debt.id ? (
-                      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                        <input
-                          type="number" step="any"
-                          style={{ ...inputStyle, width: 90, marginTop: 0 }}
-                          value={amount}
-                          onChange={(e) => setAmount(e.target.value)}
-                        />
-                        <select
-                          style={{ ...inputStyle, width: "auto", marginTop: 0 }}
-                          aria-label={t("debts.paymentMethod")}
-                          value={method}
-                          onChange={(e) => setMethod(e.target.value as DebtPaymentMethod)}
-                        >
-                          {DEBT_PAYMENT_METHODS.map((m) => (
-                            <option key={m} value={m}>
-                              {t(`expenses.paymentMethods.${m}`)}
-                            </option>
-                          ))}
-                        </select>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <button style={secondaryButtonStyle} onClick={() => setHistoryId(debt.id)}>
+                      {t("paymentHistory.open")}
+                    </button>
+                    {debt.status !== "settled" &&
+                      (payingId === debt.id ? (
+                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                          <input
+                            type="number" step="any"
+                            style={{ ...inputStyle, width: 90, marginTop: 0 }}
+                            value={amount}
+                            onChange={(e) => setAmount(e.target.value)}
+                          />
+                          <select
+                            style={{ ...inputStyle, width: "auto", marginTop: 0 }}
+                            aria-label={t("debts.paymentMethod")}
+                            value={method}
+                            onChange={(e) => setMethod(e.target.value as DebtPaymentMethod)}
+                          >
+                            {DEBT_PAYMENT_METHODS.map((m) => (
+                              <option key={m} value={m}>
+                                {t(`expenses.paymentMethods.${m}`)}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            style={{ ...primaryButtonStyle, padding: "6px 12px", fontSize: 14 }}
+                            onClick={() => handleSubmit(debt)}
+                            disabled={saving}
+                          >
+                            {t("debts.confirm")}
+                          </button>
+                          <button
+                            style={{ background: "transparent", border: "none", color: "var(--color-text-muted)", cursor: "pointer" }}
+                            onClick={() => setPayingId(null)}
+                          >
+                            {t("debts.cancel")}
+                          </button>
+                        </div>
+                      ) : (
                         <button
                           style={{ ...primaryButtonStyle, padding: "6px 12px", fontSize: 14 }}
-                          onClick={() => handleSubmit(debt)}
-                          disabled={saving}
+                          onClick={() => startPayment(debt)}
                         >
-                          {t("debts.confirm")}
+                          {t("debts.recordPayment")}
                         </button>
-                        <button
-                          style={{ background: "transparent", border: "none", color: "var(--color-text-muted)", cursor: "pointer" }}
-                          onClick={() => setPayingId(null)}
-                        >
-                          {t("debts.cancel")}
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        style={{ ...primaryButtonStyle, padding: "6px 12px", fontSize: 14 }}
-                        onClick={() => startPayment(debt)}
-                      >
-                        {t("debts.recordPayment")}
-                      </button>
-                    ))}
+                      ))}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -228,6 +245,15 @@ export function DebtsPage() {
           </tbody>
         </table>
       </div>
+
+      {historyDebt && (
+        <PaymentHistoryModal
+          name={supplierName(historyDebt.supplierId)}
+          direction="paid"
+          load={loadHistory}
+          onClose={() => setHistoryId(null)}
+        />
+      )}
 
       {error && <p style={{ color: "var(--color-danger)" }}>{error}</p>}
     </main>

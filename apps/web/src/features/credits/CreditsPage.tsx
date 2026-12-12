@@ -1,5 +1,6 @@
 import { formatAmount } from "../../lib/format";
 import {
+  getCreditRepaymentHistory,
   getSettings,
   isCreditOverdue,
   listAllVariants,
@@ -19,10 +20,12 @@ import {
   inputStyle,
   pageStyle,
   primaryButtonStyle,
+  secondaryButtonStyle,
   tableStyle,
   tdStyle,
   thStyle,
 } from "../../components/sharedStyles";
+import { PaymentHistoryModal } from "../../components/PaymentHistoryModal";
 import { openExternalUrl } from "../../lib/openExternalUrl";
 import { openWhatsApp } from "../../lib/whatsapp";
 import { useAuth } from "../auth/useAuth";
@@ -61,6 +64,7 @@ export function CreditsPage() {
   const [businessSettings, setBusinessSettings] = useState<Awaited<ReturnType<typeof getSettings>> | null>(null);
 
   const [payingId, setPayingId] = useState<number | null>(null);
+  const [historyId, setHistoryId] = useState<number | null>(null);
   const [amount, setAmount] = useState("");
   const [payMethod, setPayMethod] = useState("cash");
   const [error, setError] = useState<string | null>(null);
@@ -131,6 +135,13 @@ export function CreditsPage() {
   };
 
   const visibleCredits = credits.filter((c) => showSettled || c.status !== "settled");
+
+  // Retrouvée dans la liste de la boutique courante : un changement de boutique ferme le panneau.
+  const historyCredit = credits.find((c) => c.id === historyId);
+  const loadHistory = useCallback(async () => {
+    if (!user || historyId === null) return { payments: [], reducedWithoutPayment: 0 };
+    return getCreditRepaymentHistory(db, historyId, user.permissions, currentStoreId ?? undefined);
+  }, [db, historyId, user, currentStoreId]);
 
   const handleNotifyOverdue = (credit: Credit) => {
     const phone = customerPhone(credit.customerId);
@@ -227,6 +238,9 @@ export function CreditsPage() {
                   </td>
                   <td style={tdStyle}>
                     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                      <button style={secondaryButtonStyle} onClick={() => setHistoryId(credit.id)}>
+                        {t("paymentHistory.open")}
+                      </button>
                       {credit.status !== "settled" &&
                         (payingId === credit.id ? (
                           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -300,6 +314,15 @@ export function CreditsPage() {
           </tbody>
         </table>
       </div>
+
+      {historyCredit && (
+        <PaymentHistoryModal
+          name={customerName(historyCredit.customerId)}
+          direction="received"
+          load={loadHistory}
+          onClose={() => setHistoryId(null)}
+        />
+      )}
 
       {error && <p style={{ color: "var(--color-danger)" }}>{error}</p>}
     </main>
