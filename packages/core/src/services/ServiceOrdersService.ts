@@ -4,7 +4,7 @@ import { roundMoney } from "../domain/money";
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { formatAmount, t } from "@gestion-boutique/i18n";
-import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { withTransaction } from "@gestion-boutique/database";
 import { logAction } from "./AuditService";
 import { checkApproval, checkCreditApproval, verifyApprovalInput, type ApprovalInput } from "./ApprovalService";
@@ -142,6 +142,29 @@ export async function listServiceOrderBalancesDue(db: Database): Promise<Map<num
     if (due > 0) out.set(o.id, due);
   }
   return out;
+}
+
+// Total des soldes à payer de tous les tickets en cours (créances du bilan : les tickets passés à crédit sont
+// déjà dans customer_credits). Agrégé en SQL.
+export async function getServiceOrdersDueTotal(db: Database): Promise<number> {
+  const [orders, payments, credits] = await Promise.all([
+    db
+      .select({ id: schema.serviceOrders.id, total: schema.serviceOrders.total })
+      .from(schema.serviceOrders)
+      .where(isNull(schema.serviceOrders.cancelledAt)),
+    db
+      .select({ id: schema.payments.referenceId, amount: sql<number>`SUM(${schema.payments.amount})` })
+      .from(schema.payments)
+      .where(eq(schema.payments.referenceType, "service_order"))
+      .groupBy(schema.payments.referenceId),
+    db
+      .select({ id: schema.customerCredits.serviceOrderId, amount: sql<number>`SUM(${schema.customerCredits.originalAmount})` })
+      .from(schema.customerCredits)
+      .groupBy(schema.customerCredits.serviceOrderId),
+  ]);
+  const paid = new Map(payments.map((p) => [p.id, Number(p.amount)] as const));
+  const credit = new Map(credits.map((c) => [c.id, Number(c.amount)] as const));
+  return roundMoney(orders.reduce((sum, o) => sum + computeUncovered(o.total, paid.get(o.id) ?? 0, credit.get(o.id) ?? 0), 0));
 }
 
 export interface RecordServiceOrderPaymentInput {

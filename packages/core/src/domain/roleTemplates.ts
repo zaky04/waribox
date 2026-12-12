@@ -19,7 +19,7 @@ export const ROLE_TEMPLATES: Record<RoleTemplateId, PermissionSet> = {
   // Caissier confirmé : vend, ouvre/ferme la caisse, encaisse les créances, gère les clients.
   senior_cashier: list(["manage_sales", "open_close_cash", "sell_on_credit", "manage_quotes", "manage_service_orders", "manage_customers", "manage_credits"]),
   // Comptable : lit et exporte, saisit les dépenses, ne vend ni ne touche au stock.
-  accountant: list(["view_accounting", "view_reports", "export_reports", "view_margins", "view_costs", "manage_expenses", "edit_expenses", "manage_debts"]),
+  accountant: list(["view_accounting", "view_reports", "export_reports", "view_margins", "view_costs", "manage_expenses", "edit_expenses", "manage_debts", "manage_vat_payments"]),
   // Superviseur : lecture seule (rapports, marges, contrôles).
   supervisor: list(["view_reports", "view_margins", "view_costs", "view_controls"]),
 };

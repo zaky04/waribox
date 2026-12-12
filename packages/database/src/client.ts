@@ -777,7 +777,30 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE business_settings ADD COLUMN syscohada_account_variation_stocks TEXT NOT NULL DEFAULT '6031'",
     ],
   },
-  // Client professionnel : en quincaillerie, prix de gros sans minimum de quantité. (38 : autre branche en cours.)
+  // Versements de TVA à l'État.
+  {
+    id: 38,
+    statements: [
+      `CREATE TABLE vat_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        payment_date TEXT NOT NULL,
+        period_from TEXT NOT NULL,
+        period_to TEXT NOT NULL,
+        amount REAL NOT NULL,
+        method TEXT NOT NULL,
+        note TEXT,
+        store_id INTEGER REFERENCES stores(id),
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancelled_by INTEGER REFERENCES users(id),
+        cancel_reason TEXT
+      )`,
+      "CREATE INDEX idx_vat_payments_date ON vat_payments(payment_date)",
+      "ALTER TABLE business_settings ADD COLUMN syscohada_account_tva_due TEXT NOT NULL DEFAULT '4441'",
+    ],
+  },
+  // Client professionnel : en quincaillerie, prix de gros sans minimum de quantité.
   { id: 39, statements: ["ALTER TABLE customers ADD COLUMN is_professional INTEGER NOT NULL DEFAULT 0"] },
 ];
 

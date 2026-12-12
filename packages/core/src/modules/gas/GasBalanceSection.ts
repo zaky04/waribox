@@ -1,0 +1,17 @@
+import { schema } from "@gestion-boutique/database";
+import { t } from "@gestion-boutique/i18n";
+import { lte, sql } from "drizzle-orm";
+import { roundMoney } from "../../domain/money";
+import { registerBalanceLiability } from "../../services/balanceExtensions";
+
+// Au bilan, les consignes encaissées et non rendues sont une dette envers les clients (l'argent est déjà dans la
+// trésorerie). Cumul du grand livre des consignes à la date du bilan.
+registerBalanceLiability("gaz", async ({ db, utcTo }) => {
+  const row = await db
+    .select({ amount: sql<number>`COALESCE(SUM(${schema.gasDepositMovements.amountDelta}), 0)` })
+    .from(schema.gasDepositMovements)
+    .where(lte(schema.gasDepositMovements.createdAt, utcTo))
+    .get();
+  const amount = roundMoney(Number(row?.amount ?? 0));
+  return amount === 0 ? null : { label: t("gas.balance.deposits"), amount };
+});

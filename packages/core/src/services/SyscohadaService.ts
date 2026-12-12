@@ -1,7 +1,7 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, eq, gte, inArray, isNull, lte, notInArray } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, notInArray, or } from "drizzle-orm";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { listExpenses } from "./ExpensesService";
 import { getStockLosses } from "./LossesService";
@@ -36,7 +36,8 @@ type AccountRole =
   | "ventes"
   | "services"
   | "pertes"
-  | "variationStocks";
+  | "variationStocks"
+  | "tvaDue";
 
 export interface SyscohadaAccount {
   code: string;
@@ -67,6 +68,7 @@ async function loadAccountSettings(db: Database): Promise<SyscohadaAccountSettin
     services: account("services", s.syscohadaAccountServices),
     pertes: account("pertes", s.syscohadaAccountPertes),
     variationStocks: account("variationStocks", s.syscohadaAccountVariationStocks),
+    tvaDue: account("tvaDue", s.syscohadaAccountTvaDue),
     defaultExpenseAccount: { code: s.syscohadaDefaultExpenseAccountCode, label: s.syscohadaDefaultExpenseAccountLabel },
   };
 }
@@ -89,6 +91,7 @@ export interface UpdateSyscohadaAccountsInput {
   syscohadaAccountServices?: string;
   syscohadaAccountPertes?: string;
   syscohadaAccountVariationStocks?: string;
+  syscohadaAccountTvaDue?: string;
   syscohadaDefaultExpenseAccountCode?: string;
   syscohadaDefaultExpenseAccountLabel?: string;
 }
@@ -402,7 +405,8 @@ export async function getJournalAchats(
 
 // Journal de trésorerie — mouvements d'argent qui ne sont pas déjà
 // représentés dans le journal des ventes/achats : dépenses, règlements
-// différés de créances clients et de dettes fournisseurs, sur le compte de
+// différés de créances clients et de dettes fournisseurs, versements de TVA à l'État
+// (et leur contrepassation en cas d'annulation), sur le compte de
 // trésorerie de leur mode de paiement. Les règlements de dettes antérieurs à
 // l'enregistrement du mode (NULL) restent sur la caisse, à ajuster si l'argent a
 // en réalité transité par une banque.
@@ -413,7 +417,16 @@ export async function getJournalTresorerie(
 ): Promise<SyscohadaJournalLine[]> {
   const accounts = await loadAccountSettings(db);
   const normalized = normalizeRange(range);
-  const [expenseRows, expenseMappings, creditRepayments, debtPayments, suppliers] = await Promise.all([
+  const from10 = range.from.slice(0, 10);
+  const to10 = range.to.slice(0, 10);
+  const vatConditions = [
+    or(
+      and(gte(schema.vatPayments.paymentDate, from10), lte(schema.vatPayments.paymentDate, to10)),
+      and(gte(schema.vatPayments.cancelledAt, normalized.from), lte(schema.vatPayments.cancelledAt, normalized.to)),
+    )!,
+  ];
+  if (storeId) vatConditions.push(eq(schema.vatPayments.storeId, storeId));
+  const [expenseRows, expenseMappings, creditRepayments, debtPayments, suppliers, vatRows] = await Promise.all([
     listExpenses(db, { from: range.from.slice(0, 10), to: range.to.slice(0, 10), storeId }),
     db.select().from(schema.syscohadaExpenseAccounts),
     db
@@ -427,6 +440,7 @@ export async function getJournalTresorerie(
       .where(and(gte(schema.supplierDebtPayments.paidAt, normalized.from), lte(schema.supplierDebtPayments.paidAt, normalized.to)))
       .then(byId),
     db.select().from(schema.suppliers),
+    db.select().from(schema.vatPayments).where(and(...vatConditions)).then(byId),
   ]);
   // Créances et dettes réglées dans la période (leur boutique et leur tiers), quelle que soit leur ancienneté.
   const [credits, debts] = await Promise.all([
@@ -483,6 +497,25 @@ export async function getJournalTresorerie(
     const libelle = t("syscohadaLabels.debtRepayment", { label });
     lines.push(line(date, piece, accounts.fournisseurs, libelle, d.amount, 0));
     lines.push(line(date, piece, treasuryAccount(accounts, d.method), libelle, 0, d.amount));
+  }
+
+  // Versements de TVA : jamais une charge, la dette envers l'État diminue. La liquidation (443x → compte « TVA
+  // due ») est laissée au comptable. Annuler ne supprime rien : l'écriture inverse est datée du jour d'annulation.
+  for (const v of vatRows) {
+    const piece = `TVA-${v.id}`;
+    const values = { from: v.periodFrom, to: v.periodTo };
+    const treasury = treasuryAccount(accounts, v.method);
+    if (v.paymentDate >= from10 && v.paymentDate <= to10) {
+      const libelle = t("syscohadaLabels.vatPayment", values);
+      lines.push(line(v.paymentDate, piece, accounts.tvaDue, libelle, v.amount, 0));
+      lines.push(line(v.paymentDate, piece, treasury, libelle, 0, v.amount));
+    }
+    if (v.cancelledAt && v.cancelledAt >= normalized.from && v.cancelledAt <= normalized.to) {
+      const date = utcToLocalDay(v.cancelledAt);
+      const libelle = t("syscohadaLabels.vatPaymentCancel", values);
+      lines.push(line(date, piece, treasury, libelle, v.amount, 0));
+      lines.push(line(date, piece, accounts.tvaDue, libelle, 0, v.amount));
+    }
   }
 
   return sortLines(lines);

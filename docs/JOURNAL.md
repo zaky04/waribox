@@ -4739,6 +4739,55 @@ trois modes de vente, le Suivi, les Dettes à 800 px, une fiche technique et la 
 **Limites** : une matière première qui n'est encore dans aucune fiche ni recette reste proposée à 0 F ; un appareil
 relié ne reçoit pas les fiches ni les recettes, les ingrédients y restent visibles. Unités vues seulement en français.
 
+## 2026-12-12 — Versements de TVA à l'État
+
+- **Fait** : Comptabilité → « Versements de TVA » : TVA collectée, versée, restant due ; saisie (date en jour local,
+  montant, mode, période, note) avec Annuler ; liste, annulation d'une erreur avec motif et Fermer. Table
+  `vat_payments`, migration 38 (39 réservée à un autre chantier). Droit `manage_vat_payments` (Admin, Propriétaire,
+  modèle « Comptable » ; pas le Gérant par défaut). Maître seulement, non répliqué.
+- **Effets** : réduit la TVA due et la trésorerie ; sort du tiroir en espèces (à l'heure de saisie) ; aucun effet sur
+  le compte de résultat ; journal de trésorerie débit 4441 / crédit trésorerie ; feuille « Versements TVA » au dossier
+  comptable (seulement s'il y en a).
+- **Annulation** : contrepassation datée du jour (journal et flux de trésorerie montrent les deux mouvements). Pour le
+  tiroir, un versement annulé n'a jamais eu lieu : une caisse déjà clôturée garde son écart, les suivantes ne bougent pas.
+- **Choix** : un trop-versé est accepté (signalé à la saisie, affiché comme crédit sur l'État).
+- **Vérifié** : `VatPayments.test.ts` (5 tests), 26 mutations, 25 détectées, la dernière sans effet (la date par défaut
+  d'une ligne est déjà celle de l'annulation) ; `AccountingReads.snapshot.json` recapturé (deux champs ajoutés au
+  bilan, rien d'autre ne change) ; `turbo run build test` ; navigateur (`tva.localhost:5201`, base neuve) : saisie puis
+  annulation d'un versement.
+- **À voir avec un comptable** : compte 4441 et absence d'écriture de liquidation ; aucune TVA déductible sur les achats,
+  la « TVA due » est donc la TVA collectée ; pénalités de retard à saisir en dépense, pas en versement.
+
+## 2026-12-12 — Bilan complet : tickets non encaissés, consignes, stock au coût des lots
+
+- **Créances** : les soldes à payer des tickets de service (non annulés) s'ajoutent aux créances, avec « dont tickets ».
+- **Consignes** : dette « Consignes à rendre » fournie par le module gaz via le nouveau point d'extension
+  `registerBalanceLiability` (cumul du grand livre à la date ; la ligne disparaît à zéro).
+- **Stock** : reste de chaque lot (sorties sans lot retirées en FEFO) × coût du lot ; repli sur le prix d'achat, puis
+  sur la moyenne des lots pour un article sans prix d'achat. Quatre lectures quel que soit le catalogue.
+- **Écart** : sans saisie à la main, capitaux propres = résultat cumulé. Le reste vient de ce que le résultat ne compte
+  pas (stock ou argent apportés à la main, corrections hors inventaire, stock sans lot dont
+  le prix a changé) ; l'écran le dit.
+- **Preuve** : `BalanceComplete.test.ts`, instantané pris avec l'ancien `AccountingService` sur un jeu mêlé ; seuls
+  stock, créances, passif, capitaux et écart changent, recalculés à la main (écart restant = les corrections manuelles
+  du jeu) ; `AccountingReads.snapshot.json` recapturé (mêmes champs) ; 15 mutations, toutes détectées.
+- **Pas fait** : un trop-perçu sur ticket (total corrigé à la baisse) n'est pas une dette au bilan ; les consignes
+  n'ont pas d'écriture dans les journaux SYSCOHADA ; l'écart n'est pas détaillé poste par poste.
+
+## 2026-12-12 — Bilan : avances sur commandes fournisseurs non reçues
+
+- **Actif** « Avances aux fournisseurs » : l'argent réellement versé pour les commandes « en attente » (paiement à la
+  commande + règlements de leur dette), arrêté à la date du bilan comme la trésorerie. Ligne affichée et exportée
+  seulement si elle n'est pas nulle.
+- **Passif** : la dette d'une commande non reçue n'y figure pas. À la réception, l'avance disparaît, le stock entre et
+  le reste dû redevient une dette : rien ne change par rapport à avant pour une commande reçue.
+- **Inchangé** : l'écran Dettes liste toujours ces dettes (on peut les régler avant la réception) ; son total peut donc
+  dépasser « Dettes fournisseurs » du bilan.
+- **Preuve** : nouveau cas dans `BalanceComplete.test.ts` (commandes partiellement payée, non payée, payée ; règlement
+  avant réception ; réception) ; 14 mutations, toutes détectées ; `AccountingReads.snapshot.json` recapturé (avances,
+  dettes, totaux et écart seulement).
+- **Limites** : les journaux SYSCOHADA ne passent l'achat qu'à la réception et n'isolent pas l'avance ; une réception
+  incomplète laisse la dette entière (l'écart le montre), comme avant.
 ## 2026-12-12 — Quincaillerie : prix de gros pour les clients professionnels
 
 **Décision du propriétaire** : un client marqué « professionnel » (artisan, revendeur) a le prix de gros sans minimum de

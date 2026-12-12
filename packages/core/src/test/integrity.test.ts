@@ -18,9 +18,7 @@ describe("migrations de base de données", () => {
     expect(ids[0]).toBe(1);
     // Pas de trou : un numéro sauté est presque toujours une migration oubliée.
     const max = Math.max(...ids);
-    const missing = Array.from({ length: max }, (_, i) => i + 1).filter((id) => !ids.includes(id))
-      // Exception TEMPORAIRE : 38 est réservé à une autre branche en cours. À retirer quand elle est fusionnée.
-      .filter((id) => id !== 38);
+    const missing = Array.from({ length: max }, (_, i) => i + 1).filter((id) => !ids.includes(id));
     expect(missing).toEqual([]);
   });
 

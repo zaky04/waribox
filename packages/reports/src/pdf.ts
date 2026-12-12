@@ -361,9 +361,12 @@ export interface BalanceSheetReportData {
   cash: number;
   stockValue: number;
   receivables: number;
+  ticketReceivables: number;
+  supplierAdvances: number;
   actifTotal: number;
   payables: number;
   vatDue: number;
+  moduleLiabilities: { label: string; amount: number }[];
   passifTotal: number;
   equity: number;
   cumulativeResult: number;
@@ -375,9 +378,12 @@ export function buildBalanceSheetReportPdf(data: BalanceSheetReportData): Blob {
     [t("documents.reports.balanceSheet.rowCash"), formatAmountPlain(data.cash)],
     [t("documents.reports.balanceSheet.rowStockValue"), formatAmountPlain(data.stockValue)],
     [t("documents.reports.balanceSheet.rowReceivables"), formatAmountPlain(data.receivables)],
+    ...(data.ticketReceivables > 0 ? [[t("documents.reports.balanceSheet.rowTicketReceivables"), formatAmountPlain(data.ticketReceivables)]] : []),
+    ...(data.supplierAdvances > 0 ? [[t("documents.reports.balanceSheet.rowSupplierAdvances"), formatAmountPlain(data.supplierAdvances)]] : []),
     [t("documents.reports.balanceSheet.rowTotalAssets"), formatAmountPlain(data.actifTotal)],
     [t("documents.reports.balanceSheet.rowPayables"), formatAmountPlain(data.payables)],
     [t("documents.reports.balanceSheet.rowVatDue"), formatAmountPlain(data.vatDue)],
+    ...data.moduleLiabilities.map((l) => [l.label, formatAmountPlain(l.amount)]),
     [t("documents.reports.balanceSheet.rowTotalLiabilities"), formatAmountPlain(data.passifTotal)],
     [t("documents.reports.balanceSheet.rowEquity"), formatAmountPlain(data.equity)],
     [t("documents.reports.balanceSheet.rowCumulativeResult"), formatAmountPlain(data.cumulativeResult)],
