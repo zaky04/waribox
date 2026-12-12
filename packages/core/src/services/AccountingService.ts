@@ -1,6 +1,7 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
-import { and, gte, isNull, lte, ne } from "drizzle-orm";
+import { and, gte, isNull, lte, ne, notInArray, sql } from "drizzle-orm";
+import { roundMoney } from "../domain/money";
 import { byId } from "../domain/periodReads";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 import { listExpenses } from "./ExpensesService";
@@ -84,8 +85,37 @@ export interface BalanceSheet {
   receivables: number;
   actifTotal: number;
   payables: number;
+  // TVA collectée depuis l'origine (ventes et tickets de service, avoirs déduits), à reverser à l'État.
+  vatDue: number;
   passifTotal: number;
   equity: number;
+  // Résultat net depuis l'origine et écart avec les capitaux propres (voir l'explication à l'écran).
+  cumulativeResult: number;
+  equityGap: number;
+}
+
+// TVA collectée et non reversée à la date : WariBox ne suit pas les versements à l'État, la totalité reste due.
+// Mêmes pièces que les journaux SYSCOHADA (comptes 443x).
+async function getVatDue(db: Database, asOfDate: string): Promise<number> {
+  const end = localDayEndUtc(asOfDate.slice(0, 10));
+  const [sales, orders, refunds] = await Promise.all([
+    db
+      .select({ tax: sql<number>`COALESCE(SUM(${schema.sales.taxTotal}), 0)` })
+      .from(schema.sales)
+      .where(and(lte(schema.sales.createdAt, end), notInArray(schema.sales.status, ["cancelled", "draft"])))
+      .get(),
+    db
+      .select({ tax: sql<number>`COALESCE(SUM(${schema.serviceOrders.taxTotal}), 0)` })
+      .from(schema.serviceOrders)
+      .where(and(lte(schema.serviceOrders.createdAt, end), isNull(schema.serviceOrders.cancelledAt)))
+      .get(),
+    db
+      .select({ tax: sql<number>`COALESCE(SUM(${schema.refunds.taxTotal}), 0)` })
+      .from(schema.refunds)
+      .where(lte(schema.refunds.createdAt, end))
+      .get(),
+  ]);
+  return roundMoney((sales?.tax ?? 0) + (orders?.tax ?? 0) - (refunds?.tax ?? 0));
 }
 
 // Bilan simplifié — vue managériale, pas un bilan certifié. Seule la
@@ -96,7 +126,7 @@ export interface BalanceSheet {
 // pourquoi AccountingPage n'expose pas de sélecteur de date sur l'onglet
 // Bilan — pour éviter une fausse précision.
 export async function getBalanceSheet(db: Database, asOfDate: string): Promise<BalanceSheet> {
-  const [cashFlowSinceOrigin, levels, variants, products, credits, debts] = await Promise.all([
+  const [cashFlowSinceOrigin, levels, variants, products, credits, debts, vatDue, sinceOrigin] = await Promise.all([
     getCashFlow(db, { from: "1970-01-01", to: asOfDate }),
     getStockLevels(db),
     listAllVariants(db),
@@ -104,6 +134,8 @@ export async function getBalanceSheet(db: Database, asOfDate: string): Promise<B
     // Seules les créances et dettes encore ouvertes comptent : les soldées ne sont pas relues.
     db.select().from(schema.customerCredits).where(ne(schema.customerCredits.status, "settled")).then(byId),
     db.select().from(schema.supplierDebts).where(ne(schema.supplierDebts.status, "settled")).then(byId),
+    getVatDue(db, asOfDate),
+    getIncomeStatement(db, { from: "1970-01-01", to: asOfDate.slice(0, 10) }),
   ]);
 
   // Trésorerie approximée par le cumul net de tous les flux de paiement
@@ -123,8 +155,10 @@ export async function getBalanceSheet(db: Database, asOfDate: string): Promise<B
   const payables = debts.reduce((sum, d) => sum + d.remainingBalance, 0);
 
   const actifTotal = cash + stockValue + receivables;
-  const passifTotal = payables;
+  const passifTotal = payables + vatDue;
   const equity = actifTotal - passifTotal; // résiduel, pas un compte de capitaux propres suivi
+  const cumulativeResult = sinceOrigin.netIncome;
+  const equityGap = roundMoney(equity - cumulativeResult);
 
-  return { asOfDate, cash, stockValue, receivables, actifTotal, payables, passifTotal, equity };
+  return { asOfDate, cash, stockValue, receivables, actifTotal, payables, vatDue, passifTotal, equity, cumulativeResult, equityGap };
 }

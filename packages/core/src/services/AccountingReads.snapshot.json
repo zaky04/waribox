@@ -16083,8 +16083,11 @@
   "receivables": 4011.12,
   "actifTotal": 38672.51000000001,
   "payables": 1722.55,
-  "passifTotal": 1722.55,
-  "equity": 36949.96000000001
+  "vatDue": 1262.54,
+  "passifTotal": 2985.09,
+  "equity": 35687.42000000001,
+  "cumulativeResult": 14535.899999999998,
+  "equityGap": 21151.52
  },
  "bilan": {
   "asOfDate": "2026-12-31",
@@ -16093,7 +16096,10 @@
   "receivables": 4011.12,
   "actifTotal": 41307.770000000004,
   "payables": 1722.55,
-  "passifTotal": 1722.55,
-  "equity": 39585.22
+  "vatDue": 1503.68,
+  "passifTotal": 3226.23,
+  "equity": 38081.54,
+  "cumulativeResult": 19645.660000000003,
+  "equityGap": 18435.88
  }
 }

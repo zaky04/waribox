@@ -71,13 +71,8 @@ export function AccountingPage() {
   const range = { from: fromDate, to: toDate };
 
   const refresh = useCallback(async () => {
-    const [income, balance, settings] = await Promise.all([
-      getIncomeStatement(db, range),
-      getBalanceSheet(db, isoDate(new Date())),
-      getSettings(db),
-    ]);
+    const [income, settings] = await Promise.all([getIncomeStatement(db, range), getSettings(db)]);
     setIncomeStatement(income);
-    setBalanceSheet(balance);
     setSyscohadaEnabled(settings.enableSyscohada);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, fromDate, toDate]);
@@ -85,6 +80,11 @@ export function AccountingPage() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // Le bilan relit tout l'historique : calculé seulement quand son onglet est ouvert.
+  useEffect(() => {
+    if (subTab === "balance") getBalanceSheet(db, isoDate(new Date())).then(setBalanceSheet);
+  }, [db, subTab]);
 
   const refreshSyscohada = useCallback(async () => {
     if (syscohadaView === "balance") {
@@ -304,6 +304,10 @@ export function AccountingPage() {
               <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.payables)}</strong>
             </div>
             <div style={cardStyle}>
+              <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.vatDue")}</span>
+              <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.vatDue)}</strong>
+            </div>
+            <div style={cardStyle}>
               <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.totalLiabilities")}</span>
               <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.passifTotal)}</strong>
             </div>
@@ -314,6 +318,18 @@ export function AccountingPage() {
               </strong>
             </div>
           </div>
+
+          <div style={{ display: "flex", gap: 16, marginTop: 16, flexWrap: "wrap" }}>
+            <div style={cardStyle}>
+              <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.cumulativeResult")}</span>
+              <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.cumulativeResult)}</strong>
+            </div>
+            <div style={cardStyle}>
+              <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.equityGap")}</span>
+              <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.equityGap)}</strong>
+            </div>
+          </div>
+          <p style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("accounting.balanceExplanation")}</p>
 
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
             <button disabled={!canExport} style={secondaryButtonStyle} onClick={exportBalancePdf}>

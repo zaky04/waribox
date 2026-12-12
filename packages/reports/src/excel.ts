@@ -182,8 +182,11 @@ export function buildBalanceSheetReportExcel(data: BalanceSheetReportData): Blob
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowReceivables"), [t("documents.reports.balanceSheet.columnAmount")]: data.receivables },
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowTotalAssets"), [t("documents.reports.balanceSheet.columnAmount")]: data.actifTotal },
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowPayables"), [t("documents.reports.balanceSheet.columnAmount")]: data.payables },
+        { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowVatDue"), [t("documents.reports.balanceSheet.columnAmount")]: data.vatDue },
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowTotalLiabilities"), [t("documents.reports.balanceSheet.columnAmount")]: data.passifTotal },
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowEquity"), [t("documents.reports.balanceSheet.columnAmount")]: data.equity },
+        { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowCumulativeResult"), [t("documents.reports.balanceSheet.columnAmount")]: data.cumulativeResult },
+        { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowEquityGap"), [t("documents.reports.balanceSheet.columnAmount")]: data.equityGap },
       ],
     },
   ]);

@@ -1353,8 +1353,12 @@
     "receivables": "Customer receivables",
     "totalAssets": "Total Assets",
     "payables": "Supplier payables",
+    "vatDue": "VAT due",
     "totalLiabilities": "Total Liabilities",
     "equity": "Equity (residual)",
+    "cumulativeResult": "Net income since the start",
+    "equityGap": "Gap with equity",
+    "balanceExplanation": "Equity = assets − liabilities. Collected VAT is not income: it is a debt owed to the tax office (WariBox does not track remittances). The gap with net income comes from what net income leaves out: money and stock added by hand, stock valued at the current purchase price rather than each batch's cost, service tickets not yet paid and deposits collected.",
     "syscohadaWarning": "Starting setup, to be validated with an accountant — the chart of accounts and the mapping of expense categories to expense accounts are a standard SYSCOHADA proposal, not yet adjusted for this specific business. Purchases carry no deductible VAT (the current schema does not record VAT on purchases), so account 4452 never appears in these journals — correct manually if your suppliers charge recoverable VAT.",
     "views": {
       "ventes": "Sales journal",
@@ -2023,8 +2027,11 @@
         "rowReceivables": "Accounts receivable",
         "rowTotalAssets": "Total assets",
         "rowPayables": "Accounts payable",
+        "rowVatDue": "VAT due",
         "rowTotalLiabilities": "Total liabilities",
         "rowEquity": "Equity (residual)",
+        "rowCumulativeResult": "Net income since the start",
+        "rowEquityGap": "Gap between equity and net income",
         "excel": {
           "sheet": "Balance sheet"
         }

@@ -354,8 +354,11 @@ export interface BalanceSheetReportData {
   receivables: number;
   actifTotal: number;
   payables: number;
+  vatDue: number;
   passifTotal: number;
   equity: number;
+  cumulativeResult: number;
+  equityGap: number;
 }
 
 export function buildBalanceSheetReportPdf(data: BalanceSheetReportData): Blob {
@@ -365,8 +368,11 @@ export function buildBalanceSheetReportPdf(data: BalanceSheetReportData): Blob {
     [t("documents.reports.balanceSheet.rowReceivables"), formatAmountPlain(data.receivables)],
     [t("documents.reports.balanceSheet.rowTotalAssets"), formatAmountPlain(data.actifTotal)],
     [t("documents.reports.balanceSheet.rowPayables"), formatAmountPlain(data.payables)],
+    [t("documents.reports.balanceSheet.rowVatDue"), formatAmountPlain(data.vatDue)],
     [t("documents.reports.balanceSheet.rowTotalLiabilities"), formatAmountPlain(data.passifTotal)],
     [t("documents.reports.balanceSheet.rowEquity"), formatAmountPlain(data.equity)],
+    [t("documents.reports.balanceSheet.rowCumulativeResult"), formatAmountPlain(data.cumulativeResult)],
+    [t("documents.reports.balanceSheet.rowEquityGap"), formatAmountPlain(data.equityGap)],
   ];
   return buildReportPdf(
     t("documents.reports.balanceSheet.title"),

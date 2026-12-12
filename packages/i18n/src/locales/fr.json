@@ -1353,8 +1353,12 @@
     "receivables": "Créances clients",
     "totalAssets": "Total Actif",
     "payables": "Dettes fournisseurs",
+    "vatDue": "TVA due",
     "totalLiabilities": "Total Passif",
     "equity": "Capitaux propres (résiduel)",
+    "cumulativeResult": "Résultat net depuis le début",
+    "equityGap": "Écart avec les capitaux propres",
+    "balanceExplanation": "Capitaux propres = actif − dettes. La TVA collectée n'est pas un revenu : elle figure en dette, à reverser à l'État (WariBox ne suit pas les versements). L'écart avec le résultat vient de ce qu'il ne compte pas : l'argent et le stock apportés à la main, le stock évalué au prix d'achat actuel plutôt qu'au coût de chaque lot, les tickets de service pas encore encaissés et les consignes encaissées.",
     "syscohadaWarning": "Base de départ, à valider avec un comptable — le plan de comptes et le rattachement des catégories de dépenses aux comptes de charge sont une proposition standard SYSCOHADA, pas encore ajustés pour ce commerce précis. Les achats ne portent aucune TVA déductible (le schéma actuel n'enregistre pas de TVA sur les achats), donc le compte 4452 n'apparaît jamais dans ces journaux — à corriger manuellement si vos fournisseurs facturent de la TVA récupérable.",
     "views": {
       "ventes": "Journal des ventes",
@@ -2023,8 +2027,11 @@
         "rowReceivables": "Créances clients",
         "rowTotalAssets": "Total Actif",
         "rowPayables": "Dettes fournisseurs",
+        "rowVatDue": "TVA due",
         "rowTotalLiabilities": "Total Passif",
         "rowEquity": "Capitaux propres (résiduel)",
+        "rowCumulativeResult": "Résultat net depuis le début",
+        "rowEquityGap": "Écart entre capitaux propres et résultat",
         "excel": {
           "sheet": "Bilan"
         }
