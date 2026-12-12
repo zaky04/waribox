@@ -8,6 +8,7 @@ export * from "./domain/permissions";
 export * from "./domain/stock";
 export * from "./domain/expiry";
 export * from "./domain/pharmacy";
+export * from "./domain/pack";
 export * from "./domain/focusPolicy";
 export * from "./domain/simpleCash";
 export * from "./domain/alertChannel";

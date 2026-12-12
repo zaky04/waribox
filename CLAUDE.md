@@ -292,8 +292,14 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   liste de réapprovisionnement propre : la page Achats en propose déjà une. **Achat au carton** : point d'extension neutre
   `registerPurchaseUnits` / `listPurchaseUnits` ([purchaseUnits.ts](packages/core/src/services/purchaseUnits.ts)) ; la page
   Achats saisit « N cartons à tel prix » (et compte en cartons à la réception en deux temps) puis convertit en unités de
-  base avec `toBaseLine` AVANT `createPurchase`/`receivePurchase`, qui restent inchangés. Limites : l'historique et la
-  facture enregistrée sont en unités (pas de trace du carton), étiquettes à l'unité (une par carton saisi), devis et bons de service au prix de détail, réimpression depuis l'historique en unités de base.
+  base avec `toBaseLine` AVANT `createPurchase`/`receivePurchase`, dont les calculs restent inchangés. **Trace du
+  conditionnement** (neutre, [pack.ts](packages/core/src/domain/pack.ts)) : `sale_items` et `purchase_items` gardent
+  `pack_name` / `pack_factor` au moment de l'opération (NULL = à l'unité ; quantités et prix restent en unité de base,
+  aucun calcul n'en dépend) ; `packTrace` relit « N × carton à tel prix » pour le ticket réimprimé, l'historique des
+  achats et la réception (comptée d'office en cartons). Une vente d'un appareil relié la transporte jusqu'au Maître
+  (un Maître plus ancien l'ignore). Limites : les opérations d'avant la migration 36 restent en unités, étiquettes à
+  l'unité (une par carton saisi), devis et bons de service au prix de détail ; la fenêtre de remboursement et les
+  rapports restent en unité de base.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

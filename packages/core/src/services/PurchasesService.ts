@@ -2,10 +2,12 @@ import { runPurchaseExtensions } from "./saleExtensions";
 import { assertValidAmount } from "../domain/validation";
 import { nextDocumentNumber } from "./documentNumber";
 import { roundMoney } from "../domain/money";
+import { packColumns, type PackInput } from "../domain/pack";
+import { byId, inChunks } from "../domain/periodReads";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { formatMoneyPlain, t } from "@gestion-boutique/i18n";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { logAction } from "./AuditService";
 import { requireAnyPermission, requirePermission, type PermissionSet } from "../domain/permissions";
 import { checkApprovalDeferrable, createApprovalRequest, verifyApprovalInput, type ApprovalInput } from "./ApprovalService";
@@ -24,6 +26,8 @@ export interface PurchaseItemInput {
   // produit suivi en péremption (voir assertExpiryProvided).
   lotNumber?: string;
   expiryDate?: string;
+  /** Ligne facturée en conditionnement (`quantity`/`unitCost` déjà en unité de base) : gardé pour l'historique. */
+  pack?: PackInput;
 }
 
 // Variantes dont le produit est suivi en péremption → nom du produit.
@@ -204,6 +208,7 @@ export async function createPurchase(
         receivedQuantity: twoStep ? undefined : item.quantity,
         previousUnitCost,
         priceAlert,
+        ...packColumns(item.pack?.name, item.pack?.factor),
       });
 
       if (twoStep) continue;
@@ -428,4 +433,16 @@ export async function listPurchases(db: Database, storeId?: number) {
 
 export async function listPurchaseItems(db: Database, purchaseId: number) {
   return db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.purchaseId, purchaseId));
+}
+
+/** Lignes facturées en conditionnement, pour la trace affichée dans l'historique des achats. */
+export async function listPurchasePackLines(db: Database, purchaseIds: number[]) {
+  return byId(
+    await inChunks(purchaseIds, (ids) =>
+      db
+        .select()
+        .from(schema.purchaseItems)
+        .where(and(inArray(schema.purchaseItems.purchaseId, ids), isNotNull(schema.purchaseItems.packName))),
+    ),
+  );
 }

@@ -759,6 +759,16 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expense_date)",
     ],
   },
+  // Trace du conditionnement (carton, rouleau…) sur les lignes de vente et d'achat (NULL = à l'unité).
+  {
+    id: 36,
+    statements: [
+      "ALTER TABLE sale_items ADD COLUMN pack_name TEXT",
+      "ALTER TABLE sale_items ADD COLUMN pack_factor REAL",
+      "ALTER TABLE purchase_items ADD COLUMN pack_name TEXT",
+      "ALTER TABLE purchase_items ADD COLUMN pack_factor REAL",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
