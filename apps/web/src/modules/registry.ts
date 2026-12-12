@@ -189,6 +189,34 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "salon",
+    labelKey: "settings.business.sectorSalon",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:salon:appointments",
+        labelKey: "salon.nav.appointments",
+        icon: IconBag,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/salon/SalonAppointmentsPage").then((m) => ({ default: m.SalonAppointmentsPage }))),
+      },
+      {
+        key: "module:salon:services",
+        labelKey: "salon.nav.services",
+        icon: IconLayers,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/salon/SalonServicesPage").then((m) => ({ default: m.SalonServicesPage }))),
+      },
+      {
+        key: "module:salon:commissions",
+        labelKey: "salon.nav.commissions",
+        icon: IconPercent,
+        permission: "manage_expenses",
+        Page: lazy(() => import("../features/salon/SalonCommissionsPage").then((m) => ({ default: m.SalonCommissionsPage }))),
+      },
+    ],
+  },
+  {
     id: "boissons",
     labelKey: "settings.business.sectorBoissons",
     starterPack: "generic",

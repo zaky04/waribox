@@ -5039,3 +5039,24 @@ L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.
   remboursement et la vente passent tous deux par le tiroir, le client ne voit que la différence.
 - **Vérifié** : `Habillement.test.ts` (18 tests, mutations), build et tests du monorepo.
 - **Pas vu** : aucun écran essayé dans le navigateur (essai global prévu après les fusions) ; pas d'essai sur deux appareils.
+
+## 2026-12-12 — Module « Salon de coiffure / beauté »
+
+Activité `salon` (voir CLAUDE.md, modules d'activité). Migration **49**.
+
+Décisions prises sans le propriétaire :
+- Les employés sont une liste propre au salon, pas les comptes utilisateurs (une coiffeuse n'a pas forcément de code).
+- Commission sur le prix réellement payé (TTC, remises déduites), sur les prestations seulement.
+- Versement enregistré comme dépense « Salaires », jamais plus que le dû, tous versements déduits.
+- Comptabilisée au versement : la commission acquise non versée n'est ni au bilan ni au résultat.
+
+Ajouts neutres au cœur : `createProductInTransaction`, `insertExpenseInTransaction`, `registerExpenseLock`, vente
+répliquée sans mouvement de stock acceptée pour les articles sans stock.
+
+Preuves : `Salon.test.ts` (18 tests), 23 mutations toutes détectées. `turbo run build` vert ; `turbo run build test` :
+un seul échec, délai de 5 s dépassé sous charge par `BalanceComplete.test.ts`, qui passe seul.
+
+`integrity.test.ts` : id 48 ajouté TEMPORAIREMENT aux ids inutilisés (session parallèle), à retirer à la fusion.
+
+Non fait : aucun écran vu dans un navigateur.
+

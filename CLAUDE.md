@@ -408,6 +408,20 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   Limites : promotions « facture » et points non appliqués à la vente de remplacement, pas de ticket imprimé depuis
   l'échange (réimpression par l'historique), le code-barres et les étiquettes de la page Produits ne visent que la première
   case (les étiquettes par case sont sur la page Tailles et couleurs), pas de prix par taille dans l'écran.
+- **Salon de coiffure / beauté** ([modules/salon](packages/core/src/modules/salon), activité `salon`, onglets Rendez-vous /
+  Prestations / Commissions, migration 49) : une **prestation** = un produit ordinaire + `salon_services` (durée), **sans
+  stock** (`registerStockExemption`) ; les produits vendus gardent leur stock. **Employés** (`salon_staff`, pas forcément
+  des utilisateurs) : commission par défaut en % du payé (TTC, remises déduites) ou montant par prestation, exception par
+  employé et prestation (`salon_commission_rules`). **Rendez-vous** : prévu → arrivé → encaissé (ou annulé / absent),
+  chevauchement signalé, jamais bloqué ; `checkoutAppointment` = `createSale` + extension `salon` qui relit le rendez-vous
+  dans la transaction. **Commissions** = grand livre `salon_commission_entries` (taux figé ; reprise au prorata au
+  remboursement) ; une prestation vendue ailleurs (écran Ventes, appareil relié) est « à attribuer ». **Versement** =
+  dépense « Salaires » (tiroir si espèces) + `salon_commission_payouts`, plafonné au dû ; cette dépense est verrouillée
+  dans Dépenses (`registerExpenseLock`, [expenseLocks.ts](packages/core/src/services/expenseLocks.ts)) ; annuler la
+  supprime, la ligne reste avec son motif. Prestations dans l'instantané réseau ; `applyRemoteEvents` accepte une vente
+  sans mouvement si tous ses articles sont sans stock. Limites : commission acquise non versée absente du bilan et du
+  résultat (charge au versement), pas de ticket depuis Rendez-vous (réimpression par l'historique), promotions et points
+  non proposés à l'encaissement d'un rendez-vous, une prestation ne se retire pas du catalogue.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

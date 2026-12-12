@@ -285,7 +285,8 @@
       "sectorGaz": "Gas depot",
       "sectorSupermarche": "Supermarket / grocery",
       "sectorHabillement": "Clothing and shoes",
-      "sectorBoissons": "Drinks depot / bar"
+      "sectorBoissons": "Drinks depot / bar",
+      "sectorSalon": "Hair and beauty salon"
     },
     "appearance": {
       "heading": "Appearance",
@@ -3585,6 +3586,37 @@
           "unit": "bouteille"
         }
       ]
+    },
+    "salon": {
+      "categories": [
+        "Hairdressing",
+        "Hair care",
+        "Nails",
+        "Facials",
+        "Retail products"
+      ],
+      "products": [
+        {
+          "name": "Shampoo 500 ml",
+          "category": "Retail products",
+          "unit": "unit"
+        },
+        {
+          "name": "Conditioner 500 ml",
+          "category": "Retail products",
+          "unit": "unit"
+        },
+        {
+          "name": "Hair oil 100 ml",
+          "category": "Retail products",
+          "unit": "unit"
+        },
+        {
+          "name": "Nail polish",
+          "category": "Retail products",
+          "unit": "unit"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -4619,6 +4651,150 @@
     },
     "balance": {
       "deposits": "Container deposits to give back"
+    }
+  },
+  "salon": {
+    "nav": {
+      "appointments": "Appointments",
+      "services": "Services",
+      "commissions": "Commissions"
+    },
+    "errors": {
+      "name": "Enter a name.",
+      "duration": "The duration must be a number of minutes between 1 and 1440.",
+      "notAService": "This is not a salon service.",
+      "rate": "Invalid commission: a percentage from 0 to 100, or a positive amount.",
+      "staffExists": "A staff member already has this name.",
+      "staffNotFound": "Staff member not found in this store.",
+      "dateTime": "Enter a valid date and time.",
+      "noService": "Choose at least one service.",
+      "quantity": "The quantity must be a positive whole number.",
+      "appointmentNotFound": "Appointment not found.",
+      "closed": "This appointment can no longer be changed.",
+      "changed": "The appointment changed in the meantime: reopen it before charging.",
+      "alreadyAssigned": "This service is already assigned.",
+      "payTooMuch": "The payment exceeds the amount due ({{due}}).",
+      "reason": "Enter the reason for cancelling.",
+      "payoutNotFound": "Payment not found or already cancelled.",
+      "expenseLocked": "This expense is a commission payment: cancel it from the Commissions tab."
+    },
+    "common": {
+      "cancel": "Cancel",
+      "save": "Save",
+      "edit": "Edit",
+      "close": "Close"
+    },
+    "services": {
+      "title": "Services",
+      "hint": "A service is sold without stock, here as on the Sales screen. Products sold in the salon are created in Products.",
+      "new": "New service",
+      "name": "Name",
+      "price": "Price",
+      "duration": "Duration (minutes)",
+      "minutes": "{{count}} min",
+      "empty": "No services yet.",
+      "failed": "The service could not be saved."
+    },
+    "appointments": {
+      "title": "Appointments",
+      "day": "Day",
+      "new": "New appointment",
+      "previousDay": "Previous day",
+      "nextDay": "Next day",
+      "today": "Today",
+      "empty": "No appointments that day.",
+      "noStaff": "Add a staff member first, in the Commissions tab.",
+      "noService": "Add a service first, in the Services tab.",
+      "staff": "Staff member",
+      "time": "Time",
+      "customer": "Registered customer",
+      "noCustomer": "— Walk-in —",
+      "clientName": "Customer name",
+      "clientPhone": "Phone",
+      "note": "Note",
+      "services": "Services",
+      "addService": "Add a service…",
+      "quantityOf": "Quantity of {{name}}",
+      "remove": "Remove {{name}}",
+      "walkIn": "Walk-in",
+      "overlap": "Overlaps another appointment",
+      "checkout": "Charge",
+      "reprint": "Sale no. {{number}} recorded.",
+      "failed": "The operation failed.",
+      "status": {
+        "booked": "Booked",
+        "arrived": "Arrived",
+        "done": "Charged",
+        "cancelled": "Cancelled",
+        "noshow": "No-show"
+      },
+      "setStatus": {
+        "booked": "Back to booked",
+        "arrived": "Customer arrived",
+        "cancelled": "Cancel appointment",
+        "noshow": "No-show"
+      }
+    },
+    "checkout": {
+      "title": "Charge the appointment",
+      "products": "Extra products",
+      "addProduct": "Add a product…",
+      "method": "Payment method",
+      "discount": "Discount",
+      "amountPaid": "Amount paid",
+      "total": "Total: {{amount}}",
+      "credit": "The rest is put on credit in the customer's name.",
+      "needCustomer": "Credit needs a customer: pick one or type the name.",
+      "confirm": "Confirm payment",
+      "sessionClosed": "Open the cash register first (Sales screen) to take payment.",
+      "cash": "Cash",
+      "mobile_money": "Mobile money",
+      "card": "Card",
+      "creditMethod": "Credit"
+    },
+    "commissions": {
+      "title": "Commissions",
+      "from": "From",
+      "to": "To",
+      "staffTitle": "Staff",
+      "newStaff": "New staff member",
+      "staffName": "Name",
+      "kind": "Commission type",
+      "percent": "Percentage of the price paid",
+      "amount": "Amount per service",
+      "value": "Value",
+      "active": "Active",
+      "inactive": "Inactive",
+      "earned": "Earned in the period",
+      "due": "Still owed",
+      "overpaid": "Overpaid",
+      "empty": "No staff yet.",
+      "statement": "Statement for {{name}}",
+      "rules": "Exceptions per service",
+      "defaultRate": "Default",
+      "rateOf": "Commission for {{name}}: {{rate}}",
+      "perService": "{{amount}} per service",
+      "noLines": "No services in this period.",
+      "sale": "Sale",
+      "service": "Service",
+      "quantity": "Qty",
+      "base": "Paid",
+      "commission": "Commission",
+      "refund": "refund",
+      "pay": "Pay commission",
+      "payAmount": "Amount to pay",
+      "method": "Payment method",
+      "confirmPay": "Confirm payment of {{amount}} to {{name}}?",
+      "paid": "Payment recorded (\"Salaires\" expense).",
+      "payouts": "Payments",
+      "cancelPayout": "Cancel this payment",
+      "cancelReason": "Reason for cancelling",
+      "confirmCancel": "Confirm cancellation",
+      "cancelled": "Cancelled: {{reason}}",
+      "unassigned": "Services sold without a staff member",
+      "assign": "Assign to…",
+      "expenseNote": "Commission {{name}} ({{from}} – {{to}})",
+      "failed": "The operation failed."
     }
   }
 }
