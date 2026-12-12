@@ -7,6 +7,8 @@ import {
   getPriceReferences,
   getSettings,
   listPurchaseItems,
+  listPurchasePackLines,
+  packTrace,
   listPurchaseUnits,
   toBaseLine,
   toBaseQuantity,
@@ -98,6 +100,7 @@ export function PurchasesPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [packLines, setPackLines] = useState<Awaited<ReturnType<typeof listPurchasePackLines>>>([]);
   const [lowStockEntries, setLowStockEntries] = useState<LowStockEntry[]>([]);
   const [salesVelocity, setSalesVelocity] = useState<Map<number, number>>(new Map());
   // Fêtes à venir : la demande monte avant Tabaski, l'Aïd, Noël... (voir domain/seasonality.ts). Désactivable.
@@ -153,6 +156,7 @@ export function PurchasesPage() {
     setSuppliers(supplierRows);
     setProducts(productRows);
     setVariants(variantRows);
+    setPackLines(await listPurchasePackLines(db, purchaseRows.map((p) => p.id)));
     setPurchases(purchaseRows);
     setLowStockEntries(lowStockRows);
     setSalesVelocity(velocityMap);
@@ -180,7 +184,8 @@ export function PurchasesPage() {
     const items = await listPurchaseItems(db, purchase.id);
     setReceiveItems(items);
     setReceivedInputs({});
-    setReceivedFactors({});
+    // Une ligne facturée en cartons se compte d'abord en cartons.
+    setReceivedFactors(Object.fromEntries(items.flatMap((i) => (i.packFactor ? [[i.id, i.packFactor]] : []))));
     setReceivedLots({});
   };
 
@@ -302,6 +307,9 @@ export function PurchasesPage() {
   const paidValuePreview = amountPaid === "" ? total : Number(amountPaid);
   const willCreateDebt = paidValuePreview < total;
 
+  const variantProductName = (variantId: number) =>
+    products.find((p) => p.id === variants.find((v) => v.id === variantId)?.productId)?.name ?? "?";
+
   const supplierName = (id: number) => suppliers.find((s) => s.id === id)?.name ?? "—";
 
   const handleSubmit = async () => {
@@ -327,6 +335,7 @@ export function PurchasesPage() {
           items: cart.map((line) => ({
             variantId: line.variantId,
             ...baseLine(line),
+            pack: line.pack && { name: line.pack.name, factor: line.pack.factor },
             lotNumber: line.lotNumber || undefined,
             expiryDate: line.expiryDate || undefined,
           })),
@@ -675,9 +684,15 @@ export function PurchasesPage() {
           {receiveItems.map((item) => {
             const variant = variants.find((v) => v.id === item.variantId);
             const product = variant ? products.find((pr) => pr.id === variant.productId) : undefined;
+            // Unités de comptage : celles du produit, plus celle de la facture si elle a changé ou disparu depuis.
+            const units: { name: string; factor: number }[] = purchaseUnits.filter((u) => u.variantId === item.variantId);
+            if (item.packName && item.packFactor && !units.some((u) => u.factor === item.packFactor)) {
+              units.push({ name: item.packName, factor: item.packFactor });
+            }
+            const name = product?.name ?? "?";
             return (
               <label key={item.id}>
-                {product?.name ?? "?"} — {t("purchasesControls.receivedQty")}
+                {item.packName ? t("sales.packLineLabel", { product: name, pack: item.packName }) : name} — {t("purchasesControls.receivedQty")}
                 <input
                   style={inputStyle}
                   type="number"
@@ -686,7 +701,7 @@ export function PurchasesPage() {
                   value={receivedInputs[item.id] ?? ""}
                   onChange={(e) => setReceivedInputs((prev) => ({ ...prev, [item.id]: e.target.value }))}
                 />
-                {purchaseUnits.some((u) => u.variantId === item.variantId) && (
+                {units.length > 0 && (
                   <select
                     style={{ ...inputStyle, marginTop: 6 }}
                     aria-label={t("purchases.countedIn")}
@@ -694,11 +709,9 @@ export function PurchasesPage() {
                     onChange={(e) => setReceivedFactors((prev) => ({ ...prev, [item.id]: Number(e.target.value) }))}
                   >
                     <option value={1}>{t("purchases.countedByUnit")}</option>
-                    {purchaseUnits
-                      .filter((u) => u.variantId === item.variantId)
-                      .map((u) => (
-                        <option key={u.id} value={u.factor}>{t("purchases.countedByPack", { pack: u.name, factor: u.factor })}</option>
-                      ))}
+                    {units.map((u) => (
+                      <option key={`${u.name}-${u.factor}`} value={u.factor}>{t("purchases.countedByPack", { pack: u.name, factor: u.factor })}</option>
+                    ))}
                   </select>
                 )}
                 {isExpiryTracked(item.variantId) && (
@@ -760,7 +773,24 @@ export function PurchasesPage() {
                   {p.invoiceReference ? <div style={{ fontSize: 12, color: "var(--color-text-muted)" }}>{p.invoiceReference}</div> : null}
                 </td>
                 <td style={tdStyle}>{formatDateTime(p.createdAt)}</td>
-                <td style={tdStyle}>{supplierName(p.supplierId)}</td>
+                <td style={tdStyle}>
+                  {supplierName(p.supplierId)}
+                  {packLines
+                    .filter((line) => line.purchaseId === p.id)
+                    .map((line) => {
+                      const pack = packTrace(line, line.unitCost)!;
+                      return (
+                        <div key={line.id} style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
+                          {t("purchases.packHistoryLine", {
+                            product: variantProductName(line.variantId),
+                            count: pack.count,
+                            pack: pack.name,
+                            price: formatAmount(pack.price),
+                          })}
+                        </div>
+                      );
+                    })}
+                </td>
                 <td style={tdStyle}>{formatAmount(p.total)}</td>
                 <td style={tdStyle}>
                   {p.status === "ordered" ? (

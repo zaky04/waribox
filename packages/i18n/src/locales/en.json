@@ -116,6 +116,7 @@
   },
   "sales": {
     "title": "Sales",
+    "packLineLabel": "{{product}} ({{pack}})",
     "modePos": "Counter Mode",
     "modeForm": "Form Mode",
     "printer": "Printer",
@@ -1126,6 +1127,7 @@
     }
   },
   "purchases": {
+    "packHistoryLine": "{{product}}: {{count}} × {{pack}} at {{price}}",
     "packLabel": "{{product}} ({{pack}}, × {{factor}})",
     "packDetail": "{{pack}}: {{quantity}} units into stock",
     "countedIn": "Counted in",
@@ -3938,7 +3940,6 @@
     "product": "Product",
     "wholesaleSummary": "Wholesale: {{price}} from {{min}} {{unit}}",
     "open": "Open",
-    "saleLabel": "{{product}} ({{pack}})",
     "quantityLabel": "Quantity of {{product}}",
     "wholesaleApplied": "Wholesale price applied",
     "errors": {

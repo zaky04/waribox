@@ -116,6 +116,7 @@
   },
   "sales": {
     "title": "Ventes",
+    "packLineLabel": "{{product}} ({{pack}})",
     "modePos": "Mode Caisse",
     "modeForm": "Mode Formulaire",
     "printer": "Imprimante",
@@ -1126,6 +1127,7 @@
     }
   },
   "purchases": {
+    "packHistoryLine": "{{product}} : {{count}} × {{pack}} à {{price}}",
     "packLabel": "{{product}} ({{pack}}, × {{factor}})",
     "packDetail": "{{pack}} : {{quantity}} unités en stock",
     "countedIn": "Compté en",
@@ -3938,7 +3940,6 @@
     "product": "Produit",
     "wholesaleSummary": "Gros : {{price}} dès {{min}} {{unit}}",
     "open": "Ouvrir",
-    "saleLabel": "{{product}} ({{pack}})",
     "quantityLabel": "Quantité de {{product}}",
     "wholesaleApplied": "Prix de gros appliqué",
     "errors": {

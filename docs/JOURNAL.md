@@ -4623,3 +4623,22 @@ et mobile page par page à l'œil (le mobile est vérifié par mesure des débor
 - Petits : Suivi des tickets affiche « — » tant que la ligne n'est pas dépliée ; l'unité par défaut s'affiche « unite » ;
   le formulaire de règlement des Dettes est en partie coupé à 800 px ; `tsc` de `packages/core` signale une erreur de type
   déjà présente dans `SupplierPaymentLegacy.test.ts`.
+## 2026-12-12 — Quincaillerie : la trace du carton (tickets réimprimés, historique des achats)
+
+- **Deux limites levées** : un ticket réimprimé depuis l'historique affiche « 2 × Produit (Carton) » comme à la vente ;
+  l'historique des achats affiche sous le fournisseur « Produit : 3 × Carton à 600 ».
+- **Migration 36** : `pack_name`, `pack_factor` sur `sale_items` et `purchase_items`. Cliché pris au moment de
+  l'opération (un conditionnement renommé ou supprimé ne change pas l'historique). Le stock, les coûts et les calculs
+  restent en unité de base ; les lignes anciennes (NULL) s'affichent comme avant. Cœur neutre : `domain/pack.ts`.
+- **Réplication** : l'événement de vente porte les deux champs (facultatifs) et le Maître les enregistre. Les lignes de
+  vente ne sont pas dans l'instantané et les achats ne sont pas répliqués : rien d'autre à ajouter. Un Maître pas encore
+  à jour accepte la vente mais perd la trace.
+- **Réception en deux temps** (jamais essayée à l'écran jusqu'ici) : la ligne facturée en cartons est désormais nommée
+  « Produit (Carton) » et le comptage est proposé d'office en cartons (avant : « à l'unité », donc « 2 » saisi pour 2
+  cartons enregistrait 2 pièces). Le conditionnement facturé reste proposé même s'il a été supprimé entre-temps.
+- **Preuve** : tests dans `Quincaillerie.test.ts` et `SaleReplication.test.ts`, 8 mutations injectées, 8 détectées.
+  **Navigateur** (port 5203, base neuve) : vente de 2 cartons + 1 pièce, PDF du ticket identique à la vente et à la
+  réimpression ; achat direct de 3 cartons ; achat en deux temps de 2 cartons réceptionné en cartons ; stock exact.
+  Non essayé à l'écran : impression ESC/POS réelle, ancienne base avec données, deux appareils.
+- **Date du ticket réimprimé** (commit suivant) : elle sortait brute, en UTC ; elle passe par `formatDateTime`
+  (heure locale). Sans effet en UTC.

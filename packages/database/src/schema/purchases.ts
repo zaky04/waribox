@@ -42,6 +42,9 @@ export const purchaseItems = sqliteTable("purchase_items", {
   // hausse dépassait le seuil des paramètres.
   previousUnitCost: real("previous_unit_cost"),
   priceAlert: integer("price_alert", { mode: "boolean" }).notNull().default(false),
+  // Ligne facturée en conditionnement (voir core domain/pack.ts) : `quantity` et `unitCost` restent en unité de base.
+  packName: text("pack_name"),
+  packFactor: real("pack_factor"),
 });
 
 export const supplierDebts = sqliteTable("supplier_debts", {
