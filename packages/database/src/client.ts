@@ -802,6 +802,56 @@ export const MIGRATIONS: Migration[] = [
   },
   // Client professionnel : en quincaillerie, prix de gros sans minimum de quantité.
   { id: 39, statements: ["ALTER TABLE customers ADD COLUMN is_professional INTEGER NOT NULL DEFAULT 0"] },
+  // Dépôt de boissons : types d'emballages consignés, fiches produits, vides en magasin et consignes clients.
+  {
+    id: 44,
+    statements: [
+      `CREATE TABLE boisson_containers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        deposit_amount REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE boisson_profiles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_id INTEGER NOT NULL UNIQUE REFERENCES products(id),
+        bottle_container_id INTEGER REFERENCES boisson_containers(id),
+        crate_container_id INTEGER REFERENCES boisson_containers(id),
+        bottles_per_crate INTEGER NOT NULL DEFAULT 0,
+        crate_price REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE boisson_empty_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        container_id INTEGER NOT NULL REFERENCES boisson_containers(id),
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        quantity_delta INTEGER NOT NULL,
+        movement_type TEXT NOT NULL,
+        reference_type TEXT,
+        reference_id INTEGER,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE boisson_deposit_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL REFERENCES customers(id),
+        container_id INTEGER NOT NULL REFERENCES boisson_containers(id),
+        quantity_delta INTEGER NOT NULL,
+        amount_delta REAL NOT NULL,
+        movement_type TEXT NOT NULL,
+        reference_type TEXT,
+        reference_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_boisson_empty_container ON boisson_empty_movements(container_id, store_id)",
+      "CREATE INDEX idx_boisson_empty_reference ON boisson_empty_movements(reference_type, reference_id)",
+      "CREATE INDEX idx_boisson_deposit_customer ON boisson_deposit_movements(customer_id)",
+      "CREATE INDEX idx_boisson_deposit_reference ON boisson_deposit_movements(reference_type, reference_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

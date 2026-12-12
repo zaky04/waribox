@@ -340,6 +340,22 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (un Maître plus ancien l'ignore). Limites : les opérations d'avant la migration 36 restent en unités, étiquettes à
   l'unité (une par carton saisi), devis et bons de service au prix de détail ; la fenêtre de remboursement et les
   rapports restent en unité de base.
+- **Dépôt de boissons / buvette** ([modules/boissons](packages/core/src/modules/boissons), activité `boissons`, onglets Vente /
+  Réception / Emballages / Consignes, migration 44) : stock **en bouteilles** ; des **types d'emballages**
+  (`boisson_containers` : bouteille ou casier, consigne) partagés par plusieurs boissons, une **fiche** par produit
+  (`boisson_profiles` : bouteille, casier, bouteilles par casier, prix du casier). Vides en magasin et consignes par client =
+  grands livres `boisson_empty_movements` / `boisson_deposit_movements` (par type d'emballage, pas par produit).
+  **Vente** (`extensions.boissons`) : par boisson, casiers partis et emballages rendus ou bus sur place (→ vides) ; le reste
+  est consigné, encaissé à part (`boisson_deposit`, hors chiffre d'affaires), client obligatoire. **Casier** : ligne de
+  `N × contenance` bouteilles à `prix du casier / contenance` avec trace `pack_name`/`pack_factor` ; `registerPriceRule` et
+  `registerPurchaseUnits` comme la quincaillerie. **Retour** : consigne moyenne en espèces. **Remboursement** : consigne au
+  prorata, **jamais plus que ce que le client détient encore** ; un casier n'est rendu que par `contenance` bouteilles
+  remboursées ; emballage échangé rendu au client si la boisson est remise en stock. **Achat** : vides rendues dans la
+  transaction. Bilan (`registerBalanceLiability`) et feuille « Consignes emballages » du dossier comptable
+  (`registerAccountantSection`). Fiches et types dans l'instantané, écritures de grands livres réservées au Maître.
+  Rien n'est partagé avec le gaz au-delà des points d'extension du cœur. Limites : une vente depuis l'écran Ventes normal
+  (ou un devis) ne mouvemente aucun emballage, pas de consigne fournisseur, pas de promotions sur l'écran boissons, pas de
+  ticket dédié, variante de base seulement.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

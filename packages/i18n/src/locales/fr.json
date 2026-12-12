@@ -282,7 +282,8 @@
       "sectorBoulangerie": "Boulangerie / pâtisserie",
       "sectorQuincaillerie": "Quincaillerie / matériaux",
       "sectorGaz": "Dépôt de gaz",
-      "sectorSupermarche": "Supermarché / épicerie"
+      "sectorSupermarche": "Supermarché / épicerie",
+      "sectorBoissons": "Dépôt de boissons / buvette"
     },
     "appearance": {
       "heading": "Apparence",
@@ -3426,6 +3427,48 @@
           "unit": "unité"
         }
       ]
+    },
+    "boissons": {
+      "categories": [
+        "Bières",
+        "Sucreries (sodas)",
+        "Eaux",
+        "Jus",
+        "Vins et spiritueux",
+        "Boissons énergisantes"
+      ],
+      "products": [
+        {
+          "name": "Bière 65 cl",
+          "category": "Bières",
+          "unit": "bouteille"
+        },
+        {
+          "name": "Bière 33 cl",
+          "category": "Bières",
+          "unit": "bouteille"
+        },
+        {
+          "name": "Soda 30 cl",
+          "category": "Sucreries (sodas)",
+          "unit": "bouteille"
+        },
+        {
+          "name": "Soda 1 L",
+          "category": "Sucreries (sodas)",
+          "unit": "bouteille"
+        },
+        {
+          "name": "Eau minérale 1,5 L",
+          "category": "Eaux",
+          "unit": "bouteille"
+        },
+        {
+          "name": "Jus 1 L",
+          "category": "Jus",
+          "unit": "bouteille"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -4084,6 +4127,138 @@
       "packagingNotFound": "Conditionnement introuvable.",
       "minQuantityInvalid": "La quantité de départ doit être supérieure à zéro.",
       "wholesaleNotLower": "Le prix de gros doit être inférieur au prix au détail."
+    }
+  },
+  "boissons": {
+    "crate": "Casier",
+    "nav": {
+      "sale": "Vente boissons",
+      "receive": "Réception boissons",
+      "containers": "Emballages",
+      "deposits": "Consignes"
+    },
+    "errors": {
+      "quantityPositive": "La quantité doit être un nombre entier positif.",
+      "containerNotFound": "Type d'emballage introuvable.",
+      "productNotFound": "Cette boisson n'a pas de fiche emballages.",
+      "nameRequired": "Le nom est obligatoire.",
+      "depositInvalid": "La consigne doit être un montant positif ou nul.",
+      "containerInUse": "Cet emballage est utilisé par une boisson ou a un historique : il ne peut pas être supprimé.",
+      "capacityInvalid": "Un casier contient au moins 2 bouteilles (0 = pas de vente au casier).",
+      "capacityRequired": "Indiquez le nombre de bouteilles par casier.",
+      "priceInvalid": "Le prix du casier doit être positif ou nul.",
+      "wrongKind": "Choisissez une bouteille pour la bouteille et un casier pour le casier.",
+      "notEnoughEmpties": "Pas assez de vides « {{name}} » en magasin : {{available}} disponible(s).",
+      "returnExceedsHeld": "Ce client ne détient que {{held}} emballage(s) consigné(s).",
+      "reasonRequired": "Indiquez le motif de l'ajustement.",
+      "lineNotInSale": "Les emballages ne correspondent pas aux boissons vendues.",
+      "tooManyCrates": "Plus de casiers que la vente n'en contient.",
+      "returnedExceedsSold": "Plus d'emballages rendus que vendus.",
+      "customerRequired": "Choisissez un client : la consigne doit être à son nom.",
+      "noEmptyToGiveBack": "Il faut rendre {{needed}} vide(s) au client mais le magasin n'en a que {{available}}. Ajustez les vides puis recommencez."
+    },
+    "common": {
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "remove": "Retirer",
+      "edit": "Modifier",
+      "add": "Ajouter",
+      "cash": "Espèces",
+      "mobileMoney": "Mobile Money",
+      "card": "Carte",
+      "credit": "À crédit",
+      "none": "Aucun"
+    },
+    "containers": {
+      "title": "Emballages",
+      "hint": "Créez vos types de bouteilles et de casiers consignés, puis indiquez à chaque boisson lesquels elle utilise.",
+      "typesTitle": "Types d'emballages et vides en magasin",
+      "name": "Nom (ex. Bouteille 65 cl, Casier 12)",
+      "kind": "Genre",
+      "kindBottle": "Bouteille",
+      "kindCrate": "Casier",
+      "deposit": "Consigne",
+      "empties": "Vides en magasin",
+      "noTypes": "Aucun type d'emballage pour l'instant.",
+      "adjust": "Ajuster",
+      "adjustTitle": "Ajuster les vides — {{name}}",
+      "adjustDelta": "Écart (+ entrée, - sortie)",
+      "reason": "Motif (casse, inventaire…)",
+      "supplierReturn": "Rendre au fournisseur",
+      "supplierReturnTitle": "Rendre des vides au fournisseur — {{name}}",
+      "quantity": "Quantité",
+      "drinksTitle": "Boissons et leurs emballages",
+      "drink": "Boisson",
+      "pickDrink": "Choisir un produit",
+      "bottleContainer": "Bouteille consignée",
+      "crateContainer": "Casier consigné",
+      "perCrate": "Bouteilles par casier (0 = pas de casier)",
+      "cratePrice": "Prix du casier de boisson (0 = prix à la bouteille × nombre)",
+      "noDrinks": "Aucune boisson configurée."
+    },
+    "sale": {
+      "title": "Vente de boissons",
+      "hint": "Comptez les emballages que le client rend ou laisse (consommé sur place) : le reste est consigné à son nom.",
+      "noDrinks": "Configurez d'abord vos boissons dans l'onglet Emballages.",
+      "pickDrink": "Choisir une boisson",
+      "crates": "Casiers",
+      "bottles": "Bouteilles en plus",
+      "bottlesReturned": "Bouteilles rendues ou bues sur place",
+      "cratesReturned": "Casiers rendus",
+      "addLine": "Ajouter à la vente",
+      "inStock": "{{count}} en surface de vente",
+      "inReserve": "{{count}} en réserve",
+      "drinksLine": "Boissons : {{amount}}",
+      "depositLine": "Consigne : {{amount}}",
+      "toCollect": "À encaisser : {{amount}}",
+      "creditNote": "Boissons à crédit ({{amount}}) ; la consigne se paie tout de suite.",
+      "customerOptional": "Client (facultatif)",
+      "customerRequired": "Client (obligatoire : consigne ou crédit)",
+      "submit": "Encaisser",
+      "done": "Vente enregistrée : boissons {{drinks}}, consigne {{deposit}}.",
+      "crateSummary": "{{count}} casier(s)",
+      "bottleSummary": "{{count}} bouteille(s)"
+    },
+    "receive": {
+      "title": "Réception de boissons",
+      "hint": "Les casiers reçus entrent en réserve ; indiquez les vides rendues au fournisseur.",
+      "pickSupplier": "Choisir un fournisseur",
+      "crates": "Casiers reçus",
+      "bottles": "Bouteilles reçues en plus",
+      "unitCost": "Prix d'achat d'une bouteille",
+      "crateCost": "Prix d'achat d'un casier",
+      "emptiesTitle": "Vides rendues",
+      "emptiesHeld": "{{count}} en magasin",
+      "submit": "Enregistrer la réception",
+      "done": "Réception enregistrée.",
+      "addLine": "Ajouter à la réception",
+      "total": "Total : {{amount}}"
+    },
+    "deposits": {
+      "title": "Consignes d'emballages",
+      "hint": "Ce que les clients détiennent, et la consigne à leur rendre.",
+      "liability": "Consignes à rendre : {{amount}}",
+      "empty": "Aucune consigne en cours.",
+      "customer": "Client",
+      "container": "Emballage",
+      "quantity": "Quantité",
+      "amount": "Consigne",
+      "recordReturn": "Retour",
+      "returnTitle": "Retour de {{customer}} — {{container}}",
+      "refundHint": "Consigne à rendre en espèces : {{amount}}",
+      "returned": "Consigne rendue à {{customer}} : {{amount}}."
+    },
+    "accountant": {
+      "sheet": "Consignes emballages",
+      "container": "Emballage",
+      "quantity": "Quantité",
+      "received": "Consigne reçue",
+      "returned": "Consigne rendue",
+      "totalReceived": "Consignes d'emballages reçues",
+      "totalReturned": "Consignes d'emballages rendues"
+    },
+    "balance": {
+      "deposits": "Consignes d'emballages à rendre"
     }
   }
 }

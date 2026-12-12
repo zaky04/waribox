@@ -282,7 +282,8 @@
       "sectorBoulangerie": "Bakery / pastry",
       "sectorQuincaillerie": "Hardware / building materials",
       "sectorGaz": "Gas depot",
-      "sectorSupermarche": "Supermarket / grocery"
+      "sectorSupermarche": "Supermarket / grocery",
+      "sectorBoissons": "Drinks depot / bar"
     },
     "appearance": {
       "heading": "Appearance",
@@ -3426,6 +3427,48 @@
           "unit": "unit"
         }
       ]
+    },
+    "boissons": {
+      "categories": [
+        "Beers",
+        "Soft drinks",
+        "Water",
+        "Juices",
+        "Wines and spirits",
+        "Energy drinks"
+      ],
+      "products": [
+        {
+          "name": "Beer 65 cl",
+          "category": "Beers",
+          "unit": "bouteille"
+        },
+        {
+          "name": "Beer 33 cl",
+          "category": "Beers",
+          "unit": "bouteille"
+        },
+        {
+          "name": "Soda 30 cl",
+          "category": "Soft drinks",
+          "unit": "bouteille"
+        },
+        {
+          "name": "Soda 1 L",
+          "category": "Soft drinks",
+          "unit": "bouteille"
+        },
+        {
+          "name": "Mineral water 1.5 L",
+          "category": "Water",
+          "unit": "bouteille"
+        },
+        {
+          "name": "Juice 1 L",
+          "category": "Juices",
+          "unit": "bouteille"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -4084,6 +4127,138 @@
       "packagingNotFound": "Packaging not found.",
       "minQuantityInvalid": "The starting quantity must be greater than zero.",
       "wholesaleNotLower": "The wholesale price must be lower than the retail price."
+    }
+  },
+  "boissons": {
+    "crate": "Crate",
+    "nav": {
+      "sale": "Drinks sale",
+      "receive": "Drinks delivery",
+      "containers": "Containers",
+      "deposits": "Deposits"
+    },
+    "errors": {
+      "quantityPositive": "The quantity must be a positive whole number.",
+      "containerNotFound": "Container type not found.",
+      "productNotFound": "This drink has no container setup.",
+      "nameRequired": "The name is required.",
+      "depositInvalid": "The deposit must be zero or a positive amount.",
+      "containerInUse": "This container is used by a drink or has a history: it cannot be deleted.",
+      "capacityInvalid": "A crate holds at least 2 bottles (0 = not sold by the crate).",
+      "capacityRequired": "Enter the number of bottles per crate.",
+      "priceInvalid": "The crate price must be zero or positive.",
+      "wrongKind": "Pick a bottle type for the bottle and a crate type for the crate.",
+      "notEnoughEmpties": "Not enough empty “{{name}}” in the shop: {{available}} available.",
+      "returnExceedsHeld": "This customer only holds {{held}} deposit container(s).",
+      "reasonRequired": "Enter the reason for the adjustment.",
+      "lineNotInSale": "The containers do not match the drinks sold.",
+      "tooManyCrates": "More crates than the sale contains.",
+      "returnedExceedsSold": "More containers returned than sold.",
+      "customerRequired": "Pick a customer: the deposit must be in their name.",
+      "noEmptyToGiveBack": "{{needed}} empty(ies) must be given back to the customer but the shop only has {{available}}. Adjust the empties and try again."
+    },
+    "common": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "remove": "Remove",
+      "edit": "Edit",
+      "add": "Add",
+      "cash": "Cash",
+      "mobileMoney": "Mobile Money",
+      "card": "Card",
+      "credit": "On credit",
+      "none": "None"
+    },
+    "containers": {
+      "title": "Containers",
+      "hint": "Create your deposit bottle and crate types, then tell each drink which ones it uses.",
+      "typesTitle": "Container types and empties in the shop",
+      "name": "Name (e.g. 65 cl bottle, 12-bottle crate)",
+      "kind": "Kind",
+      "kindBottle": "Bottle",
+      "kindCrate": "Crate",
+      "deposit": "Deposit",
+      "empties": "Empties in the shop",
+      "noTypes": "No container type yet.",
+      "adjust": "Adjust",
+      "adjustTitle": "Adjust empties — {{name}}",
+      "adjustDelta": "Difference (+ in, - out)",
+      "reason": "Reason (breakage, count…)",
+      "supplierReturn": "Return to supplier",
+      "supplierReturnTitle": "Return empties to a supplier — {{name}}",
+      "quantity": "Quantity",
+      "drinksTitle": "Drinks and their containers",
+      "drink": "Drink",
+      "pickDrink": "Pick a product",
+      "bottleContainer": "Deposit bottle",
+      "crateContainer": "Deposit crate",
+      "perCrate": "Bottles per crate (0 = no crate)",
+      "cratePrice": "Price of a crate of drinks (0 = bottle price × count)",
+      "noDrinks": "No drink set up yet."
+    },
+    "sale": {
+      "title": "Drinks sale",
+      "hint": "Count the containers the customer brings back or leaves (drunk on site): the rest is charged as a deposit in their name.",
+      "noDrinks": "Set up your drinks in the Containers tab first.",
+      "pickDrink": "Pick a drink",
+      "crates": "Crates",
+      "bottles": "Extra bottles",
+      "bottlesReturned": "Bottles returned or drunk on site",
+      "cratesReturned": "Crates returned",
+      "addLine": "Add to the sale",
+      "inStock": "{{count}} on the shop floor",
+      "inReserve": "{{count}} in storage",
+      "drinksLine": "Drinks: {{amount}}",
+      "depositLine": "Deposit: {{amount}}",
+      "toCollect": "To collect: {{amount}}",
+      "creditNote": "Drinks on credit ({{amount}}); the deposit is paid now.",
+      "customerOptional": "Customer (optional)",
+      "customerRequired": "Customer (required: deposit or credit)",
+      "submit": "Take payment",
+      "done": "Sale recorded: drinks {{drinks}}, deposit {{deposit}}.",
+      "crateSummary": "{{count}} crate(s)",
+      "bottleSummary": "{{count}} bottle(s)"
+    },
+    "receive": {
+      "title": "Drinks delivery",
+      "hint": "Crates received go into storage; record the empties handed back to the supplier.",
+      "pickSupplier": "Pick a supplier",
+      "crates": "Crates received",
+      "bottles": "Extra bottles received",
+      "unitCost": "Purchase price of one bottle",
+      "crateCost": "Purchase price of one crate",
+      "emptiesTitle": "Empties handed back",
+      "emptiesHeld": "{{count}} in the shop",
+      "submit": "Record the delivery",
+      "done": "Delivery recorded.",
+      "addLine": "Add to the delivery",
+      "total": "Total: {{amount}}"
+    },
+    "deposits": {
+      "title": "Container deposits",
+      "hint": "What customers hold, and the deposit owed back to them.",
+      "liability": "Deposits to give back: {{amount}}",
+      "empty": "No open deposit.",
+      "customer": "Customer",
+      "container": "Container",
+      "quantity": "Quantity",
+      "amount": "Deposit",
+      "recordReturn": "Return",
+      "returnTitle": "Return from {{customer}} — {{container}}",
+      "refundHint": "Deposit to give back in cash: {{amount}}",
+      "returned": "Deposit given back to {{customer}}: {{amount}}."
+    },
+    "accountant": {
+      "sheet": "Container deposits",
+      "container": "Container",
+      "quantity": "Quantity",
+      "received": "Deposit received",
+      "returned": "Deposit returned",
+      "totalReceived": "Container deposits received",
+      "totalReturned": "Container deposits returned"
+    },
+    "balance": {
+      "deposits": "Container deposits to give back"
     }
   }
 }
