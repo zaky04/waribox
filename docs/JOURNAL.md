@@ -4840,3 +4840,26 @@ livraison peut porter des frais facultatifs, encaissés avec la vente à la vali
   des ventes (PDF `SalesHistoryPage`) : il est réimprimé depuis les pages gaz seulement ; le ticket n'affiche pas la
   mention « livraison » ni l'adresse ; un appareil relié ne voit pas les frais avant la fusion (gaz = Maître seulement, donc
   sans effet aujourd'hui) ; aucun essai sur matériel réel.
+
+
+## 2026-12-12 — Quincaillerie : devis au même prix que la vente
+
+- Un devis en quincaillerie applique les prix de la vente : prix de gros selon la quantité, prix de gros sans minimum
+  pour un client professionnel, prix d'un conditionnement quand la ligne contient un nombre entier de cartons. Le calcul
+  n'est pas dupliqué : `quoteUnitPrices` (QuotesService) appelle `getAuthorizedUnitPrices`, donc la règle
+  `registerPriceRule` de `modules/quincaillerie`, la même que `createSale`. Le devis ne va jamais au-dessus du prix
+  demandé. Sans règle (autres activités), le prix est inchangé.
+- `createQuote` enregistre les prix ainsi calculés (le cœur reste l'autorité, l'écran ne fait que les montrer).
+- Écran des devis : le panier affiche les prix calculés par le cœur (`quoteUnitPrices`), et suit le client choisi.
+- Conversion en vente : `convertQuoteToSale` garde les prix du devis. La vente rejoue la même règle sur les mêmes lignes
+  (même total par variante, même client) : pas de responsable tant qu'elle autorise les prix. Si le prix de gros change
+  entre-temps et que le devis est au-dessous, la vente demande un responsable, comme pour tout prix hors règle.
+- **Bons de service non traités** : leurs lignes sont des saisies libres (description, prix, tarif de pressing), sans lien
+  avec le catalogue. Une ligne n'a donc pas de prix de référence à appliquer. Il faudrait un choix d'article dans le
+  formulaire et un lien `variantId` (la colonne existe, `service_order_items.variant_id`, jamais renseignée) : décision
+  produit à prendre avant.
+- Migration : aucune (id 41 non utilisé).
+- Preuves : `QuotePrices.test.ts` (5 tests : gros au professionnel, seuil du passant, carton, plafond au prix demandé,
+  conversion sans responsable). Mutations détectées : règle ignorée (4 tests échouent), plafond retiré (1 test échoue).
+- Limites : écran des devis non vérifié dans le navigateur (essai global après fusion) ; l'enregistrement d'un devis
+  ne demande aucun droit de prix (le devis n'engage pas d'argent).
