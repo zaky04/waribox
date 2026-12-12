@@ -14,6 +14,7 @@ import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
+import { getActivityModule } from "../../modules/registry";
 import {
   cardStyle,
   inputStyle,
@@ -46,6 +47,8 @@ export function CustomersPage() {
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [creditLimit, setCreditLimit] = useState("");
+  const [isProfessional, setIsProfessional] = useState(false);
+  const [sectorType, setSectorType] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -73,9 +76,15 @@ export function CustomersPage() {
   useEffect(() => {
     (async () => {
       const settings = await getSettings(db);
+      setSectorType(settings.sectorType);
       setTierThresholds({ silver: settings.loyaltyTierSilverThreshold, gold: settings.loyaltyTierGoldThreshold });
     })();
   }, [db]);
+
+  // La marque « professionnel » n'existe que pour les activités qui lui donnent un effet ; la poser baisse des prix.
+  const showProfessional = getActivityModule(sectorType)?.professionalCustomers ?? false;
+  const canSetProfessional =
+    showProfessional && !!user && hasPermission(user.permissions, "manage_products") && hasPermission(user.permissions, "edit_product_prices");
 
   const tierBadgeStyle = (tier: LoyaltyTier): CSSProperties => {
     const colors: Record<LoyaltyTier, { bg: string; fg: string }> = {
@@ -106,6 +115,7 @@ export function CustomersPage() {
     setEmail("");
     setAddress("");
     setCreditLimit("");
+    setIsProfessional(false);
     setShowForm(false);
   };
 
@@ -116,6 +126,7 @@ export function CustomersPage() {
     setEmail(customer.email ?? "");
     setAddress(customer.address ?? "");
     setCreditLimit(customer.creditLimit == null ? "" : String(customer.creditLimit));
+    setIsProfessional(customer.isProfessional);
     setShowForm(true);
   };
 
@@ -133,6 +144,7 @@ export function CustomersPage() {
         phone: phone.trim() || undefined,
         email: email.trim() || undefined,
         address: address.trim() || undefined,
+        isProfessional: canSetProfessional ? isProfessional : undefined,
         createdBy: user?.id,
       };
       if (editingId) {
@@ -238,6 +250,16 @@ export function CustomersPage() {
             </label>
           )}
 
+          {canSetProfessional && (
+            <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+              <input type="checkbox" checked={isProfessional} onChange={(e) => setIsProfessional(e.target.checked)} />
+              <span>
+                {t("customers.professional")}
+                <span style={{ display: "block", fontSize: 13, color: "var(--color-text-muted)" }}>{t("customers.professionalHint")}</span>
+              </span>
+            </label>
+          )}
+
           {error && <p style={{ color: "var(--color-danger)" }}>{error}</p>}
 
           <button style={primaryButtonStyle} onClick={handleSubmit} disabled={saving}>
@@ -262,7 +284,14 @@ export function CustomersPage() {
           <tbody>
             {customers.map((c) => (
               <tr key={c.id}>
-                <td style={tdStyle}>{c.fullName}</td>
+                <td style={tdStyle}>
+                  {c.fullName}
+                  {showProfessional && c.isProfessional && (
+                    <span style={{ marginLeft: 8, padding: "2px 8px", borderRadius: 999, border: "1px solid var(--color-border)", fontSize: 12, fontWeight: 700 }}>
+                      {t("customers.professionalBadge")}
+                    </span>
+                  )}
+                </td>
                 <td style={tdStyle}>{c.phone ?? "—"}</td>
                 <td style={tdStyle}>{c.email ?? "—"}</td>
                 <td style={{ ...tdStyle, color: creditBalance(c.id) > 0 ? "var(--color-warning)" : undefined }}>

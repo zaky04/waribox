@@ -31,6 +31,8 @@ export interface ActivityModule {
   productsTab?: { icon: ComponentType<IconProps>; labelKey: string };
   /** Pack de départ : "generic" = catégories + modèle de catalogue (sectorPacks.<id>), "pharmacy" = pack pharmacie dédié. */
   starterPack?: "generic" | "pharmacy";
+  /** La fiche client propose la marque « professionnel » (prix réservés par le module). */
+  professionalCustomers?: boolean;
 }
 
 export const ACTIVITY_MODULES: ActivityModule[] = [
@@ -131,6 +133,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     id: "quincaillerie",
     labelKey: "settings.business.sectorQuincaillerie",
     starterPack: "generic",
+    professionalCustomers: true,
     tabs: [
       {
         key: "module:quincaillerie:pricing",

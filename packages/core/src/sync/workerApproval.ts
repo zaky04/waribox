@@ -92,7 +92,12 @@ export async function assertWorkerEventApproved(db: Database, event: SyncEvent, 
       // Remise hors promotion (même calcul que createSale, sur les lignes de l'événement).
       const redemptionDiscount = payload.loyaltyRedeem ? pointsToDiscount(Math.abs(payload.loyaltyRedeem.pointsDelta), settings.loyaltyPointsRatio) : 0;
       const invoiceDiscount = Math.max(0, sale.discount - redemptionDiscount);
-      const unauthorized = await computeUnauthorizedDiscountForItems(db, settings, payload.items, invoiceDiscount);
+      // Client de la vente chez le Maître (prix réservés, plafond de crédit). Un client créé par cette vente n'a pas
+      // encore d'identifiant local — et ne porte aucune marque.
+      const customer = sale.customerSyncId
+        ? await db.select({ id: schema.customers.id }).from(schema.customers).where(eq(schema.customers.syncId, sale.customerSyncId)).get()
+        : undefined;
+      const unauthorized = await computeUnauthorizedDiscountForItems(db, settings, payload.items, invoiceDiscount, customer?.id ?? null);
       if (unauthorized > 0) {
         await checkApproval(db, { kind: "discount", amount: unauthorized, userId: sale.userId, actingPermissions, verifiedApproverId });
       }
@@ -100,10 +105,7 @@ export async function assertWorkerEventApproved(db: Database, event: SyncEvent, 
       // Part à crédit (plafond du client et seuil d'approbation).
       const creditAmount = payload.credit?.originalAmount ?? 0;
       if (creditAmount > 0.005) {
-        const customer = sale.customerSyncId
-          ? await db.select({ id: schema.customers.id }).from(schema.customers).where(eq(schema.customers.syncId, sale.customerSyncId)).get()
-          : undefined;
-        // Un client créé par cette vente n'a pas encore d'identifiant local : -1 = « aucun encours connu ».
+        // Sans identifiant local (client créé par cette vente) : -1 = « aucun encours connu ».
         await checkCreditApproval(db, { customerId: customer?.id ?? -1, creditAmount, userId: sale.userId, actingPermissions, verifiedApproverId });
       }
       return;

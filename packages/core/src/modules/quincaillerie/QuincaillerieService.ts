@@ -29,11 +29,16 @@ export async function getHardwarePricing(db: Database): Promise<{ packagings: Pa
 
 // Contrôle de la vente : sans cette règle, un prix sous le catalogue exigerait un responsable. Seulement quand
 // l'activité est la quincaillerie : des prix laissés par une activité précédente n'autorisent rien.
-registerPriceRule("quincaillerie", async (db, lines) => {
+registerPriceRule("quincaillerie", async (db, lines, { customerId }) => {
   if ((await getSettings(db)).sectorType !== "quincaillerie") return lines.map(() => null);
   const pricing: HardwarePricing = await getHardwarePricing(db);
   const totals = totalsByVariant(lines);
-  return lines.map((line) => authorizedUnitPrice(pricing, line, totals.get(line.variantId)!));
+  const customer =
+    customerId == null
+      ? undefined
+      : await db.select({ isProfessional: schema.customers.isProfessional }).from(schema.customers).where(eq(schema.customers.id, customerId)).get();
+  const professional = customer?.isProfessional ?? false;
+  return lines.map((line) => authorizedUnitPrice(pricing, line, totals.get(line.variantId)!, professional));
 });
 
 // Les mêmes conditionnements servent à saisir les achats (« 5 cartons »), convertis en unités de base par la page Achats.

@@ -777,7 +777,7 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE business_settings ADD COLUMN syscohada_account_variation_stocks TEXT NOT NULL DEFAULT '6031'",
     ],
   },
-  // Versements de TVA à l'État (39 est réservé à un autre chantier).
+  // Versements de TVA à l'État.
   {
     id: 38,
     statements: [
@@ -800,6 +800,8 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE business_settings ADD COLUMN syscohada_account_tva_due TEXT NOT NULL DEFAULT '4441'",
     ],
   },
+  // Client professionnel : en quincaillerie, prix de gros sans minimum de quantité.
+  { id: 39, statements: ["ALTER TABLE customers ADD COLUMN is_professional INTEGER NOT NULL DEFAULT 0"] },
 ];
 
 async function runMigrations(): Promise<void> {

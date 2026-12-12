@@ -28,6 +28,8 @@ export interface SimpleLine {
   name: string;
   quantity: number;
   total: number;
+  /** Précision sous la ligne (ex. prix de gros appliqué). */
+  note?: string;
 }
 
 interface Props {
@@ -35,6 +37,10 @@ interface Props {
   search: string;
   onSearch: (value: string) => void;
   lines: SimpleLine[];
+  /** Clients à prix réservés (vide = pas de choix de client) et celui qui est choisi. */
+  professionals: { value: string; label: string }[];
+  customerId: string;
+  onCustomer: (value: string) => void;
   total: number;
   onIncrease: (key: string) => void;
   onDecrease: (key: string) => void;
@@ -98,6 +104,7 @@ export function SimpleCashScreen(props: Props) {
   const {
     tiles, search, onSearch, lines, total, onIncrease, onDecrease, onRemove, paymentMethod, onPaymentMethod,
     cashReceived, onCashReceived, needsPrescription, error, checkingOut, onCheckout, onCamera, lastSaleNumber,
+    professionals, customerId, onCustomer,
   } = props;
   const [step, setStep] = useState<"shop" | "pay">("shop");
   const [voice, setVoice] = useState(loadVoiceEnabled);
@@ -330,6 +337,21 @@ export function SimpleCashScreen(props: Props) {
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10, alignSelf: "start", border: "2px solid var(--color-border)", borderRadius: "var(--radius-lg)", background: "var(--color-bg-elevated)", padding: 14 }}>
+        {professionals.length > 0 && (
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 16, fontWeight: 700 }}>
+            {t("simpleCash.professional")}
+            <select
+              style={{ ...inputStyle, marginTop: 0, height: 52, fontSize: 17, borderWidth: customerId ? 2 : 1, borderColor: customerId ? "var(--color-success)" : undefined }}
+              value={customerId}
+              onChange={(e) => onCustomer(e.target.value)}
+            >
+              <option value="">{t("simpleCash.noProfessional")}</option>
+              {professionals.map((c) => (
+                <option key={c.value} value={c.value}>{c.label}</option>
+              ))}
+            </select>
+          </label>
+        )}
         {lines.length === 0 ? (
           <p style={{ margin: "14px 0", textAlign: "center", fontFamily: "var(--font-hand)", fontSize: 26, fontWeight: 600, color: "var(--color-text-muted)" }}>{t("simpleCash.empty")}</p>
         ) : (
@@ -340,6 +362,7 @@ export function SimpleCashScreen(props: Props) {
                   <span style={{ overflowWrap: "anywhere" }}>{line.name}</span>
                   <span style={{ ...amountStyle, whiteSpace: "nowrap" }}>{formatAmount(line.total)}</span>
                 </div>
+                {line.note && <div style={{ color: "var(--color-success)", fontSize: 14, fontWeight: 600 }}>{line.note}</div>}
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <button type="button" aria-label={t("sales.removeOne")} onClick={() => (line.quantity > 1 ? onDecrease(line.key) : onRemove(line.key))} style={{ ...BIG_BUTTON, width: 56, border: "2px solid var(--color-rule-strong)", background: "transparent", color: "var(--color-text)", fontSize: 28 }}>
                     −

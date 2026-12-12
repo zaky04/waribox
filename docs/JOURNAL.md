@@ -4788,3 +4788,24 @@ relié ne reçoit pas les fiches ni les recettes, les ingrédients y restent vis
   dettes, totaux et écart seulement).
 - **Limites** : les journaux SYSCOHADA ne passent l'achat qu'à la réception et n'isolent pas l'avance ; une réception
   incomplète laisse la dette entière (l'écart le montre), comme avant.
+## 2026-12-12 — Quincaillerie : prix de gros pour les clients professionnels
+
+**Décision du propriétaire** : un client marqué « professionnel » (artisan, revendeur) a le prix de gros sans minimum de
+quantité ; la règle de quantité reste pour les autres ; le prix des cartons ne change pas.
+
+- Marque `customers.is_professional` (**migration 39**). Le cœur la porte sans savoir à quoi elle sert ; la poser ou la
+  retirer exige `manage_products` + `edit_product_prices` (droits de fixation des prix, sans seuil d'approbation : il n'y a
+  pas de montant à juger). Modifier le reste d'une fiche ne demande rien de plus. Changement tracé au journal d'audit.
+- `registerPriceRule` reçoit `{ customerId }` ; `computeUnauthorizedDiscountForItems` l'exige (createSale et
+  `assertWorkerEventApproved`). La marque part aux appareils reliés avec la fiche client (instantané, rien à ajouter).
+- Écran : le prix suit le client choisi (changé ou retiré compris). La caisse simplifiée n'avait aucun choix de client :
+  elle propose maintenant une liste des seuls professionnels (affichée s'il y en a), et garde un professionnel déjà choisi
+  quand on y passe ; tout autre client, saisie de nom et points restent effacés comme avant.
+- **Migration 38 réservée à une autre branche** : le test de numérotation (`integrity.test.ts`) a une exception
+  TEMPORAIRE pour le seul 38, à retirer à la fusion de cette branche. Les migrations sont suivies une par une : la 38
+  s'appliquera même sur une base qui a déjà la 39.
+- Preuves : `ProfessionalCustomer.test.ts` (calcul, vente, droits, instantané, revalidation Maître), 12 mutations toutes
+  détectées ; à l'écran sur un stockage neuf (fiche, caisse, changement de client, caisse simplifiée, vente enregistrée à
+  4 500 au lieu de 5 000, anglais).
+- Limites : devis et bons de service restent au prix de détail ; la marque ne se lit pas sur le ticket ; jamais essayé sur
+  deux appareils physiques.

@@ -86,6 +86,7 @@ export async function computeUnauthorizedDiscountForItems(
   settings: { enablePromotions: boolean },
   items: { variantId: number; quantity: number; unitPrice: number; discount?: number }[],
   invoiceDiscount: number,
+  customerId: number | null,
 ): Promise<number> {
   const variantIds = [...new Set(items.map((i) => i.variantId))];
   const catalogRows = await db
@@ -106,7 +107,7 @@ export async function computeUnauthorizedDiscountForItems(
       .reduce((best, p) => Math.max(best, p.discountPercent), 0);
   const invoicePromoPercent = activePromos.filter((p) => p.scope === "invoice").reduce((best, p) => Math.max(best, p.discountPercent), 0);
   // Prix autorisés par un module (prix de gros, conditionnement) : ils remplacent le catalogue s'ils sont plus bas.
-  const authorized = await getAuthorizedUnitPrices(db, items);
+  const authorized = await getAuthorizedUnitPrices(db, items, { customerId });
   return computeUnauthorizedDiscount({
     lines: items.map((item, index) => {
       const row = catalogByVariant.get(item.variantId);
@@ -263,7 +264,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     // (ou de l'échange de points de fidélité) sans l'approbation d'un
     // responsable : on compare le prix vendu au catalogue et la remise aux
     // promotions réellement en cours, côté serveur (jamais sur la foi de l'écran).
-    const unauthorizedDiscount = await computeUnauthorizedDiscountForItems(db, settings, input.items, input.discount ?? 0);
+    const unauthorizedDiscount = await computeUnauthorizedDiscountForItems(db, settings, input.items, input.discount ?? 0, customerId);
     let discountApprovedBy: number | null = null;
     if (unauthorizedDiscount > 0) {
       discountApprovedBy = await checkApproval(db, {

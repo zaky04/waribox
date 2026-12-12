@@ -269,11 +269,14 @@ export function SalesPage() {
     });
   };
 
-  // Prix de gros : dépend de la quantité totale du produit dans le panier, donc recalculé à chaque changement.
+  // Prix de gros : dépend de la quantité totale du produit dans le panier et du client choisi (un professionnel l'a
+  // sans minimum), donc recalculé à chaque changement.
+  const professionals = businessSettings?.sectorType === "quincaillerie" ? customers.filter((c) => c.isProfessional) : [];
+  const professionalSelected = professionals.some((c) => c.id === Number(customerId));
   const cartTotals = totalsByVariant(rawCart);
   const cart = rawCart.map((line) => ({
     ...line,
-    ...cartLinePrice(hardware, { ...line, packagingId: line.pack?.id, retailPrice: line.unitPrice }, cartTotals.get(line.variantId)!),
+    ...cartLinePrice(hardware, { ...line, packagingId: line.pack?.id, retailPrice: line.unitPrice }, cartTotals.get(line.variantId)!, professionalSelected),
   }));
   /** Quantité telle que le caissier la compte (cartons pour une ligne « carton »). */
   const shownQuantity = (line: CartLine) => Math.round((line.quantity / (line.pack?.factor ?? 1)) * 1000) / 1000;
@@ -555,13 +558,15 @@ export function SalesPage() {
     }
   };
 
-  // La caisse simplifiée n'a ni client enregistré, ni points de fidélité : ce qui aurait été saisi dans la caisse
-  // normale juste avant ne doit pas s'appliquer sans que l'employé le voie.
+  // La caisse simplifiée n'a ni saisie de client ni points de fidélité : ce qui aurait été saisi dans la caisse normale
+  // juste avant ne doit pas s'appliquer sans que l'employé le voie. Seule exception : un client professionnel, que la
+  // caisse simplifiée montre et permet de retirer.
   useEffect(() => {
     if (mode !== "simple") return;
-    setCustomerId("");
+    if (!professionalSelected) setCustomerId("");
     setNewCustomerName("");
     setRedeemPointsInput("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
   if (session === undefined) {
@@ -776,7 +781,11 @@ export function SalesPage() {
               name: line.productName,
               quantity: shownQuantity(line),
               total: line.quantity * line.unitPrice * (1 - lineDiscount(line.productId).percent / 100),
+              note: line.wholesale ? t("quincaillerie.wholesaleApplied") : undefined,
             }))}
+            professionals={professionals.map((c) => ({ value: String(c.id), label: c.fullName }))}
+            customerId={professionalSelected ? customerId : ""}
+            onCustomer={setCustomerId}
             total={total}
             onIncrease={(key) => {
               const line = cart.find((l) => l.key === key);
@@ -1223,6 +1232,9 @@ export function SalesPage() {
                   placeholder={t("sales.searchCustomerPlaceholder")}
                 />
               </label>
+              {professionalSelected && (
+                <p style={{ color: "var(--color-success)", fontSize: 13, margin: 0 }}>{t("quincaillerie.professionalSelected")}</p>
+              )}
 
               {selectedCustomer && maxRedeemablePoints > 0 && (
                 <label>

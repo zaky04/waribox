@@ -19,6 +19,9 @@ export const customers = sqliteTable("customers", {
   // (Bronze/Argent/Or), qui doit refléter l'historique d'achat du client et
   // non son solde dépensable du moment (voir LoyaltyService.computeTier).
   lifetimeLoyaltyPoints: real("lifetime_loyalty_points").notNull().default(0),
+  // Client professionnel (artisan, revendeur) : en quincaillerie, il a le prix de gros sans minimum de quantité.
+  // Le cœur ne fait que porter la marque ; son effet sur les prix appartient à un module (registerPriceRule).
+  isProfessional: integer("is_professional", { mode: "boolean" }).notNull().default(false),
   // Plafond de crédit de ce client (NULL = plafond par défaut des paramètres).
   creditLimit: real("credit_limit"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),

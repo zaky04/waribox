@@ -1021,6 +1021,9 @@
     }
   },
   "customers": {
+    "professional": "Trade customer (tradesperson, reseller)",
+    "professionalHint": "Gets the wholesale price on products that have one, with no minimum quantity.",
+    "professionalBadge": "Trade",
     "title": "Customers",
     "cancel": "Cancel",
     "new": "+ New customer",
@@ -2864,6 +2867,8 @@
     "packChildUnknown": "broken-down presentation unknown or different locally"
   },
   "simpleCash": {
+    "professional": "Trade customer",
+    "noProfessional": "No",
     "pay": "Pay",
     "back": "Edit",
     "total": "Total",
@@ -4037,6 +4042,7 @@
     }
   },
   "quincaillerie": {
+    "professionalSelected": "Trade customer: wholesale price with no minimum quantity.",
     "nav": {
       "pricing": "Packs & wholesale"
     },
