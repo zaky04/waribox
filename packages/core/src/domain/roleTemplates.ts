@@ -12,7 +12,7 @@ export const ROLE_TEMPLATES: Record<RoleTemplateId, PermissionSet> = {
   storekeeper: list(["manage_stock", "transfer_stock", "manage_inventory", "receive_purchases", "manage_products"]),
   // Comme un gérant, sans prix, dépenses supprimables, points ni exports.
   deputy_manager: list([
-    "manage_sales", "open_close_cash", "sell_on_credit", "manage_refunds", "manage_quotes", "edit_quotes", "manage_service_orders", "edit_service_orders",
+    "manage_sales", "open_close_cash", "sell_on_credit", "manage_refunds", "manage_quotes", "edit_quotes", "manage_service_orders", "edit_service_orders", "manage_service_incidents",
     "manage_products", "manage_stock", "transfer_stock", "record_stock_losses", "manage_inventory", "manage_customers", "edit_customers",
     "manage_suppliers", "manage_purchases", "receive_purchases", "manage_credits", "manage_expenses", "view_reports",
   ]),

@@ -4895,3 +4895,25 @@ autocollant ; la mise en page (taille du texte, chevauchement du barré) est à 
 
 **Laissé de côté** : pas de quantité par produit (un exemplaire par produit), pas de tri par emplacement, pas de
 traçabilité des changements de `priceOverride` (il faudrait les journaliser dans ProductsService / variantes).
+
+
+## 2026-12-12 — Pressing : pièces perdues ou abîmées et dédommagement
+
+**Ce qui a été fait** : déclaration d'une pièce perdue ou abîmée (type, description obligatoire, date du jour au plus, dédommagement
+facultatif plafonné au prix de la pièce, mode espèces / carte / mobile money obligatoire si dédommagement > 0). Table
+`service_order_incidents` (migration 43). Une pièce perdue sort de `listServiceOrderReminders` et ne peut plus changer de statut
+(refus dans `updateServiceOrderItemStatus`) ; une seule déclaration « perdue » par pièce. Le dédommagement crée un paiement
+`service_order_compensation` : déclaré par `registerPaymentKind` (tiroir -1, trésorerie « out »), il sort du tiroir s'il est en espèces
+et de la trésorerie ; il n'est PAS une vente ni une baisse de chiffre d'affaires, et entre dans `getIncomeStatement` comme une charge
+(`netIncome`; la trésorerie et le résultat baissent du même montant, donc `equityGap` reste nul par construction : **non testé directement sur un dédommagement**, seulement via `BalanceComplete`, qui passe sans dédommagement). Droit `manage_service_incidents` (Admin, Propriétaire, Gérant).
+Écran : bouton « Pièces perdues ou abîmées » sur la page Tickets de service, panneau avec liste des incidents et formulaire, bouton Fermer.
+
+**Vérifié** : `ServiceIncidents.test.ts` (11 tests : déclaration, refus, relances, tiroir espèces, carte, compte de résultat) ;
+mutations (relance non exclue, tiroir ignoré, charge oubliée, paiement non créé, garde de statut, droit, doublon, plafond) : toutes
+détectées par au moins un test, fichiers restaurés. `integrity.test.ts` : exception TEMPORAIRE pour les ids 40–42 (réservés à
+d'autres sessions, pas encore fusionnées) ; à retirer dès qu'elles sont dans `MIGRATIONS`.
+
+**Limites assumées** : le compte de résultat ne montre pas de ligne dédiée « dédommagements » (la charge est dans le résultat net) ;
+le journal SYSCOHADA ne porte pas encore ce dédommagement ; un ticket dont une pièce est perdue ne se clôt pas tant que cette pièce
+n'est pas réglée (pas de statut « perdue » sur la pièce, seulement la déclaration) ; pas d'approbation d'un responsable pour le
+dédommagement (à décider) ; déclarations non répliquées (Maître seulement).

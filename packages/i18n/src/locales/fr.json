@@ -1629,7 +1629,38 @@
     "payLater": "Payer plus tard (au retrait)",
     "balanceDue": "Solde à payer :",
     "collectDue": "Encaisser",
-    "dueHint": "Le client n'est pas obligé de payer au dépôt. S'il repart sans avoir payé, ce solde devient une créance au retrait (client identifié, approbation d'un responsable)."
+    "dueHint": "Le client n'est pas obligé de payer au dépôt. S'il repart sans avoir payé, ce solde devient une créance au retrait (client identifié, approbation d'un responsable).",
+    "incidents": {
+      "button": "Pièces perdues ou abîmées",
+      "title": "Pièces perdues ou abîmées",
+      "searchLabel": "Code de la pièce ou numéro de ticket",
+      "search": "Chercher",
+      "notFound": "Aucun ticket ni pièce trouvé pour ce code.",
+      "pickItem": "Pièce",
+      "kind": "Type",
+      "kindLost": "Perdue",
+      "kindDamaged": "Abîmée",
+      "description": "Description",
+      "descriptionPlaceholder": "Ex. : chemise blanche, bouton manquant, tache de vin",
+      "date": "Date de l'incident",
+      "compensation": "Dédommagement versé (facultatif)",
+      "method": "Mode de versement",
+      "submit": "Enregistrer l'incident",
+      "saved": "Incident enregistré.",
+      "list": "Incidents déclarés",
+      "empty": "Aucun incident déclaré.",
+      "colDate": "Date",
+      "colTicket": "Ticket",
+      "colPiece": "Pièce",
+      "colKind": "Type",
+      "colDescription": "Description",
+      "colCompensation": "Dédommagement",
+      "lostNote": "Une pièce perdue ne déclenche plus de relance.",
+      "close": "Fermer",
+      "noItems": "Ce ticket n'a pas de pièce à signaler.",
+      "loadError": "Impossible de charger les incidents.",
+      "newIncident": "Signaler une pièce"
+    }
   },
   "auth": {
     "loading": "Chargement...",
@@ -1905,6 +1936,18 @@
       "cancelReasonRequired": "Indiquez le motif de l'annulation.",
       "notFound": "Versement introuvable.",
       "alreadyCancelled": "Ce versement est déjà annulé."
+    },
+    "serviceIncidents": {
+      "invalidKind": "Type d'incident inconnu.",
+      "descriptionRequired": "Décris la pièce perdue ou abîmée.",
+      "invalidDate": "Date de l'incident invalide.",
+      "futureDate": "La date de l'incident ne peut pas être dans le futur.",
+      "invalidCompensation": "Le dédommagement ne peut pas être négatif.",
+      "methodRequired": "Indique comment le dédommagement est versé (espèces, carte ou mobile money).",
+      "itemPickedUp": "Cette pièce a déjà été retirée.",
+      "alreadyLost": "Cette pièce est déjà déclarée perdue.",
+      "compensationTooHigh": "Le dédommagement ne peut pas dépasser le prix de la pièce ({{price}}).",
+      "itemLost": "Cette pièce est déclarée perdue : son statut ne peut plus changer."
     }
   },
   "whatsapp": {
@@ -2612,7 +2655,8 @@
     "manage_backups": "Sauvegarder et restaurer les données",
     "approve_prices": "Approuver les changements de prix",
     "approve_payments": "Approuver les paiements fournisseurs",
-    "manage_vat_payments": "Saisir les versements de TVA"
+    "manage_vat_payments": "Saisir les versements de TVA",
+    "manage_service_incidents": "Déclarer les pièces perdues ou abîmées"
   },
   "purchasesControls": {
     "invoiceReference": "N° de facture du fournisseur",

@@ -266,7 +266,11 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   le total = lignes + majoration, recalculée à chaque correction de ligne (`updateServiceOrderItem`). **Tarif au kilo** :
   `service_tariffs.unit` ('piece' | 'kg', la quantité est alors décimale). **Relances** : `service_order_items.ready_at`
   (posé au passage à « prêt ») + `listServiceOrderReminders` (prêt depuis ≥ `service_reminder_days`, ou date promise dépassée
-  avec une pièce pas prête) — distinct de `staleTicketDays` (30 j, rapport Contrôles). **Étiquettes** : une par pièce
+  avec une pièce pas prête) — distinct de `staleTicketDays` (30 j, rapport Contrôles). **Pièces perdues / abîmées** :
+  `service_order_incidents` (migration 43), déclarées par `ServiceIncidentsService` (droit `manage_service_incidents`, Admin/Propriétaire/Gérant,
+  Maître seulement). Une pièce **perdue** sort des relances et ne peut plus changer de statut ; une pièce **abîmée** suit son cours.
+  Dédommagement facultatif = paiement `service_order_compensation` (sortie : espèces = tiroir, trésorerie = sortie, enregistré via
+  `registerPaymentKind`) ; il entre en **charge** dans `getIncomeStatement` (`netIncome`), jamais en baisse de chiffre d'affaires. **Étiquettes** : une par pièce
   ([garmentLabels.ts](packages/printer/src/garmentLabels.ts)), code-barres CODE128 du `tag_code` — ESC/POS (une étiquette
   coupée par pièce, `EscPosBuilder.barcode128`) ou planche A4 PDF 3×8 ; à l'enregistrement du ticket et en réimpression
   depuis Suivi. Les anciennes pièces sans code n'ont pas d'étiquette.
