@@ -11,7 +11,7 @@ import { getCashFlow } from "../../services/ReportsService";
 import { createSale } from "../../services/SalesService";
 import { transferStock } from "../../services/StockService";
 import { createSupplier } from "../../services/SuppliersService";
-import { getDepositLiability, getEmptyBalance, upsertGasProfile } from "./GasService";
+import { getCustomerHolding, getDepositLiability, getEmptyBalance, recordCustomerReturn, upsertGasProfile } from "./GasService";
 import "./GasSaleExtension";
 
 let device: TestDevice;
@@ -105,5 +105,49 @@ describe("remboursement d'une vente gaz avec consigne", () => {
     await expect(refund(sale.id, 1, false, { inconnu: {} })).rejects.toThrow();
     expect(await drawer()).toBe(before);
     expect((await device.db!.select().from(schema.refunds).all()).length).toBe(refundsBefore);
+  });
+});
+
+describe("consigne déjà rendue au retour de la bouteille", () => {
+  it("le remboursement de la vente ne la rend pas une seconde fois", async () => {
+    const first = customerId;
+    customerId = (await createCustomer(device.db!, { fullName: "Kofi", createdBy: biz.admin.id }, biz.admin.permissions)).id;
+    try {
+      const sale = await sell(2, "deposit");
+      await recordCustomerReturn(device.db!, { customerId, productId, storeId: biz.storeId, quantity: 1, userId: biz.admin.id }, biz.admin.permissions);
+      const before = await drawer();
+      const empties = await getEmptyBalance(device.db!, productId, biz.storeId);
+      await refund(sale.id, 1, false);
+      // Il reste une bouteille chez le client : sa consigne est rendue, une fois.
+      expect(await drawer()).toBe(before - 6500 - 10000);
+      expect(await getCustomerHolding(device.db!, customerId, productId)).toEqual({ bottles: 0, deposit: 0 });
+      expect(await getEmptyBalance(device.db!, productId, biz.storeId)).toBe(empties + 1);
+      await refund(sale.id, 1, false);
+      // Plus rien chez le client : seul le gaz est remboursé, ni consigne ni vide de plus.
+      expect(await drawer()).toBe(before - 2 * 6500 - 10000);
+      expect(await getCustomerHolding(device.db!, customerId, productId)).toEqual({ bottles: 0, deposit: 0 });
+      expect(await getEmptyBalance(device.db!, productId, biz.storeId)).toBe(empties + 1);
+    } finally {
+      customerId = first;
+    }
+  });
+
+  it("prix de consigne changé entre deux ventes : jamais plus que le montant encore détenu", async () => {
+    const first = customerId;
+    customerId = (await createCustomer(device.db!, { fullName: "Yao", createdBy: biz.admin.id }, biz.admin.permissions)).id;
+    try {
+      await sell(1, "deposit");
+      await upsertGasProfile(device.db!, { productId, brand: "P", sizeKg: 12.5, depositAmount: 12000 }, biz.admin.permissions);
+      const dear = await sell(1, "deposit");
+      // Retour d'une bouteille : la consigne moyenne (11 000) est rendue, il reste 11 000.
+      await recordCustomerReturn(device.db!, { customerId, productId, storeId: biz.storeId, quantity: 1, userId: biz.admin.id }, biz.admin.permissions);
+      const before = await drawer();
+      await refund(dear.id, 1, false);
+      expect(await drawer()).toBe(before - 6500 - 11000);
+      expect(await getCustomerHolding(device.db!, customerId, productId)).toEqual({ bottles: 0, deposit: 0 });
+    } finally {
+      customerId = first;
+      await upsertGasProfile(device.db!, { productId, brand: "P", sizeKg: 12.5, depositAmount: 10000 }, biz.admin.permissions);
+    }
   });
 });
