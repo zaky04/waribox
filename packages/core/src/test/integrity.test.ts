@@ -16,11 +16,10 @@ describe("migrations de base de données", () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual([...ids].sort((a, b) => a - b));
     expect(ids[0]).toBe(1);
-    // Pas de trou : un numéro sauté est presque toujours une migration oubliée. Exception : les numéros réservés par un
-    // chantier mené en parallèle (à retirer d'ici une fois leurs migrations intégrées).
-    const reserved = [33, 34];
-    const expected = Array.from({ length: ids.at(-1)! }, (_, i) => i + 1).filter((id) => ids.includes(id) || !reserved.includes(id));
-    expect(ids).toEqual(expected);
+    // Pas de trou : un numéro sauté est presque toujours une migration oubliée.
+    const max = Math.max(...ids);
+    const missing = Array.from({ length: max }, (_, i) => i + 1).filter((id) => !ids.includes(id));
+    expect(missing).toEqual([]);
   });
 
   it("s'appliquent toutes sur une base neuve et sont toutes enregistrées", async () => {

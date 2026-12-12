@@ -782,6 +782,7 @@
       "mobile_money": "Mobile money"
     },
     "refundModal": {
+      "madeToOrderHint": "Préparé à la commande : cochez « Remettre en stock » seulement si les ingrédients n'ont pas été utilisés.",
       "title": "Rembourser la vente {{number}}",
       "loading": "Chargement...",
       "item": "Article",
@@ -1094,6 +1095,7 @@
     "confirm": "Valider",
     "cancel": "Annuler",
     "recordPayment": "Enregistrer un paiement",
+    "paymentMethod": "Mode de paiement",
     "none": "Aucune dette.",
     "errors": {
       "amountPositive": "Le montant doit être supérieur à zéro.",
@@ -1124,6 +1126,11 @@
     }
   },
   "purchases": {
+    "packLabel": "{{product}} ({{pack}}, × {{factor}})",
+    "packDetail": "{{pack}} : {{quantity}} unités en stock",
+    "countedIn": "Compté en",
+    "countedByUnit": "à l'unité",
+    "countedByPack": "{{pack}} (× {{factor}})",
     "title": "Achats",
     "registered": "Achat enregistré :",
     "printingLabels": "Génération...",
@@ -1657,7 +1664,8 @@
     },
     "debts": {
       "notFound": "Dette introuvable.",
-      "amountPositive": "Le montant du paiement doit être supérieur à zéro."
+      "amountPositive": "Le montant du paiement doit être supérieur à zéro.",
+      "invalidMethod": "Mode de paiement inconnu."
     },
     "loyalty": {
       "customerNotFound": "Client introuvable.",
@@ -3370,7 +3378,7 @@
   },
   "accountantExport": {
     "title": "Dossier pour l'expert-comptable",
-    "hint": "Un classeur Excel avec toutes les pièces de la période — ventes, remboursements, achats, dépenses, règlements de créances, créances ouvertes, TVA — une ligne par opération, que votre comptable peut reprendre dans son logiciel.",
+    "hint": "Un classeur Excel avec toutes les pièces de la période — ventes, remboursements, achats, dépenses, règlements de créances et de dettes fournisseurs, créances ouvertes, TVA — une ligne par opération, que votre comptable peut reprendre dans son logiciel.",
     "button": "Télécharger le dossier (Excel)",
     "cancelled": "Annulée",
     "sheets": {
@@ -3380,6 +3388,7 @@
       "purchases": "Achats",
       "expenses": "Dépenses",
       "repayments": "Règlements clients",
+      "supplierPayments": "Règlements fournisseurs",
       "openCredits": "Créances ouvertes",
       "tax": "TVA par jour"
     },
@@ -3392,6 +3401,7 @@
       "purchases": "Achats",
       "expenses": "Dépenses",
       "repayments": "Règlements de créances reçus",
+      "supplierPayments": "Règlements de dettes fournisseurs payés",
       "creditsOpen": "Créances clients restant dues (aujourd'hui)"
     },
     "columns": {
@@ -3876,6 +3886,7 @@
       "paying": "Encaissement…"
     },
     "errors": {
+      "restockUnavailable": "La remise en stock des ingrédients n'est pas possible pour cette vente (encaissée avec une ancienne version). Décochez « Remettre en stock ».",
       "itemsRequired": "La fiche doit contenir au moins un ingrédient.",
       "quantityInvalid": "Quantité invalide.",
       "selfIngredient": "Un plat ne peut pas être son propre ingrédient.",
@@ -3892,6 +3903,51 @@
       "nothingToSend": "Rien de nouveau à envoyer en cuisine.",
       "orderEmpty": "La commande est vide.",
       "saleMismatch": "La vente ne correspond pas à la commande."
+    }
+  },
+  "quincaillerie": {
+    "nav": {
+      "pricing": "Cartons et gros"
+    },
+    "title": "Conditionnements et prix de gros",
+    "hint": "Le stock reste compté à l'unité de base (pièce, mètre, kg). Un carton, un paquet ou un rouleau retire autant d'unités qu'il en contient.",
+    "pickProduct": "Choisir un produit",
+    "retail": "Prix au détail : {{price}} / {{unit}}",
+    "packagingsTitle": "Conditionnements",
+    "noPackaging": "Aucun conditionnement pour ce produit.",
+    "name": "Nom (carton, rouleau…)",
+    "factor": "Contient ({{unit}})",
+    "packPrice": "Prix du lot",
+    "barcode": "Code-barres (facultatif)",
+    "add": "Ajouter",
+    "update": "Enregistrer",
+    "edit": "Modifier",
+    "remove": "Retirer",
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "packLine": "{{name}} : {{factor}} {{unit}} pour {{price}}",
+    "wholesaleTitle": "Prix de gros",
+    "wholesaleHint": "S'applique à chaque unité dès que la vente en contient au moins cette quantité.",
+    "minQuantity": "À partir de ({{unit}})",
+    "wholesalePrice": "Prix unitaire de gros",
+    "saved": "Enregistré.",
+    "listTitle": "Produits avec des prix particuliers",
+    "listEmpty": "Aucun pour le moment.",
+    "product": "Produit",
+    "wholesaleSummary": "Gros : {{price}} dès {{min}} {{unit}}",
+    "open": "Ouvrir",
+    "saleLabel": "{{product}} ({{pack}})",
+    "quantityLabel": "Quantité de {{product}}",
+    "wholesaleApplied": "Prix de gros appliqué",
+    "errors": {
+      "productNotFound": "Produit introuvable.",
+      "nameRequired": "Le nom du conditionnement est obligatoire.",
+      "factorInvalid": "La contenance doit être supérieure à zéro.",
+      "priceInvalid": "Le prix doit être supérieur à zéro.",
+      "barcodeTaken": "Ce code-barres est déjà utilisé.",
+      "packagingNotFound": "Conditionnement introuvable.",
+      "minQuantityInvalid": "La quantité de départ doit être supérieure à zéro.",
+      "wholesaleNotLower": "Le prix de gros doit être inférieur au prix au détail."
     }
   }
 }

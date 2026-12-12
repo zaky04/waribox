@@ -1,4 +1,5 @@
 import {
+  getStockExemptVariants,
   addManualStockEntry,
   getLocationDisplayName,
   getLowStockProducts,
@@ -97,6 +98,8 @@ export function StockPage() {
   const [search, setSearch] = useState("");
   const [filterLocationId, setFilterLocationId] = useState("");
   const [lowStockOnly, setLowStockOnly] = useState(false);
+  // Articles sans stock propre (ex. plats du restaurant) : jamais « stock bas ».
+  const [exempt, setExempt] = useState<Set<number>>(new Set());
 
   const refresh = useCallback(async () => {
     const storeId = currentStoreId ?? undefined;
@@ -112,6 +115,7 @@ export function StockPage() {
       ]);
     setProducts(productsRows);
     setVariants(variantsRows);
+    setExempt(await getStockExemptVariants(db, variantsRows.map((v) => v.id)));
     setLocations(locationsRows);
     setLevels(levelsRows);
     setLowStock(lowStockRows);
@@ -146,12 +150,12 @@ export function StockPage() {
       if (lowStockOnly) {
         const total = locations.reduce((sum, loc) => sum + quantityFor(variant.id, loc.id), 0);
         const product = products.find((p) => p.id === variant.productId);
-        if (!product || total > product.lowStockThreshold) return false;
+        if (!product || exempt.has(variant.id) || total > product.lowStockThreshold) return false;
       }
       return true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [variants, search, filterLocationId, lowStockOnly, levels, locations, products]);
+  }, [variants, search, filterLocationId, lowStockOnly, levels, locations, products, exempt]);
 
   const selectedProductTracksExpiry = useMemo(() => {
     const variant = variants.find((v) => v.id === Number(variantId));
@@ -452,7 +456,7 @@ export function StockPage() {
             {filteredVariants.map((variant) => {
               const total = locations.reduce((sum, loc) => sum + quantityFor(variant.id, loc.id), 0);
               const product = products.find((p) => p.id === variant.productId);
-              const isLow = product ? total <= product.lowStockThreshold : false;
+              const isLow = product && !exempt.has(variant.id) ? total <= product.lowStockThreshold : false;
               return (
                 <tr key={variant.id}>
                   <td style={tdStyle}>{variantLabel(variant)}</td>

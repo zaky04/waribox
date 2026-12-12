@@ -65,7 +65,8 @@ export async function openSession(
 
 // Montant théoriquement présent dans le tiroir : le fond de caisse d'ouverture
 // plus les encaissements espèces de la session (ventes et tickets de service, moins remboursements),
-// moins les achats et dépenses payés en espèces, par ce même caissier depuis l'ouverture. Ignore les paiements par
+// moins les achats, dépenses et règlements de dettes fournisseurs payés en espèces, par ce même caissier depuis
+// l'ouverture. Ignore les paiements par
 // carte/mobile money — seul le liquide passe physiquement par le tiroir.
 export async function getExpectedCashAmount(
   db: Database,
@@ -108,7 +109,6 @@ export async function getExpectedCashAmount(
   // en espèces. Sans cela, une dépense de 5 000 prise dans le tiroir apparaissait comme un « manque » de
   // 5 000 à la clôture (ou, pire, un vrai manque était noyé dans l'écart). Les dépenses portent une date
   // d'effet (modifiable, paiement miroir daté à midi) : c'est leur heure de SAISIE qui compte ici.
-  // (Les règlements de dettes fournisseurs n'ont pas de mode de paiement enregistré : non comptés.)
   for (const payment of cashPayments) {
     if (payment.referenceType === "purchase") net -= payment.amount;
   }
@@ -126,6 +126,23 @@ export async function getExpectedCashAmount(
       ),
     );
   for (const e of expensePayments) net -= e.amount;
+
+  // Règlements de dettes fournisseurs en espèces. Ceux sans mode (antérieurs à son enregistrement) restent
+  // ignorés : les compter ferait apparaître un écart sur une caisse ouverte avant la mise à jour. La boutique
+  // est celle de la dette, comme pour les achats.
+  const debtPayments = await db
+    .select({ amount: schema.supplierDebtPayments.amount })
+    .from(schema.supplierDebtPayments)
+    .innerJoin(schema.supplierDebts, eq(schema.supplierDebts.id, schema.supplierDebtPayments.debtId))
+    .where(
+      and(
+        eq(schema.supplierDebtPayments.method, "cash"),
+        eq(schema.supplierDebtPayments.paidBy, session.userId),
+        gte(schema.supplierDebtPayments.paidAt, session.openedAt),
+        ...(session.storeId != null ? [eq(schema.supplierDebts.storeId, session.storeId)] : []),
+      ),
+    );
+  for (const d of debtPayments) net -= d.amount;
 
   return session.openingAmount + net;
 }

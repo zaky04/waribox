@@ -37,6 +37,21 @@ export async function runSaleExtensions(
   }
 }
 
+// Crochet appelé à CHAQUE vente, dans sa transaction, d'où qu'elle vienne (caisse, commande par table, devis, livraison) :
+// ce qu'un module doit faire sans que l'écran ait à le demander (ex. restaurant : sortir les ingrédients des plats vendus).
+// Le module décide seul s'il est concerné, et ne doit rien exiger d'une vente qui ne le concerne pas.
+export type SaleHook = (ctx: Omit<SaleExtensionContext, "data">) => Promise<void>;
+
+const saleHooks = new Map<string, SaleHook>();
+
+export function registerSaleHook(moduleId: string, hook: SaleHook): void {
+  saleHooks.set(moduleId, hook);
+}
+
+export async function runSaleHooks(base: Omit<SaleExtensionContext, "data">): Promise<void> {
+  for (const hook of saleHooks.values()) await hook(base);
+}
+
 // Même principe pour l'achat (réception fournisseur) : le module reçoit ses données dans la transaction de l'achat.
 export interface PurchaseExtensionContext {
   db: Database;
@@ -99,9 +114,11 @@ export async function runRefundExtensions(
 }
 
 // Produits SANS stock propre : un module (ex. restaurant, où un plat se prépare à la commande) déclare quelles variantes
-// ne se vendent pas depuis un stock. `createSale` ne contrôle ni ne décrémente alors leur stock ; c'est l'extension de
-// vente du module qui sort ce qui doit l'être (les ingrédients), dans la même transaction.
-export type StockExemption = (db: Database, variantIds: number[]) => Promise<number[]>;
+// ne se vendent pas depuis un stock. `createSale` ne contrôle ni ne décrémente alors leur stock ; c'est le crochet de
+// vente du module (`registerSaleHook`) qui sort ce qui doit l'être (les ingrédients), dans la même transaction.
+// `saleId` (remboursement, écran de remboursement) : répondre pour les variantes de CETTE vente — ce qui a alors été vendu
+// sans sortir de son stock, même si la configuration du module a changé depuis.
+export type StockExemption = (db: Database, variantIds: number[], saleId?: number) => Promise<number[]>;
 
 const stockExemptions = new Map<string, StockExemption>();
 
@@ -109,11 +126,35 @@ export function registerStockExemption(moduleId: string, resolver: StockExemptio
   stockExemptions.set(moduleId, resolver);
 }
 
-export async function getStockExemptVariants(db: Database, variantIds: number[]): Promise<Set<number>> {
+export async function getStockExemptVariants(db: Database, variantIds: number[], saleId?: number): Promise<Set<number>> {
   const exempt = new Set<number>();
   if (variantIds.length === 0) return exempt;
   for (const resolver of stockExemptions.values()) {
-    for (const id of await resolver(db, variantIds)) exempt.add(id);
+    for (const id of await resolver(db, variantIds, saleId)) exempt.add(id);
   }
   return exempt;
+}
+
+// Prix autorisés propres à un module (prix de gros, conditionnement) : un module renvoie, pour chaque ligne, le plus petit
+// prix unitaire permis sans approbation (ou null). `createSale` le compare au catalogue comme un prix normal. Le module
+// reçoit toutes les lignes d'un coup : un seuil de quantité porte sur le total de la vente.
+export type PriceRule = (db: Database, lines: { variantId: number; quantity: number }[]) => Promise<(number | null)[]>;
+
+const priceRules = new Map<string, PriceRule>();
+
+export function registerPriceRule(moduleId: string, rule: PriceRule): void {
+  priceRules.set(moduleId, rule);
+}
+
+export async function getAuthorizedUnitPrices(
+  db: Database,
+  lines: { variantId: number; quantity: number }[],
+): Promise<(number | null)[]> {
+  const best: (number | null)[] = lines.map(() => null);
+  for (const rule of priceRules.values()) {
+    (await rule(db, lines)).forEach((price, i) => {
+      if (price !== null && (best[i] == null || price < best[i]!)) best[i] = price;
+    });
+  }
+  return best;
 }

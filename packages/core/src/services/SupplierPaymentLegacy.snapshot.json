@@ -1,0 +1,288 @@
+{
+ "drawers": [
+  9800,
+  9799
+ ],
+ "journal": [
+  {
+   "date": "2026-03-05",
+   "piece": "REG-F1",
+   "compte": "401",
+   "intitule": "Fournisseurs",
+   "libelle": "Règlement dette — Grossiste",
+   "debit": 3000,
+   "credit": 0
+  },
+  {
+   "date": "2026-03-05",
+   "piece": "REG-F1",
+   "compte": "571",
+   "intitule": "Caisse",
+   "libelle": "Règlement dette — Grossiste",
+   "debit": 0,
+   "credit": 3000
+  },
+  {
+   "date": "2026-03-05",
+   "piece": "REG-F2",
+   "compte": "401",
+   "intitule": "Fournisseurs",
+   "libelle": "Règlement dette — Grossiste",
+   "debit": 3001,
+   "credit": 0
+  },
+  {
+   "date": "2026-03-05",
+   "piece": "REG-F2",
+   "compte": "571",
+   "intitule": "Caisse",
+   "libelle": "Règlement dette — Grossiste",
+   "debit": 0,
+   "credit": 3001
+  },
+  {
+   "date": "2026-03-07",
+   "piece": "DEP-1",
+   "compte": "613",
+   "intitule": "Locations",
+   "libelle": "Loyer",
+   "debit": 500,
+   "credit": 0
+  },
+  {
+   "date": "2026-03-07",
+   "piece": "DEP-1",
+   "compte": "571",
+   "intitule": "Caisse",
+   "libelle": "Loyer",
+   "debit": 0,
+   "credit": 500
+  },
+  {
+   "date": "2026-03-07",
+   "piece": "DEP-2",
+   "compte": "613",
+   "intitule": "Locations",
+   "libelle": "Loyer",
+   "debit": 501,
+   "credit": 0
+  },
+  {
+   "date": "2026-03-07",
+   "piece": "DEP-2",
+   "compte": "571",
+   "intitule": "Caisse",
+   "libelle": "Loyer",
+   "debit": 0,
+   "credit": 501
+  },
+  {
+   "date": "2026-03-08",
+   "piece": "REG-C1",
+   "compte": "571",
+   "intitule": "Caisse",
+   "libelle": "Règlement créance — Awa",
+   "debit": 1000,
+   "credit": 0
+  },
+  {
+   "date": "2026-03-08",
+   "piece": "REG-C1",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Règlement créance — Awa",
+   "debit": 0,
+   "credit": 1000
+  },
+  {
+   "date": "2026-03-08",
+   "piece": "REG-C2",
+   "compte": "571",
+   "intitule": "Caisse",
+   "libelle": "Règlement créance — Awa",
+   "debit": 1001,
+   "credit": 0
+  },
+  {
+   "date": "2026-03-08",
+   "piece": "REG-C2",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Règlement créance — Awa",
+   "debit": 0,
+   "credit": 1001
+  },
+  {
+   "date": "2026-04-07",
+   "piece": "REG-F1",
+   "compte": "401",
+   "intitule": "Fournisseurs",
+   "libelle": "Règlement dette — Grossiste",
+   "debit": 2000,
+   "credit": 0
+  },
+  {
+   "date": "2026-04-07",
+   "piece": "REG-F1",
+   "compte": "571",
+   "intitule": "Caisse",
+   "libelle": "Règlement dette — Grossiste",
+   "debit": 0,
+   "credit": 2000
+  },
+  {
+   "date": "2026-04-07",
+   "piece": "REG-F2",
+   "compte": "401",
+   "intitule": "Fournisseurs",
+   "libelle": "Règlement dette — Grossiste",
+   "debit": 2001,
+   "credit": 0
+  },
+  {
+   "date": "2026-04-07",
+   "piece": "REG-F2",
+   "compte": "571",
+   "intitule": "Caisse",
+   "libelle": "Règlement dette — Grossiste",
+   "debit": 0,
+   "credit": 2001
+  }
+ ],
+ "journalBoutique": [
+  {
+   "date": "2026-03-05",
+   "piece": "REG-F1",
+   "compte": "401",
+   "intitule": "Fournisseurs",
+   "libelle": "Règlement dette — Grossiste",
+   "debit": 3000,
+   "credit": 0
+  },
+  {
+   "date": "2026-03-05",
+   "piece": "REG-F1",
+   "compte": "571",
+   "intitule": "Caisse",
+   "libelle": "Règlement dette — Grossiste",
+   "debit": 0,
+   "credit": 3000
+  },
+  {
+   "date": "2026-03-07",
+   "piece": "DEP-1",
+   "compte": "613",
+   "intitule": "Locations",
+   "libelle": "Loyer",
+   "debit": 500,
+   "credit": 0
+  },
+  {
+   "date": "2026-03-07",
+   "piece": "DEP-1",
+   "compte": "571",
+   "intitule": "Caisse",
+   "libelle": "Loyer",
+   "debit": 0,
+   "credit": 500
+  },
+  {
+   "date": "2026-03-08",
+   "piece": "REG-C1",
+   "compte": "571",
+   "intitule": "Caisse",
+   "libelle": "Règlement créance — Awa",
+   "debit": 1000,
+   "credit": 0
+  },
+  {
+   "date": "2026-03-08",
+   "piece": "REG-C1",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Règlement créance — Awa",
+   "debit": 0,
+   "credit": 1000
+  },
+  {
+   "date": "2026-04-07",
+   "piece": "REG-F1",
+   "compte": "401",
+   "intitule": "Fournisseurs",
+   "libelle": "Règlement dette — Grossiste",
+   "debit": 2000,
+   "credit": 0
+  },
+  {
+   "date": "2026-04-07",
+   "piece": "REG-F1",
+   "compte": "571",
+   "intitule": "Caisse",
+   "libelle": "Règlement dette — Grossiste",
+   "debit": 0,
+   "credit": 2000
+  }
+ ],
+ "balance": [
+  {
+   "compte": "401",
+   "intitule": "Fournisseurs",
+   "debit": 10002,
+   "credit": 0,
+   "solde": 10002
+  },
+  {
+   "compte": "411",
+   "intitule": "Clients",
+   "debit": 0,
+   "credit": 2001,
+   "solde": -2001
+  },
+  {
+   "compte": "571",
+   "intitule": "Caisse",
+   "debit": 2001,
+   "credit": 11003,
+   "solde": -9002
+  },
+  {
+   "compte": "613",
+   "intitule": "Locations",
+   "debit": 1001,
+   "credit": 0,
+   "solde": 1001
+  }
+ ],
+ "tresorerie": {
+  "byMonth": [
+   {
+    "month": "2026-03",
+    "cashIn": 2001,
+    "cashOut": 8403,
+    "net": -6402
+   },
+   {
+    "month": "2026-04",
+    "cashIn": 0,
+    "cashOut": 4001,
+    "net": -4001
+   }
+  ]
+ },
+ "tresorerieBoutique": {
+  "byMonth": [
+   {
+    "month": "2026-03",
+    "cashIn": 1001,
+    "cashOut": 4203,
+    "net": -3202
+   },
+   {
+    "month": "2026-04",
+    "cashIn": 0,
+    "cashOut": 2001,
+    "net": -2001
+   }
+  ]
+ }
+}

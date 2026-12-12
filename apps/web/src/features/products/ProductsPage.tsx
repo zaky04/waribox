@@ -1,5 +1,6 @@
 import { formatAmount } from "../../lib/format";
 import {
+  getStockExemptVariants,
   createCategory,
   createProduct,
   createVariant,
@@ -59,6 +60,8 @@ export function ProductsPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [stockByVariant, setStockByVariant] = useState<Map<number, number>>(new Map());
+  // Articles sans stock propre (ex. plats du restaurant) : jamais « stock bas ».
+  const [exempt, setExempt] = useState<Set<number>>(new Set());
   const [businessSettings, setBusinessSettings] = useState<Awaited<ReturnType<typeof getSettings>> | null>(
     null,
   );
@@ -109,6 +112,7 @@ export function ProductsPage() {
     setProducts(productsRows);
     setCategories(categoriesRows);
     setVariants(variantsRows);
+    setExempt(await getStockExemptVariants(db, variantsRows.map((v) => v.id)));
     setBusinessSettings(settings);
 
     const byVariant = new Map<number, number>();
@@ -581,7 +585,8 @@ export function ProductsPage() {
           <tbody>
             {products.map((product) => {
               const stock = productStock(product.id);
-              const isLow = stock <= product.lowStockThreshold;
+              const own = variants.filter((v) => v.productId === product.id);
+              const isLow = stock <= product.lowStockThreshold && !(own.length > 0 && own.every((v) => exempt.has(v.id)));
               const category = categories.find((c) => c.id === product.categoryId);
               return (
                 <tr key={product.id}>

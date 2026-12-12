@@ -35,7 +35,7 @@ describe("dossier pour l'expert-comptable", () => {
   it("une feuille par type de pièce, une ligne par opération, montants et modes de paiement exacts", async () => {
     useDevice(device);
     const data = await buildAccountantExport(device.db!, { from: day, to: day });
-    expect(data.sheets.map((s) => s.name)).toEqual(["Résumé", "Ventes", "Remboursements", "Achats", "Dépenses", "Règlements clients", "Créances ouvertes", "TVA par jour"]);
+    expect(data.sheets.map((s) => s.name)).toEqual(["Résumé", "Ventes", "Remboursements", "Achats", "Dépenses", "Règlements clients", "Règlements fournisseurs", "Créances ouvertes", "TVA par jour"]);
 
     const sales = sheet(data, "Ventes").rows;
     expect(sales.map((r) => r["Total TTC"])).toEqual([2000, 3000, 1000]);
@@ -71,6 +71,36 @@ describe("dossier pour l'expert-comptable", () => {
     expect(sheet(empty, "Dépenses").rows).toEqual([]);
     const otherStore = await buildAccountantExport(device.db!, { from: day, to: day }, 999);
     expect(sheet(otherStore, "Ventes").rows).toEqual([]);
+  });
+
+  it("règlements fournisseurs : date locale, fournisseur, mode, montant ; période et boutique respectées", async () => {
+    useDevice(device);
+    const db = device.db!;
+    const supplier = await db.insert(schema.suppliers).values({ name: "Grossiste" }).returning().get();
+    const other = await db.insert(schema.stores).values({ name: "Autre" }).returning().get();
+    const debtOf = (storeId: number) =>
+      db.insert(schema.supplierDebts).values({ supplierId: supplier.id, storeId, originalAmount: 9000, remainingBalance: 0, status: "settled" }).returning().get();
+    const here = await debtOf(biz.storeId);
+    const there = await debtOf(other.id);
+    await db.insert(schema.supplierDebtPayments).values([
+      { debtId: here.id, amount: 700, method: "bank_transfer", paidAt: "2024-03-12 12:00:00" },
+      { debtId: here.id, amount: 300, paidAt: "2024-03-10 12:00:00" }, // ancien règlement : sans mode
+      { debtId: there.id, amount: 400, method: "cash", paidAt: "2024-03-11 12:00:00" },
+      { debtId: here.id, amount: 999, method: "cash", paidAt: "2024-04-02 12:00:00" }, // hors période
+      { debtId: here.id, amount: 888, method: "cash", paidAt: "2024-02-27 12:00:00" },
+    ]);
+    const range = { from: "2024-03-01", to: "2024-03-31" };
+    const data = await buildAccountantExport(db, range);
+    expect(sheet(data, "Règlements fournisseurs").rows).toEqual([
+      { Date: localDateTime("2024-03-10 12:00:00"), Fournisseur: "Grossiste", "Mode de paiement": "", Montant: 300 },
+      { Date: localDateTime("2024-03-11 12:00:00"), Fournisseur: "Grossiste", "Mode de paiement": "Espèces", Montant: 400 },
+      { Date: localDateTime("2024-03-12 12:00:00"), Fournisseur: "Grossiste", "Mode de paiement": "Virement bancaire", Montant: 700 },
+    ]);
+    const summary = (d: typeof data) => sheet(d, "Résumé").rows.find((r) => r["Libellé"] === "Règlements de dettes fournisseurs payés")!["Montant"];
+    expect(summary(data)).toBe(1400);
+    const mine = await buildAccountantExport(db, range, biz.storeId);
+    expect(sheet(mine, "Règlements fournisseurs").rows.map((r) => r["Montant"])).toEqual([300, 700]);
+    expect(summary(mine)).toBe(1000);
   });
 
   it("les dates sont en heure locale", () => {
