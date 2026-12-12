@@ -35,7 +35,7 @@ async function drug(name: string, extra: Partial<Parameters<typeof createProduct
 async function stock(variantId: number, shelf: number, reserve: number, expiryDate?: string) {
   for (const [locationId, quantity] of [[shop.locations.surface, shelf], [shop.locations.reserve, reserve]] as const) {
     if (quantity <= 0) continue;
-    const batch = await createBatch(db(), { variantId, locationId, expiryDate });
+    const batch = await createBatch(db(), { variantId, locationId, expiryDate, quantity });
     await recordMovement(db(), { variantId, locationId, quantityDelta: quantity, movementType: "adjustment", batchId: batch.id });
   }
 }

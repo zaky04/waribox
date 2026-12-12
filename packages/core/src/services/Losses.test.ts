@@ -98,7 +98,7 @@ describe("pertes au compte de résultat", () => {
     await buy(variant, 10, 90);
     const before = (await getStockLosses(db(), range)).total;
     await recordStockLoss(db(), { variantId: variant, locationId: biz.locations.surface, quantity: 3, reason: "theft", userId: biz.cashier.id }, { record_stock_losses: true });
-    await addManualStockEntry(db(), { variantId: variant, locationId: biz.locations.surface, quantity: 2, note: "n", userId: biz.cashier.id }, { add_stock_entries: true, create_stock_entries: true, manage_stock: true, record_stock_entries: true });
+    await addManualStockEntry(db(), { variantId: variant, locationId: biz.locations.surface, quantity: 2, note: "n", userId: biz.cashier.id }, { manage_stock: true });
     expect((await getStockLosses(db(), range)).total).toBeCloseTo(before + 270, 6);
     for (const request of await listApprovalRequests(db(), { status: "pending" })) {
       await decideApprovalRequest(db(), { requestId: request.id, approve: false, note: "non", userId: biz.admin.id }, perms());

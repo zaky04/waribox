@@ -34,7 +34,7 @@ async function setup(name: string) {
   const supplier = await createSupplier(db, { name: "F", createdBy: biz.admin.id }, perms);
   const made = await createProduct(db, { name: "A", purchasePrice: 40, salePrice: 118, taxRate: 18, createdBy: biz.admin.id }, perms);
   const variantId = made.defaultVariant.id;
-  await createPurchase(db, { userId: biz.admin.id, supplierId: supplier.id, storeId: biz.storeId, paymentMethod: "bank_transfer", items: [{ variantId, quantity: 50, unitCost: 40 }] }, perms);
+  await createPurchase(db, { userId: biz.admin.id, supplierId: supplier.id, storeId: biz.storeId, paymentMethod: "mobile_money", items: [{ variantId, quantity: 50, unitCost: 40 }] }, perms);
   await transferStock(db, { variantId, fromLocationId: biz.locations.reserve, toLocationId: biz.locations.surface, quantity: 20, userId: biz.admin.id }, perms);
   // 10 articles à 118 TTC : 180 de TVA.
   await createSale(db, { userId: biz.admin.id, saleMode: "pos", storeId: biz.storeId, surfaceLocationId: biz.locations.surface, paymentMethod: "cash", items: [{ variantId, quantity: 10, unitPrice: 118, taxRate: 18 }] }, perms);
