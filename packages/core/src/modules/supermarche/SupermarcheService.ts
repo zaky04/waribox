@@ -10,7 +10,6 @@ import { logAction } from "../../services/AuditService";
 import { createPromotion } from "../../services/PromotionsService";
 import {
   ensureLocationsForStore,
-  getBatchRemainingMap,
   getSellableQuantity,
   getStockLevels,
   listExpiringBatches,
@@ -336,7 +335,6 @@ export async function getMarkdownSuggestions(
   const within = options.withinDays ?? 7;
   const expiring = (await listExpiringBatches(db, within, storeId)).filter((e) => e.batch.expiryDate && e.batch.expiryDate >= today);
   if (expiring.length === 0) return [];
-  const remaining = await getBatchRemainingMap(db, expiring.map((e) => e.batch.id));
   const [levels, variants, products, promos, links] = await Promise.all([
     getStockLevels(db, storeId),
     db.select().from(schema.productVariants),
@@ -345,8 +343,7 @@ export async function getMarkdownSuggestions(
     db.select().from(schema.promotionProducts),
   ]);
   const byProduct = new Map<number, { expiryDate: string; quantity: number }>();
-  for (const { batch, variant } of expiring) {
-    const qty = remaining.get(batch.id) ?? 0;
+  for (const { batch, variant, remaining: qty } of expiring) {
     const cur = byProduct.get(variant.productId);
     const expiry = batch.expiryDate!;
     byProduct.set(variant.productId, {

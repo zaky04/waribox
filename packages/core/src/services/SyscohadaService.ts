@@ -277,7 +277,10 @@ export async function getJournalVentes(
   for (const sale of sales) {
     const date = utcToLocalDay(sale.createdAt);
     const libelle = t("syscohadaLabels.sale", { number: sale.number, customer: customerLabel(sale.customerId) });
-    const ht = sale.subtotal - sale.discount;
+    // Prix TTC : la TVA est contenue dans le total. Le hors taxe est le total moins la TVA (jamais « sous-total − remise »,
+    // qui créditait la TVA deux fois et oubliait les remises de ligne : écritures déséquilibrées).
+    const tax = Math.min(round2(sale.taxTotal), sale.total);
+    const ht = round2(sale.total - tax);
 
     const salePayments = salePaymentsById.get(sale.id) ?? [];
     const paidTotal = salePayments.reduce((sum, p) => sum + p.amount, 0);
@@ -288,7 +291,7 @@ export async function getJournalVentes(
     if (creditPortion > 0.01) lines.push(line(date, sale.number, accounts.clients, libelle, creditPortion, 0));
 
     if (ht > 0) lines.push(line(date, sale.number, accounts.ventes, libelle, 0, ht));
-    if (sale.taxTotal > 0) lines.push(line(date, sale.number, accounts.tvaVentes, libelle, 0, sale.taxTotal));
+    if (tax > 0) lines.push(line(date, sale.number, accounts.tvaVentes, libelle, 0, tax));
   }
 
   for (const so of serviceOrders) {
@@ -297,7 +300,8 @@ export async function getJournalVentes(
       number: so.number,
       customer: customerLabel(so.customerId),
     });
-    const ht = so.subtotal - so.discount;
+    const tax = Math.min(round2(so.taxTotal), so.total);
+    const ht = round2(so.total - tax);
 
     const soPayments = orderPaymentsById.get(so.id) ?? [];
     const paidTotal = soPayments.reduce((sum, p) => sum + p.amount, 0);
@@ -308,7 +312,7 @@ export async function getJournalVentes(
     if (creditPortion > 0.01) lines.push(line(date, so.number, accounts.clients, libelle, creditPortion, 0));
 
     if (ht > 0) lines.push(line(date, so.number, accounts.services, libelle, 0, ht));
-    if (so.taxTotal > 0) lines.push(line(date, so.number, accounts.tvaServices, libelle, 0, so.taxTotal));
+    if (tax > 0) lines.push(line(date, so.number, accounts.tvaServices, libelle, 0, tax));
   }
 
   const salesById = new Map(refundedSales.map((s) => [s.id, s] as const));
@@ -320,8 +324,10 @@ export async function getJournalVentes(
     const piece = `AV-${sale?.number ?? refund.saleId}`;
     const libelle = t("syscohadaLabels.saleRefund", { number: sale?.number ?? refund.saleId });
 
-    if (refund.subtotal > 0) lines.push(line(date, piece, accounts.ventes, libelle, refund.subtotal, 0));
-    if (refund.taxTotal > 0) lines.push(line(date, piece, accounts.tvaVentes, libelle, refund.taxTotal, 0));
+    const tax = Math.min(round2(refund.taxTotal), refund.total);
+    const ht = round2(refund.total - tax);
+    if (ht > 0) lines.push(line(date, piece, accounts.ventes, libelle, ht, 0));
+    if (tax > 0) lines.push(line(date, piece, accounts.tvaVentes, libelle, tax, 0));
     if (refund.total > 0) lines.push(line(date, piece, treasuryAccount(accounts, refund.method), libelle, 0, refund.total));
   }
 
