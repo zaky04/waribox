@@ -4947,3 +4947,33 @@ vente faite depuis l'écran Ventes normal, plusieurs variantes d'un même produi
 
 **À vérifier à part (gaz, lu dans le code, non testé)** : le remboursement d'une vente gaz avec consigne ne tient pas
 compte d'un retour de bouteille enregistré avant : la consigne pourrait être rendue deux fois.
+
+
+## 2026-12-12 — Boulangerie : commandes spéciales (gâteaux)
+
+Onglet « Commandes spéciales » : client, description, date et heure de retrait, prix convenu, acompte, solde à la remise,
+annulation, liste par date avec alerte (aujourd'hui / en retard), ticket (imprimante ou PDF). **Migration 45**
+(`bakery_orders`, `business_settings.bakery_order_variant_id`).
+
+- **L'acompte n'est pas une vente** : paiement `bakery_order_deposit` (tiroir et trésorerie, `registerPaymentKind`), dette au
+  bilan (`registerBalanceLiability`), écriture au journal de trésorerie (caisse / Clients) et feuille au dossier comptable.
+- **Remise** = `createSale` du prix entier sous un article interne sans stock (« Commande spéciale », créé à la première
+  commande, masqué de la grille de caisse). Deux points d'extension neutres nouveaux : `registerSalePrepayment` (argent déjà
+  encaissé, relu dans la transaction de la vente : seul le solde est encaissé) et `registerTreasuryEntries`
+  (`journalExtensions.ts`).
+- **Annulation** : choix explicite, rien de coché d'avance. **Rendre** l'acompte : droit `manage_refunds`, plafond de
+  remboursement et PIN d'un responsable comme pour un remboursement. **Conserver** : vente du montant de l'acompte, sans
+  TVA ni client (pas de points), sans argent nouveau.
+- Décisions prises seul : acompte facultatif ; un seul acompte par commande ; solde en espèces, carte ou Mobile Money (pas
+  à crédit) ; la commande reste modifiable (description, date, heure, prix jamais sous l'acompte) ; instantané réseau : les
+  appareils reliés consultent les commandes, seul le Maître écrit.
+- **À confirmer avec un comptable** : l'acompte conservé traité sans TVA et en « ventes » (pas en produit divers 758) ;
+  les acomptes passent au compte Clients (411) et non au 4191.
+- Limites : les ingrédients d'un gâteau sur commande ne sortent pas du stock (coût nul dans les marges) ; le résumé du jour
+  compte la vente entière le jour de la remise alors que seul le solde est encaissé ; la feuille des ventes du dossier
+  comptable n'a pas de mode de paiement pour une vente entièrement couverte par l'acompte ; pas de ticket dédié à la remise.
+- Preuves : `BakeryOrders.test.ts` (17 cas) ; 25 mutations, toutes détectées (une avait d'abord survécu : le test du droit
+  de rembourser a été resserré). **Rien vu à l'écran** (essai global prévu après les fusions) : page, ticket imprimé/PDF,
+  réimpression d'une vente avec acompte, anglais.
+- **Migrations 40 à 44 réservées à d'autres branches** : exception TEMPORAIRE dans `integrity.test.ts`, à retirer après les
+  fusions.

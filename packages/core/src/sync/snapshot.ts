@@ -47,6 +47,7 @@ export interface CatalogSnapshot {
   // Emballages consignés des boissons : le prix du casier en dépend (règle de prix).
   boissonContainers?: Array<typeof schema.boissonContainers.$inferSelect>;
   boissonProfiles?: Array<typeof schema.boissonProfiles.$inferSelect>;
+  bakeryOrders?: Array<typeof schema.bakeryOrders.$inferSelect>;
   roles?: Array<typeof schema.roles.$inferSelect>;
   users?: Array<typeof schema.users.$inferSelect>;
   /** Fusionnés par syncId. */
@@ -66,7 +67,7 @@ export interface CatalogSnapshot {
 }
 
 /** Tables remplacées en bloc, dans l'ordre d'application. */
-const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale", "boissonContainers", "boissonProfiles"] as const;
+const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale", "boissonContainers", "boissonProfiles", "bakeryOrders"] as const;
 const MERGED_TABLES = ["stockBatches", "customers"] as const;
 type ReplacedTable = (typeof REPLACED_TABLES)[number];
 
@@ -151,6 +152,7 @@ export async function buildCatalogSnapshot(db: Database, options: BuildSnapshotO
     quincaillerieWholesale: byIdentity(await db.select().from(schema.quincaillerieWholesale)),
     boissonContainers: byIdentity(await db.select().from(schema.boissonContainers)),
     boissonProfiles: byIdentity(await db.select().from(schema.boissonProfiles)),
+    bakeryOrders: byIdentity(await db.select().from(schema.bakeryOrders)),
     stockBatches: byIdentity(await db.select().from(schema.stockBatches)),
     customers: byIdentity(await db.select().from(schema.customers)),
     businessSettings: businessSettings ? [businessSettings] : [],
@@ -227,6 +229,7 @@ const TABLE_OBJECTS: Record<ReplacedTable, Parameters<Database["delete"]>[0]> = 
   quincaillerieWholesale: schema.quincaillerieWholesale,
   boissonContainers: schema.boissonContainers,
   boissonProfiles: schema.boissonProfiles,
+  bakeryOrders: schema.bakeryOrders,
 };
 
 /** Clients : fusion par syncId. Les identifiants locaux déjà utilisés par les ventes de l'appareil ne changent pas. */

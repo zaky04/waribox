@@ -1,4 +1,4 @@
-import { getAuthorizedUnitPrices, getStockExemptVariants, runSaleExtensions, runSaleHooks } from "./saleExtensions";
+import { getAuthorizedUnitPrices, getSalePrepayment, getStockExemptVariants, runSaleExtensions, runSaleHooks } from "./saleExtensions";
 import { roundMoney } from "../domain/money";
 import { computeTaxAmount, saleTaxTotal } from "../domain/tax";
 import { packColumns, type PackInput } from "../domain/pack";
@@ -284,26 +284,29 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
       });
     }
 
-    const amountPaid = roundMoney(input.amountPaid ?? total);
-    if (amountPaid < total && !customerId) {
+    // Acompte déjà encaissé (voir registerSalePrepayment) : couvre la vente sans créer un second paiement.
+    const prepaid = roundMoney(await getSalePrepayment(db, input.extensions));
+    const amountPaid = roundMoney(input.amountPaid ?? Math.max(0, total - prepaid));
+    const covered = roundMoney(amountPaid + prepaid);
+    if (covered < total && !customerId) {
       throw new Error(t("coreErrors.sales.customerIdRequiredCredit"));
     }
 
     // Plafond de crédit du client et seuil d'approbation : lève
     // ApprovalRequiredError si la part à crédit les dépasse sans approbation.
-    if (amountPaid < total) requirePermission(actingPermissions, "sell_on_credit");
+    if (covered < total) requirePermission(actingPermissions, "sell_on_credit");
     let creditApprovedBy: number | null = null;
-    if (amountPaid < total) {
+    if (covered < total) {
       creditApprovedBy = await checkCreditApproval(db, {
         customerId: customerId!,
-        creditAmount: roundMoney(total - amountPaid),
+        creditAmount: roundMoney(total - covered),
         userId: input.userId,
         actingPermissions,
         verifiedApproverId,
       });
     }
 
-    const paymentStatus = amountPaid >= total ? "paid" : amountPaid > 0 ? "partial" : "credit";
+    const paymentStatus = covered >= total ? "paid" : covered > 0 ? "partial" : "credit";
     const number = await nextSaleNumber(db);
     const saleSyncId = crypto.randomUUID();
 
@@ -415,19 +418,19 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     }
 
     let creditEvent: SaleCreatedEventPayload["credit"];
-    if (amountPaid < total) {
+    if (covered < total) {
       const creditSyncId = crypto.randomUUID();
       await db.insert(schema.customerCredits).values({
         syncId: creditSyncId,
         customerId: customerId!,
         saleId: sale.id,
         storeId: input.storeId,
-        originalAmount: roundMoney(total - amountPaid),
-        remainingBalance: roundMoney(total - amountPaid),
+        originalAmount: roundMoney(total - covered),
+        remainingBalance: roundMoney(total - covered),
         status: "open",
         approvedBy: creditApprovedBy ?? undefined,
       });
-      creditEvent = { syncId: creditSyncId, originalAmount: roundMoney(total - amountPaid), remainingBalance: roundMoney(total - amountPaid), storeId: input.storeId };
+      creditEvent = { syncId: creditSyncId, originalAmount: roundMoney(total - covered), remainingBalance: roundMoney(total - covered), storeId: input.storeId };
     }
 
     const saleContext = {

@@ -874,6 +874,35 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_boisson_deposit_reference ON boisson_deposit_movements(reference_type, reference_id)",
     ],
   },
+  // Boulangerie : commandes spéciales (40 à 44 réservés à d'autres chantiers en cours).
+  {
+    id: 45,
+    statements: [
+      `CREATE TABLE bakery_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        customer_id INTEGER NOT NULL REFERENCES customers(id),
+        customer_name TEXT NOT NULL,
+        customer_phone TEXT,
+        description TEXT NOT NULL,
+        pickup_date TEXT NOT NULL,
+        pickup_time TEXT NOT NULL,
+        price REAL NOT NULL,
+        deposit REAL NOT NULL DEFAULT 0,
+        deposit_method TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        deposit_outcome TEXT,
+        sale_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER REFERENCES users(id),
+        closed_at TEXT
+      )`,
+      "CREATE INDEX idx_bakery_orders_pickup ON bakery_orders(store_id, status, pickup_date)",
+      "ALTER TABLE business_settings ADD COLUMN bakery_order_variant_id INTEGER",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

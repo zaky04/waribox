@@ -3707,7 +3707,8 @@
     "nav": {
       "recipes": "Recipes",
       "production": "Production",
-      "endOfDay": "End of day"
+      "endOfDay": "End of day",
+      "orders": "Special orders"
     },
     "common": {
       "save": "Save",
@@ -3814,6 +3815,88 @@
       "removed": "{{count}} unsold items removed from stock.",
       "totalLoss": "Estimated loss if everything is removed: {{amount}}",
       "note": "End-of-day unsold"
+    },
+    "orders": {
+      "title": "Special orders",
+      "hint": "Cakes and custom orders. The deposit only counts as a sale when the order is handed over.",
+      "relay": "Linked device: orders can be read here and are entered on the main device.",
+      "alertToday": "To hand over today: {{count}}",
+      "alertLate": "Overdue: {{count}}",
+      "new": "New order",
+      "edit": "Edit",
+      "customer": "Customer",
+      "newCustomer": "New customer…",
+      "customerName": "Customer name",
+      "phone": "Phone",
+      "description": "Order description",
+      "pickupDate": "Pickup date",
+      "pickupTime": "Pickup time",
+      "price": "Agreed price (tax included)",
+      "deposit": "Deposit",
+      "method": "Payment method",
+      "summary": "Price {{price}} · deposit {{deposit}} · balance {{balance}}",
+      "save": "Save",
+      "close": "Close",
+      "back": "Back",
+      "saved": "Order {{number}} saved.",
+      "ticketPrint": "Print ticket",
+      "ticketPdf": "Ticket as PDF",
+      "printerRequired": "No printer connected: use the PDF.",
+      "deliver": "Hand over",
+      "deliverTitle": "Hand-over: balance to collect {{balance}}",
+      "deliverConfirm": "Collect and hand over",
+      "cancelOrder": "Cancel order",
+      "cancelTitle": "Cancelling order {{number}}",
+      "cancelNoDeposit": "No deposit paid.",
+      "cancelChoose": "What happens to the {{amount}} deposit?",
+      "cancelRefund": "Give it back to the customer",
+      "cancelKeep": "Keep it (counted as income, no VAT)",
+      "cancelNoRefundRight": "Giving money back requires the refund permission.",
+      "cancelConfirm": "Confirm cancellation",
+      "empty": "No pending order.",
+      "history": "Latest handed-over or cancelled orders",
+      "today": "Today",
+      "late": "Overdue",
+      "delivered": "Handed over",
+      "cancelled": "Cancelled",
+      "refunded": "deposit returned",
+      "kept": "deposit kept",
+      "productName": "Special order",
+      "balanceLiability": "Customer deposits (orders)",
+      "journal": {
+        "deposit": "Order deposit — {{customer}}",
+        "refund": "Deposit returned — {{customer}}"
+      },
+      "export": {
+        "sheet": "Order deposits",
+        "received": "Deposit received",
+        "refunded": "Deposit returned",
+        "applied": "Applied at hand-over",
+        "kept": "Deposit kept",
+        "totalReceived": "Order deposits received",
+        "totalRefunded": "Order deposits returned"
+      },
+      "ticket": {
+        "title": "ORDER SLIP",
+        "pickup": "Pickup: {{date}} at {{time}}",
+        "price": "Price: {{amount}}",
+        "deposit": "Deposit paid: {{amount}}",
+        "balance": "Balance due: {{amount}}",
+        "keep": "Keep this ticket for pickup."
+      },
+      "errors": {
+        "methodInvalid": "Payment method not accepted.",
+        "dateInvalid": "Invalid pickup date.",
+        "timeInvalid": "Invalid pickup time.",
+        "datePast": "The pickup date is in the past.",
+        "notPending": "This order is no longer pending.",
+        "saleMismatch": "The sale does not match the order: try again.",
+        "descriptionRequired": "Describe the order.",
+        "depositTooHigh": "The deposit is higher than the agreed price.",
+        "customerRequired": "Enter the customer.",
+        "priceBelowDeposit": "The price cannot go below the deposit already paid.",
+        "depositChoiceRequired": "Choose: give the deposit back or keep it."
+      }
     }
   },
   "gas": {

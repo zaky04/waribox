@@ -78,6 +78,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     starterPack: "generic",
     tabs: [
       {
+        key: "module:boulangerie:orders",
+        labelKey: "bakery.nav.orders",
+        icon: IconCart,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/bakery/BakeryOrdersPage").then((m) => ({ default: m.BakeryOrdersPage }))),
+      },
+      {
         key: "module:boulangerie:recipes",
         labelKey: "bakery.nav.recipes",
         icon: IconLayers,

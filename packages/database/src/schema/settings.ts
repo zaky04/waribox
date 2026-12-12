@@ -28,6 +28,8 @@ export const businessSettings = sqliteTable("business_settings", {
   address: text("address"),
   phone: text("phone"),
   email: text("email"),
+  // Article interne (sans stock) sous lequel les commandes spéciales de la boulangerie sont vendues.
+  bakeryOrderVariantId: integer("bakery_order_variant_id"),
   // Indicatif pays (ex: "225") utilisé pour compléter les numéros locaux des
   // clients lors de la génération d'un lien wa.me (voir lib/whatsapp.ts).
   whatsappCountryCode: text("whatsapp_country_code"),

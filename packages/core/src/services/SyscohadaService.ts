@@ -4,6 +4,7 @@ import { t } from "@gestion-boutique/i18n";
 import { and, eq, gte, inArray, isNull, lte, notInArray, or } from "drizzle-orm";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { listExpenses } from "./ExpensesService";
+import { getTreasuryEntries } from "./journalExtensions";
 import { getStockLosses } from "./LossesService";
 import type { DateRange } from "./ReportsService";
 import { getSettings } from "./SettingsService";
@@ -516,6 +517,16 @@ export async function getJournalTresorerie(
       lines.push(line(date, piece, treasury, libelle, v.amount, 0));
       lines.push(line(date, piece, accounts.tvaDue, libelle, 0, v.amount));
     }
+  }
+
+  // Argent d'un module qui n'est ni une vente ni une charge (acompte de commande) : contrepartie au compte Clients, que
+  // la vente finale débitera de la part déjà encaissée.
+  for (const e of await getTreasuryEntries({ db, utcFrom: normalized.from, utcTo: normalized.to, storeId })) {
+    const date = utcToLocalDay(e.at);
+    const treasury = treasuryAccount(accounts, e.method);
+    const [debit, credit] = e.amount > 0 ? [treasury, accounts.clients] : [accounts.clients, treasury];
+    lines.push(line(date, e.piece, debit, e.label, Math.abs(e.amount), 0));
+    lines.push(line(date, e.piece, credit, e.label, 0, Math.abs(e.amount)));
   }
 
   return sortLines(lines);

@@ -3707,7 +3707,8 @@
     "nav": {
       "recipes": "Recettes",
       "production": "Production",
-      "endOfDay": "Fin de journée"
+      "endOfDay": "Fin de journée",
+      "orders": "Commandes spéciales"
     },
     "common": {
       "save": "Enregistrer",
@@ -3814,6 +3815,88 @@
       "removed": "{{count}} invendus sortis du stock.",
       "totalLoss": "Perte estimée si tout est sorti : {{amount}}",
       "note": "Invendus de fin de journée"
+    },
+    "orders": {
+      "title": "Commandes spéciales",
+      "hint": "Gâteaux et commandes sur mesure. L'acompte n'est compté comme vente qu'à la remise.",
+      "relay": "Appareil relié : les commandes se consultent ici et se saisissent sur l'appareil principal.",
+      "alertToday": "À remettre aujourd'hui : {{count}}",
+      "alertLate": "En retard : {{count}}",
+      "new": "Nouvelle commande",
+      "edit": "Modifier",
+      "customer": "Client",
+      "newCustomer": "Nouveau client…",
+      "customerName": "Nom du client",
+      "phone": "Téléphone",
+      "description": "Description de la commande",
+      "pickupDate": "Date de retrait",
+      "pickupTime": "Heure de retrait",
+      "price": "Prix convenu (TTC)",
+      "deposit": "Acompte",
+      "method": "Mode de paiement",
+      "summary": "Prix {{price}} · acompte {{deposit}} · solde {{balance}}",
+      "save": "Enregistrer",
+      "close": "Fermer",
+      "back": "Retour",
+      "saved": "Commande {{number}} enregistrée.",
+      "ticketPrint": "Imprimer le ticket",
+      "ticketPdf": "Ticket en PDF",
+      "printerRequired": "Aucune imprimante connectée : utilisez le PDF.",
+      "deliver": "Remettre",
+      "deliverTitle": "Remise au client : solde à encaisser {{balance}}",
+      "deliverConfirm": "Encaisser et remettre",
+      "cancelOrder": "Annuler la commande",
+      "cancelTitle": "Annulation de la commande {{number}}",
+      "cancelNoDeposit": "Aucun acompte versé.",
+      "cancelChoose": "Que devient l'acompte de {{amount}} ?",
+      "cancelRefund": "Le rendre au client",
+      "cancelKeep": "Le conserver (compté comme produit, sans TVA)",
+      "cancelNoRefundRight": "Rendre l'argent demande le droit de rembourser.",
+      "cancelConfirm": "Confirmer l'annulation",
+      "empty": "Aucune commande en attente.",
+      "history": "Dernières commandes remises ou annulées",
+      "today": "Aujourd'hui",
+      "late": "En retard",
+      "delivered": "Remise",
+      "cancelled": "Annulée",
+      "refunded": "acompte rendu",
+      "kept": "acompte conservé",
+      "productName": "Commande spéciale",
+      "balanceLiability": "Acomptes clients (commandes)",
+      "journal": {
+        "deposit": "Acompte commande — {{customer}}",
+        "refund": "Acompte rendu — {{customer}}"
+      },
+      "export": {
+        "sheet": "Acomptes commandes",
+        "received": "Acompte reçu",
+        "refunded": "Acompte rendu",
+        "applied": "Imputé à la remise",
+        "kept": "Acompte conservé",
+        "totalReceived": "Acomptes de commandes reçus",
+        "totalRefunded": "Acomptes de commandes rendus"
+      },
+      "ticket": {
+        "title": "BON DE COMMANDE",
+        "pickup": "Retrait : {{date}} à {{time}}",
+        "price": "Prix : {{amount}}",
+        "deposit": "Acompte versé : {{amount}}",
+        "balance": "Solde à payer : {{amount}}",
+        "keep": "Gardez ce ticket pour le retrait."
+      },
+      "errors": {
+        "methodInvalid": "Mode de paiement non accepté.",
+        "dateInvalid": "Date de retrait invalide.",
+        "timeInvalid": "Heure de retrait invalide.",
+        "datePast": "La date de retrait est passée.",
+        "notPending": "Cette commande n'est plus en attente.",
+        "saleMismatch": "La vente ne correspond pas à la commande : recommencez.",
+        "descriptionRequired": "Décrivez la commande.",
+        "depositTooHigh": "L'acompte dépasse le prix convenu.",
+        "customerRequired": "Indiquez le client.",
+        "priceBelowDeposit": "Le prix ne peut pas descendre sous l'acompte déjà versé.",
+        "depositChoiceRequired": "Choisissez : rendre l'acompte ou le conserver."
+      }
     }
   },
   "gas": {
