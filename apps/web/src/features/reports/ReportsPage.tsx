@@ -449,7 +449,8 @@ export function ReportsPage() {
 
       {subTab === "margins" && canViewMargins && marginsSummary && (
         <>
-          <div style={{ display: "flex", gap: 16, marginTop: 24, flexWrap: "wrap" }}>
+          <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: "16px 0 0" }}>{t("reports.marginHint")}</p>
+          <div style={{ display: "flex", gap: 16, marginTop: 12, flexWrap: "wrap" }}>
             <div style={cardStyle}>
               <span style={{ color: "var(--color-text-muted)" }}>{t("reports.marginRevenue")}</span>
               <strong style={{ fontSize: 22 }}>{formatAmount(marginsSummary.revenue)}</strong>

@@ -21,6 +21,8 @@ import {
   type Packaging,
   type Wholesale,
   pointsToDiscount,
+  roundMoney,
+  saleTaxTotal,
   type ActivePromotionWithProducts,
   type EquivalentProduct,
   type PaymentMethod,
@@ -377,13 +379,6 @@ export function SalesPage() {
   // n'est qu'extraite pour l'affichage (voir SalesService.computeTaxAmount),
   // jamais ajoutée au total.
   const subtotal = cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
-  const taxTotal = cart.reduce((sum, line) => {
-    // Base = montant de la ligne après remise promo produit — même base que
-    // SalesService.createSale (sinon la TVA affichée/imprimée serait supérieure
-    // à celle enregistrée sur une vente remisée).
-    const gross = line.quantity * line.unitPrice * (1 - lineDiscount(line.productId).percent / 100);
-    return sum + (line.taxRate > 0 ? gross * (line.taxRate / (100 + line.taxRate)) : 0);
-  }, 0);
   // Remise promo "produit" : appliquée ligne par ligne, en pourcentage
   // (jamais un montant fixe stocké dans le panier) pour rester correcte si la
   // quantité change après l'ajout au panier.
@@ -406,6 +401,15 @@ export function SalesPage() {
   const redeemPointsValue = Math.min(Number(redeemPointsInput) || 0, maxRedeemablePoints);
   const redemptionDiscount = pointsToDiscount(redeemPointsValue, loyaltyRatio);
   const total = Math.max(0, totalBeforeRedemption - redemptionDiscount);
+  // Même calcul que SalesService.createSale (lignes après remise produit, puis remise sur la facture et points) :
+  // la TVA affichée et imprimée est celle qui sera enregistrée.
+  const taxTotal = saleTaxTotal(
+    cart.map((line) => ({
+      total: roundMoney(line.quantity * line.unitPrice * (1 - lineDiscount(line.productId).percent / 100)),
+      taxRate: line.taxRate,
+    })),
+    roundMoney(invoicePromoDiscount + redemptionDiscount),
+  );
 
   const paidValuePreview = amountPaid === "" ? total : Number(amountPaid);
   const needsCustomerIdentification = paymentMethod === "credit" || paidValuePreview < total;

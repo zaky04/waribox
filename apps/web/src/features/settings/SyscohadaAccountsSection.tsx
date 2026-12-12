@@ -39,6 +39,8 @@ export function SyscohadaAccountsSection() {
     { key: "achats", label: t("syscohadaSection.roles.achats") },
     { key: "ventes", label: t("syscohadaSection.roles.ventes") },
     { key: "services", label: t("syscohadaSection.roles.services") },
+    { key: "pertes", label: t("syscohadaSection.roles.pertes") },
+    { key: "variationStocks", label: t("syscohadaSection.roles.variationStocks") },
   ];
 
   const [codes, setCodes] = useState<Record<string, string>>({});
@@ -99,6 +101,8 @@ export function SyscohadaAccountsSection() {
           syscohadaAccountAchats: codes.achats?.trim(),
           syscohadaAccountVentes: codes.ventes?.trim(),
           syscohadaAccountServices: codes.services?.trim(),
+          syscohadaAccountPertes: codes.pertes?.trim(),
+          syscohadaAccountVariationStocks: codes.variationStocks?.trim(),
           syscohadaDefaultExpenseAccountCode: defaultExpenseCode.trim(),
           syscohadaDefaultExpenseAccountLabel: defaultExpenseLabel.trim(),
         },

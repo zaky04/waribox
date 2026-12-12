@@ -412,10 +412,12 @@ export async function getControlsReport(db: Database, range: ControlsRange, stor
     if (m.movementType === "loss") {
       const e = emp(m.createdBy);
       const value = Math.abs(m.quantityDelta) * cost;
-      e.lossCount++;
+      // Une perte répartie sur plusieurs lots compte pour une (voir recordStockLoss).
+      const first = m.referenceId == null;
+      if (first) e.lossCount++;
       e.lossValue += value;
       events.push({ at: m.createdAt, kind: "loss", userId: m.createdBy, amount: value, detail: `${m.referenceType ?? ""}${m.note ? " — " + m.note : ""}` });
-      if (m.approvedBy != null) emp(m.approvedBy).approvalsGiven++;
+      if (m.approvedBy != null && first) emp(m.approvedBy).approvalsGiven++;
     } else if (m.movementType === "adjustment" && m.referenceType === "manual" && m.quantityDelta > 0) {
       const e = emp(m.createdBy);
       const value = m.quantityDelta * cost;

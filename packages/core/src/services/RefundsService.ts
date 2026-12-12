@@ -1,4 +1,5 @@
 import { invoiceDiscountFactor, roundMoney } from "../domain/money";
+import { apportionTax } from "../domain/tax";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
@@ -140,6 +141,10 @@ async function createRefundInTransaction(
   // Une remise sur la facture (caisse, points) se répartit sur les lignes : on ne rend jamais plus que ce qui a été payé.
   const paidFactor = invoiceDiscountFactor(sale.discount, saleItems.reduce((sum, i) => sum + i.total, 0));
   const lines: { saleItemId: number; quantity: number; unitPrice: number; taxRate: number; total: number; restock: boolean; variantId: number }[] = [];
+  // TVA rendue : la part de la TVA ENREGISTRÉE à la vente (calculée après la remise sur la facture, ou avant pour les
+  // ventes anciennes), jamais un recalcul — la vente et ses remboursements restent ainsi cohérents.
+  const saleTaxShares = apportionTax(sale.taxTotal, saleItems);
+  const taxShareById = new Map(saleItems.map((item, index) => [item.id, saleTaxShares[index]!] as const));
 
   for (const requested of input.items) {
     if (requested.quantity <= 0) continue;
@@ -159,13 +164,10 @@ async function createRefundInTransaction(
     // plutôt que quantité×prix unitaire — évite de recalculer/dupliquer la
     // logique de remise appliquée à la vente d'origine.
     const fraction = requested.quantity / saleItem.quantity;
-    const gross = roundMoney(saleItem.total * fraction);
     const lineTotal = roundMoney(saleItem.total * fraction * paidFactor);
-    // La TVA rendue suit celle enregistrée à la vente (extraite de la ligne avant remise sur la facture).
-    const lineTax = gross > 0 ? gross * (saleItem.taxRate / (100 + saleItem.taxRate)) : 0;
 
     subtotal += saleItem.unitPrice * requested.quantity;
-    taxTotal += saleItem.taxRate > 0 ? lineTax : 0;
+    taxTotal += (taxShareById.get(saleItem.id) ?? 0) * fraction;
     total = roundMoney(total + lineTotal);
 
     lines.push({
@@ -188,8 +190,16 @@ async function createRefundInTransaction(
   const everythingReturned = saleItems.every(
     (i) => (alreadyRefunded[i.id] ?? 0) + lines.filter((l) => l.saleItemId === i.id).reduce((s, l) => s + l.quantity, 0) >= i.quantity,
   );
+  const prior = await db
+    .select({ total: schema.refunds.total, taxTotal: schema.refunds.taxTotal })
+    .from(schema.refunds)
+    .where(eq(schema.refunds.saleId, sale.id));
+  taxTotal = roundMoney(taxTotal);
+  if (everythingReturned) {
+    const exactTax = roundMoney(sale.taxTotal - prior.reduce((s, r) => s + r.taxTotal, 0));
+    if (exactTax >= 0 && Math.abs(exactTax - taxTotal) < 0.05) taxTotal = exactTax;
+  }
   if (sale.discount > 0 && everythingReturned) {
-    const prior = await db.select({ total: schema.refunds.total }).from(schema.refunds).where(eq(schema.refunds.saleId, sale.id));
     const exact = roundMoney(sale.total - prior.reduce((s, r) => s + r.total, 0) - (total - last.total));
     if (exact >= 0 && Math.abs(exact - last.total) < 0.05) {
       total = roundMoney(total - last.total + exact);

@@ -59,7 +59,7 @@ async function expectBalanced() {
   for (const l of await getJournalVentes(device.db!, range)) byPiece.set(l.piece, (byPiece.get(l.piece) ?? 0) + l.debit - l.credit);
   expect([...byPiece].filter(([, gap]) => Math.abs(gap) > 0.005)).toEqual([]);
   const balance = await getBalanceGenerale(device.db!, range);
-  expect(round(balance.reduce((s, l) => s + l.debit - l.credit, 0))).toBe(0);
+  expect(balance.reduce((s, l) => s + l.debit - l.credit, 0)).toBeCloseTo(0, 2);
 }
 
 describe("totaux comptables", () => {
@@ -90,10 +90,10 @@ describe("totaux comptables", () => {
     const revenue = journal.filter((l) => l.compte.startsWith("70")).reduce((s, l) => s + l.credit - l.debit, 0);
     expect(revenue).toBeCloseTo(before.salesRevenue + before.serviceRevenue, 1);
 
-    // La marge et le classement comptent la remise sur la facture.
-    expect((await getMarginsSummary(db, range)).revenue).toBeCloseTo(470, 2);
+    // La marge et le classement comptent la remise sur la facture ; les marges sont hors taxe.
+    expect((await getMarginsSummary(db, range)).revenue).toBeCloseTo(470 - taxOfSales, 2);
     const sum = (rows: { revenue: number }[]) => rows.reduce((s, r) => s + r.revenue, 0);
-    expect(sum(await getProductMarginsBreakdown(db, range))).toBeCloseTo(470, 2);
+    expect(sum(await getProductMarginsBreakdown(db, range))).toBeCloseTo(470 - taxOfSales, 2);
     expect(sum(await getTopProducts(db, range))).toBeCloseTo(470, 2);
     expect((await getTopProducts(db, range)).find((p) => p.productId === productIds[2])!.revenue).toBeCloseTo(290 / 3, 2);
 
@@ -106,7 +106,7 @@ describe("totaux comptables", () => {
     await expectBalanced();
     const after = await getIncomeStatement(db, range);
     expect(after.salesRevenue).toBeCloseTo(before.salesRevenue - (290 - sale.taxTotal), 1);
-    expect((await getMarginsSummary(db, range)).revenue).toBeCloseTo(180, 2);
+    expect((await getMarginsSummary(db, range)).revenue).toBeCloseTo(180 - second.taxTotal, 2);
   });
 
   it("ne change rien à une vente sans remise sur la facture", async () => {

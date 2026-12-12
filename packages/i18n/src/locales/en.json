@@ -630,7 +630,9 @@
       "mobileMoney": "Mobile Money",
       "achats": "Merchandise purchases",
       "ventes": "Merchandise sales",
-      "services": "Services sold"
+      "services": "Services sold",
+      "pertes": "Stock losses",
+      "variationStocks": "Inventory change (offset of losses)"
     },
     "heading": "Account numbers",
     "hint": "Editable at any time — the SYSCOHADA chart of accounts is occasionally revised by OHADA, without the role of each account (Customers, Sales, Cash...) changing.",
@@ -676,7 +678,8 @@
       "unsold": "Unsold",
       "damage": "Damage / Destruction",
       "theft": "Theft",
-      "other": "Other"
+      "other": "Other",
+      "inventory": "Stock count gap"
     },
     "actionLabels": {
       "create_sale": "Sale recorded",
@@ -1340,6 +1343,9 @@
     "to": "To",
     "revenue": "Total revenue",
     "cogs": "Cost of goods sold",
+    "losses": "Stock losses",
+    "lossesByReason": "Stock losses by reason",
+    "lossReason": "Reason",
     "expenses": "Expenses",
     "netIncome": "Net income",
     "expensesByCategory": "Expenses by category",
@@ -1353,19 +1359,25 @@
     "receivables": "Customer receivables",
     "totalAssets": "Total Assets",
     "payables": "Supplier payables",
+    "vatDue": "VAT due",
     "totalLiabilities": "Total Liabilities",
     "equity": "Equity (residual)",
+    "cumulativeResult": "Net income since the start",
+    "equityGap": "Gap with equity",
+    "balanceExplanation": "Equity = assets − liabilities. Collected VAT is not income: it is a debt owed to the tax office (WariBox does not track remittances). The gap with net income comes from what net income leaves out: money and stock added by hand, stock valued at the current purchase price rather than each batch's cost, service tickets not yet paid and deposits collected.",
     "syscohadaWarning": "Starting setup, to be validated with an accountant — the chart of accounts and the mapping of expense categories to expense accounts are a standard SYSCOHADA proposal, not yet adjusted for this specific business. Purchases carry no deductible VAT (the current schema does not record VAT on purchases), so account 4452 never appears in these journals — correct manually if your suppliers charge recoverable VAT.",
     "views": {
       "ventes": "Sales journal",
       "achats": "Purchases journal",
       "tresorerie": "Treasury journal",
+      "diverses": "General journal",
       "balance": "General balance"
     },
     "titles": {
       "ventes": "Sales journal (SYSCOHADA)",
       "achats": "Purchases journal (SYSCOHADA)",
-      "tresorerie": "Treasury journal (SYSCOHADA)"
+      "tresorerie": "Treasury journal (SYSCOHADA)",
+      "diverses": "General journal (SYSCOHADA)"
     },
     "date": "Date",
     "piece": "Document",
@@ -1403,12 +1415,13 @@
     "quantity": "Quantity",
     "revenueColumn": "Revenue",
     "noSalesPeriod": "No sales for this period.",
-    "marginRevenue": "Revenue",
+    "marginRevenue": "Revenue excl. VAT",
     "marginCost": "Cost",
-    "margin": "Margin",
-    "marginByDay": "Margin by day",
+    "margin": "Margin excl. VAT",
+    "marginByDay": "Margin excl. VAT by day",
+    "marginHint": "Margins exclude VAT: the tax contained in prices is owed to the tax office, so it is not counted as profit.",
     "abcHeading": "Most profitable products (ABC analysis)",
-    "abcHint": "Ranked by margin (not by revenue): Class A = products that together generate 80% of total margin — never let these run out of stock. Class B = the next 15%. Class C = the rest, marginal contribution.",
+    "abcHint": "Ranked by margin excl. VAT (not by revenue): Class A = products that together generate 80% of total margin — never let these run out of stock. Class B = the next 15%. Class C = the rest, marginal contribution.",
     "quantitySold": "Qty sold",
     "rate": "Rate",
     "cumulativeShare": "Cumulative share",
@@ -1931,9 +1944,9 @@
       },
       "margins": {
         "title": "Margins report",
-        "subtitle": "From {{from}} to {{to}} — Revenue: {{revenue}} — Cost: {{cost}} — Margin: {{margin}} ({{marginRate}}%)",
+        "subtitle": "From {{from}} to {{to}} — Revenue excl. VAT: {{revenue}} — Cost: {{cost}} — Margin excl. VAT: {{margin}} ({{marginRate}}%)",
         "columnDate": "Date",
-        "columnMargin": "Margin",
+        "columnMargin": "Margin excl. VAT",
         "breakdownHeading": "Most profitable products (ABC analysis)",
         "columnProduct": "Product",
         "columnQty": "Qty",
@@ -1945,9 +1958,9 @@
           "byDaySheet": "By day",
           "productsSheet": "Products (ABC)",
           "period": "Period",
-          "revenue": "Revenue",
+          "revenue": "Revenue excl. VAT",
           "cost": "Cost",
-          "margin": "Margin",
+          "margin": "Margin excl. VAT",
           "ratePercent": "Rate (%)",
           "date": "Date",
           "product": "Product",
@@ -1979,17 +1992,21 @@
       },
       "incomeStatement": {
         "title": "Income statement (simplified)",
-        "subtitle": "From {{from}} to {{to}} — Revenue: {{revenue}} — Cost of goods sold: {{cogs}} — Expenses: {{expensesTotal}} — Net income: {{netIncome}}",
+        "subtitle": "From {{from}} to {{to}} — Revenue: {{revenue}} — Cost of goods sold: {{cogs}} — Stock losses: {{lossesTotal}} — Expenses: {{expensesTotal}} — Net income: {{netIncome}}",
         "columnCategory": "Expense category",
         "columnAmount": "Amount",
+        "lossRow": "Losses — {{reason}}",
         "excel": {
           "summarySheet": "Summary",
+          "lossesSheet": "Losses by reason",
+          "reason": "Reason",
           "byCategorySheet": "Expenses by category",
           "period": "Period",
           "salesRevenue": "Sales revenue",
           "serviceRevenue": "Service revenue",
           "totalRevenue": "Total revenue",
           "cogs": "Cost of goods sold",
+          "losses": "Stock losses",
           "expenses": "Expenses",
           "netIncome": "Net income",
           "category": "Category",
@@ -2023,8 +2040,11 @@
         "rowReceivables": "Accounts receivable",
         "rowTotalAssets": "Total assets",
         "rowPayables": "Accounts payable",
+        "rowVatDue": "VAT due",
         "rowTotalLiabilities": "Total liabilities",
         "rowEquity": "Equity (residual)",
+        "rowCumulativeResult": "Net income since the start",
+        "rowEquityGap": "Gap between equity and net income",
         "excel": {
           "sheet": "Balance sheet"
         }
@@ -2160,7 +2180,9 @@
     "mobileMoney": "Mobile Money",
     "achats": "Merchandise purchases",
     "ventes": "Merchandise sales",
-    "services": "Services sold"
+    "services": "Services sold",
+    "pertes": "Sundry expenses — stock losses",
+    "variationStocks": "Change in goods inventory"
   },
   "syscohadaLabels": {
     "walkInCustomer": "Walk-in customer",
@@ -2171,7 +2193,9 @@
     "saleRefund": "Sale refund {{number}}",
     "purchase": "Purchase {{number}} — {{supplier}}",
     "creditRepayment": "Credit repayment — {{label}}",
-    "debtRepayment": "Debt repayment — {{label}}"
+    "debtRepayment": "Debt repayment — {{label}}",
+    "stockLoss": "Stock loss ({{reason}}) — {{product}}",
+    "inventoryGap": "Stock count gap #{{id}}"
   },
   "sync": {
     "errors": {

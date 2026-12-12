@@ -769,6 +769,14 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE purchase_items ADD COLUMN pack_factor REAL",
     ],
   },
+  // Comptes SYSCOHADA des pertes de stock (journal des opérations diverses).
+  {
+    id: 37,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN syscohada_account_pertes TEXT NOT NULL DEFAULT '658'",
+      "ALTER TABLE business_settings ADD COLUMN syscohada_account_variation_stocks TEXT NOT NULL DEFAULT '6031'",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
