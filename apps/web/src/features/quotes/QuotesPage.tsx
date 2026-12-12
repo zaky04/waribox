@@ -15,6 +15,7 @@ import {
   type PaymentMethod,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
+import { productOptions, variantDisplayName } from "../../lib/variantLabel";
 import { buildQuotePdf } from "@gestion-boutique/printer";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -124,8 +125,8 @@ export function QuotesPage() {
   const resolveTaxRate = (product: Product) =>
     businessSettings?.taxEnabled ? (product.taxRate ?? businessSettings.defaultTaxRate ?? 0) : 0;
 
-  const addToCart = (product: Product) => {
-    const variant = variants.find((v) => v.productId === product.id);
+  const addToCart = (product: Product, cell?: (typeof variants)[number]) => {
+    const variant = cell ?? variants.find((v) => v.productId === product.id);
     if (!variant) return;
     setCart((prev) => {
       const existing = prev.find((line) => line.variantId === variant.id);
@@ -138,7 +139,7 @@ export function QuotesPage() {
         ...prev,
         {
           variantId: variant.id,
-          productName: product.name,
+          productName: variantDisplayName(variant, product.name),
           unitPrice: variant.priceOverride ?? product.salePrice,
           quantity: 1,
           taxRate: resolveTaxRate(product),
@@ -217,7 +218,7 @@ export function QuotesPage() {
         const variant = variants.find((v) => v.id === item.variantId);
         const product = products.find((p) => p.id === variant?.productId);
         return {
-          description: product?.name ?? "Article",
+          description: variant && product ? variantDisplayName(variant, product.name) : "Article",
           quantity: item.quantity,
           unitPrice: item.unitPrice,
           total: item.total,
@@ -283,10 +284,11 @@ export function QuotesPage() {
             <SearchableSelect
               value=""
               onChange={(id) => {
-                const product = products.find((p) => p.id === Number(id));
-                if (product) addToCart(product);
+                const cell = id.startsWith("v:") ? variants.find((v) => `v:${v.id}` === id) : undefined;
+                const product = products.find((p) => p.id === (cell ? cell.productId : Number(id)));
+                if (product) addToCart(product, cell);
               }}
-              options={products.map((p) => ({ value: String(p.id), label: p.name }))}
+              options={productOptions(products, variants)}
               emptyLabel={t("quotes.chooseProduct")}
               placeholder={t("quotes.searchProductPlaceholder")}
             />

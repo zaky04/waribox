@@ -340,6 +340,20 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (un Maître plus ancien l'ignore). Limites : les opérations d'avant la migration 36 restent en unités, étiquettes à
   l'unité (une par carton saisi), devis et bons de service au prix de détail ; la fenêtre de remboursement et les
   rapports restent en unité de base.
+- **Habillement / chaussures** ([modules/habillement](packages/core/src/modules/habillement), onglets « Tailles et couleurs »
+  et « Échanges ») : aucune table propre. Un article en grille = un produit dont chaque case est une **variante ordinaire**
+  (`attributes` = `{"taille","couleur"}`, lecture neutre dans [variantGrid.ts](packages/core/src/domain/variantGrid.ts)) ;
+  la première case réutilise la variante de base. `createClothingArticle` / `addClothingCells` écrivent produit, cases,
+  codes-barres et stock de départ dans UNE transaction ; l'approbation du stock porte sur la valeur **totale**. **Tout écran
+  qui choisit « un produit » doit passer par la case** : la caisse ouvre `VariantGridPicker` (une tuile par article), achats
+  et devis listent chaque case (`productOptions`), le nom porté sur le ticket est `variantDisplayName` (« Chemise (M /
+  Rouge) »). **Échange** (`exchangeClothing`) = `createRefund` puis `createSale`, chacun dans sa transaction ; la vente est
+  d'abord **essayée** (extension `habillement` qui l'annule en fin de transaction) pour ne pas rembourser un échange
+  impossible ; si la vraie vente échoue malgré tout, `ExchangeIncompleteError` dit ce qui a déjà été rendu (ne pas
+  relancer l'échange). « Même article au prix payé » est une remise manuelle (approbation des remises). Réservé au Maître.
+  Limites : promotions « facture » et points non appliqués à la vente de remplacement, pas de ticket imprimé depuis
+  l'échange (réimpression par l'historique), le code-barres et les étiquettes de la page Produits ne visent que la première
+  case (les étiquettes par case sont sur la page Tailles et couleurs), pas de prix par taille dans l'écran.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

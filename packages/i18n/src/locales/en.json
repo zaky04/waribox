@@ -60,7 +60,8 @@
     "inventory": "Stock count",
     "controls": "Controls",
     "approvals": "Requests",
-    "productsSupermarche": "Aisles"
+    "productsSupermarche": "Aisles",
+    "productsHabillement": "Clothes and shoes"
   },
   "topbar": {
     "impersonatingPrefix": "Signed in as",
@@ -282,7 +283,8 @@
       "sectorBoulangerie": "Bakery / pastry",
       "sectorQuincaillerie": "Hardware / building materials",
       "sectorGaz": "Gas depot",
-      "sectorSupermarche": "Supermarket / grocery"
+      "sectorSupermarche": "Supermarket / grocery",
+      "sectorHabillement": "Clothing and shoes"
     },
     "appearance": {
       "heading": "Appearance",
@@ -3426,6 +3428,48 @@
           "unit": "unit"
         }
       ]
+    },
+    "habillement": {
+      "categories": [
+        "Men",
+        "Women",
+        "Children",
+        "Shoes",
+        "Bags",
+        "Accessories"
+      ],
+      "products": [
+        {
+          "name": "Belt",
+          "category": "Accessories",
+          "unit": "unit"
+        },
+        {
+          "name": "Handbag",
+          "category": "Bags",
+          "unit": "unit"
+        },
+        {
+          "name": "Cap",
+          "category": "Accessories",
+          "unit": "unit"
+        },
+        {
+          "name": "Scarf",
+          "category": "Accessories",
+          "unit": "unit"
+        },
+        {
+          "name": "Socks (pair)",
+          "category": "Accessories",
+          "unit": "unit"
+        },
+        {
+          "name": "Shoe polish",
+          "category": "Shoes",
+          "unit": "unit"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -4084,6 +4128,81 @@
       "packagingNotFound": "Packaging not found.",
       "minQuantityInvalid": "The starting quantity must be greater than zero.",
       "wholesaleNotLower": "The wholesale price must be lower than the retail price."
+    }
+  },
+  "habillement": {
+    "nav": {
+      "articles": "Sizes and colours",
+      "exchange": "Exchanges"
+    },
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "remove": "Remove",
+    "stockNote": "Opening stock (size / colour grid)",
+    "pickCell": "{{name}}: pick the size and colour from the list.",
+    "pickerHint": "The figure is the stock available on the shop floor.",
+    "articles": {
+      "title": "Items by size and colour",
+      "hint": "Each cell has its own stock and barcode. Purchases, sales and counts are done cell by cell.",
+      "add": "New item",
+      "name": "Item name",
+      "category": "Category",
+      "purchasePrice": "Purchase price",
+      "salePrice": "Sale price (tax included)",
+      "sizes": "Sizes or shoe sizes (comma separated)",
+      "colors": "Colours (comma separated)",
+      "colorsExample": "Black, White, Red",
+      "presetClothes": "Sizes XS to XXL",
+      "presetShoes": "Shoe sizes 36 to 45",
+      "location": "Location of the stock entered",
+      "generateBarcodes": "Create a barcode for cells without one",
+      "quantity": "Quantity",
+      "addQuantity": "Add",
+      "barcode": "Barcode",
+      "offerCell": "Offer cell {{cell}}",
+      "inStock": "Stock: {{count}}",
+      "search": "Search an item",
+      "empty": "No item by size and colour yet.",
+      "total": "{{count}} piece(s)",
+      "complete": "Add sizes or stock",
+      "labels": "Labels"
+    },
+    "exchange": {
+      "title": "Item exchange",
+      "hint": "Pick the receipt, what the customer brings back and what they leave with. The return and the new sale are recorded together.",
+      "sessionRequired": "Open the till first (Sales page) to make an exchange.",
+      "searchSale": "Receipt number",
+      "noSale": "No sale found.",
+      "returned": "Brought back (receipt {{number}})",
+      "returnQty": "Quantity returned",
+      "otherSize": "Other size or colour",
+      "given": "The customer leaves with",
+      "samePrice": "Same item: keep the price already paid (subject to discount approval)",
+      "method": "Payment method for the difference",
+      "returnValue": "Value returned",
+      "debtReduced": "Of which deducted from their debt",
+      "newTotal": "New items",
+      "collect": "To collect: {{amount}}",
+      "giveBack": "To give back: {{amount}}",
+      "even": "Even exchange",
+      "confirm": "Confirm exchange",
+      "done": "Exchange recorded (sale {{number}}). {{money}}",
+      "refundReason": "Exchange: {{reason}}"
+    },
+    "errors": {
+      "cellRequired": "Add at least one size or colour.",
+      "sizeOrColorRequired": "Each cell needs a size or a colour.",
+      "quantityInvalid": "Quantity must be a positive whole number.",
+      "duplicateCell": "Cell {{cell}} is entered twice.",
+      "duplicateBarcode": "Barcode {{code}} is already used.",
+      "locationRequired": "Choose the location of the stock entered.",
+      "nameRequired": "The item name is required.",
+      "cannotGrid": "This product already has stock or sales: create a new grid item instead.",
+      "returnRequired": "Say what the customer brings back.",
+      "newItemRequired": "Say what the customer leaves with.",
+      "otherStore": "This receipt is from another store.",
+      "incomplete": "The return is recorded but the new sale failed ({{reason}}). Already given back to the customer: {{amount}}. Redo the sale from the Sales page."
     }
   }
 }

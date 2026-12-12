@@ -13,6 +13,7 @@ import {
   type StockCountVariance,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
+import { variantFullName } from "../../lib/variantLabel";
 import { cancelStockCount, getLocationDisplayName } from "@gestion-boutique/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -97,8 +98,7 @@ export function InventoryPage() {
   const productLabel = (variantId: number) => {
     const variant = variants.find((v) => v.id === variantId);
     const product = variant ? products.find((p) => p.id === variant.productId) : undefined;
-    const attrs = variant?.attributes && variant.attributes !== "{}" ? ` (${variant.attributes})` : "";
-    return `${product?.name ?? "?"}${attrs}`;
+    return variant ? variantFullName(variant, product?.name ?? "?") : "?";
   };
 
   const visibleLines = useMemo(() => {

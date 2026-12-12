@@ -60,7 +60,8 @@
     "inventory": "Inventaire",
     "controls": "Contrôles",
     "approvals": "Demandes",
-    "productsSupermarche": "Rayons"
+    "productsSupermarche": "Rayons",
+    "productsHabillement": "Vêtements et chaussures"
   },
   "topbar": {
     "impersonatingPrefix": "Connecté en tant que",
@@ -282,7 +283,8 @@
       "sectorBoulangerie": "Boulangerie / pâtisserie",
       "sectorQuincaillerie": "Quincaillerie / matériaux",
       "sectorGaz": "Dépôt de gaz",
-      "sectorSupermarche": "Supermarché / épicerie"
+      "sectorSupermarche": "Supermarché / épicerie",
+      "sectorHabillement": "Habillement et chaussures"
     },
     "appearance": {
       "heading": "Apparence",
@@ -3426,6 +3428,48 @@
           "unit": "unité"
         }
       ]
+    },
+    "habillement": {
+      "categories": [
+        "Homme",
+        "Femme",
+        "Enfant",
+        "Chaussures",
+        "Sacs",
+        "Accessoires"
+      ],
+      "products": [
+        {
+          "name": "Ceinture",
+          "category": "Accessoires",
+          "unit": "unité"
+        },
+        {
+          "name": "Sac à main",
+          "category": "Sacs",
+          "unit": "unité"
+        },
+        {
+          "name": "Casquette",
+          "category": "Accessoires",
+          "unit": "unité"
+        },
+        {
+          "name": "Foulard",
+          "category": "Accessoires",
+          "unit": "unité"
+        },
+        {
+          "name": "Chaussettes (paire)",
+          "category": "Accessoires",
+          "unit": "unité"
+        },
+        {
+          "name": "Cirage",
+          "category": "Chaussures",
+          "unit": "unité"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -4084,6 +4128,81 @@
       "packagingNotFound": "Conditionnement introuvable.",
       "minQuantityInvalid": "La quantité de départ doit être supérieure à zéro.",
       "wholesaleNotLower": "Le prix de gros doit être inférieur au prix au détail."
+    }
+  },
+  "habillement": {
+    "nav": {
+      "articles": "Tailles et couleurs",
+      "exchange": "Échanges"
+    },
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "remove": "Retirer",
+    "stockNote": "Stock de départ (grille tailles / couleurs)",
+    "pickCell": "{{name}} : choisissez la taille et la couleur dans la liste.",
+    "pickerHint": "Le chiffre est le stock disponible en surface de vente.",
+    "articles": {
+      "title": "Articles par taille et couleur",
+      "hint": "Chaque case a son stock et son code-barres. Les achats, ventes et inventaires se font case par case.",
+      "add": "Nouvel article",
+      "name": "Nom de l'article",
+      "category": "Catégorie",
+      "purchasePrice": "Prix d'achat",
+      "salePrice": "Prix de vente (TTC)",
+      "sizes": "Tailles ou pointures (séparées par des virgules)",
+      "colors": "Couleurs (séparées par des virgules)",
+      "colorsExample": "Noir, Blanc, Rouge",
+      "presetClothes": "Tailles XS à XXL",
+      "presetShoes": "Pointures 36 à 45",
+      "location": "Emplacement du stock saisi",
+      "generateBarcodes": "Créer un code-barres pour les cases qui n'en ont pas",
+      "quantity": "Quantité",
+      "addQuantity": "Ajouter",
+      "barcode": "Code-barres",
+      "offerCell": "Proposer la case {{cell}}",
+      "inStock": "Stock : {{count}}",
+      "search": "Rechercher un article",
+      "empty": "Aucun article en tailles et couleurs pour le moment.",
+      "total": "{{count}} pièce(s)",
+      "complete": "Ajouter tailles ou stock",
+      "labels": "Étiquettes"
+    },
+    "exchange": {
+      "title": "Échange d'article",
+      "hint": "Choisissez le ticket, ce que le client rapporte et ce qu'il repart avec. Le retour et la nouvelle vente sont enregistrés ensemble.",
+      "sessionRequired": "Ouvrez d'abord la caisse (page Ventes) pour faire un échange.",
+      "searchSale": "Numéro du ticket",
+      "noSale": "Aucune vente trouvée.",
+      "returned": "Rapporté (ticket {{number}})",
+      "returnQty": "Quantité rendue",
+      "otherSize": "Autre taille ou couleur",
+      "given": "Le client repart avec",
+      "samePrice": "Même article : garder le prix déjà payé (soumis à l'approbation des remises)",
+      "method": "Moyen de paiement de la différence",
+      "returnValue": "Valeur rendue",
+      "debtReduced": "Dont déduit de sa dette",
+      "newTotal": "Nouveaux articles",
+      "collect": "À encaisser : {{amount}}",
+      "giveBack": "À rendre au client : {{amount}}",
+      "even": "Échange sans différence",
+      "confirm": "Valider l'échange",
+      "done": "Échange enregistré (vente {{number}}). {{money}}",
+      "refundReason": "Échange : {{reason}}"
+    },
+    "errors": {
+      "cellRequired": "Ajoutez au moins une taille ou une couleur.",
+      "sizeOrColorRequired": "Chaque case a une taille ou une couleur.",
+      "quantityInvalid": "La quantité doit être un nombre entier positif.",
+      "duplicateCell": "La case {{cell}} est saisie deux fois.",
+      "duplicateBarcode": "Le code-barres {{code}} est déjà utilisé.",
+      "locationRequired": "Choisissez l'emplacement du stock saisi.",
+      "nameRequired": "Le nom de l'article est obligatoire.",
+      "cannotGrid": "Ce produit a déjà du stock ou des ventes : créez plutôt un nouvel article en grille.",
+      "returnRequired": "Indiquez ce que le client rapporte.",
+      "newItemRequired": "Indiquez avec quoi le client repart.",
+      "otherStore": "Ce ticket ne vient pas de cette boutique.",
+      "incomplete": "Le retour est enregistré mais la nouvelle vente a échoué ({{reason}}). Déjà rendu au client : {{amount}}. Refaites la vente depuis la page Ventes."
     }
   }
 }

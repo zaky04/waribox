@@ -4809,3 +4809,18 @@ quantité ; la règle de quantité reste pour les autres ; le prix des cartons n
   4 500 au lieu de 5 000, anglais).
 - Limites : devis et bons de service restent au prix de détail ; la marque ne se lit pas sur le ticket ; jamais essayé sur
   deux appareils physiques.
+
+## 2026-12-12 — Activité « Habillement / chaussures »
+
+- **Fait** : activité `habillement` (profil + registre web, stock obligatoire, pack de départ) ; article en grille
+  tailles × couleurs (stock et code-barres par case, étiquettes par case) ; vue du stock en grille ; échange d'article
+  avec différence encaissée ou rendue. Aucune migration (l'id 48 réservé n'est pas utilisé).
+- **Constat de départ** : les variantes du cœur existaient sans écran de taille/couleur ; la caisse, les achats et les
+  devis prenaient la première variante d'un produit, et les listes affichaient le JSON brut des attributs. Corrigé
+  (choix par case, nom « M / Rouge »), sans effet pour les produits sans taille ni couleur. La suggestion de
+  réapprovisionnement et le lecteur de bon de livraison demandent de choisir la case au lieu de l'ajouter d'office.
+- **Décisions** : échange = remboursement + vente par les services du cœur, sans transaction imbriquée, précédé d'un essai
+  à blanc de la vente ; pas atomique dans le cas rare où la vente réelle échoue après l'essai (erreur explicite). Le
+  remboursement et la vente passent tous deux par le tiroir, le client ne voit que la différence.
+- **Vérifié** : `Habillement.test.ts` (18 tests, mutations), build et tests du monorepo.
+- **Pas vu** : aucun écran essayé dans le navigateur (essai global prévu après les fusions) ; pas d'essai sur deux appareils.

@@ -16,6 +16,7 @@ import {
   listUsers,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
+import { variantDisplayName } from "../../lib/variantLabel";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
@@ -253,7 +254,7 @@ export function JournalsPage() {
   const variantLabel = (variantId: number) => {
     const variant = variants.find((v) => v.id === variantId);
     const product = products.find((p) => p.id === variant?.productId);
-    return product?.name ?? "—";
+    return variant ? variantDisplayName(variant, product?.name ?? "—") : "—";
   };
   // Traçabilité fine vente/remboursement ↔ lot précis — batchId n'est posé
   // que sur les mouvements passés par consumeStockFefo ou par le retour

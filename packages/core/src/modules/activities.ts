@@ -85,6 +85,13 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["multi_store", "quotes"],
   },
   {
+    // Habillement / chaussures : le stock se suit par taille et couleur, il n'est pas facultatif.
+    id: "habillement",
+    required: [...RETAIL_CORE, "stock"],
+    suggested: ["suppliers", "purchases", "promotions", ...EVERYDAY],
+    optional: ["multi_store", "quotes"],
+  },
+  {
     // Grande surface : le stock (réserve → rayon, péremptions) et les achats sont le cœur du métier ; promotions et
     // multi-boutique sont cochés d'avance (démarque, plusieurs magasins).
     id: "supermarche",
