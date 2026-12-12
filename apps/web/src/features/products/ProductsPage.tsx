@@ -36,6 +36,7 @@ import { saveGeneratedFile } from "../../lib/saveFile";
 import { variantPresentation } from "../../lib/variantLabel";
 import { useApproval } from "../approval/ApprovalProvider";
 import { useAuth } from "../auth/useAuth";
+import { unitFromInput, unitLabel } from "../../lib/unitLabel";
 
 type Product = typeof schema.products.$inferSelect;
 type Category = typeof schema.categories.$inferSelect;
@@ -384,7 +385,7 @@ export function ProductsPage() {
 
           <label>
             {t("products.unit")}
-            <input style={inputStyle} value={unit} onChange={(e) => setUnit(e.target.value)} />
+            <input style={inputStyle} value={unitLabel(unit)} onChange={(e) => setUnit(unitFromInput(e.target.value))} />
           </label>
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>

@@ -6,6 +6,7 @@ import { useDatabase } from "../../app/DatabaseProvider";
 import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
 import { formatMoney } from "../../lib/format";
 import { useAuth } from "../auth/useAuth";
+import { unitLabel } from "../../lib/unitLabel";
 
 type Product = typeof schema.products.$inferSelect;
 type Variant = typeof schema.productVariants.$inferSelect;
@@ -135,7 +136,7 @@ export function BakeryRecipesPage() {
                   {activeVariants.filter((x) => String(x.id) !== outputId).map((x) => <option key={x.id} value={x.id}>{variantLabel(x)}</option>)}
                 </select>
                 <input style={{ ...inputStyle, flex: "1 1 90px", marginTop: 0 }} type="number" min="0" step="any" placeholder={t("bakery.recipes.qty")} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} />
-                <span style={{ minWidth: 40, color: "var(--color-text-muted)" }}>{v ? unitOf.get(v.productId) : ""}</span>
+                <span style={{ minWidth: 40, color: "var(--color-text-muted)" }}>{v ? unitLabel(unitOf.get(v.productId) ?? "") : ""}</span>
                 <button type="button" style={secondaryButton} onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((_, k) => k !== i) : ls))}>{t("bakery.recipes.remove")}</button>
               </div>
             );
@@ -166,7 +167,7 @@ export function BakeryRecipesPage() {
               </span>
             </div>
             <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>
-              {r.ingredients.map((i) => `${i.name} ${i.quantity} ${i.unit}${i.isSubRecipe ? ` (${t("bakery.recipes.subRecipeBadge")})` : ""}`).join(" · ")}
+              {r.ingredients.map((i) => `${i.name} ${i.quantity} ${unitLabel(i.unit)}${i.isSubRecipe ? ` (${t("bakery.recipes.subRecipeBadge")})` : ""}`).join(" · ")}
             </div>
             <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 14 }}>
               <span>{t("bakery.recipes.costBatch")} : <strong>{formatMoney(r.costPerBatch)}</strong></span>

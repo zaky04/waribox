@@ -4,7 +4,7 @@ import { roundMoney } from "../domain/money";
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { formatAmount, t } from "@gestion-boutique/i18n";
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { withTransaction } from "@gestion-boutique/database";
 import { logAction } from "./AuditService";
 import { checkApproval, checkCreditApproval, verifyApprovalInput, type ApprovalInput } from "./ApprovalService";
@@ -12,6 +12,7 @@ import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { findOrCreateCustomerByNameAndPhone } from "./CustomersService";
 import { earnPoints } from "./LoyaltyService";
 import { getSettings } from "./SettingsService";
+import { byId, inChunks } from "../domain/periodReads";
 import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../domain/localDay";
 
 // Même algorithme que SalesService.nextSaleNumber/PurchasesService.nextPurchaseNumber
@@ -351,6 +352,14 @@ export async function listServiceOrderItems(db: Database, serviceOrderId: number
     .select()
     .from(schema.serviceOrderItems)
     .where(eq(schema.serviceOrderItems.serviceOrderId, serviceOrderId));
+}
+
+/** Les pièces de plusieurs tickets d'un coup (le Suivi affiche l'état de chacun sans le déplier). */
+export async function listServiceOrderItemsForOrders(db: Database, serviceOrderIds: number[]) {
+  const rows = await inChunks(serviceOrderIds, (ids) =>
+    db.select().from(schema.serviceOrderItems).where(inArray(schema.serviceOrderItems.serviceOrderId, ids)),
+  );
+  return byId(rows);
 }
 
 // Une seule ligne de paiement par ticket à la création (voir

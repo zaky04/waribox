@@ -6,6 +6,7 @@ import { useDatabase } from "../../app/DatabaseProvider";
 import { cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
 import { formatMoney } from "../../lib/format";
 import { useAuth } from "../auth/useAuth";
+import { unitLabel } from "../../lib/unitLabel";
 
 type Product = typeof schema.products.$inferSelect;
 type Variant = typeof schema.productVariants.$inferSelect;
@@ -92,7 +93,7 @@ export function RestaurantDishesPage() {
                 {variants.filter((x) => String(x.id) !== dishId).map((x) => <option key={x.id} value={x.id}>{label(x)}</option>)}
               </select>
               <input style={{ ...inputStyle, flex: "1 1 90px", marginTop: 0 }} type="number" min="0" step="any" placeholder={t("restaurant.dishes.qty")} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} />
-              <span style={{ minWidth: 40, color: "var(--color-text-muted)" }}>{unitOf(variants.find((x) => String(x.id) === l.variantId))}</span>
+              <span style={{ minWidth: 40, color: "var(--color-text-muted)" }}>{unitLabel(unitOf(variants.find((x) => String(x.id) === l.variantId)))}</span>
               <button type="button" style={secondaryButton} onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((_, k) => k !== i) : ls))}>{t("restaurant.dishes.remove")}</button>
             </div>
           ))}
@@ -116,7 +117,7 @@ export function RestaurantDishesPage() {
                 <button type="button" style={secondaryButton} onClick={() => void run(() => removeDishSheet(db, d.dishVariantId, user?.id, permissions))}>{t("restaurant.dishes.delete")}</button>
               </span>
             </div>
-            <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>{d.ingredients.map((i) => `${i.name} ${i.quantity} ${i.unit}`).join(" · ")}</div>
+            <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>{d.ingredients.map((i) => `${i.name} ${i.quantity} ${unitLabel(i.unit)}`).join(" · ")}</div>
             <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 14 }}>
               <span>{t("restaurant.dishes.cost")} : <strong>{formatMoney(d.costPerPortion)}</strong></span>
               <span>{t("restaurant.dishes.price")} : <strong>{formatMoney(d.salePrice)}</strong></span>

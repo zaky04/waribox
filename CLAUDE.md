@@ -286,6 +286,8 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   mouvements d'ingrédients au coût des lots sortis (`registerSaleCostSource`, saleExtensions.ts). Limites : le coût affiché
   sur la fiche reste une estimation au prix d'achat des ingrédients, pas de sous-fiches ni de plan de salle/split d'addition, écritures
   réservées au Maître.
+- **Matières premières** : un module dont des produits entrent dans une préparation les déclare par
+  `registerIngredientSource` (saleExtensions.ts) ; la page Ventes ne propose pas celles qui n'ont pas de prix de vente.
 - **Quincaillerie** ([modules/quincaillerie](packages/core/src/modules/quincaillerie), onglet « Cartons et gros ») : le stock
   reste unique, en **unité de base** (pièce, mètre, kg). Un **conditionnement** (`quincaillerie_packagings` : carton,
   rouleau… `factor` unités pour `price`, code-barres propre) se vend comme une ligne de `factor` unités à `price / factor`

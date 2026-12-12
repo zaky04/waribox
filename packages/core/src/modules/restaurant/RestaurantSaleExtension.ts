@@ -5,12 +5,17 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { inChunks } from "../../domain/periodReads";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { consumeStockFefo, ensureLocationsForStore, recordMovement } from "../../services/StockService";
-import { registerRefundExtension, registerSaleCostSource, registerSaleExtension, registerSaleHook, registerStockExemption } from "../../services/saleExtensions";
+import { registerIngredientSource, registerRefundExtension, registerSaleCostSource, registerSaleExtension, registerSaleHook, registerStockExemption } from "../../services/saleExtensions";
 import { RESTAURANT_MODULE_ID, getDishVariantIds, ingredientNeeds } from "./RestaurantService";
 
 // Un plat avec fiche technique n'a pas de stock : `createSale` ne le contrôle ni ne le décrémente.
 // Pour une vente donnée (remboursement) : les plats actuels ET ceux dont des ingrédients sont sortis à cette vente (la fiche
 // a pu être retirée depuis), moins tout ce qui est réellement sorti de son propre stock à la vente.
+// Matières premières (écartées de la grille de vente sans prix) : les ingrédients des fiches.
+registerIngredientSource(RESTAURANT_MODULE_ID, async (db) =>
+  (await db.select({ id: schema.restaurantDishItems.ingredientVariantId }).from(schema.restaurantDishItems)).map((r) => r.id),
+);
+
 registerStockExemption(RESTAURANT_MODULE_ID, async (db, variantIds, saleId) => {
   const dishes = await getDishVariantIds(db, variantIds);
   if (saleId === undefined) return dishes;

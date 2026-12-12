@@ -42,7 +42,7 @@ beforeAll(async () => {
     await db.insert(schema.payments).values({ referenceType: "purchase", referenceId: 900 + i, method: "cash", amount: 700 + i, receivedBy: admin, storeId, createdAt: "2026-03-06 10:00:00" });
     const expense = await db
       .insert(schema.expenses)
-      .values({ category: "Loyer", amount: 500 + i, expenseDate: "2026-03-07", paymentMethod: "cash", paidBy: admin, storeId, createdAt: "2026-03-07 08:00:00" })
+      .values({ category: "Loyer", amount: 500 + i, expenseDate: "2026-03-07", paymentMethod: "cash", userId: admin, storeId, createdAt: "2026-03-07 08:00:00" })
       .returning()
       .get();
     await db.insert(schema.payments).values({ referenceType: "expense", referenceId: expense.id, method: "cash", amount: 500 + i, receivedBy: admin, storeId, createdAt: "2026-03-07 12:00:00" });

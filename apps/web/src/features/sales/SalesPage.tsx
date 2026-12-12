@@ -8,6 +8,7 @@ import {
   findEquivalents,
   hasPermission,
   getActivePromotionsWithProducts,
+  getIngredientVariants,
   type CloseSessionResult,
   getSettings,
   listCustomers,
@@ -149,6 +150,8 @@ export function SalesPage() {
 
   const [search, setSearch] = useState("");
   const [rawCart, setCart] = useState<CartLine[]>([]);
+  // Matières premières des fiches et recettes : sans prix de vente, elles ne sont pas proposées à la vente.
+  const [ingredientIds, setIngredientIds] = useState<Set<number>>(new Set());
   // Quincaillerie : conditionnements et prix de gros (vide pour les autres activités).
   const [hardware, setHardware] = useState<{ packagings: Packaging[]; wholesale: Wholesale[] }>({ packagings: [], wholesale: [] });
   const [customerId, setCustomerId] = useState<string>("");
@@ -183,6 +186,7 @@ export function SalesPage() {
     ]);
     setProducts(productsRows);
     setVariants(variantsRows);
+    setIngredientIds(await getIngredientVariants(db));
     setCustomers(customersRows);
     setLoyaltyRatio(settings.loyaltyPointsRatio);
     setBusinessSettings(settings);
@@ -206,6 +210,9 @@ export function SalesPage() {
   const packLabel = (variant: Variant, product: Product, pack: Packaging) =>
     t("sales.packLineLabel", { product: variantDisplayName(variant, product.name), pack: pack.name });
 
+  // Une matière première sans prix de vente n'est pas proposée à la vente (grille, liste, caisse simplifiée).
+  const isSellable = (variant: Variant, price: number) => price > 0 || !ingredientIds.has(variant.id);
+
   // Une tuile par produit (sa variante de base) + une par présentation détaillée.
   const saleTiles = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -223,9 +230,10 @@ export function SalesPage() {
       const product = variant && products.find((p) => p.id === variant.productId);
       if (variant && product) tiles.push({ key: `v${variant.id}p${pack.id}`, product, variant, pack, label: packLabel(variant, product, pack), price: pack.price });
     }
-    return term ? tiles.filter((tile) => tile.label.toLowerCase().includes(term)) : tiles;
+    const sellable = tiles.filter((tile) => isSellable(tile.variant, tile.price));
+    return term ? sellable.filter((tile) => tile.label.toLowerCase().includes(term)) : sellable;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [products, variants, search, hardware]);
+  }, [products, variants, search, hardware, ingredientIds]);
 
   // TVA désactivée globalement -> toujours 0, quel que soit le taux
   // configuré sur le produit. Sinon, taux du produit ou, à défaut, taux par
@@ -931,7 +939,13 @@ export function SalesPage() {
                       if (product) addToCart(product);
                     }}
                     options={[
-                      ...products.map((p) => ({ value: String(p.id), label: p.name })),
+                      // Mêmes exclusions que la grille (dont la recherche ne filtre pas cette liste).
+                      ...products
+                        .filter((p) => {
+                          const base = variants.find((v) => v.productId === p.id && v.parentVariantId == null);
+                          return !base || isSellable(base, base.priceOverride ?? p.salePrice);
+                        })
+                        .map((p) => ({ value: String(p.id), label: p.name })),
                       ...saleTiles.filter((x) => x.pack).map((x) => ({ value: `pack:${x.pack!.id}`, label: x.label })),
                     ]}
                     emptyLabel={t("sales.chooseProduct")}

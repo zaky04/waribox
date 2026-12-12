@@ -4690,3 +4690,25 @@ et mobile page par page à l'œil (le mobile est vérifié par mesure des débor
 - **Vérifié** : `turbo run build test` ; test du tiroir, du mode enregistré et du compte débité au journal de
   trésorerie, 5 mutations détectées ; navigateur : encaissement Mobile Money sur un ticket, puis historique dans
   Créances, et libellé « Espèces (mode non précisé) » sur un règlement ancien inséré directement.
+
+
+## 2026-12-12 — Petits défauts d'écran relevés à la vérification de bout en bout
+
+- **Ingrédients à 0 F dans la grille de vente** : point d'extension neutre `registerIngredientSource` /
+  `getIngredientVariants` (saleExtensions.ts), rempli par le restaurant (ingrédients des fiches) et la boulangerie
+  (ingrédients des recettes et produits intermédiaires). La page Ventes (grille, liste du mode formulaire, caisse
+  simplifiée) écarte une matière première **sans prix de vente** ; avec un prix, elle reste vendable. Le scan d'un
+  code-barres n'est pas concerné.
+- **Suivi des tickets** : l'état « Reçu (0/2) » s'affiche sans déplier (`listServiceOrderItemsForOrders`).
+- **Unité « unite »** : affichée « unité » / « unit » (`lib/unitLabel.ts`), y compris dans le champ de la fiche produit ;
+  la valeur enregistrée ne change pas.
+- **Dettes** : le formulaire de règlement est sur sa propre ligne sous la dette (à 800 px la liste des modes sortait
+  de l'écran).
+- **`SupplierPaymentLegacy.test.ts`** : la dépense de test écrivait `paidBy` (colonne inexistante) au lieu de `userId` ;
+  `tsc` de `packages/core` passe, l'instantané est inchangé.
+
+**Vu à l'écran** (`http://ui.localhost:5202`, base neuve, activité restaurant, données créées par les services) : les
+trois modes de vente, le Suivi, les Dettes à 800 px, une fiche technique et la fiche produit.
+
+**Limites** : une matière première qui n'est encore dans aucune fiche ni recette reste proposée à 0 F ; un appareil
+relié ne reçoit pas les fiches ni les recettes, les ingrédients y restent visibles. Unités vues seulement en français.

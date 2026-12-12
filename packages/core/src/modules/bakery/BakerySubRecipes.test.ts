@@ -1,3 +1,4 @@
+import { getIngredientVariants } from "../../services/saleExtensions";
 import { schema } from "@gestion-boutique/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedBusiness, type SeededBusiness } from "../../test/seed";
@@ -151,5 +152,13 @@ describe("sous-recettes — fin de journée et plan suggéré", () => {
     // avec 15 kg de pâte déjà faits : il manque 5 kg → une demi-fournée (7 kg de farine)
     const raw2 = explodeRawNeeds(recipes, ing, 2, new Map([[dough, 15]]));
     expect(raw2.get(flour)).toBe(7);
+  });
+});
+
+describe("matières premières", () => {
+  it("les ingrédients et la pâte intermédiaire sont signalés à la grille de vente, pas le pain", async () => {
+    const ids = await getIngredientVariants(device.db!);
+    for (const id of [flour, yeast, bag, dough]) expect(ids.has(id)).toBe(true);
+    expect(ids.has(bread)).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import { useDatabase } from "../../app/DatabaseProvider";
 import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
 import { formatMoney } from "../../lib/format";
 import { useAuth } from "../auth/useAuth";
+import { unitLabel } from "../../lib/unitLabel";
 
 const secondaryButton = { ...primaryButtonStyle, background: "transparent", border: "1px solid var(--color-border)", color: "var(--color-text)" } as const;
 const today = () => {
@@ -140,7 +141,7 @@ export function BakeryProductionPage() {
         {selected && n > 0 && (
           <small style={{ color: "var(--color-text-muted)" }}>
             {t("bakery.production.willMake", { count: Math.round(selected.yieldQuantity * n * 1000) / 1000 })} — {t("bakery.production.needs")} :{" "}
-            {selected.ingredients.map((i) => `${i.name} ${Math.round(i.quantity * n * 1000) / 1000} ${i.unit}`).join(" · ")}
+            {selected.ingredients.map((i) => `${i.name} ${Math.round(i.quantity * n * 1000) / 1000} ${unitLabel(i.unit)}`).join(" · ")}
           </small>
         )}
         <small style={{ color: "var(--color-text-muted)" }}>{t("bakery.production.autoHint")}</small>
