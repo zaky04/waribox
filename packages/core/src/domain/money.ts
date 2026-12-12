@@ -6,3 +6,10 @@
 export function roundMoney(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
+
+// Part d’un montant de ligne réellement payée quand une remise porte sur toute la facture (remise de caisse, points) :
+// cette remise est répartie sur les lignes au prorata. `itemsTotal` = somme des totaux de ligne de la vente.
+export function invoiceDiscountFactor(discount: number, itemsTotal: number): number {
+  if (discount <= 0 || itemsTotal <= 0) return 1;
+  return Math.max(0, itemsTotal - discount) / itemsTotal;
+}

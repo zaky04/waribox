@@ -1,10 +1,11 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { inChunks } from "../../domain/periodReads";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { consumeStockFefo, ensureLocationsForStore, recordMovement } from "../../services/StockService";
-import { registerRefundExtension, registerSaleExtension, registerSaleHook, registerStockExemption } from "../../services/saleExtensions";
+import { registerRefundExtension, registerSaleCostSource, registerSaleExtension, registerSaleHook, registerStockExemption } from "../../services/saleExtensions";
 import { RESTAURANT_MODULE_ID, getDishVariantIds, ingredientNeeds } from "./RestaurantService";
 
 // Un plat avec fiche technique n'a pas de stock : `createSale` ne le contrôle ni ne le décrémente.
@@ -68,6 +69,50 @@ registerSaleHook(RESTAURANT_MODULE_ID, async (ctx) => {
       if (remaining > 1e-9) await consumeStockFefo(ctx.db, { ...out, variantId, locationId: locations.reserve, quantity: remaining });
     }
   }
+});
+
+// Coût matière des plats vendus : les ingrédients sortis pour la vente, au coût de leur lot (à défaut, au prix d'achat
+// de la fiche de l'ingrédient). Les sorties d'avant l'étiquetage par plat sont réparties entre les plats de la vente.
+registerSaleCostSource(RESTAURANT_MODULE_ID, async (db, saleIds) => {
+  const movements = await inChunks(saleIds, (ids) =>
+    db
+      .select()
+      .from(schema.stockMovements)
+      .where(and(eq(schema.stockMovements.referenceType, "restaurant_order"), inArray(schema.stockMovements.referenceId, ids))),
+  );
+  if (movements.length === 0) return [];
+  const batchIds = [...new Set(movements.map((m) => m.batchId).filter((id): id is number => id != null))];
+  const batches = await inChunks(batchIds, (ids) => db.select().from(schema.stockBatches).where(inArray(schema.stockBatches.id, ids)));
+  const batchCost = new Map(batches.map((b) => [b.id, b.unitCost]));
+  const prices = await inChunks([...new Set(movements.map((m) => m.variantId))], (ids) =>
+    db
+      .select({ variantId: schema.productVariants.id, price: schema.products.purchasePrice })
+      .from(schema.productVariants)
+      .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+      .where(inArray(schema.productVariants.id, ids)),
+  );
+  const priceOf = new Map(prices.map((p) => [p.variantId, p.price]));
+
+  const costs: { saleId: number; variantId: number; cost: number }[] = [];
+  const unlabelled = new Map<number, number>();
+  for (const m of movements) {
+    const saleId = m.referenceId!;
+    const cost = -m.quantityDelta * ((m.batchId != null ? batchCost.get(m.batchId) : undefined) ?? priceOf.get(m.variantId) ?? 0);
+    if (m.note?.startsWith("dish:")) costs.push({ saleId, variantId: Number(m.note.slice(5)), cost });
+    else unlabelled.set(saleId, (unlabelled.get(saleId) ?? 0) + cost);
+  }
+  if (unlabelled.size === 0) return costs;
+
+  const sold = await inChunks([...unlabelled.keys()], (ids) => db.select().from(schema.saleItems).where(inArray(schema.saleItems.saleId, ids)));
+  const dishes = new Set(await getDishVariantIds(db, [...new Set(sold.map((i) => i.variantId))]));
+  for (const [saleId, cost] of unlabelled) {
+    const lines = sold.filter((i) => i.saleId === saleId);
+    // Fiche retirée depuis : le coût reste dans la marge, réparti sur toute la vente.
+    const own = lines.some((i) => dishes.has(i.variantId)) ? lines.filter((i) => dishes.has(i.variantId)) : lines;
+    const total = own.reduce((s, i) => s + i.quantity, 0);
+    for (const line of own) costs.push({ saleId, variantId: line.variantId, cost: (cost * line.quantity) / total });
+  }
+  return costs;
 });
 
 // Encaissement d'une commande (clé `extensions.restaurant = { orderId }`), DANS la transaction de la vente :
