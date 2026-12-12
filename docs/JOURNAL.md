@@ -4478,6 +4478,38 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   remboursement d'un plat non testé (ses ingrédients ne reviennent pas en stock) ; pas de plan de salle, de fusion/transfert de
   table, de découpage de l'addition ni de remise sur l'écran de commande.
 
+## 2026-12-12 — Module Quincaillerie (conditionnements, prix de gros)
+
+- Stock unique en unité de base ; `quincaillerie_packagings` et `quincaillerie_wholesale` (migration 33, dans
+  l'instantané). Pas de variante enfant comme en pharmacie : celle-ci tient un stock séparé et demande de « détailler ».
+- Nouveau point d'extension `registerPriceRule` / `getAuthorizedUnitPrices` : `computeUnauthorizedDiscountForItems`
+  (donc aussi la revalidation d'une vente d'appareil relié) compare au plus bas du catalogue et du prix autorisé.
+- **Défaut du cœur corrigé** : `createSale` contrôlait le stock ligne par ligne ; deux lignes d'un même produit (carton
+  + pièces) pouvaient ensemble dépasser le stock et laisser un solde négatif. Le contrôle porte sur le total par variante.
+- Panier de la page Ventes : lignes identifiées par `key` (variante, ou variante:conditionnement) ; caisse simplifiée
+  adaptée. Quantité saisissable en quincaillerie.
+- Réapprovisionnement : écarté, la page Achats calcule déjà des suggestions (`suggestRestockQuantity`).
+- Tests : `Quincaillerie.test.ts` (13). Mutations vérifiées (seuil, total par ligne, carton partiel, garde d'activité,
+  règle ignorée, contrôle de stock par ligne, droit prix, relais, code-barres, gros pas plus bas, instantané, affichage).
+- **Vérifié dans le navigateur** (port 5201, stockage neuf) : installation, carton + gros, vente 2 cartons + 1 vis au
+  gros + 2,5 m de câble (stock 500 → 299 et 100 → 97,5), scan du code-barres du carton en caisse simplifiée, largeur
+  mobile. Pas essayé : impression réelle, appareil relié physique.
+- **Pas fait** : achat saisi au carton, conditionnement sur devis/bons de service, réimpression d'un ticket depuis
+  l'historique au format carton (elle affiche les unités, prix unitaire éventuellement à décimales), vente au gros par
+  client (seule la quantité compte), import CSV des prix.
+
+## 2026-12-12 — Quincaillerie : réception au conditionnement dans les Achats
+
+- Décision prise en l'absence du propriétaire (par la session de coordination). Le prix selon le type de client lui reste.
+- Point d'extension neutre `registerPurchaseUnits` ; conversion `toBaseLine` / `toBaseQuantity` côté page Achats, avant
+  le service : transaction, lots, coût par lot, dettes et transferts inchangés. Pas de migration.
+- Saisie en cartons (coût par carton, proposé = prix d'achat de la fiche × contenance, alerte de hausse comparée par
+  carton) et comptage en cartons à la réception en deux temps (aveugle).
+- Tests (17 dans `Quincaillerie.test.ts`) ; mutations vérifiées : coût non divisé, quantité non multipliée, résidu
+  flottant, unités hors quincaillerie, unités absentes.
+- Vérifié dans le navigateur (port 5201) : 5 boîtes de 100 à 600 = 3 000 F, 500 vis en réserve. Réception en deux temps
+  et choix « compté en » : couverts par le test du service, pas essayés à l'écran.
+
 ## 2026-12-12 — Mode de paiement des règlements de dettes fournisseurs
 
 - Migration 34 : `supplier_debt_payments.method` (33 est réservé à une branche parallèle). `recordDebtPayment` accepte

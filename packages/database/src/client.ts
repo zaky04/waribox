@@ -724,6 +724,27 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_restaurant_orders_status ON restaurant_orders(store_id, status)",
     ],
   },
+  // Quincaillerie : conditionnements (carton, paquet, rouleau) et prix de gros, sur le stock en unité de base.
+  {
+    id: 33,
+    statements: [
+      `CREATE TABLE quincaillerie_packagings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        name TEXT NOT NULL,
+        factor REAL NOT NULL,
+        price REAL NOT NULL,
+        barcode TEXT UNIQUE,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE quincaillerie_wholesale (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        variant_id INTEGER NOT NULL UNIQUE REFERENCES product_variants(id),
+        min_quantity REAL NOT NULL,
+        unit_price REAL NOT NULL
+      )`,
+    ],
+  },
   // Dettes fournisseurs : mode de paiement du règlement (NULL = ancien règlement, mode inconnu).
   { id: 34, statements: ["ALTER TABLE supplier_debt_payments ADD COLUMN method TEXT"] },
 ];

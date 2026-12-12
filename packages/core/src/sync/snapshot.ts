@@ -41,6 +41,9 @@ export interface CatalogSnapshot {
   stores?: Array<typeof schema.stores.$inferSelect>;
   stockLocations?: Array<typeof schema.stockLocations.$inferSelect>;
   suppliers?: Array<typeof schema.suppliers.$inferSelect>;
+  // Prix de vente propres à la quincaillerie : sans eux, un appareil relié refuserait le prix de gros ou le carton.
+  quincailleriePackagings?: Array<typeof schema.quincailleriePackagings.$inferSelect>;
+  quincaillerieWholesale?: Array<typeof schema.quincaillerieWholesale.$inferSelect>;
   roles?: Array<typeof schema.roles.$inferSelect>;
   users?: Array<typeof schema.users.$inferSelect>;
   /** Fusionnés par syncId. */
@@ -60,7 +63,7 @@ export interface CatalogSnapshot {
 }
 
 /** Tables remplacées en bloc, dans l'ordre d'application. */
-const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers"] as const;
+const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale"] as const;
 const MERGED_TABLES = ["stockBatches", "customers"] as const;
 type ReplacedTable = (typeof REPLACED_TABLES)[number];
 
@@ -141,6 +144,8 @@ export async function buildCatalogSnapshot(db: Database, options: BuildSnapshotO
     productVariants: byIdentity(await db.select().from(schema.productVariants)),
     stockLocations: byIdentity(await db.select().from(schema.stockLocations)),
     suppliers: byIdentity(await db.select().from(schema.suppliers)),
+    quincailleriePackagings: byIdentity(await db.select().from(schema.quincailleriePackagings)),
+    quincaillerieWholesale: byIdentity(await db.select().from(schema.quincaillerieWholesale)),
     stockBatches: byIdentity(await db.select().from(schema.stockBatches)),
     customers: byIdentity(await db.select().from(schema.customers)),
     businessSettings: businessSettings ? [businessSettings] : [],
@@ -213,6 +218,8 @@ const TABLE_OBJECTS: Record<ReplacedTable, Parameters<Database["delete"]>[0]> = 
   productVariants: schema.productVariants,
   stockLocations: schema.stockLocations,
   suppliers: schema.suppliers,
+  quincailleriePackagings: schema.quincailleriePackagings,
+  quincaillerieWholesale: schema.quincaillerieWholesale,
 };
 
 /** Clients : fusion par syncId. Les identifiants locaux déjà utilisés par les ventes de l'appareil ne changent pas. */
