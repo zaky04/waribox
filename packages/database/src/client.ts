@@ -903,6 +903,8 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE business_settings ADD COLUMN bakery_order_variant_id INTEGER",
     ],
   },
+  // Pharmacie : patient et date de l'ordonnance (prescripteur et référence existaient déjà).
+  { id: 46, statements: ["ALTER TABLE sales ADD COLUMN patient_name TEXT", "ALTER TABLE sales ADD COLUMN prescription_date TEXT"] },
 ];
 
 async function runMigrations(): Promise<void> {

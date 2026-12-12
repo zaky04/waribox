@@ -96,6 +96,8 @@ export interface SaleCreatedEventPayload {
     // Ordonnance (pack Pharmacie) — absents des événements émis avant son introduction.
     prescriptionRef?: string | null;
     prescriber?: string | null;
+    patientName?: string | null;
+    prescriptionDate?: string | null;
   };
   // Présent seulement si la vente a créé un nouveau client de passage (nom
   // saisi sans client existant) — voir CustomersService.findOrCreateCustomerByName.

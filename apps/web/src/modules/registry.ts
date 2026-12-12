@@ -40,7 +40,15 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
   {
     id: "pharmacie",
     labelKey: "settings.business.sectorPharmacie",
-    tabs: [],
+    tabs: [
+      {
+        key: "module:pharmacie:register",
+        labelKey: "pharmacy.register.tab",
+        icon: IconLayers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/pharmacie/PrescriptionRegisterPage").then((m) => ({ default: m.PrescriptionRegisterPage }))),
+      },
+    ],
     productsTab: { icon: IconPill, labelKey: "nav.productsPharmacie" },
     starterPack: "pharmacy",
   },

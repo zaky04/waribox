@@ -6,6 +6,9 @@ import {
   createSale,
   ExpiredStockError,
   findEquivalents,
+  matchesMolecule,
+  prescriptionProblem,
+  searchByMolecule,
   hasPermission,
   getActivePromotionsWithProducts,
   getIngredientVariants,
@@ -25,7 +28,7 @@ import {
   roundMoney,
   saleTaxTotal,
   type ActivePromotionWithProducts,
-  type EquivalentProduct,
+  type MoleculeProduct,
   type PaymentMethod,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
@@ -58,6 +61,8 @@ import { getScaleMode } from "../supermarche/scaleMode";
 import { CloseCashSessionPanel } from "./CloseCashSessionPanel";
 import { OpenCashSessionScreen } from "./OpenCashSessionScreen";
 import { SimpleCashScreen } from "./SimpleCashScreen";
+import { MoleculeList } from "../pharmacie/MoleculeList";
+import { EMPTY_PRESCRIPTION, PrescriptionFields } from "../pharmacie/PrescriptionFields";
 import { useBarcodeScanner } from "./useBarcodeScanner";
 import { useCashSession } from "./useCashSession";
 
@@ -165,9 +170,9 @@ export function SalesPage() {
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   // Pack Pharmacie : ordonnance (si le panier contient un produit sur ordonnance)
   // et équivalents proposés pour un produit du panier.
-  const [prescriptionRef, setPrescriptionRef] = useState("");
-  const [prescriber, setPrescriber] = useState("");
-  const [equivalents, setEquivalents] = useState<{ sourceName: string; items: EquivalentProduct[] } | null>(null);
+  const [prescription, setPrescription] = useState(EMPTY_PRESCRIPTION);
+  const [equivalents, setEquivalents] = useState<{ sourceName: string; items: MoleculeProduct[] } | null>(null);
+  const [moleculeMatches, setMoleculeMatches] = useState<MoleculeProduct[]>([]);
   const [checkingOut, setCheckingOut] = useState(false);
   const [lastSaleNumber, setLastSaleNumber] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<ReceiptData | null>(null);
@@ -233,7 +238,7 @@ export function SalesPage() {
       if (variant && product) tiles.push({ key: `v${variant.id}p${pack.id}`, product, variant, pack, label: packLabel(variant, product, pack), price: pack.price });
     }
     const sellable = tiles.filter((tile) => isSellable(tile.variant, tile.price));
-    return term ? sellable.filter((tile) => tile.label.toLowerCase().includes(term)) : sellable;
+    return term ? sellable.filter((tile) => tile.label.toLowerCase().includes(term) || matchesMolecule(tile.product.dci, term)) : sellable;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [products, variants, search, hardware, ingredientIds]);
 
@@ -434,8 +439,29 @@ export function SalesPage() {
 
   const showEquivalents = async (productId: number) => {
     const source = products.find((p) => p.id === productId);
-    if (!source) return;
-    setEquivalents({ sourceName: source.name, items: await findEquivalents(db, productId, currentStoreId ?? undefined) });
+    if (!source || !surfaceLocationId) return;
+    setEquivalents({ sourceName: source.name, items: await findEquivalents(db, productId, surfaceLocationId, currentStoreId ?? undefined) });
+  };
+
+  // Pharmacie : la recherche d'une molécule liste les produits correspondants avec leur stock.
+  const isPharmacy = businessSettings?.sectorType === "pharmacie";
+  useEffect(() => {
+    let stale = false;
+    if (!isPharmacy || !surfaceLocationId) {
+      setMoleculeMatches([]);
+      return;
+    }
+    void searchByMolecule(db, search, surfaceLocationId, currentStoreId ?? undefined).then((found) => {
+      if (!stale) setMoleculeMatches(found);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [db, search, isPharmacy, surfaceLocationId, currentStoreId, products]);
+
+  const addOffer = (product: Product, variantId: number) => {
+    const variant = variants.find((v) => v.id === variantId);
+    if (variant) addVariantToCart(variant, product);
   };
 
   // Garde de ré-entrée : l'état « en cours » ne se met à jour qu'au prochain rendu,
@@ -450,8 +476,9 @@ export function SalesPage() {
       setCheckoutError(t("sales.emptyCartError"));
       return;
     }
-    if (cartNeedsPrescription && !prescriptionRef.trim()) {
-      setCheckoutError(t("pharmacy.prescriptionRequiredHint"));
+    const problem = cartNeedsPrescription ? prescriptionProblem(prescription) : null;
+    if (problem) {
+      setCheckoutError(t(problem === "date" ? "pharmacy.prescriptionDateHint" : "pharmacy.prescriptionRequiredHint"));
       return;
     }
 
@@ -463,8 +490,14 @@ export function SalesPage() {
       const submitSale = (expiredOverride: boolean) => approval.run((a) => createSale(db, {
         approval: a,
         expiredOverride: expiredOverride || undefined,
-        prescriptionRef: cartNeedsPrescription ? prescriptionRef.trim() : undefined,
-        prescriber: cartNeedsPrescription ? prescriber.trim() || undefined : undefined,
+        ...(cartNeedsPrescription
+          ? {
+              prescriptionRef: prescription.reference,
+              prescriber: prescription.prescriber,
+              patientName: prescription.patientName,
+              prescriptionDate: prescription.prescriptionDate,
+            }
+          : {}),
         userId: user.id,
         customerId: customerId ? Number(customerId) : null,
         newCustomerName: customerId ? undefined : newCustomerName,
@@ -522,7 +555,7 @@ export function SalesPage() {
         // CLAUDE.md) : on sait déjà ici, de façon fiable, si la FNE va
         // s'appliquer à cette vente.
         fneStatus: businessSettings?.fneEnabled ? "pending" : undefined,
-        prescriptionRef: cartNeedsPrescription ? prescriptionRef.trim() : undefined,
+        prescriptionRef: cartNeedsPrescription ? prescription.reference.trim() || undefined : undefined,
         lines: cart.map((line) => ({
           label: line.productName,
           // Un carton s'imprime « 1 × prix du carton », pas en unités de base.
@@ -540,8 +573,7 @@ export function SalesPage() {
       setReceiptPhone(customers.find((c) => c.id === Number(customerId))?.phone ?? "");
       setPrintError(null);
       setCart([]);
-      setPrescriptionRef("");
-      setPrescriber("");
+      setPrescription(EMPTY_PRESCRIPTION);
       setEquivalents(null);
       setCustomerId("");
       setNewCustomerName("");
@@ -828,6 +860,9 @@ export function SalesPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
+                {moleculeMatches.length > 0 && (
+                  <MoleculeList title={t("pharmacy.moleculeResults", { query: search.trim() })} items={moleculeMatches} onAdd={addOffer} />
+                )}
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}>
                   <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: 0 }}>{t("sales.scanHint")}</p>
                   {isCameraScanSupported() && (
@@ -958,7 +993,8 @@ export function SalesPage() {
                           const base = variants.find((v) => v.productId === p.id && v.parentVariantId == null);
                           return !base || isSellable(base, base.priceOverride ?? p.salePrice);
                         })
-                        .map((p) => ({ value: String(p.id), label: p.name })),
+                        // En pharmacie, la molécule est dans le libellé : on peut la taper pour trouver le produit.
+                        .map((p) => ({ value: String(p.id), label: isPharmacy && p.dci ? `${p.name} (${[p.dci, p.dosage].filter(Boolean).join(" ")})` : p.name })),
                       ...saleTiles.filter((x) => x.pack).map((x) => ({ value: `pack:${x.pack!.id}`, label: x.label })),
                     ]}
                     emptyLabel={t("sales.chooseProduct")}
@@ -1125,37 +1161,12 @@ export function SalesPage() {
                 )}
 
                 {equivalents && (
-                  <div style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", padding: 8, margin: "6px 0", fontSize: 13 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                      <strong>{t("pharmacy.equivalentsFor", { name: equivalents.sourceName })}</strong>
-                      <button type="button" onClick={() => setEquivalents(null)} style={{ background: "transparent", border: "none", color: "var(--color-text-muted)", cursor: "pointer" }}>
-                        ✕
-                      </button>
-                    </div>
-                    {equivalents.items.length === 0 ? (
-                      <p style={{ margin: "4px 0 0", color: "var(--color-text-muted)" }}>{t("pharmacy.noEquivalent")}</p>
-                    ) : (
-                      equivalents.items.map((e) => (
-                        <div key={e.product.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 0" }}>
-                          <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
-                            {e.product.name}
-                            <span style={{ color: "var(--color-text-muted)" }}> — {formatAmount(e.product.salePrice)}</span>
-                          </span>
-                          <span style={{ color: e.sellableStock > 0 ? "var(--color-success)" : "var(--color-danger)" }}>
-                            {e.sellableStock > 0 ? t("pharmacy.inStock", { count: e.sellableStock }) : t("pharmacy.outOfStock")}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={e.sellableStock <= 0}
-                            onClick={() => addToCart(e.product)}
-                            style={{ ...primaryButtonStyle, padding: "2px 10px", fontSize: 12 }}
-                          >
-                            {t("pharmacy.addEquivalent")}
-                          </button>
-                        </div>
-                      ))
-                    )}
-                  </div>
+                  <MoleculeList
+                    title={t("pharmacy.equivalentsFor", { name: equivalents.sourceName })}
+                    items={equivalents.items}
+                    onAdd={addOffer}
+                    onClose={() => setEquivalents(null)}
+                  />
                 )}
 
                 <div style={{ borderBottom: "1px dashed var(--color-rule-strong)", margin: "8px 0 4px" }} />
@@ -1203,19 +1214,7 @@ export function SalesPage() {
             </div>
 
             <div style={{ ...cardStyle, marginTop: 0 }}>
-              {cartNeedsPrescription && (
-                <div style={{ border: "1px solid var(--color-warning)", borderRadius: "var(--radius-md)", padding: 10, display: "grid", gap: 8 }}>
-                  <strong style={{ color: "var(--color-warning)", fontSize: 13 }}>{t("pharmacy.prescriptionTitle")}</strong>
-                  <label>
-                    {t("pharmacy.prescriptionRef")}
-                    <input style={inputStyle} value={prescriptionRef} onChange={(e) => setPrescriptionRef(e.target.value)} />
-                  </label>
-                  <label>
-                    {t("pharmacy.prescriber")}
-                    <input style={inputStyle} value={prescriber} onChange={(e) => setPrescriber(e.target.value)} />
-                  </label>
-                </div>
-              )}
+              {cartNeedsPrescription && <PrescriptionFields value={prescription} onChange={setPrescription} />}
 
               <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: 0 }}>{t("sales.customerOptionalHint")}</p>
 

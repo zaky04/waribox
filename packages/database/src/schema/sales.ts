@@ -44,6 +44,8 @@ export const sales = sqliteTable("sales", {
   // vente contient un produit délivré sur ordonnance.
   prescriptionRef: text("prescription_ref"),
   prescriber: text("prescriber"),
+  patientName: text("patient_name"),
+  prescriptionDate: text("prescription_date"), // AAAA-MM-JJ
 });
 
 export const saleItems = sqliteTable("sale_items", {
