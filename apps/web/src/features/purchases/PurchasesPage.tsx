@@ -7,6 +7,10 @@ import {
   getPriceReferences,
   getSettings,
   listPurchaseItems,
+  listPurchaseUnits,
+  toBaseLine,
+  toBaseQuantity,
+  type PurchaseUnit,
   priceIncreasePercent,
   receivePurchase,
   getSalesVelocity,
@@ -52,6 +56,10 @@ type Supplier = typeof schema.suppliers.$inferSelect;
 type Purchase = typeof schema.purchases.$inferSelect;
 
 interface CartLine {
+  /** Variante, plus le conditionnement pour une ligne « carton » (voir listPurchaseUnits). */
+  key: string;
+  /** Présent : `quantity` et `unitCost` sont saisis par conditionnement, convertis à l'enregistrement. */
+  pack?: PurchaseUnit;
   variantId: number;
   productName: string;
   quantity: number;
@@ -114,6 +122,9 @@ export function PurchasesPage() {
   const [receiving, setReceiving] = useState<Purchase | null>(null);
   const [receiveItems, setReceiveItems] = useState<Awaited<ReturnType<typeof listPurchaseItems>>>([]);
   const [receivedInputs, setReceivedInputs] = useState<Record<number, string>>({});
+  // Unités d'achat d'un module (carton…) et celle choisie pour compter chaque ligne à la réception (1 = à l'unité).
+  const [purchaseUnits, setPurchaseUnits] = useState<PurchaseUnit[]>([]);
+  const [receivedFactors, setReceivedFactors] = useState<Record<number, number>>({});
   const [receiveError, setReceiveError] = useState<string | null>(null);
   const [receiveResult, setReceiveResult] = useState<string | null>(null);
   const [receiveSaving, setReceiveSaving] = useState(false);
@@ -136,6 +147,7 @@ export function PurchasesPage() {
       getSalesVelocity(db, REORDER_WINDOW_DAYS, currentStoreId ?? undefined),
     ]);
     const settings = await getSettings(db);
+    setPurchaseUnits(await listPurchaseUnits(db));
     setAlertPercent(settings.priceAlertPercent);
     setTwoStep(settings.requirePurchaseReceipt);
     setSuppliers(supplierRows);
@@ -168,6 +180,7 @@ export function PurchasesPage() {
     const items = await listPurchaseItems(db, purchase.id);
     setReceiveItems(items);
     setReceivedInputs({});
+    setReceivedFactors({});
     setReceivedLots({});
   };
 
@@ -184,7 +197,7 @@ export function PurchasesPage() {
             userId: user.id,
             lines: receiveItems.map((i) => ({
               purchaseItemId: i.id,
-              receivedQuantity: Number(receivedInputs[i.id] ?? ""),
+              receivedQuantity: toBaseQuantity(Number(receivedInputs[i.id] ?? ""), receivedFactors[i.id]),
               lotNumber: receivedLots[i.id]?.lotNumber || undefined,
               expiryDate: receivedLots[i.id]?.expiryDate || undefined,
             })),
@@ -207,27 +220,28 @@ export function PurchasesPage() {
     }
   };
 
-  const addToCart = (product: Product, quantity = 1, unitCost?: number) => {
-    const variant = variants.find((v) => v.productId === product.id);
-    if (!variant) return;
+  const addLine = (variantId: number, productName: string, quantity: number, unitCost: number, pack?: PurchaseUnit) => {
+    const key = pack ? `${variantId}:${pack.id}` : String(variantId);
     setCart((prev) => {
-      const existing = prev.find((line) => line.variantId === variant.id);
+      const existing = prev.find((line) => line.key === key);
       if (existing) {
-        return prev.map((line) =>
-          line.variantId === variant.id ? { ...line, quantity: line.quantity + quantity } : line,
-        );
+        return prev.map((line) => (line.key === key ? { ...line, quantity: line.quantity + quantity } : line));
       }
-      return [
-        ...prev,
-        {
-          variantId: variant.id,
-          productName: product.name,
-          quantity,
-          unitCost: unitCost ?? product.purchasePrice,
-        },
-      ];
+      return [...prev, { key, pack, variantId, productName, quantity, unitCost }];
     });
   };
+
+  const addToCart = (product: Product, quantity = 1, unitCost?: number) => {
+    const variant = variants.find((v) => v.productId === product.id);
+    if (variant) addLine(variant.id, product.name, quantity, unitCost ?? product.purchasePrice);
+  };
+
+  // Conditionnements achetables, avec leur produit : le coût proposé est celui de la fiche × la contenance.
+  const packOptions = purchaseUnits.flatMap((pack) => {
+    const variant = variants.find((v) => v.id === pack.variantId);
+    const product = variant && products.find((p) => p.id === variant.productId);
+    return product ? [{ pack, product, label: t("purchases.packLabel", { product: product.name, pack: pack.name, factor: pack.factor }) }] : [];
+  });
 
   // Vitesse de vente quotidienne réelle du produit (somme sur toutes ses
   // variantes) — 0 si aucune vente enregistrée sur la fenêtre.
@@ -254,27 +268,25 @@ export function PurchasesPage() {
 
   const isPredictedSuggestion = (entry: LowStockEntry): boolean => productDailyVelocity(entry.product.id) > 0;
 
-  const updateQuantity = (variantId: number, quantity: number) => {
+  const updateQuantity = (key: string, quantity: number) => {
     setCart((prev) =>
-      quantity <= 0
-        ? prev.filter((line) => line.variantId !== variantId)
-        : prev.map((line) => (line.variantId === variantId ? { ...line, quantity } : line)),
+      quantity <= 0 ? prev.filter((line) => line.key !== key) : prev.map((line) => (line.key === key ? { ...line, quantity } : line)),
     );
   };
 
-  const updateUnitCost = (variantId: number, unitCost: number) => {
-    setCart((prev) =>
-      prev.map((line) => (line.variantId === variantId ? { ...line, unitCost } : line)),
-    );
+  const updateUnitCost = (key: string, unitCost: number) => {
+    setCart((prev) => prev.map((line) => (line.key === key ? { ...line, unitCost } : line)));
   };
 
-  const updateLot = (variantId: number, patch: { lotNumber?: string; expiryDate?: string }) => {
-    setCart((prev) => prev.map((line) => (line.variantId === variantId ? { ...line, ...patch } : line)));
+  const updateLot = (key: string, patch: { lotNumber?: string; expiryDate?: string }) => {
+    setCart((prev) => prev.map((line) => (line.key === key ? { ...line, ...patch } : line)));
   };
 
-  const removeLine = (variantId: number) => {
-    setCart((prev) => prev.filter((line) => line.variantId !== variantId));
+  const removeLine = (key: string) => {
+    setCart((prev) => prev.filter((line) => line.key !== key));
   };
+
+  const baseLine = (line: CartLine) => toBaseLine(line, line.pack?.factor);
 
   const handlePaymentMethodChange = (method: PurchasePaymentMethod) => {
     setPaymentMethod(method);
@@ -285,7 +297,8 @@ export function PurchasesPage() {
     setAmountPaid(method === "credit" ? "0" : "");
   };
 
-  const total = cart.reduce((sum, line) => sum + line.quantity * line.unitCost, 0);
+  // Calculé sur les lignes converties : exactement ce que le service enregistrera.
+  const total = cart.reduce((sum, line) => sum + baseLine(line).quantity * baseLine(line).unitCost, 0);
   const paidValuePreview = amountPaid === "" ? total : Number(amountPaid);
   const willCreateDebt = paidValuePreview < total;
 
@@ -313,8 +326,7 @@ export function PurchasesPage() {
           supplierId: Number(supplierId),
           items: cart.map((line) => ({
             variantId: line.variantId,
-            quantity: line.quantity,
-            unitCost: line.unitCost,
+            ...baseLine(line),
             lotNumber: line.lotNumber || undefined,
             expiryDate: line.expiryDate || undefined,
           })),
@@ -491,10 +503,16 @@ export function PurchasesPage() {
             <SearchableSelect
               value=""
               onChange={(id) => {
+                // « pack:<id> » : un conditionnement ; sinon un produit.
+                const option = id.startsWith("pack:") ? packOptions.find((o) => `pack:${o.pack.id}` === id) : undefined;
+                if (option) return addLine(option.pack.variantId, option.product.name, 1, option.product.purchasePrice * option.pack.factor, option.pack);
                 const product = products.find((p) => p.id === Number(id));
                 if (product) addToCart(product);
               }}
-              options={products.map((p) => ({ value: String(p.id), label: p.name }))}
+              options={[
+                ...products.map((p) => ({ value: String(p.id), label: p.name })),
+                ...packOptions.map((o) => ({ value: `pack:${o.pack.id}`, label: o.label })),
+              ]}
               emptyLabel={t("purchases.chooseProduct")}
               placeholder={t("purchases.searchProductPlaceholder")}
             />
@@ -522,13 +540,20 @@ export function PurchasesPage() {
                 </thead>
                 <tbody>
                   {cart.map((line) => (
-                    <tr key={line.variantId}>
-                      <td style={tdStyle}>{line.productName}</td>
+                    <tr key={line.key}>
+                      <td style={tdStyle}>
+                        {line.productName}
+                        {line.pack && (
+                          <div style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
+                            {t("purchases.packDetail", { pack: line.pack.name, quantity: baseLine(line).quantity })}
+                          </div>
+                        )}
+                      </td>
                       <td style={tdStyle}>
                         <input
                           type="number"
                           value={line.quantity}
-                          onChange={(e) => updateQuantity(line.variantId, Number(e.target.value))}
+                          onChange={(e) => updateQuantity(line.key, Number(e.target.value))}
                           style={{ ...inputStyle, width: 60, marginTop: 0 }}
                         />
                       </td>
@@ -536,14 +561,14 @@ export function PurchasesPage() {
                         <input
                           type="number" step="any"
                           value={line.unitCost}
-                          onChange={(e) => updateUnitCost(line.variantId, Number(e.target.value))}
+                          onChange={(e) => updateUnitCost(line.key, Number(e.target.value))}
                           style={{ ...inputStyle, width: 80, marginTop: 0 }}
                         />
-                        {alertPercent > 0 && priceIncreasePercent(priceRefs.get(line.variantId), line.unitCost) > alertPercent && (
+                        {alertPercent > 0 && priceIncreasePercent(priceRefs.get(line.variantId), baseLine(line).unitCost) > alertPercent && (
                           <div style={{ color: "var(--color-warning)", fontSize: 12, marginTop: 2 }}>
                             {t("purchasesControls.priceAlert", {
-                              percent: Math.round(priceIncreasePercent(priceRefs.get(line.variantId), line.unitCost) * 10) / 10,
-                              previous: formatAmount(priceRefs.get(line.variantId) ?? 0),
+                              percent: Math.round(priceIncreasePercent(priceRefs.get(line.variantId), baseLine(line).unitCost) * 10) / 10,
+                              previous: formatAmount((priceRefs.get(line.variantId) ?? 0) * (line.pack?.factor ?? 1)),
                             })}
                           </div>
                         )}
@@ -557,14 +582,14 @@ export function PurchasesPage() {
                                 style={{ ...inputStyle, width: 90, marginTop: 0 }}
                                 placeholder={t("pharmacy.lotNumber")}
                                 value={line.lotNumber ?? ""}
-                                onChange={(e) => updateLot(line.variantId, { lotNumber: e.target.value })}
+                                onChange={(e) => updateLot(line.key, { lotNumber: e.target.value })}
                               />
                               <input
                                 style={{ ...inputStyle, width: 140, marginTop: 0 }}
                                 type="date"
                                 aria-label={t("pharmacy.expiryDate")}
                                 value={line.expiryDate ?? ""}
-                                onChange={(e) => updateLot(line.variantId, { expiryDate: e.target.value })}
+                                onChange={(e) => updateLot(line.key, { expiryDate: e.target.value })}
                               />
                             </div>
                           ) : (
@@ -574,7 +599,7 @@ export function PurchasesPage() {
                       )}
                       <td style={tdStyle}>
                         <button
-                          onClick={() => removeLine(line.variantId)}
+                          onClick={() => removeLine(line.key)}
                           style={{ background: "transparent", border: "none", color: "var(--color-danger)", cursor: "pointer", display: "flex" }}
                         >
                           <IconX size={16} />
@@ -661,6 +686,21 @@ export function PurchasesPage() {
                   value={receivedInputs[item.id] ?? ""}
                   onChange={(e) => setReceivedInputs((prev) => ({ ...prev, [item.id]: e.target.value }))}
                 />
+                {purchaseUnits.some((u) => u.variantId === item.variantId) && (
+                  <select
+                    style={{ ...inputStyle, marginTop: 6 }}
+                    aria-label={t("purchases.countedIn")}
+                    value={receivedFactors[item.id] ?? 1}
+                    onChange={(e) => setReceivedFactors((prev) => ({ ...prev, [item.id]: Number(e.target.value) }))}
+                  >
+                    <option value={1}>{t("purchases.countedByUnit")}</option>
+                    {purchaseUnits
+                      .filter((u) => u.variantId === item.variantId)
+                      .map((u) => (
+                        <option key={u.id} value={u.factor}>{t("purchases.countedByPack", { pack: u.name, factor: u.factor })}</option>
+                      ))}
+                  </select>
+                )}
                 {isExpiryTracked(item.variantId) && (
                   <span style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
                     <input
