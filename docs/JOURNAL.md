@@ -5060,6 +5060,10 @@ L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.
   parts égales (refusée tant que tout n'est pas en cuisine) et par plats ; ventes, ingrédients et bilan justes.
 - Habillement : article en grille avec stock et codes-barres, choix de la case à la caisse, échange d'une taille
   (motif exigé, stock et bilan justes).
+- Mobile (375 px) : menus des neuf activités essayées sans débordement horizontal ; partage d'addition contrôlé à l'œil.
+- Anglais : mêmes menus ; il ne reste en français que des données saisies ou enregistrées (noms d'articles, notes de
+  mouvement, article « Commande spéciale »), des noms de pays et les catégories de dépense de départ.
+- « Pas d'écran sans sortie » : les panneaux et modales ouverts pendant l'essai ont un Annuler ou un Fermer.
 
 **Corrigé** (test + mutation) :
 - Compte de résultat : les dédommagements clients n'apparaissaient pas parmi les charges.
@@ -5072,5 +5076,10 @@ L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.
   Instantané des lectures comptables recapturé. La base d'essai gaz garde l'ancienne double consigne : aucune
   correction rétroactive des données existantes n'est faite.
 
-**PAS vu** : largeur mobile, anglais, « pas d'écran sans sortie » (à part les écrans
-ci-dessus), `turbo run build test` complet après les corrections.
+`pnpm exec turbo run build test --force` : vert après les corrections.
+
+**PAS vu** : largeur mobile et anglais des panneaux, modales et formulaires ouverts depuis les menus (sauf ceux cités),
+impression sur une vraie imprimante, appareils Tauri/Android, mode réseau (Maître / appareil relié).
+
+**Relevé, non corrigé** : dans Suivi (pressing), une pièce perdue n'est pas signalée ; les étiquettes de rayon n'affichent
+pas la devise ; les catégories de dépense de départ restent en français en anglais.
