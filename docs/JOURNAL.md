@@ -5039,3 +5039,28 @@ L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.
   remboursement et la vente passent tous deux par le tiroir, le client ne voit que la différence.
 - **Vérifié** : `Habillement.test.ts` (18 tests, mutations), build et tests du monorepo.
 - **Pas vu** : aucun écran essayé dans le navigateur (essai global prévu après les fusions) ; pas d'essai sur deux appareils.
+
+
+## 2026-12-12 — Essai à l'écran des chantiers PR 25 à 33 (interrompu : limite d'usage)
+
+**Vu** (navigateur intégré, `http://<activite>.localhost:5201`) :
+- Migration d'une base créée par `bb2b49a` avec données (ventes, crédit, remboursement, ticket de service, dépense,
+  livraison gaz, commande restaurant) : bilan, ventes et stock identiques, schéma à 47.
+- Gaz : vente consignée, ticket PDF, livraison avec frais, remise du livreur, retour de bouteille, remboursement.
+- Quincaillerie : carton et prix de gros, devis au prix pro, PDF, conversion en vente ; bilan à écart nul.
+- Supermarché : démarque, planche d'étiquettes PDF (rendu vérifié), « prix changé depuis », Fermer.
+
+**Corrigé** (test + mutation) :
+- Gaz : la consigne était rendue deux fois (retour de bouteille puis remboursement). Une mutation survit (calcul des
+  bouteilles échangées), sur un cas que les écrans ne produisent pas.
+- Compte de résultat : les frais de livraison manquaient au chiffre d'affaires (écart au bilan du même montant).
+  Instantané des lectures comptables recapturé. La base d'essai gaz garde l'ancienne double consigne : aucune
+  correction rétroactive des données existantes n'est faite.
+
+**PAS vu** : pressing (pièce perdue/abîmée, dédommagement), dépôt de boissons, commandes de gâteaux, pharmacie,
+restaurant (plan de salle, transfert, fusion, addition partagée), habillement, largeur mobile, anglais, « pas d'écran
+sans sortie » (hors écrans ci-dessus), bilan après ces activités. `turbo run build test` complet **non relancé** après
+les corrections (seuls les tests `modules/gas` et `services` : 331 verts).
+
+**Relevé, non corrigé** : écran « Vente gaz » garde la saisie et le bouton actif après la vente (risque de double
+enregistrement).
