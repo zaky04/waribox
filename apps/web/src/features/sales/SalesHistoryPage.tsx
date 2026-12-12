@@ -175,7 +175,7 @@ export function SalesHistoryPage() {
         logoDataUrl: settings?.logoDataUrl ?? undefined,
         columns: settings?.receiptColumns,
         saleNumber: sale.number,
-        date: sale.createdAt,
+        date: formatDateTime(sale.createdAt),
         cashierName: userName(sale.userId),
         customerName: customerName(sale.customerId) ?? undefined,
         fneStatus: (sale.fneStatus as ReceiptData["fneStatus"]) ?? undefined,

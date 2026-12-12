@@ -4605,4 +4605,5 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
   **Navigateur** (port 5203, base neuve) : vente de 2 cartons + 1 pièce, PDF du ticket identique à la vente et à la
   réimpression ; achat direct de 3 cartons ; achat en deux temps de 2 cartons réceptionné en cartons ; stock exact.
   Non essayé à l'écran : impression ESC/POS réelle, ancienne base avec données, deux appareils.
-- **Constat non traité** : le ticket réimprimé porte la date brute en UTC (`sale.createdAt`), pas l'heure locale.
+- **Date du ticket réimprimé** (commit suivant) : elle sortait brute, en UTC ; elle passe par `formatDateTime`
+  (heure locale). Sans effet en UTC.
