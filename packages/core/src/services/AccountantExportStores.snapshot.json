@@ -1,0 +1,356 @@
+{
+ "global": {
+  "from": "2024-03-01",
+  "to": "2024-03-31",
+  "sheets": [
+   {
+    "name": "Résumé",
+    "rows": [
+     {
+      "Libellé": "Période",
+      "Montant": "2024-03-01 → 2024-03-31"
+     },
+     {
+      "Libellé": "Ventes (TTC)",
+      "Montant": 3000
+     },
+     {
+      "Libellé": "Remboursements",
+      "Montant": 450
+     },
+     {
+      "Libellé": "Ventes nettes",
+      "Montant": 2550
+     },
+     {
+      "Libellé": "TVA nette collectée",
+      "Montant": 0
+     },
+     {
+      "Libellé": "Achats",
+      "Montant": 0
+     },
+     {
+      "Libellé": "Dépenses",
+      "Montant": 0
+     },
+     {
+      "Libellé": "Règlements de créances reçus",
+      "Montant": 3000
+     },
+     {
+      "Libellé": "Règlements de dettes fournisseurs payés",
+      "Montant": 0
+     },
+     {
+      "Libellé": "Créances clients restant dues (aujourd'hui)",
+      "Montant": 6000
+     }
+    ]
+   },
+   {
+    "name": "Ventes",
+    "rows": [
+     {
+      "Date": "2024-03-01 12:00",
+      "Numéro": "VTE-1",
+      "Client": "",
+      "Total TTC": 1000,
+      "TVA": 0,
+      "Remise": 0,
+      "Statut": "Payée",
+      "Mode de paiement": "",
+      "Référence FNE": ""
+     },
+     {
+      "Date": "2024-03-02 12:00",
+      "Numéro": "VTE-2",
+      "Client": "",
+      "Total TTC": 2000,
+      "TVA": 0,
+      "Remise": 0,
+      "Statut": "Payée",
+      "Mode de paiement": "",
+      "Référence FNE": ""
+     }
+    ]
+   },
+   {
+    "name": "Remboursements",
+    "rows": [
+     {
+      "Date": "2024-03-11 12:00",
+      "Vente": "VTE-1",
+      "Total TTC": 100,
+      "TVA": 0,
+      "Mode de paiement": "Espèces",
+      "Motif": ""
+     },
+     {
+      "Date": "2024-03-12 12:00",
+      "Vente": "VTE-2",
+      "Total TTC": 200,
+      "TVA": 0,
+      "Mode de paiement": "Espèces",
+      "Motif": ""
+     },
+     {
+      "Date": "2024-03-21 12:00",
+      "Vente": "VTE-OLD-1",
+      "Total TTC": 50,
+      "TVA": 0,
+      "Mode de paiement": "Espèces",
+      "Motif": ""
+     },
+     {
+      "Date": "2024-03-22 12:00",
+      "Vente": "VTE-OLD-2",
+      "Total TTC": 100,
+      "TVA": 0,
+      "Mode de paiement": "Espèces",
+      "Motif": ""
+     }
+    ]
+   },
+   {
+    "name": "Achats",
+    "rows": []
+   },
+   {
+    "name": "Dépenses",
+    "rows": []
+   },
+   {
+    "name": "Règlements clients",
+    "rows": [
+     {
+      "Date": "2024-03-04 12:00",
+      "Client": "Client 1",
+      "Montant": 700,
+      "Mode de paiement": "Espèces"
+     },
+     {
+      "Date": "2024-03-05 12:00",
+      "Client": "Client 2",
+      "Montant": 1400,
+      "Mode de paiement": "Espèces"
+     },
+     {
+      "Date": "2024-03-06 12:00",
+      "Client": "Client 1",
+      "Montant": 300,
+      "Mode de paiement": ""
+     },
+     {
+      "Date": "2024-03-07 12:00",
+      "Client": "Client 2",
+      "Montant": 600,
+      "Mode de paiement": ""
+     }
+    ]
+   },
+   {
+    "name": "Règlements fournisseurs",
+    "rows": []
+   },
+   {
+    "name": "Créances ouvertes",
+    "rows": [
+     {
+      "Client": "Client 1",
+      "Date": "2024-03-01 13:00",
+      "Échéance": "",
+      "Montant initial": 3000,
+      "Reste dû": 2000
+     },
+     {
+      "Client": "Client 2",
+      "Date": "2024-03-02 13:00",
+      "Échéance": "",
+      "Montant initial": 6000,
+      "Reste dû": 4000
+     }
+    ]
+   },
+   {
+    "name": "TVA par jour",
+    "rows": [
+     {
+      "Date": "2024-03-01",
+      "TVA": 0
+     },
+     {
+      "Date": "2024-03-02",
+      "TVA": 0
+     },
+     {
+      "Date": "2024-03-11",
+      "TVA": 0
+     },
+     {
+      "Date": "2024-03-12",
+      "TVA": 0
+     },
+     {
+      "Date": "2024-03-21",
+      "TVA": 0
+     },
+     {
+      "Date": "2024-03-22",
+      "TVA": 0
+     }
+    ]
+   }
+  ]
+ },
+ "mine": {
+  "sheets": [
+   {
+    "name": "Ventes",
+    "rows": [
+     {
+      "Date": "2024-03-01 12:00",
+      "Numéro": "VTE-1",
+      "Client": "",
+      "Total TTC": 1000,
+      "TVA": 0,
+      "Remise": 0,
+      "Statut": "Payée",
+      "Mode de paiement": "",
+      "Référence FNE": ""
+     }
+    ]
+   },
+   {
+    "name": "Achats",
+    "rows": []
+   },
+   {
+    "name": "Dépenses",
+    "rows": []
+   },
+   {
+    "name": "Règlements fournisseurs",
+    "rows": []
+   },
+   {
+    "name": "TVA par jour",
+    "rows": [
+     {
+      "Date": "2024-03-01",
+      "TVA": 0
+     },
+     {
+      "Date": "2024-03-11",
+      "TVA": 0
+     },
+     {
+      "Date": "2024-03-21",
+      "TVA": 0
+     }
+    ]
+   }
+  ],
+  "summary": [
+   [
+    "Période",
+    "2024-03-01 → 2024-03-31"
+   ],
+   [
+    "Ventes (TTC)",
+    1000
+   ],
+   [
+    "TVA nette collectée",
+    0
+   ],
+   [
+    "Achats",
+    0
+   ],
+   [
+    "Dépenses",
+    0
+   ],
+   [
+    "Règlements de dettes fournisseurs payés",
+    0
+   ]
+  ]
+ },
+ "other": {
+  "sheets": [
+   {
+    "name": "Ventes",
+    "rows": [
+     {
+      "Date": "2024-03-02 12:00",
+      "Numéro": "VTE-2",
+      "Client": "",
+      "Total TTC": 2000,
+      "TVA": 0,
+      "Remise": 0,
+      "Statut": "Payée",
+      "Mode de paiement": "",
+      "Référence FNE": ""
+     }
+    ]
+   },
+   {
+    "name": "Achats",
+    "rows": []
+   },
+   {
+    "name": "Dépenses",
+    "rows": []
+   },
+   {
+    "name": "Règlements fournisseurs",
+    "rows": []
+   },
+   {
+    "name": "TVA par jour",
+    "rows": [
+     {
+      "Date": "2024-03-02",
+      "TVA": 0
+     },
+     {
+      "Date": "2024-03-12",
+      "TVA": 0
+     },
+     {
+      "Date": "2024-03-22",
+      "TVA": 0
+     }
+    ]
+   }
+  ],
+  "summary": [
+   [
+    "Période",
+    "2024-03-01 → 2024-03-31"
+   ],
+   [
+    "Ventes (TTC)",
+    2000
+   ],
+   [
+    "TVA nette collectée",
+    0
+   ],
+   [
+    "Achats",
+    0
+   ],
+   [
+    "Dépenses",
+    0
+   ],
+   [
+    "Règlements de dettes fournisseurs payés",
+    0
+   ]
+  ]
+ }
+}

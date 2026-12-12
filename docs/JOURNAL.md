@@ -4502,5 +4502,8 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
 - **Export comptable** : feuille « Règlements fournisseurs » (date locale, fournisseur, mode — vide pour les anciens — montant)
   et ligne au résumé, filtrées par la boutique de la dette. Au passage, « Virement » et « Autre » (dépenses comprises)
   sortaient en code brut (`bank_transfer`) : libellés corrigés. Test dans `AccountantExport.test.ts`, 6 mutations détectées.
-- Repéré, non modifié : les feuilles Règlements clients, Créances ouvertes et Remboursements de cet export ne sont pas
-  filtrées par boutique.
+- **Corrigé ensuite** (décision de la session pilote) : ces trois feuilles de l'export, et les lignes du résumé qui en
+  découlent (dont les ventes nettes), ignoraient la boutique demandée. Remboursement = boutique de la vente d'origine ;
+  règlement client = boutique de la créance, comme la trésorerie ; une ligne sans boutique sort de l'export par boutique
+  (comme dans les autres rapports ; les migrations les rattachent à la première). Export global inchangé :
+  `AccountantExportStores.test.ts` (instantané pris avec l'ancien service, 6 mutations détectées).
