@@ -4334,6 +4334,31 @@ Retour utilisateur : certaines fonctions n'avaient pas de sortie. Revue de tous 
 - Limites : l'intermédiaire fabriqué automatiquement l'est par demi-fournée entière (le surplus reste en réserve, il peut
   périmer) ; pas de rendement par taille ; l'intermédiaire n'a pas d'écran de stock dédié (il se voit dans Stock).
 
+### 2026-12-11 — Module Supermarché (balance, réassort, démarque)
+
+- **Activité** `supermarche` : profil dans `ACTIVITY_PROFILES` (ventes, produits, stock, fournisseurs, achats obligatoires ;
+  promotions + Clients/Dépenses/Contrôles cochés ; multi-boutique et devis optionnels), entrée du registre web (onglet
+  Produits renommé « Rayons », pack de départ `sectorPacks.supermarche` FR/EN avec produits au kilo). Migration **31**
+  (`supermarket_plu`, `supermarket_shelf_rules`, `supermarket_markdowns`).
+- **Trois outils** ([SupermarcheService.ts](packages/core/src/modules/supermarche/SupermarcheService.ts), onglets Balance /
+  Réassort / Démarque) :
+  1. **Balance** : un PLU (1–99999) par variante ; `parseScaleBarcode` lit l'étiquette EAN-13 « 2 PPPPP VVVVVV C » (poids en
+     grammes ou montant, réglage local `waribox-scale-mode`) ; `resolveScaleBarcode` donne produit + quantité décimale. Branché
+     dans `SalesPage.handleBarcodeScan` **seulement** pour l'activité supermarché et **après** la recherche d'un code-barres
+     produit exact (les codes internes générés par `ensureVariantBarcode` commencent aussi par 20 : un PLU 0 est de toute façon refusé).
+  2. **Réassort** : seuil min / niveau visé par variante ; `getReplenishmentPlan` = (visé − rayon) plafonné par la réserve vendable ;
+     `replenish` enchaîne des `transferStock` ordinaires (un par ligne, chacun sa transaction — pas de tout-ou-rien ; lots FEFO
+     et coûts conservés, répliqué comme tout transfert).
+  3. **Démarque** : produits dont une péremption tombe dans les 7 jours, remise suggérée par palier (≤1 j 50 %, ≤3 j 30 %,
+     ≤7 j 15 %) ; `applyMarkdown` crée une promotion de produit jusqu'à la date de péremption. **Refusée tant qu'il reste des lots
+     frais du même produit** (la promotion vaut pour tout le produit) — c'est la limite assumée de réutiliser les promotions du cœur.
+- Réglages (PLU, seuils, démarque) réservés au Maître (`assertMasterOnly`). Limites : PLU/seuils absents de l'instantané, donc
+  un appareil relié ne lit pas les étiquettes de balance ; pas de rayons/familles propres (les catégories du cœur font l'affaire) ;
+  paliers de démarque non configurables ; un seul format d'étiquette (préfixe 2, PLU 5 chiffres, valeur 6 chiffres).
+- Vérifié : tests Vitest (`modules/supermarche/`), `turbo run build test`, parcours navigateur (installation, Balance : PLU +
+  essai d'étiquette 1,25 kg → 1 250 F, Réassort : création d'un seuil, Démarque vide). Le scan réel en caisse n'a pas été
+  essayé dans le navigateur (session de caisse non ouverte) ; ni le cas démarque avec stock réel (couvert par les tests).
+
 ## Prochaines pistes suggérées
 
 1. Décider d'installer ESLint ou de retirer le script `lint` du

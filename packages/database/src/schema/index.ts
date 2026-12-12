@@ -24,3 +24,4 @@ export * from "./fne";
 export * from "./approvals";
 export * from "./gas";
 export * from "./bakery";
+export * from "./supermarket";

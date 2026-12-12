@@ -666,6 +666,32 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE bakery_productions ADD COLUMN parent_production_id INTEGER",
     ],
   },
+  // Supermarché : codes balance (PLU), seuils de réassort en rayon, démarques.
+  {
+    id: 31,
+    statements: [
+      `CREATE TABLE supermarket_plu (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        variant_id INTEGER NOT NULL UNIQUE REFERENCES product_variants(id),
+        plu INTEGER NOT NULL UNIQUE,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE supermarket_shelf_rules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        variant_id INTEGER NOT NULL UNIQUE REFERENCES product_variants(id),
+        min_quantity REAL NOT NULL,
+        target_quantity REAL NOT NULL
+      )`,
+      `CREATE TABLE supermarket_markdowns (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_id INTEGER NOT NULL REFERENCES products(id),
+        promotion_id INTEGER NOT NULL,
+        percent REAL NOT NULL,
+        expiry_date TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

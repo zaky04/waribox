@@ -13,6 +13,7 @@ import {
   listLocations,
   listProducts,
   listAllVariants,
+  resolveScaleBarcode,
   pointsToDiscount,
   type ActivePromotionWithProducts,
   type EquivalentProduct,
@@ -44,6 +45,7 @@ import { useAuth } from "../auth/useAuth";
 import { PrinterPanel } from "../printer/PrinterPanel";
 import { usePrinter } from "../printer/usePrinter";
 import { BarcodeCameraScanner, isCameraScanSupported } from "./BarcodeCameraScanner";
+import { getScaleMode } from "../supermarche/scaleMode";
 import { CloseCashSessionPanel } from "./CloseCashSessionPanel";
 import { OpenCashSessionScreen } from "./OpenCashSessionScreen";
 import { SimpleCashScreen } from "./SimpleCashScreen";
@@ -223,12 +225,12 @@ export function SalesPage() {
   const resolveTaxRate = (product: Product) =>
     businessSettings?.taxEnabled ? (product.taxRate ?? businessSettings.defaultTaxRate ?? 0) : 0;
 
-  const addVariantToCart = (variant: Variant, product: Product) => {
+  const addVariantToCart = (variant: Variant, product: Product, quantity = 1) => {
     setCart((prev) => {
       const existing = prev.find((line) => line.variantId === variant.id);
       if (existing) {
         return prev.map((line) =>
-          line.variantId === variant.id ? { ...line, quantity: line.quantity + 1 } : line,
+          line.variantId === variant.id ? { ...line, quantity: Math.round((line.quantity + quantity) * 1000) / 1000 } : line,
         );
       }
       return [
@@ -238,7 +240,7 @@ export function SalesPage() {
           productId: product.id,
           productName: variantDisplayName(variant, product),
           unitPrice: variant.priceOverride ?? product.salePrice,
-          quantity: 1,
+          quantity,
           taxRate: resolveTaxRate(product),
         },
       ];
@@ -255,6 +257,20 @@ export function SalesPage() {
     (code: string) => {
       const variant = variants.find((v) => v.barcode === code);
       if (!variant) {
+        // Supermarché : étiquette de balance (code 13 chiffres « 2 PLU poids/montant ») → produit + quantité pesée.
+        if (businessSettings?.sectorType === "supermarche") {
+          void resolveScaleBarcode(db, code, getScaleMode()).then((line) => {
+            const scaled = line && variants.find((v) => v.id === line.variantId);
+            const scaledProduct = scaled && products.find((p) => p.id === scaled.productId);
+            if (!line || !scaled || !scaledProduct) {
+              setCheckoutError(t("sales.noProductForBarcode", { code }));
+              return;
+            }
+            setCheckoutError(null);
+            addVariantToCart(scaled, scaledProduct, line.quantity);
+          });
+          return;
+        }
         setCheckoutError(t("sales.noProductForBarcode", { code }));
         return;
       }
@@ -263,7 +279,8 @@ export function SalesPage() {
       setCheckoutError(null);
       addVariantToCart(variant, product);
     },
-    [variants, products, t],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [variants, products, t, businessSettings?.sectorType, db],
   );
 
   useBarcodeScanner({ onScan: handleBarcodeScan, enabled: !!session });

@@ -248,6 +248,13 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   le produit fini ; boucles refusées à la saisie ; intermédiaires exclus de la fin de journée et du plan suggéré (dont les
   manques sont calculés en matières premières, `explodeRawNeeds`). Limites : pas de rendement par
   taille, le plan ignore jours fériés/météo et les invendus passés, invendus non répliqués.
+- **Supermarché** ([SupermarcheService.ts](packages/core/src/modules/supermarche/SupermarcheService.ts), onglets Balance / Réassort /
+  Démarque) : trois outils sur le stock du cœur. **Balance** : PLU par variante (`supermarket_plu`) + lecture de l'étiquette EAN-13
+  « 2 PPPPP VVVVVV C » (poids en g ou montant) ; `SalesPage` ne tente `resolveScaleBarcode` qu'en activité supermarché et après la
+  recherche d'un code-barres produit exact. **Réassort** : seuils `supermarket_shelf_rules`, `replenish` = suite de `transferStock`
+  (une transaction par ligne, pas de tout-ou-rien). **Démarque** : paliers 50/30/15 % à 1/3/7 jours, `applyMarkdown` crée une
+  promotion de produit jusqu'à la péremption et refuse s'il reste des lots frais du même produit. Écritures de réglage réservées
+  au Maître ; PLU/seuils hors instantané (un appareil relié ne lit pas les étiquettes).
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

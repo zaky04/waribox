@@ -56,7 +56,8 @@
     "advanced": "Advanced settings",
     "inventory": "Stock count",
     "controls": "Controls",
-    "approvals": "Requests"
+    "approvals": "Requests",
+    "productsSupermarche": "Aisles"
   },
   "topbar": {
     "impersonatingPrefix": "Signed in as",
@@ -276,7 +277,8 @@
       "countryNone": "— Choose a country —",
       "sectorBoulangerie": "Bakery / pastry",
       "sectorQuincaillerie": "Hardware / building materials",
-      "sectorGaz": "Gas depot"
+      "sectorGaz": "Gas depot",
+      "sectorSupermarche": "Supermarket / grocery"
     },
     "appearance": {
       "heading": "Appearance",
@@ -3246,6 +3248,68 @@
           "unit": "unit"
         }
       ]
+    },
+    "supermarche": {
+      "categories": [
+        "Fruit and vegetables",
+        "Butcher and fishmonger",
+        "Dairy",
+        "Grocery",
+        "Drinks",
+        "Hygiene and cleaning"
+      ],
+      "products": [
+        {
+          "name": "Tomatoes",
+          "category": "Fruit and vegetables",
+          "unit": "kg"
+        },
+        {
+          "name": "Onions",
+          "category": "Fruit and vegetables",
+          "unit": "kg"
+        },
+        {
+          "name": "Plantain",
+          "category": "Fruit and vegetables",
+          "unit": "kg"
+        },
+        {
+          "name": "Whole chicken",
+          "category": "Butcher and fishmonger",
+          "unit": "kg"
+        },
+        {
+          "name": "Milk 1 L",
+          "category": "Dairy",
+          "unit": "unit"
+        },
+        {
+          "name": "Plain yoghurt",
+          "category": "Dairy",
+          "unit": "unit"
+        },
+        {
+          "name": "Rice 5 kg",
+          "category": "Grocery",
+          "unit": "unit"
+        },
+        {
+          "name": "Oil 1 L",
+          "category": "Grocery",
+          "unit": "unit"
+        },
+        {
+          "name": "Mineral water 1.5 L",
+          "category": "Drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Soap",
+          "category": "Hygiene and cleaning",
+          "unit": "unit"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -3672,6 +3736,83 @@
         "failed": "Failed",
         "cancelled": "Cancelled"
       }
+    }
+  },
+  "supermarche": {
+    "nav": {
+      "scale": "Scale",
+      "shelf": "Restock",
+      "markdown": "Markdown"
+    },
+    "errors": {
+      "pluRange": "The scale code (PLU) must be a whole number from 1 to 99999.",
+      "pluTaken": "This scale code is already used by another product.",
+      "productNotFound": "Product not found.",
+      "minInvalid": "The minimum level must be zero or more.",
+      "targetInvalid": "The target level must be higher than the minimum level.",
+      "notExpiring": "This product has no near expiry to mark down.",
+      "alreadyMarkedDown": "A discount is already running on this product.",
+      "freshStockMixed": "This product also has fresh lots: the discount would apply to the whole product. Sell or remove the expiring lots first.",
+      "percentRange": "The discount must be between 0 and 90%."
+    },
+    "scale": {
+      "title": "Scale and sale by weight",
+      "hint": "Link a scale code (PLU) to each weighed product. At the till, scanning the label printed by the scale (13 digits starting with 2) adds the product with its weight.",
+      "pickProduct": "Pick a product",
+      "plu": "Scale code (PLU)",
+      "save": "Save",
+      "saved": "Scale code saved.",
+      "product": "Product",
+      "unitPrice": "Price",
+      "remove": "Remove",
+      "empty": "No weighed product yet.",
+      "testTitle": "Try a label",
+      "mode": "The scale prints",
+      "modeWeight": "the weight",
+      "modePrice": "the amount",
+      "modeHint": "Setting of this device: it must match how the scale is configured.",
+      "testPlaceholder": "Label code (13 digits)",
+      "test": "Try",
+      "testUnknown": "Label not recognised or unknown scale code.",
+      "testResult": "{{product}}: {{quantity}} for {{amount}}"
+    },
+    "shelf": {
+      "title": "Aisle restocking",
+      "hint": "Set a minimum and a target level on the shelf for each product. Below the minimum, moving stock up from the reserve is suggested (soonest-expiring lots first).",
+      "planTitle": "To restock now",
+      "moveAll": "Restock all",
+      "move": "Restock",
+      "planEmpty": "No aisle is below its minimum.",
+      "product": "Product",
+      "onShelf": "On shelf / target",
+      "inReserve": "In reserve",
+      "toMove": "To move",
+      "short": "reserve too low",
+      "pickProduct": "Pick a product",
+      "min": "Minimum level",
+      "target": "Target level",
+      "saveRule": "Save level",
+      "ruleSaved": "Level saved.",
+      "rulesTitle": "Defined levels",
+      "rulesEmpty": "No level defined.",
+      "removeRule": "Remove",
+      "moved": "{{count}} product(s) moved to the shelf."
+    },
+    "markdown": {
+      "title": "Markdown of near-expiry products",
+      "hint": "Products expiring within the week, with a suggested discount (50% at 1 day, 30% at 3 days, 15% at 7 days). Starting the markdown creates a promotion until the expiry date.",
+      "empty": "No product to mark down.",
+      "product": "Product",
+      "expiry": "Expiry",
+      "quantity": "Expiring / in stock",
+      "percent": "Discount %",
+      "daysLeft_one": "{{count}} day",
+      "daysLeft_other": "{{count}} days",
+      "apply": "Start markdown",
+      "active": "Markdown running",
+      "mixed": "Fresh lots of the same product: deal with them first",
+      "applied": "Markdown started on {{product}}.",
+      "promoName": "Markdown {{product}}"
     }
   }
 }

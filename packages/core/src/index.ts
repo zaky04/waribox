@@ -70,6 +70,7 @@ export * from "./sync/workerRpc";
 export * from "./sync/workerSync";
 export * from "./modules/gas";
 export * from "./modules/bakery";
+export * from "./modules/supermarche";
 export type { ActivityModuleManifest, ActivityProfile, GenericModuleKey } from "./modules/types";
 export * from "./modules/activities";
 export * from "./domain/paymentKinds";
