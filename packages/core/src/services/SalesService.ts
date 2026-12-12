@@ -45,6 +45,11 @@ export interface CreateSaleInput {
   saleMode: "pos" | "form";
   items: SaleItemInput[];
   discount?: number;
+  /**
+   * Frais de livraison (TTC, facultatifs) ajoutés au total : c'est de la recette encaissée avec la vente, sans ligne de
+   * stock ni TVA (sans taux). Ils ne rapportent pas de points de fidélité. Hors de ce champ, rien ne change.
+   */
+  deliveryFee?: number;
   redeemPoints?: number;
   paymentMethod: PaymentMethod;
   amountPaid?: number;
@@ -132,6 +137,8 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
   assertValidLines(input.items);
   if (input.discount !== undefined) assertValidAmount(input.discount, { allowZero: true });
   if (input.amountPaid !== undefined) assertValidAmount(input.amountPaid, { allowZero: true });
+  if (input.deliveryFee !== undefined) assertValidAmount(input.deliveryFee, { allowZero: true });
+  const deliveryFee = roundMoney(input.deliveryFee ?? 0);
   // Responsable vérifié hors transaction (voir RefundsService.createRefund).
   const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
 
@@ -253,7 +260,8 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     if (discount > itemsTotal) {
       throw new Error(t("coreErrors.sales.discountExceedsTotal"));
     }
-    const total = roundMoney(Math.max(0, itemsTotal - discount));
+    const merchandiseTotal = roundMoney(Math.max(0, itemsTotal - discount));
+    const total = roundMoney(merchandiseTotal + deliveryFee);
     // TVA extraite APRÈS la remise sur la facture (voir domain/tax.ts) : hors taxe + TVA = total payé.
     const taxTotal = saleTaxTotal(
       input.items.map((item) => ({ total: computeItemTotal(item), taxRate: item.taxRate ?? 0 })),
@@ -446,7 +454,8 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     let loyaltyEarnEvent: SaleCreatedEventPayload["loyaltyEarn"];
     if (customerId) {
       const earnSyncId = crypto.randomUUID();
-      const earned = await earnPoints(db, { customerId, amount: total, saleId: sale.id, ratio, syncId: earnSyncId });
+      // Les points se gagnent sur les articles, pas sur les frais de livraison.
+      const earned = await earnPoints(db, { customerId, amount: merchandiseTotal, saleId: sale.id, ratio, syncId: earnSyncId });
       if (earned) loyaltyEarnEvent = { syncId: earnSyncId, pointsDelta: earned.pointsDelta };
     }
 
@@ -459,6 +468,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         number: sale.number,
         total,
         paymentStatus,
+        ...(deliveryFee > 0 ? { deliveryFee } : {}),
         // Remise hors promotion : montant et responsable qui l'a approuvée (pour le tableau de bord Contrôles).
         ...(unauthorizedDiscount > 0 ? { unauthorizedDiscount, discountApprovedBy } : {}),
         // Vente sur ordonnance : référence et prescripteur (traçabilité, Contrôles).

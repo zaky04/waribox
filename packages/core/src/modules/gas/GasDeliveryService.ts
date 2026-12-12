@@ -4,6 +4,7 @@ import { t } from "@gestion-boutique/i18n";
 import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly } from "../../domain/relayGuard";
+import { assertValidAmount } from "../../domain/validation";
 import "./GasPaymentKinds";
 import { logAction } from "../../services/AuditService";
 import { createSale } from "../../services/SalesService";
@@ -49,6 +50,8 @@ export interface CreateDeliveryInput {
   slot?: "any" | "morning" | "afternoon" | "evening";
   note?: string;
   driverId?: number;
+  /** Frais de livraison facultatifs (TTC), encaissés avec la vente à la validation. 0 ou absent = aucun. */
+  deliveryFee?: number;
   userId: number;
 }
 
@@ -56,6 +59,8 @@ export async function createDelivery(db: Database, input: CreateDeliveryInput, a
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   if (input.items.length === 0 || input.items.some((i) => !Number.isInteger(i.quantity) || i.quantity <= 0)) throw new Error(t("gas.errors.quantityPositive"));
+  const deliveryFee = input.deliveryFee ?? 0;
+  assertValidAmount(deliveryFee, { allowZero: true });
   return withTransaction(async () => {
     const stock = await listGasStock(db, input.storeId);
     const reserved = await getReservedByProduct(db, input.storeId);
@@ -81,6 +86,7 @@ export async function createDelivery(db: Database, input: CreateDeliveryInput, a
         mode: input.mode,
         paymentMethod: input.paymentMethod,
         driverId: input.driverId ?? null,
+        deliveryFee,
         items: JSON.stringify(items),
         createdBy: input.userId,
       })
@@ -155,7 +161,8 @@ export async function completeDelivery(db: Database, input: { deliveryId: number
     const depositTotal = lines.reduce((n, l) => n + l.row.depositAmount * l.item.quantity, 0);
     const driverId = claimed.driverId ?? input.userId;
     const locations = await ensureLocationsForStore(db, claimed.storeId);
-    const cashDue = computeCashDue(claimed.paymentMethod, claimed.mode as "exchange" | "deposit", gasTotal, depositTotal);
+    // Les frais de livraison font partie de la vente : espèces du livreur si payé en espèces, jamais à crédit.
+    const cashDue = computeCashDue(claimed.paymentMethod, claimed.mode as "exchange" | "deposit", gasTotal + claimed.deliveryFee, depositTotal);
     const gas: GasSaleData = {
       lines: claimed.items.map((i) => ({ variantId: i.variantId, mode: claimed.mode as "exchange" | "deposit" })),
       delivery: { id: claimed.id, driverId, collectedCash: cashDue },
@@ -170,6 +177,7 @@ export async function completeDelivery(db: Database, input: { deliveryId: number
         items: lines.map((l) => ({ variantId: l.item.variantId, quantity: l.item.quantity, unitPrice: l.row.salePrice })),
         paymentMethod: claimed.paymentMethod as "cash" | "card" | "mobile_money" | "credit",
         amountPaid: claimed.paymentMethod === "credit" ? 0 : undefined,
+        deliveryFee: claimed.deliveryFee,
         surfaceLocationId: locations.surface_vente,
         storeId: claimed.storeId,
         extensions: { [GAS_MODULE_ID]: gas },
