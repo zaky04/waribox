@@ -5227,6 +5227,12 @@ fermeture pendant l'envoi = « incertain », jamais renvoyé seul. Écran : Para
 (renvoyer, ou saisir le numéro d'un avoir établi sur la plateforme) ; l'historique des ventes affiche leur état.
 Tests : `fneCreditNotes.test.ts`.
 
+**Prix hors taxe (commit suivant, défaut corrigé)** : `buildFneInvoicePayload` envoyait le prix TTC dans `amount`, que la
+DGI définit comme le « Prix unitaire HT » et auquel elle ajoute la TVA : chaque facture certifiée aurait été majorée de la
+taxe (18 %). L'exemple officiel le confirme (30×20 000 et 20×12 000, remises 10 % + 10 % = 680 400 HT ; + 172 260 de taxes
+= 852 660). Un taux autre que 18, 9 ou 0 % est désormais refusé. **Les factures déjà certifiées en production, s'il y en a,
+sont à vérifier.** À confirmer en bac à sable : l'arrondi de la DGI, et que le total certifié égale le total de la vente.
+
 **Limites** : les ventes certifiées avant cette version n'ont pas les identifiants (avoir à la main) ; la certification
 des VENTES réessaie encore après une réponse perdue (risque de doublon, non corrigé) ; pas d'impression du numéro
 d'avoir ; jamais essayé contre la DGI ni à l'écran avec une vraie clé.

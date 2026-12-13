@@ -22,6 +22,18 @@ export function mapTaxRateToFneCode(taxRate: number): FneTaxCode {
   return "TVAC";
 }
 
+const FNE_TAX_RATES: Record<FneTaxCode, number> = { TVA: 18, TVAB: 9, TVAC: 0, TVAD: 0 };
+
+// La FNE attend le prix unitaire HORS TAXE (`amount` : « Prix unitaire HT » dans la procédure API de la DGI) et ajoute
+// elle-même la TVA du code ; WariBox saisit des prix TTC. Un taux sans code FNE est refusé : la facture certifiée
+// aurait une TVA différente de celle de la vente.
+function unitPriceExcludingTax(unitPrice: number, taxRate: number): number {
+  if (FNE_TAX_RATES[mapTaxRateToFneCode(taxRate)] !== taxRate) {
+    throw new Error(t("coreErrors.fne.unknownTaxRate", { rate: taxRate }));
+  }
+  return Math.round(((unitPrice * 100) / (100 + taxRate)) * 1e6) / 1e6;
+}
+
 export interface FneCustomerLike {
   fullName: string;
   phone: string | null;
@@ -57,7 +69,7 @@ export function buildFneInvoicePayload(
   const fneItems: FneInvoiceItem[] = items.map((item) => ({
     description: `Article #${item.variantId}`,
     quantity: item.quantity,
-    amount: item.unitPrice,
+    amount: unitPriceExcludingTax(item.unitPrice, item.taxRate),
     taxes: [mapTaxRateToFneCode(item.taxRate)],
     discount: toDiscountPercent(item.discount, item.quantity * item.unitPrice),
   }));

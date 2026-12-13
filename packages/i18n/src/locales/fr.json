@@ -1806,6 +1806,7 @@
   },
   "coreErrors": {
     "fne": {
+      "unknownTaxRate": "Taux de TVA {{rate}} % inconnu de la FNE (18, 9 ou 0 % seulement) : facture à établir sur la plateforme.",
       "creditNoteNotOpen": "Cet avoir n'est plus à traiter.",
       "referenceRequired": "Saisis le numéro de l'avoir affiché sur la plateforme FNE."
     },

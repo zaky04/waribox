@@ -1806,6 +1806,7 @@
   },
   "coreErrors": {
     "fne": {
+      "unknownTaxRate": "VAT rate {{rate}}% is unknown to FNE (18, 9 or 0% only): issue the invoice on the platform.",
       "creditNoteNotOpen": "This credit note no longer needs handling.",
       "referenceRequired": "Enter the credit note number shown on the FNE platform."
     },

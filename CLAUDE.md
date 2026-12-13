@@ -180,7 +180,7 @@ promotions, etc.), miroir des services de `packages/core`.
   injecté). **L'API n'a aucune clé d'idempotence** : seul un refus explicite (4xx) est réessayé ; réponse perdue, 5xx ou
   application fermée = « incertain », jamais renvoyé seul (une personne vérifie sur la FNE). Vente certifiée avant la
   migration 53 = avoir « à la main ». Suivi dans Paramètres → FNE et l'historique des ventes. Jamais testé avec une
-  vraie clé DGI.
+  vraie clé DGI. **`amount` = prix unitaire HORS TAXE** (la DGI ajoute la TVA du code) : jamais le prix TTC saisi ; taux hors 18 / 9 / 0 % refusé.
 
 - **Pas d'écran sans sortie** : tout écran, étape, panneau ou modale doit offrir un retour visible (Annuler / Fermer /
   « Retour à l'accueil »). Pour un écran qui bloque la page (ouverture de caisse, porte du code avancé), utiliser
