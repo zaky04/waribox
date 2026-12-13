@@ -5227,3 +5227,10 @@ affichage du réglage. La découpe, les commissions et le seuil des invendus n'o
   case et les étiquettes l'affichent ; la tuile d'un article en grille montre le prix de l'article.
 - Ticket (PDF ou imprimante) depuis l'échange ; la reprise et la différence y figurent, aussi à la réimpression.
 - **Preuves** : 3 tests, cinq mutations détectées. Rien vu à l'écran.
+
+## 2026-12-13 — Limites des modules métier : gaz
+
+Le ticket gaz existait déjà. Seul manque constaté : la réimpression depuis l'historique des ventes perdait les frais de
+livraison et les mentions vides / consigne. `GasReceiptService` s'enregistre désormais par `registerReceiptExtras("gaz")` ;
+Vente gaz et Livraisons utilisent le même `buildSaleReceiptData` (`gasReceipt.ts` supprimé). Vérifié par test (mutation
+sur la ligne de frais attrapée) ; pas vérifié à l'écran.

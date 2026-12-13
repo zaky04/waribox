@@ -13,7 +13,7 @@ import { saveGeneratedFile } from "../../lib/saveFile";
 import { useAuth } from "../auth/useAuth";
 import { PrinterPanel } from "../printer/PrinterPanel";
 import { usePrinter } from "../printer/usePrinter";
-import { buildGasReceiptData } from "./gasReceipt";
+import { buildSaleReceiptData } from "../sales/saleReceipt";
 
 type Customer = typeof schema.customers.$inferSelect;
 type Row = GasDelivery & { customerName: string; driverName: string | null };
@@ -203,9 +203,9 @@ export function GasDeliveriesPage() {
                     )}
                     {r.status === "delivered" && r.saleId != null && (
                       <>
-                        <button type="button" style={secondary} onClick={() => void run(async () => { const data = await buildGasReceiptData(db, r.saleId!); if (data) await saveGeneratedFile(buildReceiptPdf(data), `ticket-gaz-${data.saleNumber}.pdf`); })}>{t("gas.deliveries.receipt")}</button>{" "}
+                        <button type="button" style={secondary} onClick={() => void run(async () => { const data = await buildSaleReceiptData(db, r.saleId!); if (data) await saveGeneratedFile(buildReceiptPdf(data), `ticket-gaz-${data.saleNumber}.pdf`); })}>{t("gas.deliveries.receipt")}</button>{" "}
                         {printer.connected && (
-                          <button type="button" style={secondary} onClick={() => void run(async () => { const data = await buildGasReceiptData(db, r.saleId!); if (data) await printer.print(await buildReceipt(data)); })}>{t("gas.receipt.print")}</button>
+                          <button type="button" style={secondary} onClick={() => void run(async () => { const data = await buildSaleReceiptData(db, r.saleId!); if (data) await printer.print(await buildReceipt(data)); })}>{t("gas.receipt.print")}</button>
                         )}
                       </>
                     )}

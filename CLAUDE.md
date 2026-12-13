@@ -482,7 +482,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
 - **Gaz** : pleines = stock WariBox ; vides et consignes = grands livres `gas_empty_movements` / `gas_deposit_movements`.
   La consigne n'est **pas du chiffre d'affaires** : paiement séparé (`referenceType` `gas_deposit` / `gas_deposit_refund`),
   compté dans le tiroir (`CashSessionService`) et la trésorerie (`getCashFlow`). Limites : écritures réservées au Maître
-  (non répliquées), pas de ticket gaz dédié.
+  (non répliquées).
   **Dossier comptable** : point d'extension neutre `registerAccountantSection`
   ([accountantExtensions.ts](packages/core/src/services/accountantExtensions.ts)) ; le gaz y ajoute la feuille « Consignes »
   (une ligne par encaissement ou restitution, boutique et jour local du paiement) et deux totaux au résumé, hors ventes.
@@ -504,7 +504,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   « Reprendre » (`recoverDelivery`) la remet en attente. Une commande bloquée par une version antérieure peut avoir sa vente :
   `listRecoveryCandidates` la propose pour la rattacher (écarter cette proposition demande un second choix explicite). La
   reprise ne crée jamais de vente. **Achats** : `createPurchase(..., extensions: { gaz: { lines: [{ variantId, emptiesReturned }] } })` sort les vides
-  rendues dans la même transaction. **Frais de livraison** (migration 40, `gas_deliveries.delivery_fee`, 0 par défaut) : saisis sur la commande, passés à `createSale({ deliveryFee })` à la validation ; ils sont dans `sales.total` (recette, TVA nulle, pas de points de fidélité), dans les espèces du livreur si payés en espèces, jamais à crédit ni consigne. **Ticket gaz** : [GasReceiptService.ts](packages/core/src/modules/gas/GasReceiptService.ts) relit frais, vides reprises et consigne dans les grands livres ; la consigne est imprimée sous le paiement, hors total ; `apps/web/src/features/gas/gasReceipt.ts` assemble le ticket (réimpression depuis Vente gaz et Livraisons). Pas de tournées multi-arrêts, ni acompte à la commande.
+  rendues dans la même transaction. **Frais de livraison** (migration 40, `gas_deliveries.delivery_fee`, 0 par défaut) : saisis sur la commande, passés à `createSale({ deliveryFee })` à la validation ; ils sont dans `sales.total` (recette, TVA nulle, pas de points de fidélité), dans les espèces du livreur si payés en espèces, jamais à crédit ni consigne. **Ticket gaz** : [GasReceiptService.ts](packages/core/src/modules/gas/GasReceiptService.ts) relit frais, vides reprises et consigne dans les grands livres ; la consigne est imprimée sous le paiement, hors total ; ils passent par le ticket commun (`registerReceiptExtras`) : même ticket depuis Vente gaz, Livraisons et l'historique des ventes. Pas de tournées multi-arrêts, ni acompte à la commande.
 
 ## Environnement de dev (spécifique à cette machine)
 

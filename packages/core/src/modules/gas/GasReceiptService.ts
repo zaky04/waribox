@@ -3,6 +3,7 @@ import { schema } from "@gestion-boutique/database";
 import { formatAmountPlain, t } from "@gestion-boutique/i18n";
 import { and, eq } from "drizzle-orm";
 import { roundMoney } from "../../domain/money";
+import { registerReceiptExtras } from "../../services/receiptExtensions";
 
 // Ce que le ticket de vente ne montre pas seul pour une vente de gaz. Tout reste lu dans les grands livres du module :
 // rien n'est recopié, donc un ticket réimprimé donne le même résultat que le premier.
@@ -49,3 +50,13 @@ export function gasReceiptNotes(extras: GasReceiptExtras): string[] {
   }
   return notes;
 }
+
+// Ticket commun (historique des ventes, réimpression) : frais de livraison en ligne, vides et consigne en mentions.
+registerReceiptExtras("gaz", async (db, saleId) => {
+  const extras = await getGasReceiptExtras(db, saleId);
+  const fee = extras.deliveryFee;
+  return {
+    lines: fee > 0 ? [{ label: t("gas.receipt.deliveryFee"), quantity: 1, unitPrice: fee, total: fee }] : [],
+    notes: gasReceiptNotes(extras),
+  };
+});
