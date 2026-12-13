@@ -21,6 +21,8 @@ export function ButcherFreshnessPage() {
   const [qty, setQty] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // Une sortie à la fois : sans cela un double clic enregistrait la même perte deux fois.
+  const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
@@ -33,11 +35,14 @@ export function ButcherFreshnessPage() {
   const act = async (action: () => Promise<string>) => {
     setError(null);
     setInfo(null);
+    setBusy(true);
     try {
       setInfo(await action());
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -72,7 +77,7 @@ export function ButcherFreshnessPage() {
       <div style={{ ...cardStyle, overflowX: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
           <strong>{t("boucherie.freshness.lots")}</strong>
-          {expired.length > 0 && <button type="button" style={primaryButtonStyle} onClick={() => void writeOff()}>{t("boucherie.freshness.writeOff")}</button>}
+          {expired.length > 0 && <button type="button" style={primaryButtonStyle} disabled={busy} onClick={() => void writeOff()}>{t("boucherie.freshness.writeOff")}</button>}
         </div>
         {lots.length === 0 ? (
           <p>{t("boucherie.freshness.noLots")}</p>
@@ -132,7 +137,7 @@ export function ButcherFreshnessPage() {
                   <td style={tdStyle}>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       <input style={{ ...inputStyle, width: 80, marginTop: 0 }} type="number" min="0" step="any" aria-label={t("boucherie.freshness.unsold")} value={qty[r.variantId] ?? ""} onChange={(e) => setQty((m) => ({ ...m, [r.variantId]: e.target.value }))} />
-                      <button type="button" style={secondaryButton} disabled={!(Number(qty[r.variantId]) > 0)} onClick={() => void removeUnsold(r)}>{t("boucherie.freshness.remove")}</button>
+                      <button type="button" style={secondaryButton} disabled={busy || !(Number(qty[r.variantId]) > 0)} onClick={() => void removeUnsold(r)}>{t("boucherie.freshness.remove")}</button>
                     </div>
                   </td>
                 </tr>
