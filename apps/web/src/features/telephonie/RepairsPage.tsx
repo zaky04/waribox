@@ -8,6 +8,7 @@ import {
   listProducts,
   listRepairParts,
   setRepairParts,
+  splitDualSerial,
   deliverRepair,
   hasPermission,
   isRelayDevice,
@@ -362,7 +363,7 @@ export function RepairsPage() {
     customerName: r.customerName,
     customerPhone: r.customerPhone ?? undefined,
     device: r.device,
-    serial: r.serial ?? undefined,
+    serial: r.serial ? splitDualSerial(r.serial).join(" / ") : undefined,
     problem: r.problem,
     intakeNotes: r.intakeNotes ?? undefined,
     quote: r.quote ?? undefined,
@@ -390,7 +391,7 @@ export function RepairsPage() {
           {t(`telephonie.repairs.status.${r.status}`)}
         </span>
       </div>
-      <div>{r.device}{r.serial ? ` · ${r.serial}` : ""} — {r.problem}</div>
+      <div>{r.device}{r.serial ? ` · ${splitDualSerial(r.serial).join(" / ")}` : ""} — {r.problem}</div>
       {parts.some((x) => x.repairId === r.id) && (
         <div style={{ fontSize: 13 }}>
           {t("telephonie.repairs.parts")} : {parts.filter((x) => x.repairId === r.id).map((x) => `${partName(x.variantId)} × ${x.quantity}`).join(", ")}

@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { todayISO } from "../../domain/expiry";
 import { MasterOnlyError, setRelayDevice } from "../../domain/relayGuard";
+import { createCustomer } from "../../services/CustomersService";
 import { createProduct } from "../../services/ProductsService";
 import { createPurchase, receivePurchase } from "../../services/PurchasesService";
 import { createRefund } from "../../services/RefundsService";
@@ -336,6 +337,12 @@ describe("appareil à deux IMEI", () => {
     const sale = await sell([{ variantId: phone, quantity: 1 }], [two]);
     expect(await listSaleSerials(db(), sale.id)).toMatchObject([{ serial: one, serial2: two }]);
     expect((await searchSerial(db(), two))[0]).toMatchObject({ serial: one, serial2: two, status: "sold" });
+
+    // Une réparation saisie avec les deux numéros se retrouve sur la même fiche.
+    await db().insert(schema.telephonieRepairs).values({ number: "REP-DUAL", storeId: biz.storeId, customerId: (await createCustomer(db(), { fullName: "Double" }, admin())).id, customerName: "Double", device: "Tecno", serial: `${one}+${two}`, problem: "batterie" }).run();
+    const found = await searchSerial(db(), one);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.repairs.map((r) => r.number)).toEqual(["REP-DUAL"]);
 
     await refund(sale.id, phone, 1, true, [two]);
     expect(await unitStatus(one)).toBe("in_stock");

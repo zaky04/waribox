@@ -267,7 +267,9 @@ export async function searchSerial(db: Database, query: string, today: string = 
     .orderBy(desc(schema.telephonieRepairs.id))
     .limit(50);
   const otherNumbers = new Set(units.map((u) => u.serial2).filter(Boolean));
-  const serials = [...new Set([...units.map((u) => u.serial), ...repairs.map((r) => r.serial!).filter((s) => !otherNumbers.has(s))])];
+  // Une réparation saisie « IMEI1+IMEI2 » se rattache à l'appareil trouvé, pas à une ligne à part.
+  const isUnit = (s: string) => splitDualSerial(s).some((n) => otherNumbers.has(n) || units.some((u) => u.serial === n));
+  const serials = [...new Set([...units.map((u) => u.serial), ...repairs.map((r) => r.serial!).filter((s) => !isUnit(s))])];
 
   const results: SerialSearchResult[] = [];
   for (const serial of serials) {
@@ -307,7 +309,7 @@ export async function searchSerial(db: Database, query: string, today: string = 
       status: (unit?.status as UnitStatus) ?? null,
       sales,
       repairs: repairs
-        .filter((r) => r.serial === serial || (unit?.serial2 != null && r.serial === unit.serial2))
+        .filter((r) => r.serial === serial || splitDualSerial(r.serial!).some((n) => n === serial || (unit?.serial2 != null && n === unit.serial2)))
         .map((r) => ({ number: r.number, device: r.device, problem: r.problem, status: r.status, createdAt: r.createdAt })),
     });
   }
