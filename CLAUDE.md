@@ -385,8 +385,9 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   transaction. Bilan (`registerBalanceLiability`) et feuille « Consignes emballages » du dossier comptable
   (`registerAccountantSection`). Fiches et types dans l'instantané, écritures de grands livres réservées au Maître.
   Rien n'est partagé avec le gaz au-delà des points d'extension du cœur. Limites : une vente depuis l'écran Ventes normal
-  (ou un devis) ne mouvemente aucun emballage, pas de consigne fournisseur, pas de promotions sur l'écran boissons, pas de
-  ticket dédié, variante de base seulement.
+  (ou un devis) ne mouvemente aucun emballage, pas de consigne fournisseur, pas de promotions sur l'écran boissons, variante de
+  base seulement. **Ticket** : ticket commun depuis Vente boissons et l'historique, avec la consigne (hors total) et les
+  emballages rendus par type (`registerReceiptExtras`).
 - **Pharmacie** ([PharmacyService.ts](packages/core/src/modules/pharmacie/PharmacyService.ts), onglet « Ordonnances ») :
   **rien de médical n'est affirmé ni décidé** — l'application liste, le pharmacien choisit. DCI, dosage, forme et « sur
   ordonnance » sont des champs de `products`. **Équivalents** = même DCI et même dosage (forme si les deux l'ont,

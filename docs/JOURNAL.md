@@ -5234,3 +5234,9 @@ Le ticket gaz existait déjà. Seul manque constaté : la réimpression depuis l
 livraison et les mentions vides / consigne. `GasReceiptService` s'enregistre désormais par `registerReceiptExtras("gaz")` ;
 Vente gaz et Livraisons utilisent le même `buildSaleReceiptData` (`gasReceipt.ts` supprimé). Vérifié par test (mutation
 sur la ligne de frais attrapée) ; pas vérifié à l'écran.
+
+## 2026-12-13 — Limites des modules métier : boissons (ticket)
+
+Ticket commun depuis Vente boissons et l'historique des ventes : consigne encaissée à part et emballages rendus, relus
+dans les grands livres (`registerReceiptExtras("boissons")`). Testé (mutation attrapée), pas vérifié à l'écran. Restent
+ouverts, en attente d'une décision du propriétaire : emballages suivis depuis l'écran Ventes normal, consigne fournisseur.

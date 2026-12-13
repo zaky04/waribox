@@ -18,6 +18,7 @@ import { buildCatalogSnapshot } from "../../sync/snapshot";
 import { seedBusiness, type SeededBusiness } from "../../test/seed";
 import { createDevice, releaseDevices, type TestDevice } from "../../test/testDb";
 import { getModuleLiabilities } from "../../services/balanceExtensions";
+import { getReceiptExtras } from "../../services/receiptExtensions";
 import "./BoissonsAccountantSection";
 import "./BoissonsBalanceSection";
 import "./BoissonsSaleExtension";
@@ -117,6 +118,18 @@ describe("vente avec emballages", () => {
     expect(await empties(bottleId)).toBe(emptiesBefore + 5);
     expect(await holding(bottleId)).toEqual({ quantity: 7, deposit: 700 });
     expect(await holding(crateId)).toEqual({ quantity: 1, deposit: 2000 });
+  });
+
+  it("le ticket dit ce qui est consigné (hors total) et ce qui est rendu, par type d'emballage", async () => {
+    const sale = await sell({ crates: 1, bottles: 3, bottlesReturned: 5 });
+    const { lines, notes } = await getReceiptExtras(device.db!, sale.id);
+    expect(lines).toEqual([]);
+    const names = new Map((await device.db!.select().from(schema.boissonContainers).all()).map((c) => [c.id, c.name]));
+    expect(notes).toEqual([
+      `Emballages rendus : 5 × ${names.get(bottleId)}`,
+      expect.stringMatching(new RegExp(`^Consigne 10 × ${names.get(bottleId)} : 1\\s?000.*\\(hors total\\)$`)),
+      expect.stringMatching(new RegExp(`^Consigne 1 × ${names.get(crateId)} : 2\\s?000`)),
+    ]);
   });
 
   it("tout consommé sur place : aucune consigne, aucun client exigé, tout entre dans les vides", async () => {

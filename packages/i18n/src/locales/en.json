@@ -4749,6 +4749,10 @@
     }
   },
   "boissons": {
+    "receipt": {
+      "deposit": "Deposit {{count}} × {{name}}: {{amount}} (not in total)",
+      "returned": "Containers handed back: {{count}} × {{name}}"
+    },
     "crate": "Crate",
     "nav": {
       "sale": "Drinks sale",

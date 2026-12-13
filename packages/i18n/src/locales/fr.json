@@ -4749,6 +4749,10 @@
     }
   },
   "boissons": {
+    "receipt": {
+      "deposit": "Consigne {{count}} × {{name}} : {{amount}} (hors total)",
+      "returned": "Emballages rendus : {{count}} × {{name}}"
+    },
     "crate": "Casier",
     "nav": {
       "sale": "Vente boissons",

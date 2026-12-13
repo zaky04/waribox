@@ -1,8 +1,9 @@
 import { schema } from "@gestion-boutique/database";
-import { t } from "@gestion-boutique/i18n";
+import { formatAmountPlain, t } from "@gestion-boutique/i18n";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { roundMoney } from "../../domain/money";
 import { assertMasterOnly } from "../../domain/relayGuard";
+import { registerReceiptExtras } from "../../services/receiptExtensions";
 import { registerPurchaseExtension, registerRefundExtension, registerSaleExtension } from "../../services/saleExtensions";
 import { BOISSONS_MODULE_ID, getContainerHolding, getEmptyContainerBalance, recordContainerMovementInTx } from "./BoissonsService";
 
@@ -283,4 +284,46 @@ registerRefundExtension(BOISSONS_MODULE_ID, async (ctx) => {
       }
     }
   }
+});
+
+// Ticket : la consigne encaissée à part (hors total) et les emballages rendus ou bus sur place, relus dans les grands
+// livres de CETTE vente.
+registerReceiptExtras(BOISSONS_MODULE_ID, async (db, saleId) => {
+  const deposits = await db
+    .select({ name: schema.boissonContainers.name, count: schema.boissonDepositMovements.quantityDelta, amount: schema.boissonDepositMovements.amountDelta })
+    .from(schema.boissonDepositMovements)
+    .innerJoin(schema.boissonContainers, eq(schema.boissonContainers.id, schema.boissonDepositMovements.containerId))
+    .where(
+      and(
+        eq(schema.boissonDepositMovements.referenceType, "sale"),
+        eq(schema.boissonDepositMovements.referenceId, saleId),
+        eq(schema.boissonDepositMovements.movementType, "deposit_sale"),
+      ),
+    );
+  const returned = await db
+    .select({ name: schema.boissonContainers.name, count: schema.boissonEmptyMovements.quantityDelta })
+    .from(schema.boissonEmptyMovements)
+    .innerJoin(schema.boissonContainers, eq(schema.boissonContainers.id, schema.boissonEmptyMovements.containerId))
+    .where(
+      and(
+        eq(schema.boissonEmptyMovements.referenceType, "sale"),
+        eq(schema.boissonEmptyMovements.referenceId, saleId),
+        eq(schema.boissonEmptyMovements.movementType, "exchange"),
+      ),
+    );
+  // Une ligne par type d'emballage, même quand plusieurs boissons le partagent.
+  const sum = (rows: { name: string; count: number; amount?: number }[]) => {
+    const byName = new Map<string, { count: number; amount: number }>();
+    for (const row of rows) {
+      const entry = byName.get(row.name) ?? { count: 0, amount: 0 };
+      byName.set(row.name, { count: entry.count + row.count, amount: entry.amount + (row.amount ?? 0) });
+    }
+    return [...byName];
+  };
+  return {
+    notes: [
+      ...sum(returned).map(([name, r]) => t("boissons.receipt.returned", { count: r.count, name })),
+      ...sum(deposits).map(([name, d]) => t("boissons.receipt.deposit", { count: d.count, name, amount: formatAmountPlain(roundMoney(d.amount)) })),
+    ],
+  };
 });
