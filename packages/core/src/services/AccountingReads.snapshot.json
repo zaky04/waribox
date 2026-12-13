@@ -4923,9 +4923,9 @@
  "résultat mars": {
   "from": "2026-03-01",
   "to": "2026-03-31",
-  "salesRevenue": 15849.78,
+  "salesRevenue": 17288.130000000005,
   "serviceRevenue": 3117.98,
-  "revenue": 18967.760000000002,
+  "revenue": 20406.110000000004,
   "cogs": 0,
   "lossesTotal": 0,
   "lossesByReason": [],
@@ -4944,7 +4944,7 @@
     "amount": 1064.56
    }
   ],
-  "netIncome": 10179.990000000002
+  "netIncome": 11618.340000000004
  },
  "ventes un jour toutes": [
   {
@@ -7293,9 +7293,9 @@
  "résultat un jour": {
   "from": "2026-03-02",
   "to": "2026-03-02",
-  "salesRevenue": 6882.79,
+  "salesRevenue": 7786.009999999999,
   "serviceRevenue": 1057.77,
-  "revenue": 7940.5599999999995,
+  "revenue": 8843.779999999999,
   "cogs": 0,
   "lossesTotal": 0,
   "lossesByReason": [],
@@ -7314,7 +7314,7 @@
     "amount": 1316.9
    }
   ],
-  "netIncome": 3827.0199999999995
+  "netIncome": 4730.239999999999
  },
  "ventes tout toutes": [
   {
@@ -16027,9 +16027,9 @@
  "résultat tout": {
   "from": "1970-01-01",
   "to": "2026-12-31",
-  "salesRevenue": 25570.890000000007,
+  "salesRevenue": 27770.340000000015,
   "serviceRevenue": 9244.609999999999,
-  "revenue": 34815.50000000001,
+  "revenue": 37014.95000000001,
   "cogs": 0,
   "lossesTotal": 0,
   "lossesByReason": [],
@@ -16048,7 +16048,7 @@
     "amount": 4774.8099999999995
    }
   ],
-  "netIncome": 19645.660000000003
+  "netIncome": 21845.110000000008
  },
  "ventes vide toutes": [],
  "achats vide toutes": [],
@@ -16099,8 +16099,8 @@
   "moduleLiabilities": [],
   "passifTotal": 2578.1,
   "equity": 51528.79000000001,
-  "cumulativeResult": 14535.899999999998,
-  "equityGap": 36992.89
+  "cumulativeResult": 16329.180000000011,
+  "equityGap": 35199.61
  },
  "bilan": {
   "asOfDate": "2026-12-31",
@@ -16117,7 +16117,7 @@
   "moduleLiabilities": [],
   "passifTotal": 2819.24,
   "equity": 55986.62,
-  "cumulativeResult": 19645.660000000003,
-  "equityGap": 36340.96
+  "cumulativeResult": 21845.110000000008,
+  "equityGap": 34141.51
  }
 }

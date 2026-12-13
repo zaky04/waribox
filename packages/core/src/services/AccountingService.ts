@@ -1,5 +1,6 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
+import { t } from "@gestion-boutique/i18n";
 import { and, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { roundMoney } from "../domain/money";
 import { inChunks, byId } from "../domain/periodReads";
@@ -46,7 +47,7 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
       .then(byId),
     listExpenses(db, { from: from10, to: to10 }),
     getStockLosses(db, { from: from10, to: to10 }),
-    // Dédommagements de pièces perdues ou abîmées (pressing) : une charge dans netIncome, jamais une baisse de chiffre d'affaires.
+    // Dédommagements de pièces perdues ou abîmées (pressing) : une charge (comptée dans les charges), jamais une baisse de chiffre d'affaires.
     getServiceCompensationsTotal(db, { from: from10, to: to10 }),
   ]);
 
@@ -67,13 +68,15 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
 
   const byCategory = new Map<string, number>();
   for (const e of expenseRows) byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + e.amount);
+  // Les dédommagements sont une charge : listés comme telle, sinon le résultat net ne se retrouve pas à l'écran.
+  if (compensationsTotal > 0) byCategory.set(t("accounting.compensationsCategory"), compensationsTotal);
   const expensesByCategory = Array.from(byCategory.entries()).map(([category, amount]) => ({
     category,
     amount,
   }));
-  const expensesTotal = expenseRows.reduce((sum, e) => sum + e.amount, 0);
+  const expensesTotal = expenseRows.reduce((sum, e) => sum + e.amount, 0) + compensationsTotal;
 
-  const netIncome = revenue - cogs - losses.total - expensesTotal - compensationsTotal;
+  const netIncome = revenue - cogs - losses.total - expensesTotal;
 
   return {
     from: range.from,

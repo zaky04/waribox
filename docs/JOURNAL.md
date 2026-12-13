@@ -5040,6 +5040,50 @@ L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.
 - **Vérifié** : `Habillement.test.ts` (18 tests, mutations), build et tests du monorepo.
 - **Pas vu** : aucun écran essayé dans le navigateur (essai global prévu après les fusions) ; pas d'essai sur deux appareils.
 
+
+## 2026-12-12 — Essai à l'écran des chantiers PR 25 à 33
+
+**Vu** (navigateur intégré, `http://<activite>.localhost:5201`) :
+- Migration d'une base créée par `bb2b49a` avec données (ventes, crédit, remboursement, ticket de service, dépense,
+  livraison gaz, commande restaurant) : bilan, ventes et stock identiques, schéma à 47.
+- Gaz : vente consignée, ticket PDF, livraison avec frais, remise du livreur, retour de bouteille, remboursement.
+- Quincaillerie : carton et prix de gros, devis au prix pro, PDF, conversion en vente ; bilan à écart nul.
+- Supermarché : démarque, planche d'étiquettes PDF (rendu vérifié), « prix changé depuis », Fermer.
+- Pressing : pièce perdue avec dédommagement (plafond respecté), pièce abîmée sans, statut d'une perdue bloqué,
+  tiroir et bilan justes.
+- Dépôt de boissons : les quatre onglets, vente (casier + bouteilles, consigne), retour de consigne, remboursement,
+  réception avec vides.
+- Commandes de gâteaux : bon de commande PDF, acompte rendu ou conservé, remise, réimpression ; tiroir et bilan justes.
+- Pharmacie : recherche par molécule dans les trois modes (le mode Simple filtre les tuiles), équivalents,
+  ordonnance exigée, date future refusée, registre et sa recherche.
+- Restaurant : tables par zone (doublon et suppression d'une table occupée refusés), transfert, fusion, addition en
+  parts égales (refusée tant que tout n'est pas en cuisine) et par plats ; ventes, ingrédients et bilan justes.
+- Habillement : article en grille avec stock et codes-barres, choix de la case à la caisse, échange d'une taille
+  (motif exigé, stock et bilan justes).
+- Mobile (375 px) : menus des neuf activités essayées sans débordement horizontal ; partage d'addition contrôlé à l'œil.
+- Anglais : mêmes menus ; il ne reste en français que des données saisies ou enregistrées (noms d'articles, notes de
+  mouvement, article « Commande spéciale »), des noms de pays et les catégories de dépense de départ.
+- « Pas d'écran sans sortie » : les panneaux et modales ouverts pendant l'essai ont un Annuler ou un Fermer.
+
+**Corrigé** (test + mutation) :
+- Compte de résultat : les dédommagements clients n'apparaissaient pas parmi les charges.
+- Gaz : la bouteille et le client restaient choisis après une vente (double enregistrement possible). Vu à l'écran
+  seulement (pas de test d'interface dans le web).
+- Remboursement : une vente à deux lignes du même article (casier + bouteilles) remettait le stock deux fois.
+- Gaz : la consigne était rendue deux fois (retour de bouteille puis remboursement). Une mutation survit (calcul des
+  bouteilles échangées), sur un cas que les écrans ne produisent pas.
+- Compte de résultat : les frais de livraison manquaient au chiffre d'affaires (écart au bilan du même montant).
+  Instantané des lectures comptables recapturé. La base d'essai gaz garde l'ancienne double consigne : aucune
+  correction rétroactive des données existantes n'est faite.
+
+`pnpm exec turbo run build test --force` : vert après les corrections.
+
+**PAS vu** : largeur mobile et anglais des panneaux, modales et formulaires ouverts depuis les menus (sauf ceux cités),
+impression sur une vraie imprimante, appareils Tauri/Android, mode réseau (Maître / appareil relié).
+
+**Relevé, non corrigé** : dans Suivi (pressing), une pièce perdue n'est pas signalée ; les étiquettes de rayon n'affichent
+pas la devise ; les catégories de dépense de départ restent en français en anglais.
+
 ## 2026-12-12 — Activité « Téléphonie / électronique » (migration 48)
 
 Numéros de série / IMEI (réception, vente, remboursement), garantie par produit avec recherche, atelier de réparation (voir

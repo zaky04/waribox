@@ -80,6 +80,9 @@ export function GasSalePage() {
       setNotice(t("gas.sale.done", { gas: gasTotal, deposit: depositTotal }));
       setLastSaleId(sale.id);
       setReceiptError(null);
+// Vidée pour qu'un second appui n'enregistre pas la même vente (la bouteille est obligatoire).
+      setProductId("");
+      setCustomerId("");
       setQty("1");
       await refresh();
     } catch (err) {

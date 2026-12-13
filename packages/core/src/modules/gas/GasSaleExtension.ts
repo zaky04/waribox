@@ -4,7 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { roundMoney } from "../../domain/money";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { registerPurchaseExtension, registerRefundExtension, registerSaleExtension } from "../../services/saleExtensions";
-import { getEmptyBalance, recordDepositIssuedInTx, recordEmptyMovementInTx, recordExchangeInTx } from "./GasService";
+import { getCustomerHolding, getEmptyBalance, recordDepositIssuedInTx, recordEmptyMovementInTx, recordExchangeInTx } from "./GasService";
 
 export const GAS_MODULE_ID = "gaz";
 
@@ -93,7 +93,7 @@ registerPurchaseExtension(GAS_MODULE_ID, async (ctx) => {
 // Remboursement d'une vente gaz. Une vente sans consigne ni échange n'est pas touchée (ni contrôle Maître, ni écriture).
 //
 //  - Consigne : le client rend la bouteille, on lui rend la consigne versée à la vente (au prorata des bouteilles
-//    remboursées, jamais plus que ce qui reste dû sur cette vente). Une bouteille remise en stock vendable (restock)
+//    remboursées, jamais plus que ce qui reste dû sur cette vente ni que ce que le client détient encore). Une bouteille remise en stock vendable (restock)
 //    revient PLEINE dans le stock normal ; sinon elle revient vide et entre dans les vides du magasin.
 //    `data.lines[{ variantId, emptiesReturned }]` corrige ce nombre de vides (ex. bouteille jamais rendue).
 //  - Échange : le client avait donné une vide. S'il rend la pleine (remise en stock), on lui rend sa vide : elle sort des
@@ -180,15 +180,18 @@ registerRefundExtension(GAS_MODULE_ID, async (ctx) => {
     const productId = variant.productId;
     const due = restOf(productId);
     const override = data.lines?.find((l) => l.variantId === line.variantId);
-    const bottles = Math.max(0, Math.min(line.quantity, due.bottles));
+    const consigned = Math.max(0, Math.min(line.quantity, due.bottles));
+    const mine = issued.filter((m) => m.productId === productId);
+    // Une bouteille déjà rapportée (écran Consignes) a déjà eu sa consigne : on ne la rend pas deux fois.
+    const held = consigned > 0 ? await getCustomerHolding(ctx.db, mine[0]!.customerId, productId) : null;
+    const bottles = held ? Math.max(0, Math.min(consigned, held.bottles)) : 0;
     // Les bouteilles de la ligne qui n'étaient pas à consigne viennent d'un échange.
-    const swapped = Math.max(0, Math.min(line.quantity - bottles, due.empties));
+    const swapped = Math.max(0, Math.min(line.quantity - consigned, due.empties));
 
     if (bottles > 0) {
-      const mine = issued.filter((m) => m.productId === productId);
       const issuedBottles = mine.reduce((n, m) => n + m.bottlesDelta, 0);
       const issuedAmount = mine.reduce((n, m) => n + m.amountDelta, 0);
-      const amount = roundMoney(Math.min((issuedAmount / issuedBottles) * bottles, due.amount));
+      const amount = roundMoney(Math.min((issuedAmount / issuedBottles) * bottles, due.amount, Math.max(0, held!.deposit)));
       due.bottles -= bottles;
       due.amount -= amount;
 
