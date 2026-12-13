@@ -29,7 +29,7 @@ registerStockExemption(RESTAURANT_MODULE_ID, async (db, variantIds, saleId) => {
   const sold = new Set(fromStock.map((m) => m.variantId));
   const wanted = new Set(variantIds);
   return [...new Set([...dishes, ...cooked])].filter((id) => wanted.has(id) && !sold.has(id));
-});
+}, { givesBack: true });
 
 // Sorties d'ingrédients d'une vente, dans l'ordre où elles ont eu lieu.
 const consumption = (db: Database, saleId: number) =>

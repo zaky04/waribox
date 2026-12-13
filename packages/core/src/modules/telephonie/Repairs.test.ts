@@ -8,7 +8,7 @@ import { getBalanceSheet, getIncomeStatement } from "../../services/AccountingSe
 import { ApprovalRequiredError } from "../../services/ApprovalService";
 import { getExpectedCashAmount, openSession } from "../../services/CashSessionService";
 import { getCashFlow } from "../../services/ReportsService";
-import { getIngredientVariants, getPrepaidAmountForSale } from "../../services/saleExtensions";
+import { getIngredientVariants, getNothingToRestockVariants, getPrepaidAmountForSale, getStockExemptVariants } from "../../services/saleExtensions";
 import { createSale } from "../../services/SalesService";
 import { updateSettings } from "../../services/SettingsService";
 import { getBalanceGenerale, getJournalTresorerie } from "../../services/SyscohadaService";
@@ -156,6 +156,9 @@ describe("atelier — acompte puis remise", () => {
     expect(await liability()).toBe(0);
     expect(await revenue()).toBeCloseTo(10000, 2);
     expect(await gap()).toBe(0);
+    // Remboursement de cette vente : rien à « remettre en stock », l'écran ne le propose pas.
+    const [item] = await db().select().from(schema.saleItems).where(eq(schema.saleItems.saleId, sale.id));
+    expect((await getNothingToRestockVariants(db(), [item!.variantId], sale.id)).has(item!.variantId)).toBe(true);
   });
 
   it("une réparation close ne bouge plus", async () => {

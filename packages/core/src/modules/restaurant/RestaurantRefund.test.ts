@@ -8,7 +8,7 @@ import { setRelayDevice } from "../../domain/relayGuard";
 import { createSale } from "../../services/SalesService";
 import { getLowStockProducts, getStockLevels, transferStock } from "../../services/StockService";
 import { createSupplier } from "../../services/SuppliersService";
-import { getStockExemptVariants, registerRefundExtension } from "../../services/saleExtensions";
+import { getNothingToRestockVariants, getStockExemptVariants, registerRefundExtension } from "../../services/saleExtensions";
 import { seedBusiness, type SeededBusiness } from "../../test/seed";
 import { createDevice, releaseDevices, type TestDevice } from "../../test/testDb";
 import { addOrderLine, openOrder, payOrder, removeDishSheet, setDishSheet } from "./index";
@@ -123,6 +123,8 @@ describe("remboursement d'un plat", () => {
     await removeDishSheet(device.db!, dish, biz.admin.id, perms());
     expect((await getStockExemptVariants(device.db!, [dish])).has(dish)).toBe(false);
     expect((await getStockExemptVariants(device.db!, [dish], sale.id)).has(dish)).toBe(true);
+    // Un plat rend ses ingrédients : la case « Remettre en stock » reste proposée.
+    expect((await getNothingToRestockVariants(device.db!, [dish], sale.id)).has(dish)).toBe(false);
     await refund(sale.id, [{ saleItemId: item(dish), quantity: 2, restock: true }]);
     expect(await stock(rice)).toBe(12);
     expect(await stock(chicken)).toBe(20);

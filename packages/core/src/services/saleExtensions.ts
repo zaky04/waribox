@@ -169,9 +169,24 @@ export async function getIngredientVariants(db: Database): Promise<Set<number>> 
 export type StockExemption = (db: Database, variantIds: number[], saleId?: number) => Promise<number[]>;
 
 const stockExemptions = new Map<string, StockExemption>();
+// Modules qui savent rendre quelque chose quand on coche « Remettre en stock » (les ingrédients d'un plat). Les autres
+// articles sans stock (prestations, main-d'œuvre) n'ont rien à remettre.
+const exemptionsGivingBack = new Set<string>();
 
-export function registerStockExemption(moduleId: string, resolver: StockExemption): void {
+export function registerStockExemption(moduleId: string, resolver: StockExemption, options: { givesBack?: boolean } = {}): void {
   stockExemptions.set(moduleId, resolver);
+  if (options.givesBack) exemptionsGivingBack.add(moduleId);
+}
+
+/** Articles d'une vente pour lesquels « Remettre en stock » ne ferait rien : l'écran de remboursement ne le propose pas. */
+export async function getNothingToRestockVariants(db: Database, variantIds: number[], saleId: number): Promise<Set<number>> {
+  const exempt = new Set<number>();
+  if (variantIds.length === 0) return exempt;
+  for (const [moduleId, resolver] of stockExemptions) {
+    if (exemptionsGivingBack.has(moduleId)) continue;
+    for (const id of await resolver(db, variantIds, saleId)) exempt.add(id);
+  }
+  return exempt;
 }
 
 export async function getStockExemptVariants(db: Database, variantIds: number[], saleId?: number): Promise<Set<number>> {
