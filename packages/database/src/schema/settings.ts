@@ -180,6 +180,8 @@ export const businessSettings = sqliteTable("business_settings", {
   // jours après lesquels un vêtement « prêt » non retiré est à relancer.
   expressSurchargePercent: real("express_surcharge_percent").notNull().default(0),
   serviceReminderDays: integer("service_reminder_days").notNull().default(3),
+  // Boucherie : part d’une pièce (en %) qu’une découpe peut perdre (os, parures) sans l’approbation d’un responsable.
+  butcherLossTolerancePercent: real("butcher_loss_tolerance_percent").notNull().default(10),
   // Seuils de signalement du tableau de bord Contrôles (en %).
   alertRefundPercent: real("alert_refund_percent").notNull().default(5),
   alertLossPercent: real("alert_loss_percent").notNull().default(2),

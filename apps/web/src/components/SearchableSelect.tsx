@@ -23,12 +23,15 @@ export function SearchableSelect({ options, value, onChange, placeholder, emptyL
   const selected = options.find((o) => o.value === value);
   const [query, setQuery] = useState(selected?.label ?? "");
   const [open, setOpen] = useState(false);
+  // Compte les choix : le champ reprend ce que dit `value`, même quand elle ne change pas (listes « ajouter un article »,
+  // toujours vides, qui gardaient sinon le nom du dernier article).
+  const [picks, setPicks] = useState(0);
 
   useEffect(() => {
     const match = options.find((o) => o.value === value);
     setQuery(match?.label ?? "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
+  }, [value, picks]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -88,7 +91,7 @@ export function SearchableSelect({ options, value, onChange, placeholder, emptyL
               key={option.value}
               onMouseDown={() => {
                 onChange(option.value);
-                setQuery(option.label);
+                setPicks((n) => n + 1);
                 setOpen(false);
               }}
               style={optionStyle}

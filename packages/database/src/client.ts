@@ -1141,6 +1141,8 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE business_settings ADD COLUMN garage_labor_variant_id INTEGER",
     ],
   },
+  // Boucherie : perte de découpe tolérée sans approbation (en % du poids de la pièce).
+  { id: 52, statements: ["ALTER TABLE business_settings ADD COLUMN butcher_loss_tolerance_percent REAL NOT NULL DEFAULT 10"] },
 ];
 
 async function runMigrations(): Promise<void> {

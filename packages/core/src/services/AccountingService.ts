@@ -8,6 +8,7 @@ import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 import { listExpenses } from "./ExpensesService";
 import { getStockLosses } from "./LossesService";
 import { getModuleLiabilities, type BalanceLiability } from "./balanceExtensions";
+import { getAccruedCharges, getSettlingExpenses } from "./accruedChargeExtensions";
 import { getServiceOrdersDueTotal } from "./ServiceOrdersService";
 import { getServiceCompensationsTotal } from "./ServiceIncidentsService";
 import { computeMargins, getCashFlow, getTaxCollected, type DateRange } from "./ReportsService";
@@ -36,7 +37,7 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
   const from10 = range.from.slice(0, 10);
   const to10 = range.to.slice(0, 10);
 
-  const [margins, tax, serviceOrders, expenseRows, losses, compensationsTotal] = await Promise.all([
+  const [margins, tax, serviceOrders, allExpenses, losses, compensationsTotal, accrued, settlements] = await Promise.all([
     computeMargins(db, range),
     getTaxCollected(db, range),
     // Tickets non annulés de la période, en jours locaux (comme les ventes).
@@ -49,7 +50,11 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
     getStockLosses(db, { from: from10, to: to10 }),
     // Dédommagements de pièces perdues ou abîmées (pressing) : une charge (comptée dans les charges), jamais une baisse de chiffre d'affaires.
     getServiceCompensationsTotal(db, { from: from10, to: to10 }),
+    // Charges des modules comptées quand elles sont gagnées (commissions…) et les dépenses qui ne font que les régler.
+    getAccruedCharges({ db, utcFrom: localDayStartUtc(from10), utcTo: localDayEndUtc(to10) }),
+    getSettlingExpenses(db),
   ]);
+  const expenseRows = allExpenses.filter((e) => !settlements.has(e.id));
 
   // Prix TTC partout : margins.revenueTtc et serviceOrders.total contiennent la TVA. Le compte de résultat est hors
   // taxe : on la retire des ventes (nette des avoirs) comme des tickets de service.
@@ -70,11 +75,13 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
   for (const e of expenseRows) byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + e.amount);
   // Les dédommagements sont une charge : listés comme telle, sinon le résultat net ne se retrouve pas à l'écran.
   if (compensationsTotal > 0) byCategory.set(t("accounting.compensationsCategory"), compensationsTotal);
-  const expensesByCategory = Array.from(byCategory.entries()).map(([category, amount]) => ({
+  for (const charge of accrued) byCategory.set(charge.category, (byCategory.get(charge.category) ?? 0) + charge.amount);
+  const accruedTotal = accrued.reduce((sum, c) => sum + c.amount, 0);
+  const expensesByCategory = Array.from(byCategory.entries()).filter(([, amount]) => Math.abs(amount) > 0.005).map(([category, amount]) => ({
     category,
     amount,
   }));
-  const expensesTotal = expenseRows.reduce((sum, e) => sum + e.amount, 0) + compensationsTotal;
+  const expensesTotal = expenseRows.reduce((sum, e) => sum + e.amount, 0) + compensationsTotal + accruedTotal;
 
   const netIncome = revenue - cogs - losses.total - expensesTotal;
 

@@ -69,6 +69,7 @@ export interface UpdateSettingsInput {
   // Pressing : majoration du service express (% ; 0 = pas d'express) et délai de relance d'une pièce prête.
   expressSurchargePercent?: number;
   serviceReminderDays?: number;
+  butcherLossTolerancePercent?: number;
   autoLockMinutes?: number;
   enableSales?: boolean;
   enableProducts?: boolean;
@@ -221,6 +222,9 @@ export async function updateSettings(db: Database, input: UpdateSettingsInput, a
   }
   if (values.expressSurchargePercent !== undefined && !(values.expressSurchargePercent >= 0 && values.expressSurchargePercent <= 300)) {
     throw new Error(t("coreErrors.settings.expressPercent"));
+  }
+  if (values.butcherLossTolerancePercent !== undefined && !(values.butcherLossTolerancePercent >= 0 && values.butcherLossTolerancePercent <= 100)) {
+    throw new Error(t("coreErrors.settings.lossTolerance"));
   }
   if (values.serviceReminderDays !== undefined && !(Number.isInteger(values.serviceReminderDays) && values.serviceReminderDays >= 0 && values.serviceReminderDays <= 90)) {
     throw new Error(t("coreErrors.settings.reminderDays"));

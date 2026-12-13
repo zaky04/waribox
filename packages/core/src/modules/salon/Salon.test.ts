@@ -5,7 +5,8 @@ import { todayISO } from "../../domain/expiry";
 import { PermissionError } from "../../domain/permissions";
 import { MasterOnlyError, setRelayDevice } from "../../domain/relayGuard";
 import { closeSession, getExpectedCashAmount, openSession } from "../../services/CashSessionService";
-import { getIncomeStatement } from "../../services/AccountingService";
+import { getBalanceSheet, getIncomeStatement } from "../../services/AccountingService";
+import { getBalanceGenerale, getJournalOperationsDiverses, getJournalTresorerie } from "../../services/SyscohadaService";
 import { deleteExpense, updateExpense } from "../../services/ExpensesService";
 import { createProduct } from "../../services/ProductsService";
 import { createRefund } from "../../services/RefundsService";
@@ -258,7 +259,8 @@ describe("versement des commissions", () => {
     expect((await statement(mia)).due).toBe(2000);
     expect(await drawer()).toBe(before - 4000);
     expect(await flow()).toBe(flowBefore + 4000);
-    expect((await getIncomeStatement(db(), period)).expensesTotal).toBe(expensesBefore + 4000);
+    // La commission est une charge depuis qu’elle est gagnée : la verser ne change pas le résultat.
+    expect((await getIncomeStatement(db(), period)).expensesTotal).toBe(expensesBefore);
     await pay(2000, "mobile_money"); // hors tiroir
     expect(await drawer()).toBe(before - 4000);
     await expect(pay(1)).rejects.toThrow();
@@ -271,8 +273,8 @@ describe("versement des commissions", () => {
     await cancelCommissionPayout(db(), { payoutId: payout.id, reason: "erreur", userId: biz.admin.id }, perms());
     expect((await statement(mia)).due).toBe(4000);
     expect(await drawer()).toBe(before);
-    // Le versement annulé n'est plus une charge ; seul l'autre (2 000) reste.
-    expect((await getIncomeStatement(db(), period)).expensesTotal).toBe(expensesBefore + 2000);
+    // Annuler un versement non plus : la somme redevient due, la charge reste.
+    expect((await getIncomeStatement(db(), period)).expensesTotal).toBe(expensesBefore);
     expect((await statement(mia)).payouts.find((p) => p.id === payout.id)).toMatchObject({ cancelReason: "erreur" });
     await expect(cancelCommissionPayout(db(), { payoutId: payout.id, reason: "encore", userId: biz.admin.id }, perms())).rejects.toThrow();
     await closeSession(db(), { sessionId: session.id, closingAmount: before }, perms());
@@ -365,5 +367,36 @@ describe("mode réseau", () => {
     for (const row of [...payload.items, payload.payment]) row.syncId = crypto.randomUUID();
     payload.stockMovements = payload.stockMovements.filter((m) => m.variantId !== other).map((m) => ({ ...m, syncId: crypto.randomUUID() }));
     await expect(applyRemoteSyncEvent(db(), replay)).rejects.toThrow();
+  });
+});
+
+describe("comptabilité des commissions", () => {
+  it("charge et dette quand elle est gagnée ; le versement solde la dette ; le bilan reste juste", async () => {
+    const state = async () => {
+      const balance = await getBalanceSheet(db(), day);
+      return {
+        gap: balance.equityGap,
+        owed: balance.moduleLiabilities.find((l) => l.id === "salon")?.amount ?? 0,
+        expenses: (await getIncomeStatement(db(), period)).expensesTotal,
+        payable: (await getBalanceGenerale(db(), period)).find((l) => l.compte === "422")?.solde ?? 0,
+      };
+    };
+    const lea = await newStaff("Léa", "amount", 1500);
+    const before = await state();
+    const sale = await sell(haircut, 1, 5000, { extensions: { salon: { staffByLine: [lea] } } });
+    const earned = await state();
+    expect(earned).toEqual({ gap: before.gap, owed: before.owed + 1500, expenses: before.expenses + 1500, payable: before.payable - 1500 });
+    const payout = await payCommission(db(), { staffId: lea, ...period, amount: 1000, method: "cash", userId: biz.admin.id }, perms());
+    expect(await state()).toEqual({ gap: before.gap, owed: before.owed + 500, expenses: earned.expenses, payable: before.payable - 500 });
+    // Le versement solde la dette (compte 422) au lieu de passer une seconde fois en charge.
+    const cash = (await getJournalTresorerie(db(), period)).filter((l) => l.piece === `DEP-${payout.expenseId}`);
+    expect(cash.map((l) => [l.compte === "422", l.debit, l.credit])).toEqual([[true, 1000, 0], [false, 0, 1000]]);
+    const entry = (await getJournalOperationsDiverses(db(), period)).filter((l) => l.piece.startsWith("COM-"));
+    expect(entry.reduce((sum, l) => sum + l.debit - l.credit, 0)).toBe(0);
+    // Remboursement après un versement partiel : la charge est reprise, on a trop versé 1 000.
+    const item = (await itemsOf(sale.id))[0]!;
+    await createRefund(db(), { saleId: sale.id, userId: biz.admin.id, reason: "essai", method: "cash", items: [{ saleItemId: item.id, quantity: 1, restock: false }] }, perms());
+    const refunded = await state();
+    expect([refunded.owed - before.owed, refunded.expenses - before.expenses, refunded.gap - before.gap]).toEqual([-1000, 0, 0]);
   });
 });

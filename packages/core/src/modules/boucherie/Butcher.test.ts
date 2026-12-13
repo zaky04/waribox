@@ -12,7 +12,7 @@ import { createPurchase } from "../../services/PurchasesService";
 import { createSale } from "../../services/SalesService";
 import { getIngredientVariants } from "../../services/saleExtensions";
 import { updateSettings } from "../../services/SettingsService";
-import { getStockLevels, writeOffExpiredBatches } from "../../services/StockService";
+import { addManualStockEntry, getStockLevels, recordStockLoss, writeOffExpiredBatches } from "../../services/StockService";
 import { createSupplier } from "../../services/SuppliersService";
 import { addDaysISO, recordUnsold } from "../bakery/BakeryService";
 import { resolveScaleBarcode, scaleCheckDigit, setPlu } from "../supermarche/SupermarcheService";
@@ -180,6 +180,33 @@ describe("boucherie — découpe", () => {
     await updateSettings(db(), { approvalStockThreshold: 0 }, perms());
     await cutPiece(db(), { ...input, approval: { approverId: biz.admin.id, pin: ADMIN_APPROVAL_PIN } }, clerk.permissions);
     expect(await stockOf(quarter, biz.locations.reserve)).toBe(56);
+  });
+
+  it("une perte dans la part tolérée ne demande personne ; au-delà, un responsable", async () => {
+    const clerk = { ...biz.cashier, permissions: { manage_stock: true, record_stock_losses: true } };
+    const input = (loss: number) => ({ sourceVariantId: quarter, storeId: biz.storeId, inputWeight: 2, outputs: [{ variantId: filet, weight: 2 - loss }], userId: clerk.id });
+    await cutPiece(db(), input(0.2), clerk.permissions); // 10 %
+    await expect(cutPiece(db(), input(0.21), clerk.permissions)).rejects.toThrow(ApprovalRequiredError);
+    await updateSettings(db(), { butcherLossTolerancePercent: 25 }, perms());
+    await cutPiece(db(), input(0.5), clerk.permissions);
+    await updateSettings(db(), { butcherLossTolerancePercent: 0 }, perms());
+    await expect(cutPiece(db(), input(0.01), clerk.permissions)).rejects.toThrow(ApprovalRequiredError);
+    await expect(updateSettings(db(), { butcherLossTolerancePercent: 101 }, perms())).rejects.toThrow();
+    await updateSettings(db(), { butcherLossTolerancePercent: 10 }, perms());
+  });
+
+  it("jeter un morceau sans prix d’achat se juge au coût de son lot", async () => {
+    const clerk = { ...biz.cashier, permissions: { record_stock_losses: true } };
+    const made = await createProduct(db(), { name: "Morceau sans prix", unit: "kg", purchasePrice: 0, salePrice: 4000, createdBy: biz.admin.id }, perms());
+    const variantId = made.defaultVariant.id;
+    await addManualStockEntry(db(), { variantId, locationId: biz.locations.surface, quantity: 3, lotNumber: "DC-essai", expiryDate: "2030-01-01", note: "essai", userId: biz.admin.id }, perms());
+    await db().update(schema.stockBatches).set({ unitCost: 2000 }).where(eq(schema.stockBatches.variantId, variantId));
+    const loss = () => recordStockLoss(db(), { variantId, locationId: biz.locations.surface, quantity: 1, reason: "unsold", userId: clerk.id }, clerk.permissions);
+    await updateSettings(db(), { approvalStockThreshold: 2500 }, perms());
+    await loss(); // 2 000, sous le seuil
+    await updateSettings(db(), { approvalStockThreshold: 1500 }, perms());
+    await expect(loss()).rejects.toThrow(ApprovalRequiredError);
+    await updateSettings(db(), { approvalStockThreshold: 0 }, perms());
   });
 
   it("droits et appareil relié", async () => {

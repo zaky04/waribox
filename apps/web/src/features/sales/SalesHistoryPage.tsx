@@ -317,7 +317,7 @@ export function SalesHistoryPage() {
                   })()}
                 </td>
                 <td style={tdStyle}>{formatAmount(sale.total)}</td>
-                <td style={tdStyle}>{PAYMENT_STATUS_LABELS[sale.paymentStatus] ?? sale.paymentStatus}</td>
+                <td style={tdStyle}>{sale.status === "refunded" ? t("salesHistory.refunded") : (PAYMENT_STATUS_LABELS[sale.paymentStatus] ?? sale.paymentStatus)}</td>
                 <td style={tdStyle}>
                   <button
                     style={{ ...primaryButtonStyle, padding: "6px 12px" }}
