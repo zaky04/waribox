@@ -202,6 +202,35 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "boucherie",
+    labelKey: "settings.business.sectorBoucherie",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:boucherie:cutting",
+        labelKey: "boucherie.nav.cutting",
+        icon: IconLayers,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/boucherie/ButcherCuttingPage").then((m) => ({ default: m.ButcherCuttingPage }))),
+      },
+      {
+        key: "module:boucherie:freshness",
+        labelKey: "boucherie.nav.freshness",
+        icon: IconBag,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/boucherie/ButcherFreshnessPage").then((m) => ({ default: m.ButcherFreshnessPage }))),
+      },
+      {
+        // La balance (codes PLU, étiquettes) est celle du supermarché : même écran, mêmes tables.
+        key: "module:boucherie:scale",
+        labelKey: "supermarche.nav.scale",
+        icon: IconBox,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/supermarche/SupermarcheScalePage").then((m) => ({ default: m.SupermarcheScalePage }))),
+      },
+    ],
+  },
+  {
     id: "quincaillerie",
     labelKey: "settings.business.sectorQuincaillerie",
     starterPack: "generic",

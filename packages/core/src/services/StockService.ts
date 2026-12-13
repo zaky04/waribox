@@ -775,7 +775,7 @@ export interface ConsumeStockInput {
   variantId: number;
   locationId: number;
   quantity: number;
-  movementType: "sale" | "adjustment";
+  movementType: "sale" | "adjustment" | "loss";
   referenceType?: string;
   referenceId?: number;
   userId?: number;

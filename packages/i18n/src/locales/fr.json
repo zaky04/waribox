@@ -286,6 +286,7 @@
       "sectorSupermarche": "Supermarché / épicerie",
       "sectorHabillement": "Habillement et chaussures",
       "sectorBoissons": "Dépôt de boissons / buvette",
+      "sectorBoucherie": "Boucherie / poissonnerie",
       "sectorSalon": "Salon de coiffure / beauté",
       "sectorTelephonie": "Téléphonie / électronique"
     },
@@ -688,7 +689,8 @@
       "damage": "Casse / Destruction",
       "theft": "Vol",
       "other": "Autre",
-      "inventory": "Écart d'inventaire"
+      "inventory": "Écart d'inventaire",
+      "cutting": "Perte de découpe"
     },
     "actionLabels": {
       "create_sale": "Vente enregistrée",
@@ -3589,6 +3591,85 @@
         }
       ]
     },
+    "boucherie": {
+      "categories": [
+        "Bœuf",
+        "Mouton et chèvre",
+        "Porc",
+        "Volaille",
+        "Poisson",
+        "Fruits de mer",
+        "Charcuterie et abats",
+        "Pièces à découper"
+      ],
+      "products": [
+        {
+          "name": "Quartier de bœuf",
+          "category": "Pièces à découper",
+          "unit": "kg"
+        },
+        {
+          "name": "Filet de bœuf",
+          "category": "Bœuf",
+          "unit": "kg"
+        },
+        {
+          "name": "Bœuf à ragoût",
+          "category": "Bœuf",
+          "unit": "kg"
+        },
+        {
+          "name": "Bœuf haché",
+          "category": "Bœuf",
+          "unit": "kg"
+        },
+        {
+          "name": "Os",
+          "category": "Charcuterie et abats",
+          "unit": "kg"
+        },
+        {
+          "name": "Foie",
+          "category": "Charcuterie et abats",
+          "unit": "kg"
+        },
+        {
+          "name": "Gigot de mouton",
+          "category": "Mouton et chèvre",
+          "unit": "kg"
+        },
+        {
+          "name": "Poulet entier",
+          "category": "Volaille",
+          "unit": "kg"
+        },
+        {
+          "name": "Cuisses de poulet",
+          "category": "Volaille",
+          "unit": "kg"
+        },
+        {
+          "name": "Thon entier",
+          "category": "Pièces à découper",
+          "unit": "kg"
+        },
+        {
+          "name": "Darne de thon",
+          "category": "Poisson",
+          "unit": "kg"
+        },
+        {
+          "name": "Tilapia",
+          "category": "Poisson",
+          "unit": "kg"
+        },
+        {
+          "name": "Crevettes",
+          "category": "Fruits de mer",
+          "unit": "kg"
+        }
+      ]
+    },
     "salon": {
       "categories": [
         "Coiffure",
@@ -4720,6 +4801,83 @@
     },
     "balance": {
       "deposits": "Consignes d'emballages à rendre"
+    }
+  },
+  "boucherie": {
+    "nav": {
+      "cutting": "Découpe",
+      "freshness": "Fraîcheur"
+    },
+    "errors": {
+      "weightInvalid": "Chaque poids doit être un nombre supérieur à 0.",
+      "outputsRequired": "Ajoutez au moins un morceau.",
+      "selfOutput": "La pièce découpée ne peut pas être aussi un des morceaux.",
+      "duplicateOutput": "Un même morceau figure deux fois : additionnez ses poids.",
+      "shelfLifeInvalid": "La durée de vente doit être un nombre entier de jours, de 0 à 365.",
+      "tooHeavy": "Les morceaux ({{outputs}}) pèsent plus que la pièce ({{input}}).",
+      "productNotFound": "Produit introuvable.",
+      "unitMismatch": "Les morceaux doivent être dans la même unité que la pièce ({{unit}}).",
+      "notEnough": "Pas assez de « {{name}} » à cet emplacement : {{available}} disponible(s), {{expired}} périmé(s) qui ne se découpent pas."
+    },
+    "cutting": {
+      "title": "Découpe",
+      "hint": "Pesez la pièce puis chaque morceau. Le coût de la pièce est réparti selon la valeur de vente des morceaux ; la différence de poids est une perte, comptée en charge. Seuls les produits vendus au kg apparaissent.",
+      "source": "Pièce à découper",
+      "pickSource": "Choisir la pièce",
+      "from": "Prise dans",
+      "reserve": "Réserve",
+      "surface": "Surface de vente",
+      "inputWeight": "Poids de la pièce (kg)",
+      "available": "Disponible : {{quantity}} kg",
+      "piece": "Morceau",
+      "pickPiece": "Choisir un morceau",
+      "weight": "Poids (kg)",
+      "days": "Jours de vente",
+      "addLine": "Ajouter un morceau",
+      "removeLine": "Retirer",
+      "reuse": "Reprendre les morceaux de la dernière découpe",
+      "loss": "Perte : {{weight}} kg ({{percent}} %)",
+      "over": "Les morceaux dépassent le poids de la pièce de {{weight}} kg.",
+      "note": "Note (facultatif)",
+      "save": "Enregistrer la découpe",
+      "clear": "Annuler",
+      "done": "Découpe enregistrée. Les morceaux sont en surface de vente.",
+      "history": "Découpes récentes",
+      "empty": "Aucune découpe pour l'instant.",
+      "date": "Date",
+      "pieces": "Morceaux (poids × coût au kg)",
+      "cost": "Coût",
+      "lossCost": "Perte",
+      "noKg": "Créez d'abord vos produits au kg (page Produits)."
+    },
+    "freshness": {
+      "title": "Fraîcheur",
+      "hint": "Lots avec une date limite, et bilan du jour de chaque produit. Un lot périmé ne se vend plus : sortez-le du stock.",
+      "lots": "Dates limites",
+      "product": "Produit",
+      "lot": "Lot",
+      "expiry": "Date limite",
+      "left": "Reste",
+      "quantity": "Quantité",
+      "value": "Valeur au coût",
+      "expired": "Périmé",
+      "today": "Aujourd'hui",
+      "daysLeft_one": "{{count}} jour",
+      "daysLeft_other": "{{count}} jours",
+      "noLots": "Aucun lot daté en stock.",
+      "writeOff": "Sortir les périmés du stock",
+      "writtenOff": "Périmés sortis : {{quantity}} kg, valeur {{value}}.",
+      "day": "Aujourd'hui",
+      "cut": "Découpé",
+      "sold": "Vendu",
+      "lost": "Jeté",
+      "remaining": "En stock",
+      "unsold": "Invendus à sortir",
+      "remove": "Sortir",
+      "unsoldHint": "Les invendus sortent de la surface de vente et sont comptés en perte.",
+      "removed": "Invendus sortis du stock.",
+      "noRows": "Rien à afficher pour aujourd'hui.",
+      "note": "Invendus boucherie"
     }
   },
   "salon": {

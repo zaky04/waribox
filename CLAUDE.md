@@ -434,6 +434,21 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   sans mouvement si tous ses articles sont sans stock. Limites : commission acquise non versée absente du bilan et du
   résultat (charge au versement), pas de ticket depuis Rendez-vous (réimpression par l'historique), promotions et points
   non proposés à l'encaissement d'un rendez-vous, une prestation ne se retire pas du catalogue.
+- **Boucherie / poissonnerie** ([modules/boucherie](packages/core/src/modules/boucherie), activité `boucherie`, onglets Découpe /
+  Fraîcheur / Balance, migration 50 : `butcher_cuttings`, `butcher_cutting_outputs`). **Découpe** (`cutPiece`, transaction
+  propre) : sort la pièce en FEFO (réserve ou surface, **lots périmés jamais**), entre chaque morceau en surface de vente dans
+  un lot `DC-<n>`. Le coût des lots sortis est réparti **au prorata de la valeur de vente** (poids × prix au moment de la
+  découpe, `allocateCuttingCost` ; au poids si aucun prix). La **perte** (pièce − morceaux) est un mouvement `loss` motif
+  `cutting` : `LossesService` la passe en charge à son coût de lot, sans code propre (les suivants d'une même perte citent le
+  premier). Elle exige `record_stock_losses` et, au-delà du seuil d'approbation stock, un responsable. Date limite d'un
+  morceau = aujourd'hui + jours de vente (repris de la dernière découpe), **jamais après celle de la pièce**. Pièce et
+  morceaux dans la même unité (l'écran ne propose que les produits au kg). **Fraîcheur** (`getFreshness`) : lots datés (restes
+  réels) et bilan du jour (découpé / vendu / jeté / reste) ; périmés par `writeOffExpiredBatches`, invendus par
+  `recordUnsold` (boulangerie). **Balance** : l'écran et les tables du supermarché ; la page Ventes lit les étiquettes et
+  accepte la saisie d'un poids dans le panier. `getDayMovementTotals` ([dayMovements.ts](packages/core/src/services/dayMovements.ts))
+  est partagé avec la fin de journée de la boulangerie. Réservé au Maître. Limites : une découpe enregistrée ne s'annule pas
+  (corriger par inventaire), PLU hors instantané, les seuils d'approbation d'un invendu se calculent au prix d'achat de la
+  fiche (0 pour un morceau), pas de rendement type par pièce.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un
