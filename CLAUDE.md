@@ -70,7 +70,8 @@ promotions, etc.), miroir des services de `packages/core`.
   Rapports et exports) sont hors taxe et le disent ; « Produits les plus vendus » reste en TTC.
 - **Pertes de stock** ([LossesService.ts](packages/core/src/services/LossesService.ts)) : pertes déclarées + écarts
   d'inventaire (surplus déduits), au coût du lot (repli : prix d'achat, puis coût moyen des lots), en charge au compte de
-  résultat, à part du coût des ventes. Au journal « Opérations diverses » : débit 658 / crédit 6031 (comptes modifiables,
+  résultat, à part du coût des ventes. Le **seuil d'approbation** d'une perte déclarée (dont les invendus) se calcule au même
+  coût, celui des lots qu'elle va sortir. Au journal « Opérations diverses » : débit 658 / crédit 6031 (comptes modifiables,
   migration 37). Ce n'est pas un décaissement : les achats sont déjà passés en charge au 601.
 - **Bilan** : la TVA collectée est une dette (« TVA due », cumulée depuis l'origine, moins les versements à l'État).
   `equityGap` = capitaux propres − résultat cumulé ; l'écran explique d'où il vient. Créances = ventes et tickets à
@@ -432,8 +433,10 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   dépense « Salaires » (tiroir si espèces) + `salon_commission_payouts`, plafonné au dû ; cette dépense est verrouillée
   dans Dépenses (`registerExpenseLock`, [expenseLocks.ts](packages/core/src/services/expenseLocks.ts)) ; annuler la
   supprime, la ligne reste avec son motif. Prestations dans l'instantané réseau ; `applyRemoteEvents` accepte une vente
-  sans mouvement si tous ses articles sont sans stock. Limites : commission acquise non versée absente du bilan et du
-  résultat (charge au versement), pas de ticket depuis Rendez-vous (réimpression par l'historique), promotions et points
+  sans mouvement si tous ses articles sont sans stock. Une commission est une **charge quand elle est gagnée** et une dette tant qu'elle n'est pas versée (bilan « Commissions
+  dues aux employés », négative si trop versé) ; au journal SYSCOHADA : charge / 422, puis le versement solde le 422
+  ([accruedChargeExtensions.ts](packages/core/src/services/accruedChargeExtensions.ts), point d'extension neutre). Les
+  exports qui listent les dépenses montrent toujours les versements. Limites : pas de ticket depuis Rendez-vous (réimpression par l'historique), promotions et points
   non proposés à l'encaissement d'un rendez-vous, une prestation ne se retire pas du catalogue.
 - **Boucherie / poissonnerie** ([modules/boucherie](packages/core/src/modules/boucherie), activité `boucherie`, onglets Découpe /
   Fraîcheur / Balance, migration 50 : `butcher_cuttings`, `butcher_cutting_outputs`). **Découpe** (`cutPiece`, transaction
@@ -441,15 +444,15 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   un lot `DC-<n>`. Le coût des lots sortis est réparti **au prorata de la valeur de vente** (poids × prix au moment de la
   découpe, `allocateCuttingCost` ; au poids si aucun prix). La **perte** (pièce − morceaux) est un mouvement `loss` motif
   `cutting` : `LossesService` la passe en charge à son coût de lot, sans code propre (les suivants d'une même perte citent le
-  premier). Elle exige `record_stock_losses` et, au-delà du seuil d'approbation stock, un responsable. Date limite d'un
+  premier). Elle exige `record_stock_losses` et un responsable seulement si elle dépasse la **part tolérée** de la pièce
+  (`business_settings.butcher_loss_tolerance_percent`, 10 % par défaut, migration 52) ET le seuil d'approbation stock. Date limite d'un
   morceau = aujourd'hui + jours de vente (repris de la dernière découpe), **jamais après celle de la pièce**. Pièce et
   morceaux dans la même unité (l'écran ne propose que les produits au kg). **Fraîcheur** (`getFreshness`) : lots datés (restes
   réels) et bilan du jour (découpé / vendu / jeté / reste) ; périmés par `writeOffExpiredBatches`, invendus par
   `recordUnsold` (boulangerie). **Balance** : l'écran et les tables du supermarché ; la page Ventes lit les étiquettes et
   accepte la saisie d'un poids dans le panier. `getDayMovementTotals` ([dayMovements.ts](packages/core/src/services/dayMovements.ts))
   est partagé avec la fin de journée de la boulangerie. Réservé au Maître. Limites : une découpe enregistrée ne s'annule pas
-  (corriger par inventaire), PLU hors instantané, les seuils d'approbation d'un invendu se calculent au prix d'achat de la
-  fiche (0 pour un morceau), pas de rendement type par pièce.
+  (corriger par inventaire), PLU hors instantané, pas de rendement type par pièce (la tolérance est unique pour toutes les pièces).
 - **Garage / mécanique** ([modules/garage](packages/core/src/modules/garage), onglets Réparations / Véhicules, migration 51) :
   `garage_vehicles` (immatriculation unique, comparée sans espaces ni tirets), `garage_orders` + `garage_order_lines` (pièces =
   variantes du catalogue, main-d'œuvre = libellé libre). États devis → accepté → en cours → terminé → facturé / annulé.

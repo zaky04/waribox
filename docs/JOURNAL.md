@@ -5191,3 +5191,22 @@ quantité décimale donnait par exemple 4 642,85).
 - **Preuves** : `RefundRounding.test.ts` (5 tests), quatre mutations détectées. `AccountingTotals.test.ts` attend désormais
   97 et 100 F au lieu de 96,67 et 99,67. À l'écran : montant affiché puis remboursement d'une vente sans remise ; le cas
   avec remise n'a été couvert que par les tests.
+
+## 2026-12-13 — Perte de découpe tolérée, commissions en dette, invendus au coût du lot
+
+**Décisions du propriétaire** :
+- une découpe ne demande un responsable que si la perte dépasse un pourcentage réglable de la pièce (10 % au départ) ET le
+  seuil d'approbation stock (migration 52, réglage visible en activité boucherie) ;
+- une commission de salon est une charge quand elle est gagnée et une dette au bilan jusqu'au versement ;
+- le seuil d'approbation d'une perte (dont les invendus) se calcule au coût des lots sortis, plus au prix d'achat de la fiche.
+
+**Effets à connaître** : les résultats des périodes passées d'un salon changent (la charge remonte à la date de la
+prestation). Les commissions gagnées et non versées apparaissent au bilan, y compris les anciennes. Le compte 422 du
+journal est fixe (non modifiable dans les réglages SYSCOHADA) : à faire confirmer par le comptable. La tolérance
+s'applique à chaque découpe : plusieurs petites découpes restent chacune sous le seuil.
+
+**Aussi corrigé** : le champ « Ajouter un article » (achats, devis, ventes, échange) gardait le nom du dernier article
+(`SearchableSelect`) ; une vente entièrement remboursée affiche « Remboursée » dans l'historique.
+
+**Preuves** : 827 tests core verts, sept mutations détectées. À l'écran : champ d'ajout sur Achats, statut « Remboursée »,
+affichage du réglage. La découpe, les commissions et le seuil des invendus n'ont été vérifiés que par les tests.

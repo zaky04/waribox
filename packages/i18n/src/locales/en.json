@@ -216,6 +216,7 @@
     "modeSimple": "Simple"
   },
   "salesHistory": {
+    "refunded": "Refunded",
     "title": "Sales History",
     "reportError": "Could not generate the report.",
     "searchPlaceholder": "Sale number...",
@@ -524,6 +525,10 @@
     },
     "promotionsCard": {
       "heading": "Scheduled discounts"
+    },
+    "butcher": {
+      "lossTolerance": "Tolerated cutting loss (%)",
+      "lossToleranceHint": "Below this share of the piece (bones, trimmings), a cutting does not need a manager’s approval."
     }
   },
   "network": {
@@ -1892,7 +1897,8 @@
         "invalid": "The alert address is not valid."
       },
       "summaryTime": "The daily summary time must be in HH:MM format (24 h).",
-      "alertSeverity": "Unknown alert severity."
+      "alertSeverity": "Unknown alert severity.",
+      "lossTolerance": "The tolerated loss must be between 0 and 100%."
     },
     "approval": {
       "required": "This action ({{kind}} of {{amount}}) exceeds the limit of {{threshold}}: a manager's approval is required.",
@@ -5203,6 +5209,10 @@
       "assign": "Assign to…",
       "expenseNote": "Commission {{name}} ({{from}} – {{to}})",
       "failed": "The operation failed."
+    },
+    "accounting": {
+      "payableAccount": "Staff, wages payable",
+      "balance": "Commissions owed to staff"
     }
   },
   "telephonie": {

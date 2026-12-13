@@ -190,6 +190,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
   const [enableControls, setEnableControls] = useState(true);
   const [printPromisedDateOnTicket, setPrintPromisedDateOnTicket] = useState(true);
   const [expressSurchargePercent, setExpressSurchargePercent] = useState("0");
+  const [butcherLossTolerance, setButcherLossTolerance] = useState("10");
   const [serviceReminderDays, setServiceReminderDays] = useState("3");
   const [enableSales, setEnableSales] = useState(true);
   const [enableProducts, setEnableProducts] = useState(true);
@@ -357,6 +358,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
     setEnableControls(settings.enableControls);
     setPrintPromisedDateOnTicket(settings.printPromisedDateOnTicket);
     setExpressSurchargePercent(String(settings.expressSurchargePercent));
+    setButcherLossTolerance(String(settings.butcherLossTolerancePercent));
     setServiceReminderDays(String(settings.serviceReminderDays));
     setEnableSales(settings.enableSales);
     setEnableProducts(settings.enableProducts);
@@ -567,6 +569,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
           enableControls,
           printPromisedDateOnTicket,
           expressSurchargePercent: Number(expressSurchargePercent) || 0,
+          butcherLossTolerancePercent: Number(butcherLossTolerance) || 0,
           serviceReminderDays: Math.round(Number(serviceReminderDays) || 0),
           enableSales,
           enableProducts,
@@ -1147,6 +1150,13 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
         </label>
 
         {hasGenericPack(sectorType) && <SectorPackBlock sector={sectorType} />}
+        {sectorType === "boucherie" && (
+          <label>
+            {t("settings.butcher.lossTolerance")}
+            <input style={{ ...inputStyle, width: 120 }} type="number" min={0} max={100} step="any" value={butcherLossTolerance} onChange={(e) => setButcherLossTolerance(e.target.value)} />
+            <div style={{ fontSize: 12.5, color: "var(--color-text-muted)", marginTop: 4 }}>{t("settings.butcher.lossToleranceHint")}</div>
+          </label>
+        )}
 
         {sectorType === "pharmacie" && (
           <div style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", padding: 12, display: "grid", gap: 8 }}>

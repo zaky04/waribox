@@ -13,6 +13,8 @@ import { logAction } from "../../services/AuditService";
 import { requireApproval, type ApprovalInput } from "../../services/ApprovalService";
 import { insertExpenseInTransaction } from "../../services/ExpensesService";
 import { registerExpenseLock } from "../../services/expenseLocks";
+import { registerAccruedCharges } from "../../services/accruedChargeExtensions";
+import { registerBalanceLiability } from "../../services/balanceExtensions";
 import { registerRefundExtension } from "../../services/saleExtensions";
 import { emitSyncEvent } from "../../sync/syncEvents";
 import { commissionOf, getSalonServiceVariantIds, listSalonStaff, SALON_MODULE_ID, type SalonStaff } from "./SalonService";
@@ -375,4 +377,40 @@ registerExpenseLock(SALON_MODULE_ID, async (db, expenseId) => {
     .where(and(eq(schema.salonCommissionPayouts.expenseId, expenseId), isNull(schema.salonCommissionPayouts.cancelledAt)))
     .get();
   return payout ? t("salon.errors.expenseLocked") : null;
+});
+
+// Une commission est une charge quand elle est GAGNÉE et une dette tant qu'elle n'est pas versée.
+registerAccruedCharges(SALON_MODULE_ID, {
+  charges: async ({ db, utcFrom, utcTo, storeId }) => {
+    const conditions = [gte(schema.salonCommissionEntries.createdAt, utcFrom), lte(schema.salonCommissionEntries.createdAt, utcTo)];
+    if (storeId) conditions.push(eq(schema.salonCommissionEntries.storeId, storeId));
+    const rows = await db
+      .select({
+        id: schema.salonCommissionEntries.id,
+        at: schema.salonCommissionEntries.createdAt,
+        amount: schema.salonCommissionEntries.commission,
+        staff: schema.salonStaff.name,
+      })
+      .from(schema.salonCommissionEntries)
+      .innerJoin(schema.salonStaff, eq(schema.salonStaff.id, schema.salonCommissionEntries.staffId))
+      .where(and(...conditions))
+      .orderBy(asc(schema.salonCommissionEntries.id));
+    return rows.map((r) => ({ piece: `COM-${r.id}`, at: r.at, amount: r.amount, label: r.staff, category: SALON_COMMISSION_EXPENSE_CATEGORY }));
+  },
+  settlingExpenseIds: async (db) => (await db.select({ id: schema.salonCommissionPayouts.expenseId }).from(schema.salonCommissionPayouts)).map((p) => p.id),
+  payableAccount: () => ({ code: "422", label: t("salon.accounting.payableAccount") }),
+});
+
+registerBalanceLiability(SALON_MODULE_ID, async ({ db, utcTo }) => {
+  const entries = await db
+    .select({ commission: schema.salonCommissionEntries.commission })
+    .from(schema.salonCommissionEntries)
+    .where(lte(schema.salonCommissionEntries.createdAt, utcTo));
+  const payouts = await db
+    .select({ amount: schema.salonCommissionPayouts.amount })
+    .from(schema.salonCommissionPayouts)
+    .where(and(lte(schema.salonCommissionPayouts.createdAt, utcTo), isNull(schema.salonCommissionPayouts.cancelledAt)));
+  // Négatif = trop versé (remboursement après paiement).
+  const due = roundMoney(entries.reduce((sum, e) => sum + e.commission, 0) - payouts.reduce((sum, p) => sum + p.amount, 0));
+  return Math.abs(due) > 0.005 ? { label: t("salon.accounting.balance"), amount: due } : null;
 });

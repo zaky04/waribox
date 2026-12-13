@@ -1,5 +1,6 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
+import { roundMoney } from "../domain/money";
 import { formatMoneyPlain, t } from "@gestion-boutique/i18n";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { DEFAULT_LOCATIONS, type DefaultLocationKey } from "../domain/stock";
@@ -129,6 +130,31 @@ export async function valueAtCost(db: Database, variantId: number, quantity: num
     .where(eq(schema.productVariants.id, variantId))
     .get();
   return Math.abs(quantity) * (row?.cost ?? 0);
+}
+
+// Valeur de ce qu’une perte va sortir : les lots dans l’ordre où elle les consomme (périmés compris), chacun à son coût ;
+// à défaut de coût sur le lot, et pour le reliquat sans lot, le prix d’achat de la fiche.
+async function lossValueAtLotCost(db: Database, variantId: number, locationId: number, quantity: number): Promise<number> {
+  const unit = await valueAtCost(db, variantId, 1);
+  const batches = await db
+    .select()
+    .from(schema.stockBatches)
+    .where(and(eq(schema.stockBatches.variantId, variantId), eq(schema.stockBatches.locationId, locationId)));
+  const effective = await getEffectiveBatchRemaining(db, [variantId]);
+  const ordered = selectBatchesForConsumption(
+    batches.map((batch) => ({ batch, remaining: effective.get(batch.id) ?? 0 })),
+    todayISO(),
+    { includeExpired: true },
+  );
+  let left = quantity;
+  let value = 0;
+  for (const { batch, remaining } of ordered) {
+    const take = Math.min(left, remaining);
+    if (take <= 0) continue;
+    value += take * (batch.unitCost ?? unit);
+    left -= take;
+  }
+  return roundMoney(value + Math.max(0, left) * unit);
 }
 
 export interface StockMovementFilters {
@@ -610,7 +636,8 @@ export async function recordStockLoss(
   if (input.quantity <= 0) throw new Error(t("coreErrors.stock.quantityPositive"));
   const balanceBefore = await getLocationBalance(db, input.variantId, input.locationId);
   if (input.quantity > balanceBefore) throw new Error(t("coreErrors.stock.insufficient", { available: balanceBefore }));
-  const value = await valueAtCost(db, input.variantId, input.quantity);
+  // Au coût des lots qui vont sortir : un produit fabriqué ou découpé n’a pas de prix d’achat sur sa fiche.
+  const value = await lossValueAtLotCost(db, input.variantId, input.locationId, input.quantity);
   const { approvedBy, deferred } = await requireApprovalDeferrable(db, {
     kind: "stock",
     amount: value,

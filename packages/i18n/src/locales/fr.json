@@ -216,6 +216,7 @@
     "modeSimple": "Simple"
   },
   "salesHistory": {
+    "refunded": "Remboursée",
     "title": "Historique des ventes",
     "reportError": "Impossible de générer le rapport.",
     "searchPlaceholder": "Numéro de vente...",
@@ -524,6 +525,10 @@
     },
     "promotionsCard": {
       "heading": "Remises programmées"
+    },
+    "butcher": {
+      "lossTolerance": "Perte de découpe tolérée (%)",
+      "lossToleranceHint": "En dessous de cette part de la pièce (os, parures), une découpe ne demande pas l’approbation d’un responsable."
     }
   },
   "network": {
@@ -1892,7 +1897,8 @@
         "invalid": "L'adresse d'envoi des alertes n'est pas valide."
       },
       "summaryTime": "L'heure du résumé du jour doit être au format HH:MM (24 h).",
-      "alertSeverity": "Gravité d'alerte inconnue."
+      "alertSeverity": "Gravité d'alerte inconnue.",
+      "lossTolerance": "La perte tolérée doit être comprise entre 0 et 100 %."
     },
     "approval": {
       "required": "Cette action ({{kind}} de {{amount}}) dépasse le plafond de {{threshold}} : l'approbation d'un responsable est requise.",
@@ -5203,6 +5209,10 @@
       "assign": "Attribuer à…",
       "expenseNote": "Commission {{name}} ({{from}} – {{to}})",
       "failed": "L'opération a échoué."
+    },
+    "accounting": {
+      "payableAccount": "Personnel, rémunérations dues",
+      "balance": "Commissions dues aux employés"
     }
   },
   "telephonie": {

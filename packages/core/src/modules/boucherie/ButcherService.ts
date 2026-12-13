@@ -21,6 +21,7 @@ import {
 } from "../../services/StockService";
 import { addDaysISO } from "../bakery/BakeryService";
 import { allocateCuttingCost } from "./cutting";
+import { getSettings } from "../../services/SettingsService";
 
 // Module « Boucherie / poissonnerie » — découpe d'une pièce pesée en morceaux pesés, fraîcheur.
 //
@@ -119,11 +120,15 @@ export async function cutPiece(db: Database, input: CutPieceInput, actingPermiss
 
   const { [input.from ?? "reserve"]: sourceLocation, surface_vente: outputLocation } = await ensureLocationsForStore(db, input.storeId);
 
-  // Une grosse perte peut cacher de la viande sortie : au-delà du seuil « stock », un responsable l'approuve. La
+  // Une grosse perte peut cacher de la viande sortie : au-delà de la part tolérée (os, parures) ET du seuil « stock », un
+  // responsable l'approuve. La
   // vérification du code reste HORS transaction (un échec doit garder son compteur d'essais).
   let approvedBy: number | null = null;
   if (lossWeight > 0) {
     requirePermission(actingPermissions, "record_stock_losses");
+  }
+  const tolerated = (await getSettings(db)).butcherLossTolerancePercent;
+  if (lossWeight > (inputWeight * tolerated) / 100 + 1e-9) {
     const sourceBatches = await db.select().from(schema.stockBatches).where(and(eq(schema.stockBatches.variantId, input.sourceVariantId), eq(schema.stockBatches.locationId, sourceLocation)));
     const lastCost = sourceBatches.filter((b) => b.unitCost != null).sort((a, b) => b.id - a.id)[0]?.unitCost;
     approvedBy = await requireApproval(db, {

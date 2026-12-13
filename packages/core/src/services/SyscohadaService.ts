@@ -5,6 +5,7 @@ import { and, eq, gte, inArray, isNull, lte, notInArray, or } from "drizzle-orm"
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { listExpenses } from "./ExpensesService";
 import { getTreasuryEntries } from "./journalExtensions";
+import { getAccruedCharges, getSettlingExpenses } from "./accruedChargeExtensions";
 import { getStockLosses } from "./LossesService";
 import type { DateRange } from "./ReportsService";
 import { getSettings } from "./SettingsService";
@@ -460,14 +461,15 @@ export async function getJournalTresorerie(
   const suppliersById = new Map(suppliers.map((s) => [s.id, s] as const));
 
   const lines: SyscohadaJournalLine[] = [];
+  // Une dépense qui règle une charge déjà comptée (commission) solde sa dette au lieu de passer en charge.
+  const settlements = await getSettlingExpenses(db);
 
   for (const e of expenseRows) {
     const piece = `DEP-${e.id}`;
     const libelle = e.note ? `${e.category} — ${e.note}` : e.category;
     const mapping = expenseAccountByCategory.get(e.category);
-    const account: SyscohadaAccount = mapping
-      ? { code: mapping.accountCode, label: mapping.accountLabel }
-      : accounts.defaultExpenseAccount;
+    const account: SyscohadaAccount =
+      settlements.get(e.id) ?? (mapping ? { code: mapping.accountCode, label: mapping.accountLabel } : accounts.defaultExpenseAccount);
     lines.push(line(e.expenseDate, piece, account, libelle, e.amount, 0));
     lines.push(line(e.expenseDate, piece, treasuryAccount(accounts, e.paymentMethod), libelle, 0, e.amount));
   }
@@ -577,6 +579,20 @@ export async function getJournalOperationsDiverses(
     const [debit, credit] = amount > 0 ? [accounts.pertes, accounts.variationStocks] : [accounts.variationStocks, accounts.pertes];
     lines.push(line(date, piece, debit, libelle, value, 0));
     lines.push(line(date, piece, credit, libelle, 0, value));
+  }
+
+  // Charges gagnées mais pas forcément payées (commissions) : charge / dette envers le personnel.
+  const normalized = normalizeRange(range);
+  const accrued = await getAccruedCharges({ db, utcFrom: normalized.from, utcTo: normalized.to, storeId });
+  const mappings = accrued.length > 0 ? await db.select().from(schema.syscohadaExpenseAccounts) : [];
+  for (const c of accrued) {
+    const value = round2(Math.abs(c.amount));
+    if (value <= 0) continue;
+    const mapping = mappings.find((m) => m.category === c.category);
+    const charge = mapping ? { code: mapping.accountCode, label: mapping.accountLabel } : accounts.defaultExpenseAccount;
+    const [debit, credit] = c.amount > 0 ? [charge, c.account] : [c.account, charge];
+    lines.push(line(utcToLocalDay(c.at), c.piece, debit, c.label, value, 0));
+    lines.push(line(utcToLocalDay(c.at), c.piece, credit, c.label, 0, value));
   }
   return sortLines(lines);
 }
