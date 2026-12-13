@@ -1,8 +1,8 @@
-import { invoiceDiscountFactor, roundMoney } from "../domain/money";
+import { invoiceDiscountFactor, planRefundAmounts, roundMoney } from "../domain/money";
 import { apportionTax } from "../domain/tax";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
-import { t } from "@gestion-boutique/i18n";
+import { getCurrency, t } from "@gestion-boutique/i18n";
 import { and, asc, eq } from "drizzle-orm";
 import { logAction } from "./AuditService";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
@@ -137,7 +137,6 @@ async function createRefundInTransaction(
 
   let subtotal = 0;
   let taxTotal = 0;
-  let total = 0;
   // Une remise sur la facture (caisse, points) se répartit sur les lignes : on ne rend jamais plus que ce qui a été payé.
   const paidFactor = invoiceDiscountFactor(sale.discount, saleItems.reduce((sum, i) => sum + i.total, 0));
   const lines: { saleItemId: number; quantity: number; unitPrice: number; taxRate: number; total: number; restock: boolean; variantId: number }[] = [];
@@ -164,11 +163,10 @@ async function createRefundInTransaction(
     // plutôt que quantité×prix unitaire — évite de recalculer/dupliquer la
     // logique de remise appliquée à la vente d'origine.
     const fraction = requested.quantity / saleItem.quantity;
-    const lineTotal = roundMoney(saleItem.total * fraction * paidFactor);
+    const lineTotal = saleItem.total * fraction * paidFactor;
 
     subtotal += saleItem.unitPrice * requested.quantity;
     taxTotal += (taxShareById.get(saleItem.id) ?? 0) * fraction;
-    total = roundMoney(total + lineTotal);
 
     lines.push({
       saleItemId: saleItem.id,
@@ -185,8 +183,6 @@ async function createRefundInTransaction(
     throw new Error(t("coreErrors.refunds.noValidQuantity"));
   }
 
-  // Arrondis : quand tout est rendu, la somme des remboursements vaut exactement le total payé.
-  const last = lines[lines.length - 1]!;
   const everythingReturned = saleItems.every(
     (i) => (alreadyRefunded[i.id] ?? 0) + lines.filter((l) => l.saleItemId === i.id).reduce((s, l) => s + l.quantity, 0) >= i.quantity,
   );
@@ -199,13 +195,17 @@ async function createRefundInTransaction(
     const exactTax = roundMoney(sale.taxTotal - prior.reduce((s, r) => s + r.taxTotal, 0));
     if (exactTax >= 0 && Math.abs(exactTax - taxTotal) < 0.05) taxTotal = exactTax;
   }
-  if (sale.discount > 0 && everythingReturned) {
-    const exact = roundMoney(sale.total - prior.reduce((s, r) => s + r.total, 0) - (total - last.total));
-    if (exact >= 0 && Math.abs(exact - last.total) < 0.05) {
-      total = roundMoney(total - last.total + exact);
-      last.total = exact;
-    }
-  }
+  // L'argent rendu s'arrondit aux décimales de la devise (au franc en francs CFA).
+  const amounts = planRefundAmounts({
+    lines: lines.map((l) => l.total),
+    priorExact: saleItems.reduce((s, i) => s + (i.total * paidFactor * (alreadyRefunded[i.id] ?? 0)) / i.quantity, 0),
+    decimals: getCurrency().decimals,
+    saleTotal: sale.total,
+    refundedTotal: prior.reduce((s, r) => s + r.total, 0),
+    everythingReturned,
+  });
+  lines.forEach((l, index) => (l.total = amounts.lines[index]!));
+  const total = amounts.total;
 
   // Plafond : lève ApprovalRequiredError (rien n'est encore écrit) si le total
   // dépasse le seuil et qu'aucun responsable n'a approuvé.
