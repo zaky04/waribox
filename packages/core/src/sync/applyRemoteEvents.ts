@@ -10,9 +10,13 @@ import { getStockExemptVariants } from "../services/saleExtensions";
 import { applyApprovalRequestCreated, applyApprovalRequestDecided } from "../services/ApprovalRequestsService";
 import { APPROVAL_GATED_EVENT_TYPES, assertWorkerEventApproved, isEventAlreadyApplied } from "./workerApproval";
 import { replayRefund } from "../services/RefundsService";
+import { replayCreditRepayment } from "../services/CreditsService";
+import { replayDebtPayment } from "../services/DebtsService";
 import { COMMAND_EVENT_TYPES } from "./syncEvents";
 import type {
   RefundCreatedEventPayload,
+  CreditRepaymentCreatedEventPayload,
+  DebtPaymentCreatedEventPayload,
   ApprovalRequestCreatedEventPayload,
   ApprovalRequestDecidedEventPayload,
   ExpenseCreatedEventPayload,
@@ -610,6 +614,10 @@ export async function applyRemoteSyncEvent(
   switch (event.type) {
     case "refund.created":
       return replayRefund(db, event.payload as RefundCreatedEventPayload, verifiedApproverId);
+    case "creditRepayment.created":
+      return replayCreditRepayment(db, event.payload as CreditRepaymentCreatedEventPayload);
+    case "debtPayment.created":
+      return replayDebtPayment(db, event.payload as DebtPaymentCreatedEventPayload, verifiedApproverId);
     case "sale.created":
       return applySaleCreated(db, event.payload as SaleCreatedEventPayload);
     case "stockEntry.created":

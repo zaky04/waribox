@@ -29,11 +29,13 @@ export type SyncEventType =
   | "expense.created"
   | "approvalRequest.created"
   | "approvalRequest.decided"
-  | "refund.created";
+  | "refund.created"
+  | "creditRepayment.created"
+  | "debtPayment.created";
 
 // Opérations qu'un appareil relié demande au Maître de REJOUER avec le même code que la sienne (voir docs/REPLICATION.md).
 // Reçues sur un appareil relié, elles ne sont pas rejouées : l'état des documents du Maître suffit (voir documents.ts).
-export const COMMAND_EVENT_TYPES: ReadonlySet<SyncEventType> = new Set<SyncEventType>(["refund.created"]);
+export const COMMAND_EVENT_TYPES: ReadonlySet<SyncEventType> = new Set<SyncEventType>(["refund.created", "creditRepayment.created", "debtPayment.created"]);
 
 export interface SyncEvent<T = unknown> {
   eventId: string;
@@ -167,6 +169,14 @@ export interface RefundCreatedEventPayload {
   total: number;
   cashRefund: number;
   extensions?: Record<string, unknown>;
+}
+
+export interface CreditRepaymentCreatedEventPayload {
+  repayment: { syncId: string; creditSyncId: string; amount: number; method: string; userId: number; paidAt: string };
+}
+
+export interface DebtPaymentCreatedEventPayload {
+  payment: { syncId: string; debtSyncId: string; amount: number; method: string; userId: number; paidAt: string };
 }
 
 // Demande d'approbation (dépense, stock manuel) : copie de la ligne, l'identité est le syncId.

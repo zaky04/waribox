@@ -10,6 +10,7 @@ import { checkApproval, verifyApprovalInput, type ApprovalInput } from "./Approv
 import { recordMovement } from "./StockService";
 import { isRelayDevice, MasterOnlyError } from "../domain/relayGuard";
 import { loadActorPermissions } from "../sync/workerApproval";
+import { assertReplayTime } from "../sync/replay";
 import { buildSyncEvent, emitSyncEvent, type RefundCreatedEventPayload } from "../sync/syncEvents";
 import { getStockExemptVariants, isRefundMasterOnly, runRefundExtensions } from "./saleExtensions";
 import { getSettings } from "./SettingsService";
@@ -168,6 +169,7 @@ export async function replayRefund(db: Database, payload: RefundCreatedEventPayl
   if (itemSyncIds.size !== items.length || items.some((i) => !(i.quantity > 0))) throw new Error(t("coreErrors.refunds.noValidQuantity"));
   if (!refund.reason?.trim()) throw new Error(t("coreErrors.refunds.reasonRequired"));
 
+  assertReplayTime(refund.createdAt);
   const actingPermissions = await loadActorPermissions(db, refund.userId);
   requirePermission(actingPermissions, "manage_refunds");
   const input: CreateRefundInput = {
