@@ -8,7 +8,9 @@ import { closeSession, getExpectedCashAmount, openSession } from "../../services
 import { getBalanceSheet, getIncomeStatement } from "../../services/AccountingService";
 import { getBalanceGenerale, getJournalOperationsDiverses, getJournalTresorerie } from "../../services/SyscohadaService";
 import { deleteExpense, updateExpense } from "../../services/ExpensesService";
+import { createCustomer } from "../../services/CustomersService";
 import { createProduct } from "../../services/ProductsService";
+import { createPromotion } from "../../services/PromotionsService";
 import { createRefund } from "../../services/RefundsService";
 import { getCashFlow } from "../../services/ReportsService";
 import { createSale } from "../../services/SalesService";
@@ -31,6 +33,7 @@ import {
   listAppointments,
   listCommissionSummaries,
   listSalonServices,
+  listSalonStaff,
   listUnassignedServices,
   payCommission,
   saveAppointment,
@@ -398,5 +401,41 @@ describe("comptabilité des commissions", () => {
     await createRefund(db(), { saleId: sale.id, userId: biz.admin.id, reason: "essai", method: "cash", items: [{ saleItemId: item.id, quantity: 1, restock: false }] }, perms());
     const refunded = await state();
     expect([refunded.owed - before.owed, refunded.expenses - before.expenses, refunded.gap - before.gap]).toEqual([-1000, 0, 0]);
+  });
+});
+
+describe("promotions et points à l'encaissement d'un rendez-vous", () => {
+  it("applique les promotions cochées et les points comme à la caisse ; la commission porte sur le payé", async () => {
+    await updateSettings(db(), { enablePromotions: true, loyaltyPointsRatio: 0.01 }, perms());
+    const nina = await newStaff("Odile", "percent", 10);
+    const product = (await db().select().from(schema.productVariants).where(eq(schema.productVariants.id, haircut)).get())!.productId;
+    const window = { startDate: "2000-01-01", endDate: "2999-12-31" };
+    const onService = await createPromotion(db(), { name: "Coupe -20", scope: "product", discountPercent: 20, productIds: [product], ...window }, perms());
+    const onInvoice = await createPromotion(db(), { name: "Fête -10", scope: "invoice", discountPercent: 10, ...window }, perms());
+    const client = await createCustomer(db(), { fullName: "Aïcha" }, perms());
+    await db().update(schema.customers).set({ loyaltyPoints: 30 }).where(eq(schema.customers.id, client.id)).run();
+
+    const appointment = await saveAppointment(
+      db(),
+      { storeId: biz.storeId, staffId: nina, day, startTime: "07:00", customerId: client.id, services: [{ variantId: haircut, quantity: 1 }], userId: biz.admin.id },
+      perms(),
+    );
+    // Demander plus de points que détenus : refusé, rien n'est encaissé.
+    await expect(checkout(appointment, { redeemPoints: 31, promotionIds: [] })).rejects.toThrow("30");
+
+    const sale = await checkout(appointment, { promotionIds: [onService.id, onInvoice.id], redeemPoints: 6 });
+    // 5 000 − 20 % = 4 000, − 10 % = 3 600, − 6 points (600) = 3 000.
+    expect([sale.subtotal, sale.discount, sale.total]).toEqual([5000, 1000, 3000]);
+    expect((await itemsOf(sale.id))[0]).toMatchObject({ discount: 1000, total: 4000 });
+    expect((await statement(nina)).lines[0]).toMatchObject({ baseAmount: 3000, commission: 300 });
+    // 30 − 6 échangés + 30 gagnés sur 3 000.
+    expect((await db().select().from(schema.customers).where(eq(schema.customers.id, client.id)).get())!.loyaltyPoints).toBe(54);
+  });
+
+  it("une promotion décochée ne s'applique pas", async () => {
+    const nina = (await listSalonStaff(db(), biz.storeId, true)).find((s) => s.name === "Odile")!.id;
+    const appointment = await book(nina, "08:00", [[haircut, 1]]);
+    const sale = await checkout(appointment);
+    expect([sale.discount, sale.total]).toEqual([0, 5000]);
   });
 });

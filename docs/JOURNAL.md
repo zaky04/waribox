@@ -5237,3 +5237,65 @@ affichage du réglage. La découpe, les commissions et le seuil des invendus n'o
   réimprimé, remboursement d'une vente assurée.
 - Non fait, constaté en passant : au journal des ventes, l'avoir d'une vente à crédit crédite la trésorerie pour son
   montant entier alors que la créance a été réduite (antérieur, hors périmètre).
+
+## 2026-12-13 — Limites des modules métier : salon
+
+- Encaissement d'un rendez-vous : promotions en cours (cochées d'avance, décochables) et points de fidélité, avec les
+  règles de la caisse (`priceCheckout`, partagé entre l'écran et `checkoutAppointment`). Demander plus de points que
+  possible est refusé, jamais réduit en silence. La commission porte sur le montant payé.
+- Ticket depuis Rendez-vous. Le constructeur de ticket de l'historique est devenu commun (`buildSaleReceiptData`), avec un
+  point d'extension neutre `registerReceiptExtras`. Au passage : une vente entièrement à crédit réimprimée depuis
+  l'historique n'affiche plus son total comme « payé ».
+- **Preuves** : 2 tests, quatre mutations détectées. Rien vu à l'écran.
+
+## 2026-12-13 — Limites des modules métier : habillement
+
+- Prix par taille saisi sur Tailles et couleurs (à la création et en complétant un article) ; la caisse, le choix de
+  case et les étiquettes l'affichent ; la tuile d'un article en grille montre le prix de l'article.
+- Ticket (PDF ou imprimante) depuis l'échange ; la reprise et la différence y figurent, aussi à la réimpression.
+- **Preuves** : 3 tests, cinq mutations détectées. Rien vu à l'écran.
+
+## 2026-12-13 — Limites des modules métier : gaz
+
+Le ticket gaz existait déjà. Seul manque constaté : la réimpression depuis l'historique des ventes perdait les frais de
+livraison et les mentions vides / consigne. `GasReceiptService` s'enregistre désormais par `registerReceiptExtras("gaz")` ;
+Vente gaz et Livraisons utilisent le même `buildSaleReceiptData` (`gasReceipt.ts` supprimé). Vérifié par test (mutation
+sur la ligne de frais attrapée) ; pas vérifié à l'écran.
+
+## 2026-12-13 — Limites des modules métier : boissons (ticket)
+
+Ticket commun depuis Vente boissons et l'historique des ventes : consigne encaissée à part et emballages rendus, relus
+dans les grands livres (`registerReceiptExtras("boissons")`). Testé (mutation attrapée), pas vérifié à l'écran. Restent
+ouverts, en attente d'une décision du propriétaire : emballages suivis depuis l'écran Ventes normal, consigne fournisseur.
+
+## 2026-12-13 — Limites des modules métier : garage
+
+Remise sur la facture (approbations de la caisse, jamais sous l'acompte) et pièces prises en réserve (migration 53,
+`SaleItemInput.locationId` neutre ; le remboursement rend chaque lot à son emplacement). Testé, pas vérifié à l'écran.
+
+## 2026-12-13 — Boissons : consigne depuis l'écran Ventes
+
+Décision du propriétaire : consigne encaissée par défaut et client obligatoire, sauf « bu sur place / rendu » coché. Le
+module passe d'une extension à un crochet de vente (toute vente de l'activité, sauf appareil relié) ; point d'extension
+web neutre `SalePanel`. Un devis converti sans client est donc refusé s'il contient une boisson consignée.
+
+## 2026-12-13 — Boissons : consigne fournisseur
+
+Décision du propriétaire : payée à part à la réception, suivie par fournisseur, hors facture et hors charges, récupérée
+quand on rend les vides. Migration 54 ; point d'extension neutre `registerBalanceAsset` (actif du bilan, écran et exports).
+Les consignes CLIENTS n'ont toujours pas d'écriture au journal de trésorerie SYSCOHADA (manque d'avant ce chantier).
+
+## 2026-12-13 — Téléphonie : double IMEI et ticket de dépôt
+
+Second IMEI en colonne `serial2` (migration 55), saisi « IMEI1 + IMEI2 » partout où un numéro s'entre. Ticket de dépôt
+d'atelier (ESC/POS et PDF) depuis l'écran Atelier.
+
+## 2026-12-13 — Téléphonie : pièces de l'atelier
+
+Décision du propriétaire : pièces comprises dans le devis, sorties du stock à la remise, seul leur coût compte.
+Migration 56. Choix fait ici : une réparation gratuite passe ses pièces en perte ; une pièce manquante refuse la remise.
+
+## 2026-12-13 — Quincaillerie : carton sur devis et bons de service
+
+Devis : on choisit un carton, la trace suit jusqu'à la vente (migration 57). Bons de service (décision du propriétaire) :
+choisir un article ou un carton préremplit libellé et prix, aucun mouvement de stock.

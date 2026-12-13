@@ -1,4 +1,5 @@
 import { schema } from "@gestion-boutique/database";
+import { t } from "@gestion-boutique/i18n";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setRelayDevice } from "../../domain/relayGuard";
 import { getBalanceSheet } from "../../services/AccountingService";
@@ -11,6 +12,7 @@ import { listPurchaseUnits } from "../../services/purchaseUnits";
 import { createRefund } from "../../services/RefundsService";
 import { getCashFlow } from "../../services/ReportsService";
 import { createSale } from "../../services/SalesService";
+import { getJournalTresorerie } from "../../services/SyscohadaService";
 import { updateSettings } from "../../services/SettingsService";
 import { transferStock } from "../../services/StockService";
 import { createSupplier } from "../../services/SuppliersService";
@@ -18,6 +20,7 @@ import { buildCatalogSnapshot } from "../../sync/snapshot";
 import { seedBusiness, type SeededBusiness } from "../../test/seed";
 import { createDevice, releaseDevices, type TestDevice } from "../../test/testDb";
 import { getModuleLiabilities } from "../../services/balanceExtensions";
+import { getReceiptExtras } from "../../services/receiptExtensions";
 import "./BoissonsAccountantSection";
 import "./BoissonsBalanceSection";
 import "./BoissonsSaleExtension";
@@ -26,6 +29,7 @@ import {
   getContainerHolding,
   getEmptyContainerBalance,
   listBoissons,
+  listBoissonSupplierHoldings,
   recordContainerReturn,
   removeContainer,
   returnContainersToSupplier,
@@ -119,6 +123,18 @@ describe("vente avec emballages", () => {
     expect(await holding(crateId)).toEqual({ quantity: 1, deposit: 2000 });
   });
 
+  it("le ticket dit ce qui est consigné (hors total) et ce qui est rendu, par type d'emballage", async () => {
+    const sale = await sell({ crates: 1, bottles: 3, bottlesReturned: 5 });
+    const { lines, notes } = await getReceiptExtras(device.db!, sale.id);
+    expect(lines).toEqual([]);
+    const names = new Map((await device.db!.select().from(schema.boissonContainers).all()).map((c) => [c.id, c.name]));
+    expect(notes).toEqual([
+      `Emballages rendus : 5 × ${names.get(bottleId)}`,
+      expect.stringMatching(new RegExp(`^Consigne 10 × ${names.get(bottleId)} : 1\\s?000.*\\(hors total\\)$`)),
+      expect.stringMatching(new RegExp(`^Consigne 1 × ${names.get(crateId)} : 2\\s?000`)),
+    ]);
+  });
+
   it("tout consommé sur place : aucune consigne, aucun client exigé, tout entre dans les vides", async () => {
     const before = await drawer();
     const emptiesBefore = await empties(bottleId);
@@ -159,7 +175,7 @@ describe("vente avec emballages", () => {
     const attempt = (unitPrice: number) =>
       createSale(
         device.db!,
-        { userId: biz.cashier.id, saleMode: "pos", items: [{ variantId, quantity: 12, unitPrice }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId },
+        { userId: biz.cashier.id, saleMode: "pos", items: [{ variantId, quantity: 12, unitPrice }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId, customerId },
         biz.cashier.permissions,
       );
     await updateSettings(device.db!, { approvalDiscountThreshold: 0 }, perms());
@@ -169,7 +185,7 @@ describe("vente avec emballages", () => {
     await expect(
       createSale(
         device.db!,
-        { userId: biz.cashier.id, saleMode: "pos", items: [{ variantId, quantity: 5, unitPrice: 275 }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId },
+        { userId: biz.cashier.id, saleMode: "pos", items: [{ variantId, quantity: 5, unitPrice: 275 }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId, customerId },
         biz.cashier.permissions,
       ),
     ).rejects.toThrow();
@@ -179,6 +195,35 @@ describe("vente avec emballages", () => {
     expect(await listPurchaseUnits(device.db!)).toEqual([]);
     await updateSettings(device.db!, { sectorType: "boissons" }, perms());
     expect(await listPurchaseUnits(device.db!)).toMatchObject([{ variantId, factor: 12 }]);
+  });
+});
+
+describe("vente depuis un autre écran (sans saisie d'emballages)", () => {
+  const plain = (quantity: number, customer: number | null) =>
+    createSale(
+      device.db!,
+      { userId: biz.admin.id, saleMode: "pos", items: [{ variantId, quantity, unitPrice: 300 }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId, customerId: customer },
+      perms(),
+    );
+
+  it("consigne les bouteilles par défaut et exige un client ; hors activité ou sur un appareil relié, rien", async () => {
+    await expect(plain(2, null)).rejects.toThrow(t("boissons.errors.customerRequired"));
+    const before = await holding(bottleId);
+    const sale = await plain(2, customerId);
+    expect((await holding(bottleId)).quantity).toBe(before.quantity + 2);
+    expect((await holding(bottleId)).deposit).toBe(before.deposit + 200);
+    expect(sale.total).toBe(600);
+
+    await updateSettings(device.db!, { sectorType: "boutique" }, perms());
+    await plain(1, null);
+    await updateSettings(device.db!, { sectorType: "boissons" }, perms());
+    setRelayDevice(true);
+    try {
+      await plain(1, null);
+    } finally {
+      setRelayDevice(false);
+    }
+    expect((await holding(bottleId)).quantity).toBe(before.quantity + 2);
   });
 });
 
@@ -322,5 +367,49 @@ describe("fournisseur, comptabilité et réglages", () => {
     } finally {
       setRelayDevice(false);
     }
+  });
+});
+
+describe("consignes versées aux fournisseurs", () => {
+  const owed = async () => (await listBoissonSupplierHoldings(device.db!)).find((r) => r.containerId === crateId);
+  const receive = (consigned: number, emptiesReturned: number) =>
+    createPurchase(
+      device.db!,
+      {
+        userId: biz.admin.id,
+        supplierId,
+        storeId: biz.storeId,
+        paymentMethod: "cash",
+        items: [{ variantId, quantity: 12, unitCost: 200 }],
+        extensions: { boissons: { lines: [{ containerId: crateId, emptiesReturned, consigned, unitDeposit: 1500 }] } },
+      },
+      perms(),
+    );
+
+  it("payées à part à la réception, à l'actif, puis récupérées quand les vides repartent", async () => {
+    await adjustEmptyContainers(device.db!, { containerId: crateId, storeId: biz.storeId, delta: 5, reason: "stock" }, perms());
+    const day = new Date().toISOString().slice(0, 10);
+    const flow = async () => (await getCashFlow(device.db!, { from: "2000-01-01", to: day })).byMonth.reduce((n, m) => n + m.net, 0);
+    const sheet = () => getBalanceSheet(device.db!, day);
+    const [before, gapBefore, cash] = [await flow(), (await sheet()).equityGap, await drawer()];
+
+    await receive(3, 0);
+    // Facture 2 400 + consigne 4 500, à part.
+    expect(await flow()).toBeCloseTo(before - 2400 - 4500, 6);
+    expect(await drawer()).toBe(cash - 2400 - 4500);
+    expect(await owed()).toMatchObject({ quantity: 3, deposit: 4500 });
+    expect((await sheet()).moduleAssets).toMatchObject([{ id: "boissons", amount: 4500 }]);
+    expect((await sheet()).equityGap).toBeCloseTo(gapBefore, 6);
+    const journal = await getJournalTresorerie(device.db!, { from: day, to: day });
+    expect(journal.filter((l) => l.piece.startsWith("CF-")).map((l) => l.debit + l.credit)).toEqual([4500, 4500]);
+
+    // Deux vides repartent avec la livraison suivante, sans nouvelle consigne.
+    await receive(0, 2);
+    expect(await owed()).toMatchObject({ quantity: 1, deposit: 1500 });
+    // Puis deux hors achat : on ne récupère que ce que le fournisseur doit encore.
+    const out = await returnContainersToSupplier(device.db!, { containerId: crateId, storeId: biz.storeId, quantity: 2, supplierId, userId: biz.admin.id }, perms());
+    expect(out.refundAmount).toBe(1500);
+    expect(await owed()).toBeUndefined();
+    expect((await sheet()).moduleAssets).toEqual([]);
   });
 });

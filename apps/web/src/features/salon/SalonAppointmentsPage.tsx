@@ -19,6 +19,7 @@ import { useDatabase } from "../../app/DatabaseProvider";
 import { SearchableSelect } from "../../components/SearchableSelect";
 import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle, secondaryButtonStyle } from "../../components/sharedStyles";
 import { formatMoney } from "../../lib/format";
+import { SaleReceiptButtons } from "../../components/SaleReceiptButtons";
 import { useAuth } from "../auth/useAuth";
 import { SalonCheckoutPanel } from "./SalonCheckoutPanel";
 
@@ -65,6 +66,7 @@ export function SalonAppointmentsPage() {
   const [form, setForm] = useState<FormState | null>(null);
   const [charging, setCharging] = useState<SalonAppointment | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [lastSaleId, setLastSaleId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -194,7 +196,12 @@ export function SalonAppointmentsPage() {
       </div>
       {activeStaff.length === 0 && <p style={{ color: "var(--color-warning)" }}>{t("salon.appointments.noStaff")}</p>}
       {services.length === 0 && <p style={{ color: "var(--color-warning)" }}>{t("salon.appointments.noService")}</p>}
-      {message && <p style={{ color: "var(--color-success)" }}>{message}</p>}
+      {message && (
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <p style={{ color: "var(--color-success)", margin: 0 }}>{message}</p>
+          {lastSaleId != null && <SaleReceiptButtons saleId={lastSaleId} />}
+        </div>
+      )}
       {error && !form && <p style={{ color: "var(--color-danger)" }}>{error}</p>}
 
       {form && (
@@ -295,9 +302,10 @@ export function SalonAppointmentsPage() {
           services={services}
           customers={customers}
           onClose={() => setCharging(null)}
-          onDone={async (number) => {
+          onDone={async (sale) => {
             setCharging(null);
-            setMessage(t("salon.appointments.reprint", { number }));
+            setLastSaleId(sale.id);
+            setMessage(t("salon.appointments.reprint", { number: sale.number }));
             await refresh();
           }}
         />
@@ -325,6 +333,7 @@ export function SalonAppointmentsPage() {
               {a.services.map((s) => (s.quantity > 1 ? `${s.quantity} × ${s.name}` : s.name)).join(", ")}
               {a.note && ` — ${a.note}`}
             </div>
+            {a.saleId != null && <SaleReceiptButtons saleId={a.saleId} />}
             {(status === "booked" || status === "arrived" || nextStatuses(status).length > 0) && (
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 {(status === "booked" || status === "arrived") && (

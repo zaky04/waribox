@@ -1,10 +1,11 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { roundMoney } from "../../domain/money";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly } from "../../domain/relayGuard";
+import { inChunks } from "../../domain/periodReads";
 import { assertValidAmount } from "../../domain/validation";
 import { checkApproval, verifyApprovalInput, type ApprovalInput } from "../../services/ApprovalService";
 import { logAction } from "../../services/AuditService";
@@ -13,12 +14,14 @@ import { nextDocumentNumber } from "../../services/documentNumber";
 import { createSale } from "../../services/SalesService";
 import { getSettings } from "../../services/SettingsService";
 import { ensureLocationsForStore } from "../../services/StockService";
-import { REPAIR_DEPOSIT_KIND, REPAIR_DEPOSIT_REFUND_KIND, REPAIR_EXTENSION_ID, type RepairSaleData } from "./RepairExtensions";
+import { consumeRepairParts, REPAIR_DEPOSIT_KIND, REPAIR_DEPOSIT_REFUND_KIND, REPAIR_EXTENSION_ID, type RepairSaleData } from "./RepairExtensions";
 import { normalizeSerial } from "./serials";
+import { getVariantProfiles } from "./TelephonieService";
 
 // Atelier de réparation : un appareil est déposé, chiffré (devis), réparé puis remis. L'acompte n'est PAS une vente :
 // la vente du prix entier est créée à la remise (le solde seul est alors encaissé), ou quand l'acompte est conservé
-// après une annulation. Écritures réservées au Maître. Les pièces détachées utilisées ne sortent pas du stock ici.
+// après une annulation. Écritures réservées au Maître. Les pièces détachées sont comprises dans
+// le devis et sortent du stock à la remise (réparation gratuite : en perte).
 
 export type Repair = typeof schema.telephonieRepairs.$inferSelect;
 export type RepairPaymentMethod = "cash" | "card" | "mobile_money";
@@ -249,6 +252,9 @@ export async function deliverRepair(
   await withTransaction(async () => {
     const current = await getOpenRepair(db, repair.id);
     if (current.status !== "ready" || current.quote !== 0) throw new Error(t("telephonie.errors.repairSaleMismatch"));
+    // Sans vente à laquelle rattacher leur coût, les pièces offertes sont une perte.
+    const used = await consumeRepairParts(db, current, { movementType: "loss", referenceType: "repair_free", userId: input.userId });
+    if (used > 0) requirePermission(actingPermissions, "record_stock_losses");
     await db
       .update(schema.telephonieRepairs)
       .set({ status: "delivered", closedBy: input.userId, closedAt: sql`CURRENT_TIMESTAMP` })
@@ -338,4 +344,47 @@ export async function listRepairs(db: Database, storeId: number): Promise<Repair
     .orderBy(desc(schema.telephonieRepairs.closedAt), desc(schema.telephonieRepairs.id))
     .limit(50);
   return { open, closed };
+}
+
+export interface RepairPart {
+  variantId: number;
+  quantity: number;
+}
+
+/** Remplace la liste des pièces d'une réparation en cours. Rien ne sort du stock ici. */
+export async function setRepairParts(db: Database, input: { repairId: number; parts: RepairPart[]; userId: number }, actingPermissions: PermissionSet) {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  const quantities = new Map<number, number>();
+  for (const part of input.parts) {
+    if (!Number.isFinite(part.quantity) || part.quantity <= 0) throw new Error(t("telephonie.errors.partQuantity"));
+    quantities.set(part.variantId, (quantities.get(part.variantId) ?? 0) + part.quantity);
+  }
+  await withTransaction(async () => {
+    const repair = await getOpenRepair(db, input.repairId);
+    const ids = [...quantities.keys()];
+    const known = ids.length
+      ? await db
+          .select({ id: schema.productVariants.id, productId: schema.productVariants.productId })
+          .from(schema.productVariants)
+          .where(inArray(schema.productVariants.id, ids))
+      : [];
+    if (known.length !== ids.length) throw new Error(t("telephonie.errors.partUnknown"));
+    // Un appareil suivi à l'IMEI part par une vente, avec son numéro : pas comme pièce.
+    const tracked = (await getVariantProfiles(db, ids)).values();
+    for (const profile of tracked) if (profile.trackSerial) throw new Error(t("telephonie.errors.partTracked", { product: profile.productName }));
+    await db.delete(schema.telephonieRepairParts).where(eq(schema.telephonieRepairParts.repairId, repair.id)).run();
+    for (const [variantId, quantity] of quantities) await db.insert(schema.telephonieRepairParts).values({ repairId: repair.id, variantId, quantity }).run();
+    await logAction(db, { userId: input.userId, action: "set_repair_parts", entity: "telephonie_repair", entityId: repair.id, metadata: { number: repair.number, parts: [...quantities] } });
+  });
+}
+
+export async function listRepairParts(db: Database, repairIds: number[]): Promise<(RepairPart & { repairId: number })[]> {
+  return inChunks(repairIds, (ids) =>
+    db
+      .select({ repairId: schema.telephonieRepairParts.repairId, variantId: schema.telephonieRepairParts.variantId, quantity: schema.telephonieRepairParts.quantity })
+      .from(schema.telephonieRepairParts)
+      .where(inArray(schema.telephonieRepairParts.repairId, ids))
+      .orderBy(asc(schema.telephonieRepairParts.id)),
+  );
 }

@@ -1253,6 +1253,53 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE business_settings ADD COLUMN syscohada_account_pertes_creances TEXT NOT NULL DEFAULT '651'",
     ],
   },
+  // Garage : pièce prise en réserve.
+  { id: 57, statements: ["ALTER TABLE garage_order_lines ADD COLUMN from_reserve INTEGER NOT NULL DEFAULT 0"] },
+  // Boissons : consignes d'emballages versées aux fournisseurs (grand livre).
+  {
+    id: 58,
+    statements: [
+      `CREATE TABLE boisson_supplier_deposit_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        supplier_id INTEGER NOT NULL REFERENCES suppliers(id),
+        container_id INTEGER NOT NULL REFERENCES boisson_containers(id),
+        quantity_delta INTEGER NOT NULL,
+        amount_delta REAL NOT NULL,
+        movement_type TEXT NOT NULL,
+        reference_type TEXT,
+        reference_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_boisson_supplier_deposit ON boisson_supplier_deposit_movements(supplier_id, container_id)",
+    ],
+  },
+  // Téléphonie : second IMEI d'un appareil à deux cartes SIM.
+  {
+    id: 59,
+    statements: [
+      "ALTER TABLE telephonie_units ADD COLUMN serial2 TEXT",
+      "CREATE UNIQUE INDEX idx_telephonie_units_serial2 ON telephonie_units(serial2)",
+    ],
+  },
+  // Téléphonie : pièces détachées prévues sur une réparation, sorties du stock à la remise.
+  {
+    id: 60,
+    statements: [
+      `CREATE TABLE telephonie_repair_parts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        repair_id INTEGER NOT NULL REFERENCES telephonie_repairs(id),
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        quantity REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_telephonie_repair_parts ON telephonie_repair_parts(repair_id)",
+    ],
+  },
+  // Devis : trace du conditionnement choisi (carton, rouleau…), comme sur les ventes et les achats.
+  {
+    id: 61,
+    statements: ["ALTER TABLE quote_items ADD COLUMN pack_name TEXT", "ALTER TABLE quote_items ADD COLUMN pack_factor REAL"],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

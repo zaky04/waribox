@@ -119,6 +119,7 @@
     "decisionsToSeeDetail": "{{count}} de vos demandes ont été tranchées."
   },
   "sales": {
+    "receiptPdf": "Ticket PDF",
     "title": "Ventes",
     "packLineLabel": "{{product}} ({{pack}})",
     "modePos": "Mode Caisse",
@@ -692,6 +693,7 @@
       "return": "Retour client"
     },
     "lossReasons": {
+      "repair_free": "Pièces d'une réparation offerte",
       "expiry": "Péremption",
       "unsold": "Invendus",
       "damage": "Casse / Destruction",
@@ -1661,6 +1663,8 @@
     }
   },
   "serviceOrders": {
+    "fromCatalogPlaceholder": "Choisir un article ou un carton…",
+    "fromCatalog": "Article du catalogue (libellé et prix préremplis, stock inchangé)",
     "title": "Tickets de service",
     "newTicket": "Nouveau ticket",
     "tracking": "Suivi",
@@ -1973,6 +1977,7 @@
       "reasonRequired": "Un motif est obligatoire pour rembourser une vente."
     },
     "sales": {
+      "locationNotInStore": "Cet emplacement de stock n'appartient pas à la boutique de la vente.",
       "itemRequired": "La vente doit contenir au moins un article.",
       "insufficientStock": "Stock insuffisant en surface de vente pour cet article (disponible : {{available}}).",
       "loyaltyRequiresCustomer": "Impossible d'utiliser des points de fidélité sans client identifié.",
@@ -2147,6 +2152,18 @@
     "countryRequired": "Impossible de compléter ce numéro : choisis d'abord le pays du commerce dans Configuration → Entreprise, ou enregistre le numéro avec son indicatif (+225…)."
   },
   "documents": {
+    "repairTicket": {
+      "keep": "Ticket à présenter au retrait.",
+      "balance": "Reste à payer : {{amount}}",
+      "deposit": "Acompte versé : {{amount}}",
+      "quote": "Devis : {{amount}}",
+      "noQuote": "Devis : à établir",
+      "intake": "État et accessoires : {{notes}}",
+      "problem": "Panne : {{problem}}",
+      "serial": "IMEI / n° de série : {{serial}}",
+      "device": "Appareil : {{device}}",
+      "title": "DÉPÔT À L'ATELIER"
+    },
     "common": {
       "phone": "Tél : {{phone}}",
       "customer": "Client : {{name}}",
@@ -4814,6 +4831,14 @@
     }
   },
   "habillement": {
+    "receipt": {
+      "even": "Échange sans différence",
+      "givenBack": "Rendu au client : {{amount}}",
+      "paidMore": "Différence payée par le client : {{amount}}",
+      "debtReduced": "Dette effacée : {{amount}}",
+      "returnValue": "Articles repris : {{amount}}",
+      "exchangeOf": "Échange du ticket n° {{number}}"
+    },
     "nav": {
       "articles": "Tailles et couleurs",
       "exchange": "Échanges"
@@ -4826,6 +4851,8 @@
     "pickCell": "{{name}} : choisissez la taille et la couleur dans la liste.",
     "pickerHint": "Le chiffre est le stock disponible en surface de vente.",
     "articles": {
+      "sizePriceOf": "Prix de la taille {{size}}",
+      "sizePrices": "Prix par taille (vide = prix de l'article)",
       "title": "Articles par taille et couleur",
       "hint": "Chaque case a son stock et son code-barres. Les achats, ventes et inventaires se font case par case.",
       "add": "Nouvel article",
@@ -4889,6 +4916,21 @@
     }
   },
   "boissons": {
+    "journal": {
+      "recovered": "Consigne d'emballages récupérée de {{supplier}}",
+      "paid": "Consigne d'emballages versée à {{supplier}}"
+    },
+    "panel": {
+      "customerNeeded": "La consigne est au nom d'un client : choisissez-le, ou cochez « Bu sur place / rendu ».",
+      "toCollect": "Consigne à encaisser en plus : {{amount}}",
+      "returned": "Bu sur place / rendu",
+      "crates": "Casiers emportés",
+      "title": "Emballages consignés"
+    },
+    "receipt": {
+      "deposit": "Consigne {{count}} × {{name}} : {{amount}} (hors total)",
+      "returned": "Emballages rendus : {{count}} × {{name}}"
+    },
     "crate": "Casier",
     "nav": {
       "sale": "Vente boissons",
@@ -4897,6 +4939,7 @@
       "deposits": "Consignes"
     },
     "errors": {
+      "depositMethod": "Mode de paiement de la consigne non accepté.",
       "quantityPositive": "La quantité doit être un nombre entier positif.",
       "containerNotFound": "Type d'emballage introuvable.",
       "productNotFound": "Cette boisson n'a pas de fiche emballages.",
@@ -4929,6 +4972,8 @@
       "none": "Aucun"
     },
     "containers": {
+      "noSupplier": "Sans fournisseur",
+      "supplierPick": "Fournisseur (pour récupérer sa consigne)",
       "title": "Emballages",
       "hint": "Créez vos types de bouteilles et de casiers consignés, puis indiquez à chaque boisson lesquels elle utilise.",
       "typesTitle": "Types d'emballages et vides en magasin",
@@ -4979,6 +5024,11 @@
       "bottleSummary": "{{count}} bouteille(s)"
     },
     "receive": {
+      "depositTotal": "Consigne à verser : {{amount}}",
+      "depositMethod": "Paiement de la consigne",
+      "unitDeposit": "Consigne par emballage",
+      "depositHint": "Payée à part, hors facture. Nombre proposé = emballages reçus pleins ; mettez 0 si le fournisseur ne consigne pas.",
+      "depositTitle": "Consigne du fournisseur",
       "title": "Réception de boissons",
       "hint": "Les casiers reçus entrent en réserve ; indiquez les vides rendues au fournisseur.",
       "pickSupplier": "Choisir un fournisseur",
@@ -4994,6 +5044,9 @@
       "total": "Total : {{amount}}"
     },
     "deposits": {
+      "supplier": "Fournisseur",
+      "suppliersHint": "Récupérées quand les vides repartent : à la réception, ou par « Rendre au fournisseur » dans Emballages.",
+      "suppliersTitle": "Consignes versées aux fournisseurs",
       "title": "Consignes d'emballages",
       "hint": "Ce que les clients détiennent, et la consigne à leur rendre.",
       "liability": "Consignes à rendre : {{amount}}",
@@ -5017,6 +5070,7 @@
       "totalReturned": "Consignes d'emballages rendues"
     },
     "balance": {
+      "supplierDeposits": "Consignes versées aux fournisseurs",
       "deposits": "Consignes d'emballages à rendre"
     }
   },
@@ -5026,6 +5080,8 @@
       "vehicles": "Véhicules"
     },
     "errors": {
+      "discountBelowDeposit": "La remise ferait passer la facture sous l'acompte déjà encaissé.",
+      "discountInvalid": "La remise doit être un montant positif.",
       "orderClosed": "Cet ordre de réparation est introuvable, déjà facturé ou annulé.",
       "quoteNotAccepted": "Ce devis n'est pas encore accepté : marquez-le « Accepté » avant de facturer.",
       "saleMismatch": "La vente ne correspond pas à l'ordre de réparation (il a peut-être été modifié). Recommencez.",
@@ -5092,6 +5148,10 @@
       "km": "{{km}} km"
     },
     "orders": {
+      "sourceReserve": "Réserve",
+      "sourceSurface": "Surface de vente",
+      "source": "Prendre en",
+      "discount": "Remise sur la facture",
       "title": "Réparations",
       "hint": "Devis d'abord ; les pièces sortent du stock de la surface de vente à la facturation seulement.",
       "relay": "Appareil relié : consultation seule, les réparations se gèrent sur l'appareil principal.",
@@ -5244,6 +5304,7 @@
       "commissions": "Commissions"
     },
     "errors": {
+      "points": "Ce client peut échanger au plus {{max}} points sur cet encaissement.",
       "name": "Indiquez un nom.",
       "duration": "La durée doit être un nombre de minutes entre 1 et 1440.",
       "notAService": "Ce n'est pas une prestation du salon.",
@@ -5320,6 +5381,7 @@
       }
     },
     "checkout": {
+      "promoDiscount": "Promotions : −{{amount}}",
       "title": "Encaisser le rendez-vous",
       "products": "Produits en plus",
       "addProduct": "Ajouter un produit…",
@@ -5399,6 +5461,12 @@
       "masterOnly": "Sur un appareil relié, cet écran est en lecture seule : les opérations se font sur le Maître."
     },
     "errors": {
+      "partTracked": "« {{product}} » est suivi à l'IMEI : il se vend avec son numéro, pas comme pièce.",
+      "partUnknown": "Pièce introuvable.",
+      "partQuantity": "La quantité d'une pièce doit être positive.",
+      "partMissing": "Stock insuffisant pour la pièce « {{part}} » (manque {{missing}}).",
+      "serialsTwoDevices": "Ces numéros appartiennent à deux appareils différents : « {{serial}} ».",
+      "twoSerialsMax": "Deux numéros au plus par appareil : « {{serial}} ».",
       "warrantyInvalid": "La garantie est un nombre de mois entier, de 0 à 120.",
       "notTracked": "Ce produit n'est pas suivi à l'IMEI.",
       "serialTooShort": "Numéro trop court : {{serial}} (4 caractères au moins).",
@@ -5489,6 +5557,14 @@
       "refunded": "Vente remboursée"
     },
     "repairs": {
+      "inStock": "{{count}} en stock",
+      "quantity": "Quantité",
+      "removePart": "Retirer",
+      "addPart": "Ajouter une pièce…",
+      "partsHint": "Comprises dans le devis. Elles sortent du stock à la remise de l'appareil (réparation gratuite : en perte).",
+      "parts": "Pièces",
+      "ticketPdf": "Ticket de dépôt (PDF)",
+      "ticketPrint": "Imprimer le ticket de dépôt",
       "title": "Atelier de réparation",
       "new": "Nouvelle réparation",
       "productName": "Réparation",

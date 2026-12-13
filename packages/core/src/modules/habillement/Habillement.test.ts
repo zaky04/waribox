@@ -1,9 +1,11 @@
 import { schema } from "@gestion-boutique/database";
-import { t } from "@gestion-boutique/i18n";
+import { formatAmountPlain, t } from "@gestion-boutique/i18n";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { todayISO } from "../../domain/expiry";
 import { PermissionError } from "../../domain/permissions";
+import { ApprovalRequiredError } from "../../services/ApprovalService";
+import { getReceiptExtras } from "../../services/receiptExtensions";
 import { setRelayDevice } from "../../domain/relayGuard";
 import { gridLabel, sortSizes } from "../../domain/variantGrid";
 import { getExpectedCashAmount, openSession } from "../../services/CashSessionService";
@@ -342,5 +344,55 @@ describe("échange", () => {
     expect(failure).toBeInstanceOf(ExchangeIncompleteError);
     expect((failure as ExchangeIncompleteError).cashRefunded).toBe(5000);
     expect(await counts()).toEqual({ sales: before.sales, refunds: before.refunds + 1, payments: before.payments + 1 });
+  });
+});
+
+describe("prix par taille", () => {
+  it("à la création puis en correction : la case a son prix, l'article garde le sien", async () => {
+    const product = await article("Robe", 4000, [{ size: "M", color: "Rouge", quantity: 3 }, { size: "XXL", color: "Rouge", quantity: 3 }], { sizePrices: { XXL: 5000, M: 4000 } });
+    const price = async (label: string) => (await cellsOf(product.id)).find((c) => c.label === label)!.price;
+    expect([await price("M / Rouge"), await price("XXL / Rouge")]).toEqual([4000, 5000]);
+    // Un prix égal à celui de l'article n'est pas figé sur la case.
+    expect((await variantsOf(product.id)).filter((v) => v.priceOverride != null)).toHaveLength(1);
+    expect((await listClothingArticles(db(), biz.storeId)).find((a) => a.productId === product.id)!.sizePrices).toEqual({ XXL: 5000 });
+
+    // La vente au prix de la taille ne demande pas de responsable ; une nouvelle couleur de la même taille le reçoit.
+    await addClothingCells(db(), { productId: product.id, cells: [{ size: "XXL", color: "Noir", quantity: 1 }], sizePrices: { XXL: 5500 }, locationId: biz.locations.surface, userId: biz.admin.id }, biz.admin.permissions);
+    expect([await price("XXL / Rouge"), await price("XXL / Noir")]).toEqual([5500, 5500]);
+    // Effacer le prix : retour à celui de l'article, sans case à envoyer.
+    await addClothingCells(db(), { productId: product.id, cells: [], sizePrices: { XXL: null }, userId: biz.admin.id }, biz.admin.permissions);
+    expect(await price("XXL / Rouge")).toBe(4000);
+    expect((await variantsOf(product.id)).every((v) => v.priceOverride == null)).toBe(true);
+  });
+
+  it("changer un prix demande le droit sur les prix et, au-delà du seuil, un responsable", async () => {
+    const product = await article("Veste", 9000, [{ size: "M" }]);
+    const change = (price: number, permissions = biz.admin.permissions, userId = biz.admin.id) =>
+      addClothingCells(db(), { productId: product.id, cells: [], sizePrices: { M: price }, userId }, permissions);
+    const variantPrice = async () => (await cellsOf(product.id))[0]!.price;
+
+    await expect(change(9500, { manage_products: true }, biz.cashier.id)).rejects.toThrow(PermissionError);
+    await updateSettings(db(), { approvalPriceThreshold: 100 }, biz.admin.permissions);
+    await expect(change(9500, { manage_products: true, edit_product_prices: true }, biz.cashier.id)).rejects.toThrow(ApprovalRequiredError);
+    expect(await variantPrice()).toBe(9000);
+    await updateSettings(db(), { approvalPriceThreshold: null }, biz.admin.permissions);
+    await change(9500);
+    expect(await variantPrice()).toBe(9500);
+  });
+});
+
+describe("ticket d'un échange", () => {
+  it("la vente de remplacement redit ce qui a été repris et la différence, aussi à la réimpression", async () => {
+    const product = await article("Polo", 3000, [{ size: "S", quantity: 5 }, { size: "L", quantity: 5 }], { sizePrices: { L: 3500 } });
+    const small = await variantId(product.id, "S");
+    const large = await variantId(product.id, "L");
+    const sale = await sell([{ variantId: small, quantity: 1, unitPrice: 3000 }]);
+    expect((await getReceiptExtras(db(), sale.id)).notes).toEqual([]);
+    const result = await exchange(sale.id, large, { samePrice: false });
+    expect((await getReceiptExtras(db(), result.sale.id)).notes).toEqual([
+      t("habillement.receipt.exchangeOf", { number: sale.number }),
+      t("habillement.receipt.returnValue", { amount: formatAmountPlain(3000) }),
+      t("habillement.receipt.paidMore", { amount: formatAmountPlain(500) }),
+    ]);
   });
 });

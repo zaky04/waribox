@@ -117,8 +117,9 @@ export interface BalanceSheet {
   vatPaid: number;
   vatDue: number;
   // Créances propres aux modules d'activité (ex. assureurs en pharmacie) ; absent quand il n'y en a pas.
-  moduleAssets?: (BalanceLiability & { id: string })[];
   // Dettes propres aux modules d'activité (voir balanceExtensions), ex. les consignes de gaz à rendre.
+  /** Créances propres à un métier (consignes versées aux fournisseurs). */
+  moduleAssets: (BalanceLiability & { id: string })[];
   moduleLiabilities: (BalanceLiability & { id: string })[];
   passifTotal: number;
   equity: number;
@@ -192,5 +193,5 @@ export async function getBalanceSheet(db: Database, asOfDate: string): Promise<B
   const cumulativeResult = sinceOrigin.netIncome;
   const equityGap = roundMoney(equity - cumulativeResult);
 
-  return { asOfDate, cash, stockValue, receivables, ticketReceivables, supplierAdvances, actifTotal, payables, vatCollected: vat.collected, vatPaid: vat.paid, vatDue, moduleLiabilities, ...(moduleAssets.length > 0 ? { moduleAssets } : {}), passifTotal, equity, cumulativeResult, equityGap };
+  return { asOfDate, cash, stockValue, receivables, ticketReceivables, supplierAdvances, moduleAssets, actifTotal, payables, vatCollected: vat.collected, vatPaid: vat.paid, vatDue, moduleLiabilities, passifTotal, equity, cumulativeResult, equityGap };
 }

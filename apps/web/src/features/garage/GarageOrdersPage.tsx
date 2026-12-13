@@ -46,6 +46,7 @@ interface Part {
   label: string;
   price: number;
   stock: number;
+  reserve: number;
 }
 
 interface FormLine {
@@ -55,6 +56,7 @@ interface FormLine {
   label: string;
   quantity: string;
   unitPrice: string;
+  fromReserve: boolean;
 }
 
 type Panel =
@@ -63,7 +65,7 @@ type Panel =
   | { kind: "invoiced"; order: RepairOrderWithLines }
   | null;
 
-const newLine = (kind: "part" | "labor"): FormLine => ({ key: crypto.randomUUID(), kind, variantId: "", label: "", quantity: "1", unitPrice: "" });
+const newLine = (kind: "part" | "labor"): FormLine => ({ key: crypto.randomUUID(), kind, variantId: "", label: "", quantity: "1", unitPrice: "", fromReserve: false });
 const lineAmounts = (lines: FormLine[]) => lines.map((l) => ({ quantity: Number(l.quantity || 0), unitPrice: Number(l.unitPrice || 0) }));
 
 export function GarageOrdersPage() {
@@ -112,8 +114,8 @@ export function GarageOrdersPage() {
       variants.flatMap((v) => {
         const product = byId.get(v.productId);
         if (!product?.isActive || v.id === s.garageLaborVariantId) return [];
-        const stock = levels.find((l) => l.variantId === v.id && l.locationId === locations.surface_vente)?.quantity ?? 0;
-        return [{ variantId: v.id, label: variantDisplayName(v, product.name), price: v.priceOverride ?? product.salePrice, stock }];
+        const at = (locationId: number) => levels.find((l) => l.variantId === v.id && l.locationId === locationId)?.quantity ?? 0;
+        return [{ variantId: v.id, label: variantDisplayName(v, product.name), price: v.priceOverride ?? product.salePrice, stock: at(locations.surface_vente), reserve: at(locations.reserve) }];
       }),
     );
   }, [db, storeId]);
@@ -137,6 +139,7 @@ export function GarageOrdersPage() {
           label: l.kind === "labor" ? l.label : "",
           quantity: String(l.quantity),
           unitPrice: String(l.unitPrice),
+          fromReserve: l.fromReserve,
         })) ?? [],
       );
     }
@@ -251,6 +254,7 @@ export function GarageOrdersPage() {
                 label: l.label,
                 quantity: Number(l.quantity),
                 unitPrice: Number(l.unitPrice || 0),
+                fromReserve: l.fromReserve,
               })),
               userId: user.id,
             },
@@ -286,7 +290,7 @@ export function GarageOrdersPage() {
           <div key={line.key} style={{ ...rowStyle, alignItems: "flex-end" }}>
             {line.kind === "part" ? (
               <label style={{ ...fieldStyle, flex: "3 1 200px" }}>
-                {t("garage.orders.part")}{part ? ` · ${t("garage.orders.stock", { count: part.stock })}` : ""}
+                {t("garage.orders.part")}{part ? ` · ${t("garage.orders.stock", { count: line.fromReserve ? part.reserve : part.stock })}` : ""}
                 <select
                   style={control}
                   value={line.variantId}
@@ -304,6 +308,15 @@ export function GarageOrdersPage() {
               <label style={{ ...fieldStyle, flex: "3 1 200px" }}>
                 {t("garage.orders.laborLabel")}
                 <input style={control} value={line.label} onChange={(e) => setLine(line.key, { label: e.target.value })} required />
+              </label>
+            )}
+            {line.kind === "part" && (
+              <label style={{ ...fieldStyle, flex: "1 1 120px" }}>
+                {t("garage.orders.source")}
+                <select style={control} value={line.fromReserve ? "reserve" : "surface"} onChange={(e) => setLine(line.key, { fromReserve: e.target.value === "reserve" })}>
+                  <option value="surface">{t("garage.orders.sourceSurface")}</option>
+                  <option value="reserve">{t("garage.orders.sourceReserve")}</option>
+                </select>
               </label>
             )}
             <label style={{ ...fieldStyle, flex: "1 1 80px" }}>
@@ -358,15 +371,19 @@ export function GarageOrdersPage() {
     if (panel?.kind === "invoice") {
       return (
         <div style={box}>
-          <strong>{t("garage.orders.invoiceTitle", { balance: formatMoney(balance) })}</strong>
+          <strong>{t("garage.orders.invoiceTitle", { balance: formatMoney(Math.max(0, balance - Number(amount || 0))) })}</strong>
+          <label style={{ ...fieldStyle, flex: "0 1 220px" }}>
+            {t("garage.orders.discount")}
+            <input style={control} type="number" min="0" max={balance} step="any" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </label>
           <div style={rowStyle}>
-            {balance > 0 && methodSelect(method, setMethod, hasPermission(permissions, "sell_on_credit") ? [...METHODS, "credit"] : METHODS)}
+            {balance - Number(amount || 0) > 0 && methodSelect(method, setMethod, hasPermission(permissions, "sell_on_credit") ? [...METHODS, "credit"] : METHODS)}
             <button
               type="button"
               style={primaryButtonStyle}
               disabled={busy}
               onClick={() => user && void run(async () => {
-                await approval.run((granted) => invoiceRepairOrder(db, { orderId: o.id, paymentMethod: method, userId: user.id, approval: granted }, permissions));
+                await approval.run((granted) => invoiceRepairOrder(db, { orderId: o.id, paymentMethod: method, userId: user.id, discount: Number(amount || 0), approval: granted }, permissions));
                 return { kind: "invoiced", order: o };
               })}
             >

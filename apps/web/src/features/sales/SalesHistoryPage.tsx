@@ -1,6 +1,5 @@
 import { RefundModal } from "../journals/RefundModal";
-import { serialReceiptNotes } from "../telephonie/serialNotes";
-import { insuranceReceiptNotes } from "../pharmacie/insuranceReceipt";
+import { buildSaleReceiptData } from "./saleReceipt";
 import { useAuth } from "../auth/useAuth";
 import { formatAmount } from "../../lib/format";
 import {
@@ -8,20 +7,15 @@ import {
   listAllVariants,
   listCustomers,
   listProducts,
-  listSaleItems,
   listSalePayments,
-  getPrepaidAmountForSale,
-  getSaleInsurance,
-  listSaleSerials,
   listSales,
   listStores,
   listUsers,
-  packTrace,
   type PaymentMethod,
   hasPermission,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
-import { buildReceiptPdf, type ReceiptData } from "@gestion-boutique/printer";
+import { buildReceiptPdf } from "@gestion-boutique/printer";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
@@ -30,7 +24,6 @@ import { SearchableSelect } from "../../components/SearchableSelect";
 import { inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
 import { saveGeneratedFile } from "../../lib/saveFile";
 import { formatDateTime } from "../../lib/dateTime";
-import { variantDisplayName } from "../../lib/variantLabel";
 
 type Sale = typeof schema.sales.$inferSelect;
 type Payment = typeof schema.payments.$inferSelect;
@@ -87,7 +80,6 @@ export function SalesHistoryPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [stores, setStores] = useState<Awaited<ReturnType<typeof listStores>>>([]);
   const [multiStoreEnabled, setMultiStoreEnabled] = useState(false);
-  const [settings, setSettings] = useState<Awaited<ReturnType<typeof getSettings>> | null>(null);
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [reportError, setReportError] = useState<string | null>(null);
   const [generatingSaleId, setGeneratingSaleId] = useState<number | null>(null);
@@ -110,7 +102,6 @@ export function SalesHistoryPage() {
     setUsers(userRows);
     setCustomers(customerRows);
     setStores(storeRows);
-    setSettings(businessSettings);
     setMultiStoreEnabled(businessSettings.multiStoreEnabled);
   }, [db]);
 
@@ -170,44 +161,8 @@ export function SalesHistoryPage() {
     setReportError(null);
     setGeneratingSaleId(sale.id);
     try {
-      const items = await listSaleItems(db, sale.id);
-      const payment = paymentForSale(sale.id);
-      // Acompte versé avant la vente (commande) : il fait partie de ce que le client a payé.
-      const prepaid = await getPrepaidAmountForSale(db, sale.id);
-      const serialNotes = serialReceiptNotes(t, await listSaleSerials(db, sale.id));
-      // Tiers payant : le patient n'a payé que sa part (aucun paiement si la prise en charge est totale).
-      const covered = await getSaleInsurance(db, sale.id);
-      const notes = [...serialNotes, ...(covered ? insuranceReceiptNotes(t, covered, sale.total) : [])];
-      const receiptData: ReceiptData = {
-        businessName: settings?.businessName ?? undefined,
-        businessAddress: settings?.address ?? undefined,
-        businessPhone: settings?.phone ?? undefined,
-        businessEmail: settings?.email ?? undefined,
-        logoDataUrl: settings?.logoDataUrl ?? undefined,
-        columns: settings?.receiptColumns,
-        saleNumber: sale.number,
-        date: formatDateTime(sale.createdAt),
-        cashierName: userName(sale.userId),
-        customerName: customerName(sale.customerId) ?? undefined,
-        fneStatus: (sale.fneStatus as ReceiptData["fneStatus"]) ?? undefined,
-        fneReference: sale.fneReference ?? undefined,
-        prescriptionRef: sale.prescriptionRef ?? undefined,
-        notes: notes.length > 0 ? notes : undefined,
-        lines: items.map((item) => {
-          // Ligne vendue en conditionnement : « 1 × carton », comme sur le ticket de caisse.
-          const pack = packTrace(item, item.unitPrice);
-          if (!pack) return { label: variantLabel(item.variantId), quantity: item.quantity, unitPrice: item.unitPrice, total: item.total };
-          const variant = variants.find((v) => v.id === item.variantId);
-          const product = variant ? variantDisplayName(variant, variantLabel(item.variantId)) : variantLabel(item.variantId);
-          return { label: t("sales.packLineLabel", { product, pack: pack.name }), quantity: pack.count, unitPrice: pack.price, total: item.total };
-        }),
-        subtotal: sale.subtotal,
-        discount: sale.discount,
-        tax: sale.taxTotal,
-        total: sale.total,
-        paymentMethod: payment?.method ?? "cash",
-        amountPaid: prepaid > 0 ? prepaid + (payment?.amount ?? 0) : (payment?.amount ?? (covered ? 0 : sale.total)),
-      };
+      const receiptData = await buildSaleReceiptData(db, sale.id);
+      if (!receiptData) return;
       const blob = buildReceiptPdf(receiptData);
       await saveGeneratedFile(blob, `rapport-vente-${sale.number}-${timestampForFilename()}.pdf`);
     } catch (err) {

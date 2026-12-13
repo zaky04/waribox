@@ -1,4 +1,5 @@
 import { assertValidLines } from "../domain/validation";
+import { packColumns, type PackInput } from "../domain/pack";
 import { nextDocumentNumber } from "./documentNumber";
 import type { ApprovalInput } from "./ApprovalService";
 import { roundMoney } from "../domain/money";
@@ -20,6 +21,8 @@ export interface QuoteItemInput {
   unitPrice: number;
   discount?: number;
   taxRate?: number;
+  /** Ligne saisie en conditionnements (quantité et prix restent en unité de base). */
+  pack?: PackInput;
 }
 
 // Prix TTC, comme SalesService.computeItemTotal — voir ce fichier pour le
@@ -88,6 +91,7 @@ async function createQuoteUnsafe(db: Database, input: CreateQuoteInput, actingPe
       discount: item.discount ?? 0,
       taxRate: item.taxRate ?? 0,
       total: computeItemTotal(item),
+      ...packColumns(item.pack?.name, item.pack?.factor),
     });
   }
 
@@ -197,6 +201,7 @@ export async function convertQuoteToSale(
         unitPrice: item.unitPrice,
         discount: item.discount,
         taxRate: item.taxRate,
+        pack: item.packName && item.packFactor ? { name: item.packName, factor: item.packFactor } : undefined,
       })),
       paymentMethod: input.paymentMethod,
       amountPaid: input.amountPaid,

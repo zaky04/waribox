@@ -119,6 +119,7 @@
     "decisionsToSeeDetail": "{{count}} of your requests have been decided."
   },
   "sales": {
+    "receiptPdf": "PDF receipt",
     "title": "Sales",
     "packLineLabel": "{{product}} ({{pack}})",
     "modePos": "Counter Mode",
@@ -692,6 +693,7 @@
       "return": "Customer return"
     },
     "lossReasons": {
+      "repair_free": "Parts of a free repair",
       "expiry": "Expiry",
       "unsold": "Unsold",
       "damage": "Damage / Destruction",
@@ -1661,6 +1663,8 @@
     }
   },
   "serviceOrders": {
+    "fromCatalogPlaceholder": "Pick an item or a box…",
+    "fromCatalog": "Catalogue item (prefills label and price, stock unchanged)",
     "title": "Service tickets",
     "newTicket": "New ticket",
     "tracking": "Tracking",
@@ -1973,6 +1977,7 @@
       "reasonRequired": "A reason is required to refund a sale."
     },
     "sales": {
+      "locationNotInStore": "That stock location does not belong to the sale's store.",
       "itemRequired": "The sale must contain at least one item.",
       "insufficientStock": "Insufficient stock on the sales floor for this item (available: {{available}}).",
       "loyaltyRequiresCustomer": "Cannot use loyalty points without an identified customer.",
@@ -2147,6 +2152,18 @@
     "countryRequired": "This number can't be completed: first choose the business country in Settings → Company, or save the number with its dialling code (+225…)."
   },
   "documents": {
+    "repairTicket": {
+      "keep": "Bring this ticket at pick-up.",
+      "balance": "Balance due: {{amount}}",
+      "deposit": "Deposit paid: {{amount}}",
+      "quote": "Quote: {{amount}}",
+      "noQuote": "Quote: to be prepared",
+      "intake": "Condition and accessories: {{notes}}",
+      "problem": "Fault: {{problem}}",
+      "serial": "IMEI / serial no.: {{serial}}",
+      "device": "Device: {{device}}",
+      "title": "REPAIR DROP-OFF"
+    },
     "common": {
       "phone": "Phone: {{phone}}",
       "customer": "Customer: {{name}}",
@@ -4814,6 +4831,14 @@
     }
   },
   "habillement": {
+    "receipt": {
+      "even": "Even exchange",
+      "givenBack": "Given back to the customer: {{amount}}",
+      "paidMore": "Difference paid by the customer: {{amount}}",
+      "debtReduced": "Debt cleared: {{amount}}",
+      "returnValue": "Returned items: {{amount}}",
+      "exchangeOf": "Exchange of receipt no. {{number}}"
+    },
     "nav": {
       "articles": "Sizes and colours",
       "exchange": "Exchanges"
@@ -4826,6 +4851,8 @@
     "pickCell": "{{name}}: pick the size and colour from the list.",
     "pickerHint": "The figure is the stock available on the shop floor.",
     "articles": {
+      "sizePriceOf": "Price of size {{size}}",
+      "sizePrices": "Price by size (empty = item price)",
       "title": "Items by size and colour",
       "hint": "Each cell has its own stock and barcode. Purchases, sales and counts are done cell by cell.",
       "add": "New item",
@@ -4889,6 +4916,21 @@
     }
   },
   "boissons": {
+    "journal": {
+      "recovered": "Container deposit recovered from {{supplier}}",
+      "paid": "Container deposit paid to {{supplier}}"
+    },
+    "panel": {
+      "customerNeeded": "The deposit is recorded against a customer: pick one, or tick “Drunk on site / handed back”.",
+      "toCollect": "Deposit to collect on top: {{amount}}",
+      "returned": "Drunk on site / handed back",
+      "crates": "Crates taken away",
+      "title": "Returnable containers"
+    },
+    "receipt": {
+      "deposit": "Deposit {{count}} × {{name}}: {{amount}} (not in total)",
+      "returned": "Containers handed back: {{count}} × {{name}}"
+    },
     "crate": "Crate",
     "nav": {
       "sale": "Drinks sale",
@@ -4897,6 +4939,7 @@
       "deposits": "Deposits"
     },
     "errors": {
+      "depositMethod": "That payment method is not accepted for the deposit.",
       "quantityPositive": "The quantity must be a positive whole number.",
       "containerNotFound": "Container type not found.",
       "productNotFound": "This drink has no container setup.",
@@ -4929,6 +4972,8 @@
       "none": "None"
     },
     "containers": {
+      "noSupplier": "No supplier",
+      "supplierPick": "Supplier (to recover the deposit)",
       "title": "Containers",
       "hint": "Create your deposit bottle and crate types, then tell each drink which ones it uses.",
       "typesTitle": "Container types and empties in the shop",
@@ -4979,6 +5024,11 @@
       "bottleSummary": "{{count}} bottle(s)"
     },
     "receive": {
+      "depositTotal": "Deposit to pay: {{amount}}",
+      "depositMethod": "Deposit payment",
+      "unitDeposit": "Deposit per container",
+      "depositHint": "Paid separately, not part of the invoice. Suggested count = containers received full; enter 0 if the supplier takes no deposit.",
+      "depositTitle": "Supplier deposit",
       "title": "Drinks delivery",
       "hint": "Crates received go into storage; record the empties handed back to the supplier.",
       "pickSupplier": "Pick a supplier",
@@ -4994,6 +5044,9 @@
       "total": "Total: {{amount}}"
     },
     "deposits": {
+      "supplier": "Supplier",
+      "suppliersHint": "Recovered when the empties go back: at delivery, or with “Return to supplier” on the Containers page.",
+      "suppliersTitle": "Deposits paid to suppliers",
       "title": "Container deposits",
       "hint": "What customers hold, and the deposit owed back to them.",
       "liability": "Deposits to give back: {{amount}}",
@@ -5017,6 +5070,7 @@
       "totalReturned": "Container deposits returned"
     },
     "balance": {
+      "supplierDeposits": "Deposits paid to suppliers",
       "deposits": "Container deposits to give back"
     }
   },
@@ -5026,6 +5080,8 @@
       "vehicles": "Vehicles"
     },
     "errors": {
+      "discountBelowDeposit": "That discount would bring the invoice below the deposit already received.",
+      "discountInvalid": "The discount must be a positive amount.",
       "orderClosed": "This repair order was not found, or is already invoiced or cancelled.",
       "quoteNotAccepted": "This estimate is not accepted yet: mark it as accepted before invoicing.",
       "saleMismatch": "The sale does not match the repair order (it may have been changed). Please try again.",
@@ -5092,6 +5148,10 @@
       "km": "{{km}} km"
     },
     "orders": {
+      "sourceReserve": "Store room",
+      "sourceSurface": "Shop floor",
+      "source": "Take from",
+      "discount": "Invoice discount",
       "title": "Repairs",
       "hint": "Estimate first; parts leave the sales floor stock only when invoiced.",
       "relay": "Paired device: read-only, repairs are managed on the main device.",
@@ -5244,6 +5304,7 @@
       "commissions": "Commissions"
     },
     "errors": {
+      "points": "This customer can redeem at most {{max}} points on this checkout.",
       "name": "Enter a name.",
       "duration": "The duration must be a number of minutes between 1 and 1440.",
       "notAService": "This is not a salon service.",
@@ -5320,6 +5381,7 @@
       }
     },
     "checkout": {
+      "promoDiscount": "Promotions: −{{amount}}",
       "title": "Charge the appointment",
       "products": "Extra products",
       "addProduct": "Add a product…",
@@ -5399,6 +5461,12 @@
       "masterOnly": "On a linked device this screen is read-only: operations are done on the Master."
     },
     "errors": {
+      "partTracked": "“{{product}}” is tracked by IMEI: it is sold with its number, not used as a part.",
+      "partUnknown": "Part not found.",
+      "partQuantity": "A part quantity must be positive.",
+      "partMissing": "Not enough stock for part “{{part}}” (short by {{missing}}).",
+      "serialsTwoDevices": "These numbers belong to two different devices: “{{serial}}”.",
+      "twoSerialsMax": "At most two numbers per device: “{{serial}}”.",
       "warrantyInvalid": "Warranty is a whole number of months, from 0 to 120.",
       "notTracked": "This product is not tracked by serial number.",
       "serialTooShort": "Serial too short: {{serial}} (at least 4 characters).",
@@ -5489,6 +5557,14 @@
       "refunded": "Sale refunded"
     },
     "repairs": {
+      "inStock": "{{count}} in stock",
+      "quantity": "Quantity",
+      "removePart": "Remove",
+      "addPart": "Add a part…",
+      "partsHint": "Included in the quote. They leave stock when the device is handed back (free repair: recorded as a loss).",
+      "parts": "Parts",
+      "ticketPdf": "Drop-off ticket (PDF)",
+      "ticketPrint": "Print drop-off ticket",
       "title": "Repair shop",
       "new": "New repair",
       "productName": "Repair",

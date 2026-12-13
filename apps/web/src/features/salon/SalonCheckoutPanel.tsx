@@ -1,9 +1,13 @@
 import {
   checkoutAppointment,
+  getActivePromotionsWithProducts,
   getActiveSession,
+  getSettings,
   getStockExemptVariants,
   listAllVariants,
   listProducts,
+  priceCheckout,
+  type ActivePromotionWithProducts,
   type PaymentMethod,
   type SalonAppointment,
   type SalonServiceEntry,
@@ -13,7 +17,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { cardStyle, inputStyle, primaryButtonStyle, secondaryButtonStyle } from "../../components/sharedStyles";
-import { formatMoney } from "../../lib/format";
+import { formatAmount, formatMoney } from "../../lib/format";
 import { variantDisplayName } from "../../lib/variantLabel";
 import { useApproval } from "../approval/ApprovalProvider";
 import { useAuth } from "../auth/useAuth";
@@ -26,7 +30,7 @@ interface Props {
   services: SalonServiceEntry[];
   customers: (typeof schema.customers.$inferSelect)[];
   onClose: () => void;
-  onDone: (saleNumber: string) => void;
+  onDone: (sale: { id: number; number: string }) => void;
 }
 
 export function SalonCheckoutPanel({ appointment, clientName, services, customers, onClose, onDone }: Props) {
@@ -34,7 +38,12 @@ export function SalonCheckoutPanel({ appointment, clientName, services, customer
   const db = useDatabase();
   const approval = useApproval();
   const { user } = useAuth();
-  const [catalogue, setCatalogue] = useState<{ variantId: number; name: string; price: number }[]>([]);
+  const [catalogue, setCatalogue] = useState<{ variantId: number; productId: number; name: string; price: number }[]>([]);
+  const [allVariants, setAllVariants] = useState<{ id: number; productId: number }[]>([]);
+  const [promotions, setPromotions] = useState<ActivePromotionWithProducts[]>([]);
+  const [promotionIds, setPromotionIds] = useState<number[]>([]);
+  const [loyaltyRatio, setLoyaltyRatio] = useState(0);
+  const [points, setPoints] = useState("");
   const [products, setProducts] = useState<{ variantId: number; quantity: number }[]>([]);
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [discount, setDiscount] = useState("");
@@ -58,17 +67,43 @@ export function SalonCheckoutPanel({ appointment, clientName, services, customer
         variants.flatMap((v) => {
           const product = rows.find((p) => p.id === v.productId);
           if (!product?.isActive || !v.isActive || exempt.has(v.id)) return [];
-          return [{ variantId: v.id, name: variantDisplayName(v, product.name), price: v.priceOverride ?? product.salePrice }];
+          return [{ variantId: v.id, productId: v.productId, name: variantDisplayName(v, product.name), price: v.priceOverride ?? product.salePrice }];
         }),
       );
+      setAllVariants(variants.map((v) => ({ id: v.id, productId: v.productId })));
+      const settings = await getSettings(db);
+      setLoyaltyRatio(settings.loyaltyPointsRatio);
+      // Comme à la caisse : les promotions en cours sont cochées d'avance, le caissier peut les décocher.
+      const active = settings.enablePromotions ? await getActivePromotionsWithProducts(db) : [];
+      setPromotions(active);
+      setPromotionIds(active.map((p) => p.id));
     })();
   }, [db]);
 
-  const priceOf = (variantId: number) => catalogue.find((c) => c.variantId === variantId)?.price ?? 0;
-  const subtotal =
-    appointment.services.reduce((sum, s) => sum + (services.find((x) => x.variantId === s.variantId)?.price ?? s.price) * s.quantity, 0) +
-    products.reduce((sum, p) => sum + priceOf(p.variantId) * p.quantity, 0);
-  const total = Math.max(0, subtotal - (Number(discount) || 0));
+  const productIdOf = (variantId: number) => allVariants.find((v) => v.id === variantId)?.productId ?? 0;
+  const customer = customers.find((c) => c.id === Number(customerId));
+  const price = priceCheckout({
+    lines: [
+      ...appointment.services.map((s) => ({
+        productId: productIdOf(s.variantId),
+        quantity: s.quantity,
+        unitPrice: services.find((x) => x.variantId === s.variantId)?.price ?? s.price,
+      })),
+      ...products.map((p) => ({
+        productId: productIdOf(p.variantId),
+        quantity: p.quantity,
+        unitPrice: catalogue.find((c) => c.variantId === p.variantId)?.price ?? 0,
+      })),
+    ],
+    promotions,
+    promotionIds,
+    discount: Number(discount) || 0,
+    redeemPoints: Number(points) || 0,
+    availablePoints: customer?.loyaltyPoints ?? 0,
+    loyaltyRatio,
+  });
+  const total = price.total;
+  const promoDiscount = price.lineDiscounts.reduce((sum, d) => sum + d, 0) + price.invoicePromoDiscount;
   const paid = method === "credit" ? Number(amountPaid) || 0 : amountPaid === "" ? total : Number(amountPaid);
   const onCredit = paid < total;
 
@@ -91,6 +126,8 @@ export function SalonCheckoutPanel({ appointment, clientName, services, customer
             paymentMethod: method,
             amountPaid: method === "credit" || amountPaid !== "" ? Math.min(paid, total) : undefined,
             discount: Number(discount) || undefined,
+            promotionIds,
+            redeemPoints: price.redeemPoints || undefined,
             customerId: customerId ? Number(customerId) : null,
             newCustomerName: onCredit && !customerId ? newName : undefined,
             products,
@@ -99,7 +136,7 @@ export function SalonCheckoutPanel({ appointment, clientName, services, customer
           user.permissions,
         ),
       );
-      onDone(sale.number);
+      onDone(sale);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("salon.appointments.failed"));
     } finally {
@@ -162,10 +199,55 @@ export function SalonCheckoutPanel({ appointment, clientName, services, customer
           ))}
         </select>
       </div>
+      {promotions.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <strong style={{ fontSize: 13 }}>{t("sales.activePromotions")}</strong>
+          {promotions.map((promo) => (
+            <label key={promo.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+              <input
+                type="checkbox"
+                checked={promotionIds.includes(promo.id)}
+                onChange={(e) => setPromotionIds(e.target.checked ? [...promotionIds, promo.id] : promotionIds.filter((id) => id !== promo.id))}
+              />
+              {promo.name} — -{promo.discountPercent}% ({promo.scope === "product" ? t("sales.promoScopeProduct") : t("sales.promoScopeInvoice")})
+            </label>
+          ))}
+        </div>
+      )}
+      <label>
+        {t("salon.appointments.customer")}
+        <select
+          style={inputStyle}
+          value={customerId}
+          onChange={(e) => {
+            setCustomerId(e.target.value);
+            setPoints("");
+          }}
+        >
+          <option value="">{t("salon.appointments.noCustomer")}</option>
+          {customers.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.fullName}
+            </option>
+          ))}
+        </select>
+      </label>
+      {customer && loyaltyRatio > 0 && customer.loyaltyPoints > 0 && (
+        <label>
+          {t("sales.loyaltyPoints")} ({customer.loyaltyPoints} {t("sales.loyaltyPointsAvailable")})
+          <input type="number" min="0" max={customer.loyaltyPoints} step="1" style={inputStyle} value={points} placeholder="0" onChange={(e) => setPoints(e.target.value)} />
+          {price.redeemPoints > 0 && (
+            <span style={{ color: "var(--color-text-muted)", fontSize: 13 }}>
+              {t("sales.pointsReductionLabel")} {formatAmount(price.pointsDiscount)}
+            </span>
+          )}
+        </label>
+      )}
       <label>
         {t("salon.checkout.discount")}
         <input type="number" min="0" step="any" style={inputStyle} value={discount} onChange={(e) => setDiscount(e.target.value)} />
       </label>
+      {promoDiscount > 0 && <span style={{ color: "var(--color-success)", fontSize: 13 }}>{t("salon.checkout.promoDiscount", { amount: formatMoney(promoDiscount) })}</span>}
       <strong>{t("salon.checkout.total", { amount: formatMoney(total) })}</strong>
       <label>
         {t("salon.checkout.method")}
@@ -192,17 +274,6 @@ export function SalonCheckoutPanel({ appointment, clientName, services, customer
       {onCredit && (
         <>
           <p style={{ color: "var(--color-warning)", margin: 0 }}>{t("salon.checkout.credit")}</p>
-          <label>
-            {t("salon.appointments.customer")}
-            <select style={inputStyle} value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-              <option value="">{t("salon.appointments.noCustomer")}</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.fullName}
-                </option>
-              ))}
-            </select>
-          </label>
           {!customerId && (
             <label>
               {t("salon.appointments.clientName")}

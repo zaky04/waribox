@@ -33,6 +33,8 @@ export interface SaleItemInput {
   taxRate?: number;
   /** Ligne vendue en conditionnement : gardé pour réimprimer le ticket, sans effet sur les calculs. */
   pack?: PackInput;
+  /** Emplacement de sortie du stock quand ce n'est pas la surface de vente (même boutique, ex. la réserve). */
+  locationId?: number;
 }
 
 export type PaymentMethod = "cash" | "card" | "mobile_money" | "credit";
@@ -158,12 +160,24 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     const stockExempt = await getStockExemptVariants(db, input.items.map((i) => i.variantId));
     // Stock contrôlé sur le TOTAL par variante : deux lignes d'un même produit (carton + pièces) ne doivent pas passer
     // chacune alors qu'ensemble elles dépassent le stock.
-    const wanted = new Map<number, number>();
-    for (const item of input.items) wanted.set(item.variantId, (wanted.get(item.variantId) ?? 0) + item.quantity);
-    for (const [variantId, quantity] of wanted) {
-      const item = { variantId, quantity };
+    const wanted = new Map<string, { variantId: number; locationId: number; quantity: number }>();
+    for (const item of input.items) {
+      const locationId = item.locationId ?? input.surfaceLocationId;
+      const key = `${item.variantId}:${locationId}`;
+      wanted.set(key, { variantId: item.variantId, locationId, quantity: (wanted.get(key)?.quantity ?? 0) + item.quantity });
+    }
+    // Un emplacement nommé par une ligne doit appartenir à la boutique de la vente.
+    for (const locationId of new Set(input.items.flatMap((i) => (i.locationId == null ? [] : [i.locationId])))) {
+      const location = await db
+        .select({ storeId: schema.stockLocations.storeId })
+        .from(schema.stockLocations)
+        .where(eq(schema.stockLocations.id, locationId))
+        .get();
+      if (location?.storeId !== input.storeId) throw new Error(t("coreErrors.sales.locationNotInStore"));
+    }
+    for (const item of wanted.values()) {
       if (stockExempt.has(item.variantId)) continue;
-      const info = await getSellableQuantity(db, item.variantId, input.surfaceLocationId, today);
+      const info = await getSellableQuantity(db, item.variantId, item.locationId, today);
       // Tolérance : une quantité fractionnaire (addition partagée) laisse un solde à 1e-16 près.
       if (item.quantity > info.total + 1e-9) {
         throw new Error(t("coreErrors.sales.insufficientStock", { available: info.total }));
@@ -366,7 +380,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
       if (stockExempt.has(item.variantId)) continue;
       const movements = await consumeStockFefo(db, {
         variantId: item.variantId,
-        locationId: input.surfaceLocationId,
+        locationId: item.locationId ?? input.surfaceLocationId,
         quantity: item.quantity,
         movementType: "sale",
         referenceType: "sale",
@@ -440,7 +454,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
       customerId,
       storeId: input.storeId,
       userId: input.userId,
-      items: input.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
+      items: input.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity, locationId: i.locationId })),
       paymentMethod: input.paymentMethod,
     };
     await runSaleHooks(input.extensions, saleContext);

@@ -19,8 +19,8 @@ export interface TreasuryEntry {
   method: string | null;
   /** Positif = argent qui entre, négatif = argent rendu. */
   amount: number;
-  /** Compte de contrepartie (défaut : Clients). */
-  counterpart?: JournalAccount;
+  /** Compte en face de la trésorerie (défaut : Clients) : un compte du cœur nommé, ou le compte propre au module. */
+  counterpart?: JournalAccount | "clients" | "fournisseurs";
 }
 
 export interface JournalAccount {

@@ -16,6 +16,7 @@ import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
+import { SaleReceiptButtons } from "../../components/SaleReceiptButtons";
 import { SearchableSelect } from "../../components/SearchableSelect";
 import { cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
 import { formatDateTime } from "../../lib/dateTime";
@@ -58,6 +59,7 @@ export function ClothingExchangePage() {
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [ticketSaleId, setTicketSaleId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -92,6 +94,7 @@ export function ClothingExchangePage() {
   const pickSale = async (s: Sale) => {
     reset();
     setDone(null);
+    setTicketSaleId(null);
     const [rows, quantities] = await Promise.all([listSaleItems(db, s.id), getRefundedQuantities(db, s.id)]);
     setItems(rows);
     setRefunded(quantities);
@@ -166,6 +169,7 @@ export function ClothingExchangePage() {
       );
       reset();
       setDone(t("habillement.exchange.done", { number: result.sale.number, money: moneyLabel(result.difference) }));
+      setTicketSaleId(result.sale.id);
       await refresh();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -199,6 +203,7 @@ export function ClothingExchangePage() {
       <h2 style={{ margin: 0 }}>{t("habillement.exchange.title")}</h2>
       <p style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("habillement.exchange.hint")}</p>
       {done && <p role="status" style={okStyle}>{done}</p>}
+      {ticketSaleId != null && <SaleReceiptButtons saleId={ticketSaleId} />}
       {error && <p role="alert" style={errorStyle}>{error}</p>}
 
       {!sale ? (
@@ -349,6 +354,7 @@ export function ClothingExchangePage() {
       {pickerProduct && (
         <VariantGridPicker
           productName={pickerProduct.name}
+          basePrice={pickerProduct.salePrice}
           variants={variants.filter((v) => v.productId === pickerProduct.id)}
           locationId={surfaceId}
           storeId={currentStoreId ?? undefined}

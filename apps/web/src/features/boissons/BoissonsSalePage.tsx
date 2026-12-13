@@ -13,6 +13,7 @@ import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
+import { SaleReceiptButtons } from "../../components/SaleReceiptButtons";
 import { cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
 import { formatMoney } from "../../lib/format";
 import { useApproval } from "../approval/ApprovalProvider";
@@ -56,6 +57,7 @@ export function BoissonsSalePage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ticketSaleId, setTicketSaleId] = useState<number | null>(null);
 
   const refresh = useCallback(async () => {
     if (currentStoreId == null) return;
@@ -124,6 +126,7 @@ export function BoissonsSalePage() {
     if (!user || currentStoreId == null || lines.length === 0) return;
     setError(null);
     setNotice(null);
+    setTicketSaleId(null);
     setBusy(true);
     try {
       const locations = await ensureLocationsForStore(db, currentStoreId);
@@ -174,6 +177,7 @@ export function BoissonsSalePage() {
         ),
       );
       if (sale === undefined) return;
+      setTicketSaleId(sale.id);
       setNotice(t("boissons.sale.done", { drinks: formatMoney(drinksTotal), deposit: formatMoney(depositTotal) }));
       setCart([]);
       setCustomerId("");
@@ -262,6 +266,7 @@ export function BoissonsSalePage() {
             </div>
             <ErrorText>{error}</ErrorText>
             {notice && <p style={{ margin: 0 }}>{notice}</p>}
+            {ticketSaleId != null && <SaleReceiptButtons saleId={ticketSaleId} />}
             <button type="submit" style={primaryButtonStyle} disabled={busy || lines.length === 0}>
               {t("boissons.sale.submit")}
             </button>

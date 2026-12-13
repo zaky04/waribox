@@ -37,15 +37,20 @@ export interface CreateClothingArticleInput {
   locationId?: number;
   /** Générer un code-barres interne pour les cases qui n'en ont pas. */
   generateBarcodes?: boolean;
+  /** Prix TTC propres à une taille (toutes couleurs) ; null = prix de l'article. */
+  sizePrices?: SizePrices;
   userId: number;
   approval?: ApprovalInput;
 }
+
+export type SizePrices = Record<string, number | null>;
 
 export interface AddClothingCellsInput {
   productId: number;
   cells: ClothingCellInput[];
   locationId?: number;
   generateBarcodes?: boolean;
+  sizePrices?: SizePrices;
   userId: number;
   approval?: ApprovalInput;
 }
@@ -60,14 +65,52 @@ interface CleanCell {
 const cellKey = (size: string | undefined, color: string | undefined) =>
   `${(size ?? "").trim().toLowerCase()}|${(color ?? "").trim().toLowerCase()}`;
 
-function cleanCells(cells: ClothingCellInput[]): CleanCell[] {
+const sizeKey = (size: string | undefined) => (size ?? "").trim().toLowerCase();
+
+function cleanSizePrices(prices: SizePrices | undefined): Map<string, number | null> {
+  const out = new Map<string, number | null>();
+  for (const [size, price] of Object.entries(prices ?? {})) {
+    if (price !== null) assertValidAmount(price, { allowZero: true });
+    out.set(sizeKey(size), price);
+  }
+  return out;
+}
+
+// Écrit le prix de chaque taille sur ses cases. Un prix égal à celui de l'article n'est pas gardé : la case suivra
+// les changements de prix de l'article.
+async function writeSizePrices(db: Database, productId: number, salePrice: number, prices: Map<string, number | null>) {
+  if (prices.size === 0) return;
+  const variants = await db.select().from(schema.productVariants).where(eq(schema.productVariants.productId, productId));
+  for (const variant of variants) {
+    const size = readGridAttributes(variant.attributes).taille;
+    if (size === undefined || !prices.has(sizeKey(size))) continue;
+    const price = prices.get(sizeKey(size))!;
+    const override = price === null || Math.abs(price - salePrice) < 0.001 ? null : price;
+    if (override === variant.priceOverride) continue;
+    await db.update(schema.productVariants).set({ priceOverride: override }).where(eq(schema.productVariants.id, variant.id)).run();
+  }
+}
+
+// Plus grand écart de prix qu'une saisie par taille applique à un article existant (cases nouvelles comprises).
+async function sizePriceChange(db: Database, productId: number, salePrice: number, prices: Map<string, number | null>, cells: CleanCell[]) {
+  if (prices.size === 0) return 0;
+  const variants = await db.select().from(schema.productVariants).where(eq(schema.productVariants.productId, productId));
+  const current = variants.map((v) => ({ size: readGridAttributes(v.attributes).taille, price: v.priceOverride ?? salePrice }));
+  const added = cells.map((c) => ({ size: c.size || undefined, price: salePrice }));
+  return [...current, ...added].reduce(
+    (max, { size, price }) => (size === undefined || !prices.has(sizeKey(size)) ? max : Math.max(max, Math.abs((prices.get(sizeKey(size)) ?? salePrice) - price))),
+    0,
+  );
+}
+
+function cleanCells(cells: ClothingCellInput[], pricesOnly = false): CleanCell[] {
   const out = cells.map((c) => ({
     size: (c.size ?? "").trim(),
     color: (c.color ?? "").trim(),
     barcode: (c.barcode ?? "").trim(),
     quantity: c.quantity ?? 0,
   }));
-  if (out.length === 0) throw new Error(t("habillement.errors.cellRequired"));
+  if (out.length === 0 && !pricesOnly) throw new Error(t("habillement.errors.cellRequired"));
   const seen = new Set<string>();
   const barcodes = new Set<string>();
   for (const c of out) {
@@ -146,6 +189,8 @@ export async function createClothingArticle(db: Database, input: CreateClothingA
   assertValidAmount(input.salePrice, { allowZero: true });
   assertValidTaxRate(input.taxRate);
   const cells = cleanCells(input.cells);
+  // À la création, le prix par taille se fixe comme le prix de l'article lui-même (aucun prix antérieur à protéger).
+  const prices = cleanSizePrices(input.sizePrices);
   const approvedBy = await approveStockEntry(db, input, cells, input.purchasePrice, actingPermissions);
 
   return withTransaction(async () => {
@@ -172,6 +217,7 @@ export async function createClothingArticle(db: Database, input: CreateClothingA
         .get();
       await writeCell(db, cell, variant.id, input, approvedBy);
     }
+    await writeSizePrices(db, product.id, input.salePrice, prices);
     await logAction(db, {
       userId: input.userId,
       action: "create_product",
@@ -190,10 +236,18 @@ export async function createClothingArticle(db: Database, input: CreateClothingA
 export async function addClothingCells(db: Database, input: AddClothingCellsInput, actingPermissions: PermissionSet) {
   assertMasterOnly("catalog");
   requirePermission(actingPermissions, "manage_products");
-  const cells = cleanCells(input.cells);
+  const prices = cleanSizePrices(input.sizePrices);
+  const cells = cleanCells(input.cells, prices.size > 0);
   const product = await db.select().from(schema.products).where(eq(schema.products.id, input.productId)).get();
   if (!product) throw new Error(t("coreErrors.products.notFound"));
   const approvedBy = await approveStockEntry(db, input, cells, product.purchasePrice, actingPermissions);
+  // Changer le prix d'un article existant : mêmes droit et seuil que sur la page Produits.
+  const priceChange = await sizePriceChange(db, product.id, product.salePrice, prices, cells);
+  let priceApprovedBy: number | null = null;
+  if (priceChange > 0.001) {
+    requirePermission(actingPermissions, "edit_product_prices");
+    priceApprovedBy = await requireApproval(db, { kind: "price", amount: priceChange, userId: input.userId, actingPermissions, approval: input.approval });
+  }
 
   return withTransaction(async () => {
     const variants = await db.select().from(schema.productVariants).where(eq(schema.productVariants.productId, input.productId));
@@ -249,12 +303,19 @@ export async function addClothingCells(db: Database, input: AddClothingCellsInpu
       }
       await writeCell(db, cell, variantId, input, approvedBy);
     }
+    await writeSizePrices(db, input.productId, product.salePrice, prices);
     await logAction(db, {
       userId: input.userId,
       action: "update_product",
       entity: "product",
       entityId: input.productId,
-      metadata: { name: product.name, addedCells: fresh.length, units: cells.reduce((s, c) => s + c.quantity, 0), approvedBy },
+      metadata: {
+        name: product.name,
+        addedCells: fresh.length,
+        units: cells.reduce((s, c) => s + c.quantity, 0),
+        approvedBy,
+        ...(priceChange > 0.001 ? { sizePrices: Object.fromEntries(prices), priceApprovedBy } : {}),
+      },
     });
   });
 }
@@ -275,6 +336,8 @@ export interface ClothingArticle {
   salePrice: number;
   sizes: string[];
   colors: string[];
+  /** Tailles dont le prix diffère de celui de l'article. */
+  sizePrices: Record<string, number>;
   cells: ClothingGridCell[];
   totalQuantity: number;
 }
@@ -313,6 +376,7 @@ export async function listClothingArticles(db: Database, storeId?: number): Prom
       salePrice: product.salePrice,
       sizes: sortSizes([...new Set(cells.map((c) => c.size))]),
       colors: [...new Set(cells.map((c) => c.color))],
+      sizePrices: Object.fromEntries(cells.filter((c) => c.size && c.price !== product.salePrice).map((c) => [c.size, c.price])),
       cells,
       totalQuantity: cells.reduce((sum, c) => sum + c.quantity, 0),
     });

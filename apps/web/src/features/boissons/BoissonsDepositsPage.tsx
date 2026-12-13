@@ -1,4 +1,4 @@
-import { listBoissonHoldings, recordContainerReturn, type BoissonHoldingRow } from "@gestion-boutique/core";
+import { listBoissonHoldings, listBoissonSupplierHoldings, recordContainerReturn, type BoissonHoldingRow, type BoissonSupplierHoldingRow } from "@gestion-boutique/core";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
@@ -13,12 +13,16 @@ export function BoissonsDepositsPage() {
   const db = useDatabase();
   const { user, currentStoreId } = useAuth();
   const [rows, setRows] = useState<BoissonHoldingRow[]>([]);
+  const [supplierRows, setSupplierRows] = useState<BoissonSupplierHoldingRow[]>([]);
   const [active, setActive] = useState<BoissonHoldingRow | null>(null);
   const [qty, setQty] = useState("1");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => setRows(await listBoissonHoldings(db)), [db]);
+  const refresh = useCallback(async () => {
+    setRows(await listBoissonHoldings(db));
+    setSupplierRows(await listBoissonSupplierHoldings(db));
+  }, [db]);
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -84,6 +88,35 @@ export function BoissonsDepositsPage() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {supplierRows.length > 0 && (
+        <>
+          <h3>{t("boissons.deposits.suppliersTitle")}</h3>
+          <p style={hintStyle}>{t("boissons.deposits.suppliersHint")}</p>
+          <div style={{ overflowX: "auto" }}>
+            <table style={tableStyle}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>{t("boissons.deposits.supplier")}</th>
+                  <th style={thStyle}>{t("boissons.deposits.container")}</th>
+                  <th style={thStyle}>{t("boissons.deposits.quantity")}</th>
+                  <th style={thStyle}>{t("boissons.deposits.amount")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {supplierRows.map((r) => (
+                  <tr key={`${r.supplierId}-${r.containerId}`}>
+                    <td style={tdStyle}>{r.supplierName}</td>
+                    <td style={tdStyle}>{r.containerName}</td>
+                    <td style={tdStyle}>{r.quantity}</td>
+                    <td style={tdStyle}>{formatMoney(r.deposit)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {active && (

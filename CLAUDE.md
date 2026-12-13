@@ -361,8 +361,10 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `pricing.ts`, partagé entre l'écran et le contrôle de la vente. **Point d'extension neutre** `registerPriceRule`
   (saleExtensions.ts) : sans lui, un prix sous le catalogue exigerait un responsable ; la règle ne vaut que si
   `sectorType = quincaillerie`. **Devis** : mêmes prix que la vente (`quoteUnitPrices`, QuotesService, même règle à la
-  création et à la conversion ; le devis ne dépasse jamais le prix demandé). **Bons de service** : non (lignes libres,
-  sans lien au catalogue). Fixer ces prix exige `edit_product_prices` (+ approbation au-delà du seuil). Les deux
+  création et à la conversion ; le devis ne dépasse jamais le prix demandé). **Devis au carton** (migration 57,
+  `quote_items.pack_name/pack_factor`) : l'écran Devis propose les cartons (`PurchaseUnit.price`), la conversion transporte la
+  trace à la vente. **Bons de service** : choisir un article ou un carton préremplit libellé et prix de la ligne, sans aucun
+  mouvement de stock (ni prix de gros). Fixer ces prix exige `edit_product_prices` (+ approbation au-delà du seuil). Les deux
   tables sont dans l'instantané. La saisie directe des quantités dans le panier (2,5 m) est propre à ce métier. Pas de
   liste de réapprovisionnement propre : la page Achats en propose déjà une. **Achat au carton** : point d'extension neutre
   `registerPurchaseUnits` / `listPurchaseUnits` ([purchaseUnits.ts](packages/core/src/services/purchaseUnits.ts)) ; la page
@@ -373,7 +375,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   aucun calcul n'en dépend) ; `packTrace` relit « N × carton à tel prix » pour le ticket réimprimé, l'historique des
   achats et la réception (comptée d'office en cartons). Une vente d'un appareil relié la transporte jusqu'au Maître
   (un Maître plus ancien l'ignore). Limites : les opérations d'avant la migration 36 restent en unités, étiquettes à
-  l'unité (une par carton saisi), devis et bons de service au prix de détail ; la fenêtre de remboursement et les
+  l'unité (une par carton saisi), la fenêtre de remboursement et les
   rapports restent en unité de base.
 - **Dépôt de boissons / buvette** ([modules/boissons](packages/core/src/modules/boissons), activité `boissons`, onglets Vente /
   Réception / Emballages / Consignes, migration 44) : stock **en bouteilles** ; des **types d'emballages**
@@ -388,9 +390,17 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   remboursées ; emballage échangé rendu au client si la boisson est remise en stock. **Achat** : vides rendues dans la
   transaction. Bilan (`registerBalanceLiability`) et feuille « Consignes emballages » du dossier comptable
   (`registerAccountantSection`). Fiches et types dans l'instantané, écritures de grands livres réservées au Maître.
-  Rien n'est partagé avec le gaz au-delà des points d'extension du cœur. Limites : une vente depuis l'écran Ventes normal
-  (ou un devis) ne mouvemente aucun emballage, pas de consigne fournisseur, pas de promotions sur l'écran boissons, pas de
-  ticket dédié, variante de base seulement.
+  Rien n'est partagé avec le gaz au-delà des points d'extension du cœur. **Écran Ventes normal, caisse simplifiée, devis converti** : la consigne est un **crochet** de vente (`registerSaleHook`) : sans
+  saisie, les bouteilles partent avec le client, consigne encaissée et client obligatoire ; le panneau « Emballages consignés »
+  (`SalePanel` du registre web, [salePanel.ts](apps/web/src/modules/salePanel.ts), neutre) permet « bu sur place / rendu » et les
+  casiers emportés. Un appareil relié ne consigne rien (grands livres non répliqués). Limites : pas de promotions sur l'écran boissons, variante de
+  base seulement. **Ticket** : ticket commun depuis Vente boissons et l'historique, avec la consigne (hors total) et les
+  emballages rendus par type (`registerReceiptExtras`).
+  **Consigne fournisseur** (grand livre `boisson_supplier_deposit_movements`, migration 54) : payée à part à la réception
+  (`extensions.boissons.lines[].consigned`, hors facture et hors charges, `boisson_supplier_deposit`), suivie par fournisseur,
+  récupérée au montant moyen quand les vides repartent (à la réception, ou « Rendre au fournisseur » avec le fournisseur
+  choisi). C'est une **créance au bilan** (`registerBalanceAsset`, neutre, balanceExtensions.ts) et une écriture de trésorerie
+  en face du compte Fournisseurs (`TreasuryEntry.counterpart`). Un achat annulé ou retourné ne la reprend pas.
 - **Pharmacie** ([PharmacyService.ts](packages/core/src/modules/pharmacie/PharmacyService.ts), onglet « Ordonnances ») :
   **rien de médical n'est affirmé ni décidé** — l'application liste, le pharmacien choisit. DCI, dosage, forme et « sur
   ordonnance » sont des champs de `products`. **Équivalents** = même DCI et même dosage (forme si les deux l'ont,
@@ -425,9 +435,12 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   d'abord **essayée** (extension `habillement` qui l'annule en fin de transaction) pour ne pas rembourser un échange
   impossible ; si la vraie vente échoue malgré tout, `ExchangeIncompleteError` dit ce qui a déjà été rendu (ne pas
   relancer l'échange). « Même article au prix payé » est une remise manuelle (approbation des remises). Réservé au Maître.
-  Limites : promotions « facture » et points non appliqués à la vente de remplacement, pas de ticket imprimé depuis
-  l'échange (réimpression par l'historique), le code-barres et les étiquettes de la page Produits ne visent que la première
-  case (les étiquettes par case sont sur la page Tailles et couleurs), pas de prix par taille dans l'écran.
+  **Prix par taille** (`sizePrices`, éditeur de Tailles et couleurs) : `price_override` des cases de la taille, toutes
+  couleurs ; vide ou égal au prix de l'article = la case suit l'article. Sur un article existant : droit
+  `edit_product_prices` et seuil d'approbation prix. **Ticket d'échange** : ticket commun de la vente de remplacement,
+  avec ce qui a été repris et la différence (`registerReceiptExtras`, relu dans le journal d'audit).
+  Limites : promotions « facture » et points non appliqués à la vente de remplacement, le code-barres et les étiquettes de la
+  page Produits ne visent que la première case (les étiquettes par case sont sur la page Tailles et couleurs).
 - **Téléphonie / électronique** ([modules/telephonie](packages/core/src/modules/telephonie), activité `telephonie`, onglets
   Atelier / Garantie / IMEI et séries, migration 48) : le stock reste celui du cœur ; `telephonie_units` dit QUELS appareils le
   composent (numéro normalisé, unique ; jamais plus d'appareils en stock que de stock à l'enregistrement),
@@ -438,8 +451,11 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   maintenant `extensions`) ; les numéros manquants se saisissent après coup. **Remboursement** : numéros rendus (devinés si
   tous reviennent) ; non remis en stock = retiré. **Atelier** : `telephonie_repairs`, même principe que les commandes de
   boulangerie (acompte `phone_repair_deposit` hors chiffre d'affaires et dette au bilan, remise par `createSale`, extension
-  `telephonie-repair`), états reçu → devis → réparation → prêt. Limites : pas de double IMEI, pièces détachées non sorties du
-  stock, pas de ticket de dépôt imprimé, pertes et inventaires ne retirent pas les numéros (l'écran signale l'excédent).
+  `telephonie-repair`), états reçu → devis → réparation → prêt. **Double IMEI** (migration 55, `serial2`) : saisi « IMEI1 + IMEI2 », un seul appareil retrouvé par l'un ou l'autre. **Ticket de
+  dépôt** ([repairTicket.ts](packages/printer/src/repairTicket.ts), imprimante ou PDF depuis Atelier). **Pièces détachées** (migration 56, `telephonie_repair_parts`) : comprises dans le devis, elles sortent du stock (réserve
+  puis surface) à la remise seulement, tout ou rien ; leur coût entre dans les marges (`registerSaleCostSource`) ;
+  réparation offerte = perte `repair_free` (droit `record_stock_losses`). Limites : acompte conservé après annulation = aucune pièce sortie,
+  pertes et inventaires ne retirent pas les numéros (l'écran signale l'excédent).
 - **Salon de coiffure / beauté** ([modules/salon](packages/core/src/modules/salon), activité `salon`, onglets Rendez-vous /
   Prestations / Commissions, migration 49) : une **prestation** = un produit ordinaire + `salon_services` (durée), **sans
   stock** (`registerStockExemption`) ; les produits vendus gardent leur stock. **Employés** (`salon_staff`, pas forcément
@@ -454,8 +470,16 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   sans mouvement si tous ses articles sont sans stock. Une commission est une **charge quand elle est gagnée** et une dette tant qu'elle n'est pas versée (bilan « Commissions
   dues aux employés », négative si trop versé) ; au journal SYSCOHADA : charge / 422, puis le versement solde le 422
   ([accruedChargeExtensions.ts](packages/core/src/services/accruedChargeExtensions.ts), point d'extension neutre). Les
-  exports qui listent les dépenses montrent toujours les versements. Limites : pas de ticket depuis Rendez-vous (réimpression par l'historique), promotions et points
-  non proposés à l'encaissement d'un rendez-vous, une prestation ne se retire pas du catalogue.
+  exports qui listent les dépenses montrent toujours les versements. **Encaissement d'un
+  rendez-vous** : promotions en cours (cochées d'avance) et points comme à la caisse, calculés par `priceCheckout`
+  ([checkoutPricing.ts](packages/core/src/modules/salon/checkoutPricing.ts), partagé écran / service). **Ticket** : depuis
+  Rendez-vous (PDF ou imprimante), par le constructeur commun ci-dessous. Limite : une prestation ne se retire pas du
+  catalogue.
+- **Ticket d'une vente enregistrée** : [saleReceipt.ts](apps/web/src/features/sales/saleReceipt.ts)
+  (`buildSaleReceiptData`, boutons [SaleReceiptButtons](apps/web/src/components/SaleReceiptButtons.tsx)) sert l'historique
+  et les écrans de module. Un module y ajoute ses lignes (frais compris dans le total) et ses mentions par
+  `registerReceiptExtras` ([receiptExtensions.ts](packages/core/src/services/receiptExtensions.ts)) : ne pas réécrire un
+  constructeur de ticket par métier.
 - **Boucherie / poissonnerie** ([modules/boucherie](packages/core/src/modules/boucherie), activité `boucherie`, onglets Découpe /
   Fraîcheur / Balance, migration 50 : `butcher_cuttings`, `butcher_cutting_outputs`). **Découpe** (`cutPiece`, transaction
   propre) : sort la pièce en FEFO (réserve ou surface, **lots périmés jamais**), entre chaque morceau en surface de vente dans
@@ -478,11 +502,13 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   variantes du catalogue, main-d'œuvre = libellé libre). États devis → accepté → en cours → terminé → facturé / annulé.
   Rien ne sort du stock avant la **facturation** (`invoiceRepairOrder` = `createSale` + extension `garage` qui relit l'ordre et
   compare articles et total dans la transaction : une seule sortie). La main-d'œuvre est vendue sous un article interne sans
-  stock (`business_settings.garage_labor_variant_id`, « Prestation atelier » dans l'historique des ventes). **Acompte**
+  stock (`business_settings.garage_labor_variant_id`, « Prestation atelier » dans l'historique des ventes). **Remise** à la facture (montant, approbations de la caisse, jamais sous
+  l'acompte). Une pièce peut être **prise en réserve** (`garage_order_lines.from_reserve`, migration 53 ; `SaleItemInput.locationId`,
+  neutre, même boutique ; le remboursement rend chaque lot là d'où il est sorti). **Acompte**
   (`garage_order_deposit`) : hors chiffre d'affaires, dette au bilan, journal de trésorerie, dossier comptable ; jamais
   au-dessus du total ; à l'annulation il est rendu (droit et plafond de remboursement) ou conservé (vente sans TVA). Écritures
   réservées au Maître ; trois tables dans l'instantané, sans clé étrangère vers les clients (numérotation différente). Limites :
-  un seul acompte rendu en bloc, pas de remise à la facture, pièces prises en surface de vente seulement, prix figé au devis
+  un seul acompte rendu en bloc, prix figé au devis
   (sous le catalogue = approbation).
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
@@ -491,7 +517,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
 - **Gaz** : pleines = stock WariBox ; vides et consignes = grands livres `gas_empty_movements` / `gas_deposit_movements`.
   La consigne n'est **pas du chiffre d'affaires** : paiement séparé (`referenceType` `gas_deposit` / `gas_deposit_refund`),
   compté dans le tiroir (`CashSessionService`) et la trésorerie (`getCashFlow`). Limites : écritures réservées au Maître
-  (non répliquées), pas de ticket gaz dédié.
+  (non répliquées).
   **Dossier comptable** : point d'extension neutre `registerAccountantSection`
   ([accountantExtensions.ts](packages/core/src/services/accountantExtensions.ts)) ; le gaz y ajoute la feuille « Consignes »
   (une ligne par encaissement ou restitution, boutique et jour local du paiement) et deux totaux au résumé, hors ventes.
@@ -513,7 +539,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   « Reprendre » (`recoverDelivery`) la remet en attente. Une commande bloquée par une version antérieure peut avoir sa vente :
   `listRecoveryCandidates` la propose pour la rattacher (écarter cette proposition demande un second choix explicite). La
   reprise ne crée jamais de vente. **Achats** : `createPurchase(..., extensions: { gaz: { lines: [{ variantId, emptiesReturned }] } })` sort les vides
-  rendues dans la même transaction. **Frais de livraison** (migration 40, `gas_deliveries.delivery_fee`, 0 par défaut) : saisis sur la commande, passés à `createSale({ deliveryFee })` à la validation ; ils sont dans `sales.total` (recette, TVA nulle, pas de points de fidélité), dans les espèces du livreur si payés en espèces, jamais à crédit ni consigne. **Ticket gaz** : [GasReceiptService.ts](packages/core/src/modules/gas/GasReceiptService.ts) relit frais, vides reprises et consigne dans les grands livres ; la consigne est imprimée sous le paiement, hors total ; `apps/web/src/features/gas/gasReceipt.ts` assemble le ticket (réimpression depuis Vente gaz et Livraisons). Pas de tournées multi-arrêts, ni acompte à la commande.
+  rendues dans la même transaction. **Frais de livraison** (migration 40, `gas_deliveries.delivery_fee`, 0 par défaut) : saisis sur la commande, passés à `createSale({ deliveryFee })` à la validation ; ils sont dans `sales.total` (recette, TVA nulle, pas de points de fidélité), dans les espèces du livreur si payés en espèces, jamais à crédit ni consigne. **Ticket gaz** : [GasReceiptService.ts](packages/core/src/modules/gas/GasReceiptService.ts) relit frais, vides reprises et consigne dans les grands livres ; la consigne est imprimée sous le paiement, hors total ; ils passent par le ticket commun (`registerReceiptExtras`) : même ticket depuis Vente gaz, Livraisons et l'historique des ventes. Pas de tournées multi-arrêts, ni acompte à la commande.
 
 ## Environnement de dev (spécifique à cette machine)
 

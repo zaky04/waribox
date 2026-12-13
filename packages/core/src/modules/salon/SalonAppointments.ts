@@ -9,8 +9,10 @@ import { logAction } from "../../services/AuditService";
 import type { ApprovalInput } from "../../services/ApprovalService";
 import { registerSaleExtension } from "../../services/saleExtensions";
 import { createSale, type PaymentMethod } from "../../services/SalesService";
+import { getActivePromotionsWithProducts } from "../../services/PromotionsService";
 import { getSettings } from "../../services/SettingsService";
 import { ensureLocationsForStore } from "../../services/StockService";
+import { priceCheckout } from "./checkoutPricing";
 import { getStaffOfStore, recordCommission } from "./SalonCommissions";
 import { getSalonServiceVariantIds, listSalonServices, SALON_MODULE_ID } from "./SalonService";
 
@@ -228,6 +230,10 @@ export interface CheckoutAppointmentInput {
   paymentMethod: PaymentMethod;
   amountPaid?: number;
   discount?: number;
+  /** Promotions en cours que le caissier a laissées cochées. */
+  promotionIds?: number[];
+  /** Points de fidélité du client à échanger. */
+  redeemPoints?: number;
   customerId?: number | null;
   newCustomerName?: string;
   /** Produits vendus en même temps (sortent du stock, sans commission). */
@@ -235,7 +241,7 @@ export interface CheckoutAppointmentInput {
   approval?: ApprovalInput;
 }
 
-/** Encaisse un rendez-vous : une vente ordinaire (prix du catalogue) qui le clôt et attribue les commissions. */
+/** Encaisse un rendez-vous : une vente ordinaire (prix du catalogue, promotions et points comme à la caisse) qui le clôt et attribue les commissions. */
 export async function checkoutAppointment(db: Database, input: CheckoutAppointmentInput, actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
@@ -245,22 +251,38 @@ export async function checkoutAppointment(db: Database, input: CheckoutAppointme
   const lines = [...booked.map((b) => ({ variantId: b.variantId, quantity: b.quantity })), ...(input.products ?? [])];
   const catalogue = await inChunks([...new Set(lines.map((l) => l.variantId))], (ids) =>
     db
-      .select({ id: schema.productVariants.id, override: schema.productVariants.priceOverride, salePrice: schema.products.salePrice, taxRate: schema.products.taxRate })
+      .select({ id: schema.productVariants.id, productId: schema.productVariants.productId, override: schema.productVariants.priceOverride, salePrice: schema.products.salePrice, taxRate: schema.products.taxRate })
       .from(schema.productVariants)
       .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
       .where(inArray(schema.productVariants.id, ids)),
   );
   const byId = new Map(catalogue.map((c) => [c.id, c] as const));
   const settings = await getSettings(db);
-  const items = lines.map((l) => {
+  const priced = lines.map((l) => {
     const row = byId.get(l.variantId);
     return {
       variantId: l.variantId,
+      productId: row?.productId ?? 0,
       quantity: l.quantity,
       unitPrice: row ? (row.override ?? row.salePrice) : 0,
       taxRate: settings.taxEnabled ? (row?.taxRate ?? settings.defaultTaxRate ?? 0) : 0,
     };
   });
+  const customerId = input.customerId ?? appointment.customerId;
+  const price = priceCheckout({
+    lines: priced,
+    promotions: settings.enablePromotions ? await getActivePromotionsWithProducts(db) : [],
+    promotionIds: input.promotionIds ?? [],
+    discount: input.discount,
+    redeemPoints: input.redeemPoints,
+    availablePoints: customerId
+      ? (await db.select({ points: schema.customers.loyaltyPoints }).from(schema.customers).where(eq(schema.customers.id, customerId)).get())?.points
+      : 0,
+    loyaltyRatio: settings.loyaltyPointsRatio,
+  });
+  // Plus de points demandés que possible : on le dit plutôt que d'en échanger moins en silence.
+  if ((input.redeemPoints ?? 0) > price.redeemPoints + 1e-9) throw new Error(t("salon.errors.points", { max: price.redeemPoints }));
+  const items = priced.map(({ productId: _productId, ...line }, i) => ({ ...line, discount: price.lineDiscounts[i] || undefined }));
   const locations = await ensureLocationsForStore(db, appointment.storeId);
   const data: SalonSaleData = {
     appointmentId: appointment.id,
@@ -270,11 +292,12 @@ export async function checkoutAppointment(db: Database, input: CheckoutAppointme
     db,
     {
       userId: input.userId,
-      customerId: input.customerId ?? appointment.customerId,
+      customerId,
       newCustomerName: input.newCustomerName,
       saleMode: "pos",
       items,
-      discount: input.discount,
+      discount: (input.discount ?? 0) + price.invoicePromoDiscount || undefined,
+      redeemPoints: price.redeemPoints || undefined,
       paymentMethod: input.paymentMethod,
       amountPaid: input.amountPaid,
       surfaceLocationId: locations.surface_vente,
