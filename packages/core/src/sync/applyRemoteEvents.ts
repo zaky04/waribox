@@ -6,6 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { uniqueSaleNumber } from "../services/documentNumber";
 import { computeSaleItemTotal } from "../services/SalesService";
 import { computeTaxAmount, saleTaxTotal } from "../domain/tax";
+import { getStockExemptVariants } from "../services/saleExtensions";
 import { applyApprovalRequestCreated, applyApprovalRequestDecided } from "../services/ApprovalRequestsService";
 import { APPROVAL_GATED_EVENT_TYPES, assertWorkerEventApproved, isEventAlreadyApplied } from "./workerApproval";
 import type {
@@ -186,7 +187,9 @@ async function validateSaleCreated(db: Database, payload: SaleCreatedEventPayloa
   const expectedTotal = Math.max(0, itemsTotal - payload.sale.discount);
   assertSync(approxEqual(payload.sale.total, expectedTotal), () => t("syncChecks.saleTotalMismatch"));
 
-  assertSync(payload.stockMovements.length > 0, () => t("syncChecks.saleNoMovement"));
+  // Un article sans stock propre (prestation d'un salon) se vend sans mouvement de stock.
+  const stockExempt = await getStockExemptVariants(db, [...consumedByVariant.keys()]);
+  assertSync(payload.stockMovements.length > 0 || [...consumedByVariant.keys()].every((id) => stockExempt.has(id)), () => t("syncChecks.saleNoMovement"));
   const movedByVariant = new Map<number, number>();
   for (const movement of payload.stockMovements) {
     assertSync(movement.movementType === "sale", () => t("syncChecks.saleMovementType"));
@@ -196,6 +199,7 @@ async function validateSaleCreated(db: Database, payload: SaleCreatedEventPayloa
     movedByVariant.set(movement.variantId, (movedByVariant.get(movement.variantId) ?? 0) - movement.quantityDelta);
   }
   for (const [variantId, quantity] of consumedByVariant) {
+    if (stockExempt.has(variantId) && !movedByVariant.has(variantId)) continue;
     assertSync(
       approxEqual(movedByVariant.get(variantId) ?? 0, quantity, 0.01),
       () => t("syncChecks.stockVsQuantity", { moved: movedByVariant.get(variantId) ?? 0, quantity, variantId }),

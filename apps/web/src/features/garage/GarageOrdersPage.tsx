@@ -1,5 +1,5 @@
 import {
-  addRepairDeposit,
+  addGarageDeposit,
   cancelRepairOrder,
   ensureLocationsForStore,
   getRepairInvoice,
@@ -12,12 +12,12 @@ import {
   listProducts,
   listRepairOrders,
   listVehicles,
-  OPEN_REPAIR_STATUSES,
+  OPEN_GARAGE_STATUSES,
   repairTotal,
   saveRepairOrder,
-  setRepairStatus,
+  setGarageStatus,
   type GaragePaymentMethod,
-  type OpenRepairStatus,
+  type OpenGarageStatus,
   type RepairOrderWithLines,
   type Vehicle,
 } from "@gestion-boutique/core";
@@ -345,7 +345,7 @@ export function GarageOrdersPage() {
               type="button"
               style={primaryButtonStyle}
               disabled={busy || !(Number(amount) > 0)}
-              onClick={() => user && void run(() => addRepairDeposit(db, { orderId: o.id, amount: Number(amount), method: method as GaragePaymentMethod, userId: user.id }, permissions))}
+              onClick={() => user && void run(() => addGarageDeposit(db, { orderId: o.id, amount: Number(amount), method: method as GaragePaymentMethod, userId: user.id }, permissions))}
             >
               {t("garage.orders.depositConfirm")}
             </button>
@@ -439,7 +439,7 @@ export function GarageOrdersPage() {
               type="button"
               style={primaryButtonStyle}
               disabled={busy}
-              onClick={() => user && void run(() => setRepairStatus(db, { orderId: o.id, status: "accepted", userId: user.id }, permissions))}
+              onClick={() => user && void run(() => setGarageStatus(db, { orderId: o.id, status: "accepted", userId: user.id }, permissions))}
             >
               {t("garage.orders.accept")}
             </button>
@@ -451,9 +451,9 @@ export function GarageOrdersPage() {
                 aria-label={t("garage.orders.statusLabel")}
                 value={o.status}
                 disabled={busy}
-                onChange={(e) => user && void run(() => setRepairStatus(db, { orderId: o.id, status: e.target.value as OpenRepairStatus, userId: user.id }, permissions))}
+                onChange={(e) => user && void run(() => setGarageStatus(db, { orderId: o.id, status: e.target.value as OpenGarageStatus, userId: user.id }, permissions))}
               >
-                {OPEN_REPAIR_STATUSES.map((s) => <option key={s} value={s}>{t(`garage.status.${s}`)}</option>)}
+                {OPEN_GARAGE_STATUSES.map((s) => <option key={s} value={s}>{t(`garage.status.${s}`)}</option>)}
               </select>
             </>
           ))}

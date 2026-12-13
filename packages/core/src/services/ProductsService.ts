@@ -98,7 +98,7 @@ export interface ProductWithVariant {
 
 // Chaque produit possède toujours au moins une variante "de base" (attributes: {})
 // pour rester vendable même sans déclinaisons (taille/couleur, etc.).
-async function createProductUnsafe(
+export async function createProductInTransaction(
   db: Database,
   input: ProductInput,
   actingPermissions: PermissionSet,
@@ -175,7 +175,7 @@ export interface UpdateProductInput {
 // Produit + variante par défaut + trace d'audit : tout ou rien (un produit sans
 // variante n'est ni vendable ni modifiable depuis l'écran).
 export function createProduct(db: Database, input: ProductInput, actingPermissions: PermissionSet): Promise<ProductWithVariant> {
-  return withTransaction(() => createProductUnsafe(db, input, actingPermissions));
+  return withTransaction(() => createProductInTransaction(db, input, actingPermissions));
 }
 
 export async function updateProduct(

@@ -23,7 +23,7 @@ import { getJournalTresorerie } from "../../services/SyscohadaService";
 import { buildCatalogSnapshot } from "../../sync/snapshot";
 import "./GarageExtensions";
 import {
-  addRepairDeposit,
+  addGarageDeposit,
   cancelRepairOrder,
   getRepairInvoice,
   getRepairOrder,
@@ -33,7 +33,7 @@ import {
   listVehicles,
   saveRepairOrder,
   saveVehicle,
-  setRepairStatus,
+  setGarageStatus,
   type RepairLineInput,
   type Vehicle,
 } from "./GarageService";
@@ -66,9 +66,9 @@ const lines = (): RepairLineInput[] => [
 ];
 const quote = (over: Partial<Parameters<typeof saveRepairOrder>[1]> = {}) =>
   saveRepairOrder(db(), { storeId: biz.storeId, vehicleId: car.id, description: "Vidange", mileage: 90000, lines: lines(), userId: biz.admin.id, ...over }, admin());
-const accept = (orderId: number) => setRepairStatus(db(), { orderId, status: "accepted", userId: biz.admin.id }, admin());
+const accept = (orderId: number) => setGarageStatus(db(), { orderId, status: "accepted", userId: biz.admin.id }, admin());
 const deposit = (orderId: number, amount: number, method: "cash" | "card" = "cash") =>
-  addRepairDeposit(db(), { orderId, amount, method, userId: biz.admin.id }, admin());
+  addGarageDeposit(db(), { orderId, amount, method, userId: biz.admin.id }, admin());
 const invoice = (orderId: number, paymentMethod: "cash" | "credit" = "cash") =>
   invoiceRepairOrder(db(), { orderId, paymentMethod, userId: biz.admin.id }, admin());
 

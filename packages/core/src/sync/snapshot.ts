@@ -48,6 +48,10 @@ export interface CatalogSnapshot {
   boissonContainers?: Array<typeof schema.boissonContainers.$inferSelect>;
   boissonProfiles?: Array<typeof schema.boissonProfiles.$inferSelect>;
   bakeryOrders?: Array<typeof schema.bakeryOrders.$inferSelect>;
+  // Produits suivis à l'IMEI : un appareil relié doit le savoir pour refuser de les vendre (les IMEI restent au Maître).
+  telephonieProfiles?: Array<typeof schema.telephonieProfiles.$inferSelect>;
+  // Prestations d'un salon : sans elles, un appareil relié croirait qu'elles ont un stock (vide) et ne les vendrait pas.
+  salonServices?: Array<typeof schema.salonServices.$inferSelect>;
   garageVehicles?: Array<typeof schema.garageVehicles.$inferSelect>;
   garageOrders?: Array<typeof schema.garageOrders.$inferSelect>;
   garageOrderLines?: Array<typeof schema.garageOrderLines.$inferSelect>;
@@ -70,7 +74,7 @@ export interface CatalogSnapshot {
 }
 
 /** Tables remplacées en bloc, dans l'ordre d'application. */
-const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale", "boissonContainers", "boissonProfiles", "bakeryOrders", "garageVehicles", "garageOrders", "garageOrderLines"] as const;
+const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale", "boissonContainers", "boissonProfiles", "bakeryOrders", "telephonieProfiles", "salonServices", "garageVehicles", "garageOrders", "garageOrderLines"] as const;
 const MERGED_TABLES = ["stockBatches", "customers"] as const;
 type ReplacedTable = (typeof REPLACED_TABLES)[number];
 
@@ -156,6 +160,8 @@ export async function buildCatalogSnapshot(db: Database, options: BuildSnapshotO
     boissonContainers: byIdentity(await db.select().from(schema.boissonContainers)),
     boissonProfiles: byIdentity(await db.select().from(schema.boissonProfiles)),
     bakeryOrders: byIdentity(await db.select().from(schema.bakeryOrders)),
+    telephonieProfiles: byIdentity(await db.select().from(schema.telephonieProfiles)),
+    salonServices: byIdentity(await db.select().from(schema.salonServices)),
     garageVehicles: byIdentity(await db.select().from(schema.garageVehicles)),
     garageOrders: byIdentity(await db.select().from(schema.garageOrders)),
     garageOrderLines: byIdentity(await db.select().from(schema.garageOrderLines)),
@@ -236,6 +242,8 @@ const TABLE_OBJECTS: Record<ReplacedTable, Parameters<Database["delete"]>[0]> = 
   boissonContainers: schema.boissonContainers,
   boissonProfiles: schema.boissonProfiles,
   bakeryOrders: schema.bakeryOrders,
+  telephonieProfiles: schema.telephonieProfiles,
+  salonServices: schema.salonServices,
   garageVehicles: schema.garageVehicles,
   garageOrders: schema.garageOrders,
   garageOrderLines: schema.garageOrderLines,

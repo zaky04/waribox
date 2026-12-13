@@ -1,0 +1,357 @@
+import type { Database } from "@gestion-boutique/database";
+import { schema, withTransaction } from "@gestion-boutique/database";
+import { t } from "@gestion-boutique/i18n";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { daysUntilExpiry, todayISO } from "../../domain/expiry";
+import { utcToLocalDay } from "../../domain/localDay";
+import { requirePermission, type PermissionSet } from "../../domain/permissions";
+import { assertMasterOnly } from "../../domain/relayGuard";
+import { requireApproval, type ApprovalInput } from "../../services/ApprovalService";
+import { logAction } from "../../services/AuditService";
+import { getDayMovementTotals } from "../../services/dayMovements";
+import { registerIngredientSource } from "../../services/saleExtensions";
+import {
+  consumeStockFefo,
+  createBatch,
+  ensureLocationsForStore,
+  getSellableQuantity,
+  getStockLevels,
+  listExpiringBatches,
+  recordMovement,
+} from "../../services/StockService";
+import { addDaysISO } from "../bakery/BakeryService";
+import { allocateCuttingCost } from "./cutting";
+
+// Module « Boucherie / poissonnerie » — découpe d'une pièce pesée en morceaux pesés, fraîcheur.
+//
+// - Le stock est celui de WariBox : une découpe SORT la pièce (FEFO, lots non périmés) et ENTRE chaque morceau dans un
+//   lot qui porte sa part du coût (prorata de la valeur de vente) et sa date limite, jamais plus lointaine que celle de
+//   la pièce d'origine.
+// - La perte de découpe (poids de la pièce - poids des morceaux) est un mouvement « perte » (motif `cutting`) : les
+//   pertes existantes (LossesService) la passent en charge, à son coût de lot.
+// - La vente au poids utilise la balance du supermarché ; les invendus, `recordUnsold` (boulangerie) ; les périmés,
+//   `writeOffExpiredBatches`.
+// - Ces écritures ne sont pas répliquées vers un appareil relié : réservées au Maître.
+
+export type CutLocation = "reserve" | "surface_vente";
+
+export interface CutOutputInput {
+  variantId: number;
+  weight: number;
+  /** Jours de vente du morceau (null/absent = date de la pièce d'origine ; 0 = le jour même). */
+  shelfLifeDays?: number | null;
+}
+
+export interface CutPieceInput {
+  sourceVariantId: number;
+  storeId: number;
+  inputWeight: number;
+  /** Où se trouve la pièce (défaut : réserve). Les morceaux entrent toujours en surface de vente. */
+  from?: CutLocation;
+  outputs: CutOutputInput[];
+  note?: string;
+  userId?: number;
+  approval?: ApprovalInput;
+}
+
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/** Coût d'un lot sorti : coût du lot, à défaut le prix d'achat, puis le coût moyen des lots (comme LossesService). */
+async function costOfMovements(db: Database, variantId: number, movements: Array<typeof schema.stockMovements.$inferSelect>) {
+  const batches = await db.select().from(schema.stockBatches).where(eq(schema.stockBatches.variantId, variantId));
+  const product = await db
+    .select({ price: schema.products.purchasePrice })
+    .from(schema.productVariants)
+    .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+    .where(eq(schema.productVariants.id, variantId))
+    .get();
+  const priced = batches.filter((b) => b.unitCost != null && b.quantity > 0);
+  const quantity = priced.reduce((n, b) => n + b.quantity, 0);
+  const fallback = (product?.price ?? 0) > 0 ? product!.price : quantity > 0 ? priced.reduce((n, b) => n + b.quantity * b.unitCost!, 0) / quantity : 0;
+  const byId = new Map(batches.map((b) => [b.id, b] as const));
+  return {
+    cost: movements.reduce((n, m) => n - m.quantityDelta * (byId.get(m.batchId ?? -1)?.unitCost ?? fallback), 0),
+    /** Date limite la plus proche parmi les lots sortis. */
+    expiry: movements
+      .map((m) => byId.get(m.batchId ?? -1)?.expiryDate)
+      .filter((d): d is string => !!d)
+      .sort()[0],
+  };
+}
+
+export async function cutPiece(db: Database, input: CutPieceInput, actingPermissions: PermissionSet) {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_stock");
+  const positive = (n: number) => Number.isFinite(n) && n > 0;
+  if (!positive(input.inputWeight)) throw new Error(t("boucherie.errors.weightInvalid"));
+  if (input.outputs.length === 0) throw new Error(t("boucherie.errors.outputsRequired"));
+  const seen = new Set<number>();
+  for (const o of input.outputs) {
+    if (!positive(o.weight)) throw new Error(t("boucherie.errors.weightInvalid"));
+    if (o.variantId === input.sourceVariantId) throw new Error(t("boucherie.errors.selfOutput"));
+    if (seen.has(o.variantId)) throw new Error(t("boucherie.errors.duplicateOutput"));
+    seen.add(o.variantId);
+    const days = o.shelfLifeDays;
+    if (days != null && !(Number.isInteger(days) && days >= 0 && days <= 365)) throw new Error(t("boucherie.errors.shelfLifeInvalid"));
+  }
+  const inputWeight = round3(input.inputWeight);
+  const outputWeight = round3(input.outputs.reduce((n, o) => n + o.weight, 0));
+  if (outputWeight > inputWeight + 1e-9) throw new Error(t("boucherie.errors.tooHeavy", { outputs: outputWeight, input: inputWeight }));
+  const lossWeight = round3(inputWeight - outputWeight);
+
+  const rows = await db
+    .select({
+      variantId: schema.productVariants.id,
+      name: schema.products.name,
+      purchasePrice: schema.products.purchasePrice,
+      salePrice: schema.products.salePrice,
+      priceOverride: schema.productVariants.priceOverride,
+      unit: schema.products.unit,
+    })
+    .from(schema.productVariants)
+    .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+    .where(inArray(schema.productVariants.id, [input.sourceVariantId, ...seen]));
+  const byVariant = new Map(rows.map((r) => [r.variantId, r] as const));
+  if (byVariant.size !== seen.size + 1) throw new Error(t("boucherie.errors.productNotFound"));
+  const source = byVariant.get(input.sourceVariantId)!;
+  // La perte se calcule en soustrayant des poids : morceaux et pièce se comptent dans la même unité.
+  if (rows.some((r) => r.unit !== source.unit)) throw new Error(t("boucherie.errors.unitMismatch", { unit: source.unit }));
+
+  const { [input.from ?? "reserve"]: sourceLocation, surface_vente: outputLocation } = await ensureLocationsForStore(db, input.storeId);
+
+  // Une grosse perte peut cacher de la viande sortie : au-delà du seuil « stock », un responsable l'approuve. La
+  // vérification du code reste HORS transaction (un échec doit garder son compteur d'essais).
+  let approvedBy: number | null = null;
+  if (lossWeight > 0) {
+    requirePermission(actingPermissions, "record_stock_losses");
+    const sourceBatches = await db.select().from(schema.stockBatches).where(and(eq(schema.stockBatches.variantId, input.sourceVariantId), eq(schema.stockBatches.locationId, sourceLocation)));
+    const lastCost = sourceBatches.filter((b) => b.unitCost != null).sort((a, b) => b.id - a.id)[0]?.unitCost;
+    approvedBy = await requireApproval(db, {
+      kind: "stock",
+      amount: lossWeight * (lastCost ?? source.purchasePrice),
+      userId: input.userId,
+      actingPermissions,
+      approval: input.approval,
+    });
+  }
+
+  return withTransaction(async () => {
+    // Contrôle relu dans la transaction ; les lots périmés ne se découpent pas.
+    const stock = await getSellableQuantity(db, input.sourceVariantId, sourceLocation);
+    if (stock.sellable + 1e-9 < inputWeight) {
+      throw new Error(t("boucherie.errors.notEnough", { name: source.name, available: round3(stock.sellable), expired: round3(stock.expiredRemaining) }));
+    }
+
+    const cutting = await db
+      .insert(schema.butcherCuttings)
+      .values({ storeId: input.storeId, sourceVariantId: input.sourceVariantId, inputWeight, lossWeight, inputCost: 0, note: input.note?.trim() || null, createdBy: input.userId })
+      .returning()
+      .get();
+
+    const consume = (quantity: number, movementType: "adjustment" | "loss", referenceType: string) =>
+      consumeStockFefo(db, {
+        variantId: input.sourceVariantId,
+        locationId: sourceLocation,
+        quantity,
+        movementType,
+        referenceType,
+        referenceId: movementType === "adjustment" ? cutting.id : undefined,
+        userId: input.userId,
+        approvedBy: approvedBy ?? undefined,
+        note: source.name,
+        includeExpired: false,
+      });
+
+    const used = outputWeight > 0 ? await consume(outputWeight, "adjustment", "butcher_cutting") : [];
+    const product = await costOfMovements(db, input.sourceVariantId, used);
+    const lost = lossWeight > 0 ? await consume(lossWeight, "loss", "cutting") : [];
+    const loss = await costOfMovements(db, input.sourceVariantId, lost);
+    // Convention des pertes réparties sur plusieurs lots : les suivantes citent la première (une saisie = UNE perte).
+    for (const movement of lost.slice(1)) {
+      await db.update(schema.stockMovements).set({ referenceId: lost[0]!.id }).where(eq(schema.stockMovements.id, movement.id));
+    }
+
+    const sourceExpiry = [product.expiry, loss.expiry].filter((d): d is string => !!d).sort()[0];
+    const salePrices = input.outputs.map((o) => {
+      const v = byVariant.get(o.variantId)!;
+      return v.priceOverride ?? v.salePrice;
+    });
+    const unitCosts = allocateCuttingCost(input.outputs.map((o, i) => ({ weight: o.weight, salePrice: salePrices[i]! })), product.cost);
+
+    for (const [i, output] of input.outputs.entries()) {
+      const own = output.shelfLifeDays != null ? addDaysISO(todayISO(), output.shelfLifeDays) : undefined;
+      // Un morceau ne se garde pas plus longtemps que la pièce dont il sort.
+      const expiryDate = [own, sourceExpiry].filter((d): d is string => !!d).sort()[0];
+      const batch = await createBatch(db, {
+        variantId: output.variantId,
+        locationId: outputLocation,
+        lotNumber: `DC-${cutting.id}`,
+        expiryDate,
+        quantity: output.weight,
+        unitCost: unitCosts[i],
+      });
+      await recordMovement(db, {
+        variantId: output.variantId,
+        locationId: outputLocation,
+        quantityDelta: output.weight,
+        movementType: "adjustment",
+        referenceType: "butcher_cutting",
+        referenceId: cutting.id,
+        batchId: batch.id,
+        userId: input.userId,
+        note: source.name,
+      });
+      await db.insert(schema.butcherCuttingOutputs).values({
+        cuttingId: cutting.id,
+        variantId: output.variantId,
+        weight: output.weight,
+        salePrice: salePrices[i]!,
+        unitCost: unitCosts[i]!,
+        shelfLifeDays: output.shelfLifeDays ?? null,
+        expiryDate: expiryDate ?? null,
+        stockBatchId: batch.id,
+      });
+    }
+
+    const done = await db
+      .update(schema.butcherCuttings)
+      .set({ inputCost: product.cost + loss.cost, lossCost: loss.cost })
+      .where(eq(schema.butcherCuttings.id, cutting.id))
+      .returning()
+      .get();
+    await logAction(db, {
+      userId: input.userId,
+      action: "butcher_cutting",
+      entity: "butcher_cutting",
+      entityId: cutting.id,
+      metadata: { product: source.name, inputWeight, lossWeight, inputCost: done.inputCost, lossCost: done.lossCost, outputs: input.outputs.length, approvedBy },
+    });
+    return done;
+  });
+}
+
+export interface CuttingView {
+  id: number;
+  createdAt: string;
+  sourceVariantId: number;
+  sourceName: string;
+  inputWeight: number;
+  lossWeight: number;
+  inputCost: number;
+  lossCost: number;
+  outputs: Array<{ variantId: number; name: string; weight: number; unitCost: number; salePrice: number; shelfLifeDays: number | null; expiryDate: string | null }>;
+}
+
+async function variantNames(db: Database): Promise<Map<number, string>> {
+  const rows = await db
+    .select({ id: schema.productVariants.id, name: schema.products.name })
+    .from(schema.productVariants)
+    .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId));
+  return new Map(rows.map((r) => [r.id, r.name] as const));
+}
+
+export async function listCuttings(db: Database, storeId: number, options: { limit?: number; sourceVariantId?: number } = {}): Promise<CuttingView[]> {
+  const conditions = [eq(schema.butcherCuttings.storeId, storeId)];
+  if (options.sourceVariantId != null) conditions.push(eq(schema.butcherCuttings.sourceVariantId, options.sourceVariantId));
+  const cuttings = await db
+    .select()
+    .from(schema.butcherCuttings)
+    .where(and(...conditions))
+    .orderBy(desc(schema.butcherCuttings.id))
+    .limit(options.limit ?? 30);
+  if (cuttings.length === 0) return [];
+  const outputs = await db.select().from(schema.butcherCuttingOutputs).where(inArray(schema.butcherCuttingOutputs.cuttingId, cuttings.map((c) => c.id))).orderBy(schema.butcherCuttingOutputs.id);
+  const names = await variantNames(db);
+  const name = (id: number) => names.get(id) ?? `#${id}`;
+  return cuttings.map((c) => ({
+    id: c.id,
+    createdAt: c.createdAt,
+    sourceVariantId: c.sourceVariantId,
+    sourceName: name(c.sourceVariantId),
+    inputWeight: c.inputWeight,
+    lossWeight: c.lossWeight,
+    inputCost: c.inputCost,
+    lossCost: c.lossCost,
+    outputs: outputs
+      .filter((o) => o.cuttingId === c.id)
+      .map((o) => ({ variantId: o.variantId, name: name(o.variantId), weight: o.weight, unitCost: o.unitCost, salePrice: o.salePrice, shelfLifeDays: o.shelfLifeDays, expiryDate: o.expiryDate })),
+  }));
+}
+
+export interface FreshLot {
+  batchId: number;
+  variantId: number;
+  name: string;
+  lotNumber: string | null;
+  expiryDate: string;
+  /** Négatif : périmé. */
+  daysLeft: number;
+  remaining: number;
+  value: number;
+}
+
+export interface FreshDayRow {
+  variantId: number;
+  name: string;
+  /** Poids sorti des découpes du jour, vendu (net des retours), jeté (toutes pertes) et stock restant. */
+  cut: number;
+  sold: number;
+  lost: number;
+  remaining: number;
+}
+
+/** Fraîcheur d'une boutique : lots à date limite (restes réels) et bilan du jour par produit daté ou découpé. */
+export async function getFreshness(db: Database, storeId: number, day: string = todayISO()): Promise<{ lots: FreshLot[]; rows: FreshDayRow[] }> {
+  const [expiring, names, levels, cuttingRows, products] = await Promise.all([
+    listExpiringBatches(db, 3650, storeId),
+    variantNames(db),
+    getStockLevels(db, storeId),
+    db
+      .select({ variantId: schema.butcherCuttingOutputs.variantId })
+      .from(schema.butcherCuttingOutputs)
+      .innerJoin(schema.butcherCuttings, eq(schema.butcherCuttings.id, schema.butcherCuttingOutputs.cuttingId))
+      .where(eq(schema.butcherCuttings.storeId, storeId)),
+    db
+      .select({ variantId: schema.productVariants.id, purchasePrice: schema.products.purchasePrice })
+      .from(schema.productVariants)
+      .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId)),
+  ]);
+  const price = new Map(products.map((p) => [p.variantId, p.purchasePrice] as const));
+  const lots: FreshLot[] = expiring
+    .map(({ batch, remaining }) => ({
+      batchId: batch.id,
+      variantId: batch.variantId,
+      name: names.get(batch.variantId) ?? `#${batch.variantId}`,
+      lotNumber: batch.lotNumber,
+      expiryDate: batch.expiryDate!,
+      daysLeft: daysUntilExpiry(batch.expiryDate!, day),
+      remaining: round3(remaining),
+      value: remaining * (batch.unitCost ?? price.get(batch.variantId) ?? 0),
+    }))
+    .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate) || a.name.localeCompare(b.name));
+
+  const variantIds = [...new Set([...cuttingRows.map((r) => r.variantId), ...lots.map((l) => l.variantId)])];
+  const [movements, cutToday] = await Promise.all([
+    getDayMovementTotals(db, storeId, day, variantIds, ["sale", "return", "loss"]),
+    listCuttings(db, storeId, { limit: 500 }),
+  ]);
+  const todays = cutToday.filter((c) => utcToLocalDay(c.createdAt) === day).flatMap((c) => c.outputs);
+  const total = (variantId: number, types: string[]) => -movements.filter((m) => m.variantId === variantId && types.includes(m.type)).reduce((n, m) => n + m.total, 0);
+  const rows = variantIds
+    .map((variantId) => ({
+      variantId,
+      name: names.get(variantId) ?? `#${variantId}`,
+      cut: round3(todays.filter((o) => o.variantId === variantId).reduce((n, o) => n + o.weight, 0)),
+      sold: round3(total(variantId, ["sale", "return"])),
+      lost: round3(total(variantId, ["loss"])),
+      remaining: round3(levels.filter((l) => l.variantId === variantId).reduce((n, l) => n + l.quantity, 0)),
+    }))
+    .filter((r) => r.cut || r.sold || r.lost || r.remaining)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return { lots, rows };
+}
+
+// Pièces à découper : une matière première sans prix de vente n'apparaît pas à la caisse.
+registerIngredientSource("boucherie", async (db) =>
+  (await db.select({ id: schema.butcherCuttings.sourceVariantId }).from(schema.butcherCuttings)).map((r) => r.id),
+);

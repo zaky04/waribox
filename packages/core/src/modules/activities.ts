@@ -79,6 +79,13 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["multi_store", "quotes"],
   },
   {
+    // Boucherie / poissonnerie : découpes et dates limites reposent sur le stock, il n'est pas facultatif.
+    id: "boucherie",
+    required: [...RETAIL_CORE, "stock"],
+    suggested: ["suppliers", "purchases", ...EVERYDAY],
+    optional: ["promotions", "multi_store", "quotes"],
+  },
+  {
     id: "quincaillerie",
     required: RETAIL_CORE,
     suggested: ["stock", "suppliers", "purchases", ...EVERYDAY],
@@ -100,11 +107,26 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["multi_store", "quotes"],
   },
   {
+    // Salon de coiffure / beauté : prestations sans stock et rendez-vous. Le stock ne sert qu'aux produits vendus ;
+    // le versement d'une commission est une dépense.
+    id: "salon",
+    required: RETAIL_CORE,
+    suggested: ["stock", "suppliers", "purchases", "promotions", ...EVERYDAY],
+    optional: ["multi_store", "quotes"],
+  },
+  {
     // Dépôt de boissons / buvette : boissons en bouteilles et casiers consignés. Les consignes appartiennent à un client.
     id: "boissons",
     required: [...RETAIL_CORE, "stock", "suppliers", "purchases", "customers"],
     suggested: ["expenses", "controls"],
     optional: ["promotions", "multi_store", "quotes"],
+  },
+  {
+    // Téléphonie / électronique : chaque appareil sort du stock avec son IMEI ; atelier de réparation.
+    id: "telephonie",
+    required: [...RETAIL_CORE, "stock"],
+    suggested: ["suppliers", "purchases", "promotions", ...EVERYDAY],
+    optional: ["multi_store", "quotes"],
   },
   {
     // Garage / mécanique : les pièces sortent du stock à la facturation ; chaque véhicule appartient à un client.

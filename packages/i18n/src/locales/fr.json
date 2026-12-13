@@ -286,7 +286,10 @@
       "sectorSupermarche": "Supermarché / épicerie",
       "sectorHabillement": "Habillement et chaussures",
       "sectorBoissons": "Dépôt de boissons / buvette",
-      "sectorGarage": "Garage / mécanique"
+      "sectorGarage": "Garage / mécanique",
+      "sectorBoucherie": "Boucherie / poissonnerie",
+      "sectorSalon": "Salon de coiffure / beauté",
+      "sectorTelephonie": "Téléphonie / électronique"
     },
     "appearance": {
       "heading": "Apparence",
@@ -687,7 +690,8 @@
       "damage": "Casse / Destruction",
       "theft": "Vol",
       "other": "Autre",
-      "inventory": "Écart d'inventaire"
+      "inventory": "Écart d'inventaire",
+      "cutting": "Perte de découpe"
     },
     "actionLabels": {
       "create_sale": "Vente enregistrée",
@@ -1375,6 +1379,7 @@
     }
   },
   "accounting": {
+    "compensationsCategory": "Dédommagements clients",
     "title": "Comptabilité",
     "tabs": {
       "income": "Compte de résultat",
@@ -3645,6 +3650,183 @@
           "unit": "unité"
         }
       ]
+    },
+    "boucherie": {
+      "categories": [
+        "Bœuf",
+        "Mouton et chèvre",
+        "Porc",
+        "Volaille",
+        "Poisson",
+        "Fruits de mer",
+        "Charcuterie et abats",
+        "Pièces à découper"
+      ],
+      "products": [
+        {
+          "name": "Quartier de bœuf",
+          "category": "Pièces à découper",
+          "unit": "kg"
+        },
+        {
+          "name": "Filet de bœuf",
+          "category": "Bœuf",
+          "unit": "kg"
+        },
+        {
+          "name": "Bœuf à ragoût",
+          "category": "Bœuf",
+          "unit": "kg"
+        },
+        {
+          "name": "Bœuf haché",
+          "category": "Bœuf",
+          "unit": "kg"
+        },
+        {
+          "name": "Os",
+          "category": "Charcuterie et abats",
+          "unit": "kg"
+        },
+        {
+          "name": "Foie",
+          "category": "Charcuterie et abats",
+          "unit": "kg"
+        },
+        {
+          "name": "Gigot de mouton",
+          "category": "Mouton et chèvre",
+          "unit": "kg"
+        },
+        {
+          "name": "Poulet entier",
+          "category": "Volaille",
+          "unit": "kg"
+        },
+        {
+          "name": "Cuisses de poulet",
+          "category": "Volaille",
+          "unit": "kg"
+        },
+        {
+          "name": "Thon entier",
+          "category": "Pièces à découper",
+          "unit": "kg"
+        },
+        {
+          "name": "Darne de thon",
+          "category": "Poisson",
+          "unit": "kg"
+        },
+        {
+          "name": "Tilapia",
+          "category": "Poisson",
+          "unit": "kg"
+        },
+        {
+          "name": "Crevettes",
+          "category": "Fruits de mer",
+          "unit": "kg"
+        }
+      ]
+    },
+    "salon": {
+      "categories": [
+        "Coiffure",
+        "Soins du cheveu",
+        "Onglerie",
+        "Soins du visage",
+        "Produits en vente"
+      ],
+      "products": [
+        {
+          "name": "Shampoing 500 ml",
+          "category": "Produits en vente",
+          "unit": "unité"
+        },
+        {
+          "name": "Après-shampoing 500 ml",
+          "category": "Produits en vente",
+          "unit": "unité"
+        },
+        {
+          "name": "Huile capillaire 100 ml",
+          "category": "Produits en vente",
+          "unit": "unité"
+        },
+        {
+          "name": "Vernis à ongles",
+          "category": "Produits en vente",
+          "unit": "unité"
+        }
+      ]
+    },
+    "telephonie": {
+      "categories": [
+        "Téléphones",
+        "Accessoires",
+        "Audio",
+        "Informatique",
+        "Énergie",
+        "Pièces détachées"
+      ],
+      "products": [
+        {
+          "name": "Smartphone",
+          "category": "Téléphones",
+          "unit": "unité"
+        },
+        {
+          "name": "Téléphone à touches",
+          "category": "Téléphones",
+          "unit": "unité"
+        },
+        {
+          "name": "Chargeur",
+          "category": "Accessoires",
+          "unit": "unité"
+        },
+        {
+          "name": "Câble USB",
+          "category": "Accessoires",
+          "unit": "unité"
+        },
+        {
+          "name": "Coque",
+          "category": "Accessoires",
+          "unit": "unité"
+        },
+        {
+          "name": "Écouteurs",
+          "category": "Audio",
+          "unit": "unité"
+        },
+        {
+          "name": "Haut-parleur Bluetooth",
+          "category": "Audio",
+          "unit": "unité"
+        },
+        {
+          "name": "Clé USB",
+          "category": "Informatique",
+          "unit": "unité"
+        },
+        {
+          "name": "Carte mémoire",
+          "category": "Informatique",
+          "unit": "unité"
+        },
+        {
+          "name": "Batterie externe",
+          "category": "Énergie",
+          "unit": "unité"
+        },
+        {
+          "name": "Écran de remplacement",
+          "category": "Pièces détachées",
+          "unit": "unité"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -4800,6 +4982,388 @@
       "ticketPdf": "Ticket PDF",
       "refunded": "Acompte rendu",
       "kept": "Acompte conservé"
+    }
+  },
+  "boucherie": {
+    "nav": {
+      "cutting": "Découpe",
+      "freshness": "Fraîcheur"
+    },
+    "errors": {
+      "weightInvalid": "Chaque poids doit être un nombre supérieur à 0.",
+      "outputsRequired": "Ajoutez au moins un morceau.",
+      "selfOutput": "La pièce découpée ne peut pas être aussi un des morceaux.",
+      "duplicateOutput": "Un même morceau figure deux fois : additionnez ses poids.",
+      "shelfLifeInvalid": "La durée de vente doit être un nombre entier de jours, de 0 à 365.",
+      "tooHeavy": "Les morceaux ({{outputs}}) pèsent plus que la pièce ({{input}}).",
+      "productNotFound": "Produit introuvable.",
+      "unitMismatch": "Les morceaux doivent être dans la même unité que la pièce ({{unit}}).",
+      "notEnough": "Pas assez de « {{name}} » à cet emplacement : {{available}} disponible(s), {{expired}} périmé(s) qui ne se découpent pas."
+    },
+    "cutting": {
+      "title": "Découpe",
+      "hint": "Pesez la pièce puis chaque morceau. Le coût de la pièce est réparti selon la valeur de vente des morceaux ; la différence de poids est une perte, comptée en charge. Seuls les produits vendus au kg apparaissent.",
+      "source": "Pièce à découper",
+      "pickSource": "Choisir la pièce",
+      "from": "Prise dans",
+      "reserve": "Réserve",
+      "surface": "Surface de vente",
+      "inputWeight": "Poids de la pièce (kg)",
+      "available": "Disponible : {{quantity}} kg",
+      "piece": "Morceau",
+      "pickPiece": "Choisir un morceau",
+      "weight": "Poids (kg)",
+      "days": "Jours de vente",
+      "addLine": "Ajouter un morceau",
+      "removeLine": "Retirer",
+      "reuse": "Reprendre les morceaux de la dernière découpe",
+      "loss": "Perte : {{weight}} kg ({{percent}} %)",
+      "over": "Les morceaux dépassent le poids de la pièce de {{weight}} kg.",
+      "note": "Note (facultatif)",
+      "save": "Enregistrer la découpe",
+      "clear": "Annuler",
+      "done": "Découpe enregistrée. Les morceaux sont en surface de vente.",
+      "history": "Découpes récentes",
+      "empty": "Aucune découpe pour l'instant.",
+      "date": "Date",
+      "pieces": "Morceaux (poids × coût au kg)",
+      "cost": "Coût",
+      "lossCost": "Perte",
+      "noKg": "Créez d'abord vos produits au kg (page Produits)."
+    },
+    "freshness": {
+      "title": "Fraîcheur",
+      "hint": "Lots avec une date limite, et bilan du jour de chaque produit. Un lot périmé ne se vend plus : sortez-le du stock.",
+      "lots": "Dates limites",
+      "product": "Produit",
+      "lot": "Lot",
+      "expiry": "Date limite",
+      "left": "Reste",
+      "quantity": "Quantité",
+      "value": "Valeur au coût",
+      "expired": "Périmé",
+      "today": "Aujourd'hui",
+      "daysLeft_one": "{{count}} jour",
+      "daysLeft_other": "{{count}} jours",
+      "noLots": "Aucun lot daté en stock.",
+      "writeOff": "Sortir les périmés du stock",
+      "writtenOff": "Périmés sortis : {{quantity}} kg, valeur {{value}}.",
+      "day": "Aujourd'hui",
+      "cut": "Découpé",
+      "sold": "Vendu",
+      "lost": "Jeté",
+      "remaining": "En stock",
+      "unsold": "Invendus à sortir",
+      "remove": "Sortir",
+      "unsoldHint": "Les invendus sortent de la surface de vente et sont comptés en perte.",
+      "removed": "Invendus sortis du stock.",
+      "noRows": "Rien à afficher pour aujourd'hui.",
+      "note": "Invendus boucherie"
+    }
+  },
+  "salon": {
+    "nav": {
+      "appointments": "Rendez-vous",
+      "services": "Prestations",
+      "commissions": "Commissions"
+    },
+    "errors": {
+      "name": "Indiquez un nom.",
+      "duration": "La durée doit être un nombre de minutes entre 1 et 1440.",
+      "notAService": "Ce n'est pas une prestation du salon.",
+      "rate": "Commission invalide : un pourcentage de 0 à 100, ou un montant positif.",
+      "staffExists": "Un employé porte déjà ce nom.",
+      "staffNotFound": "Employé introuvable dans cette boutique.",
+      "dateTime": "Indiquez une date et une heure valides.",
+      "noService": "Choisissez au moins une prestation.",
+      "quantity": "La quantité doit être un nombre entier positif.",
+      "appointmentNotFound": "Rendez-vous introuvable.",
+      "closed": "Ce rendez-vous ne peut plus être modifié.",
+      "changed": "Le rendez-vous a changé entre-temps : rouvrez-le avant d'encaisser.",
+      "alreadyAssigned": "Cette prestation est déjà attribuée.",
+      "payTooMuch": "Le versement dépasse le montant dû ({{due}}).",
+      "reason": "Indiquez le motif de l'annulation.",
+      "payoutNotFound": "Versement introuvable ou déjà annulé.",
+      "expenseLocked": "Cette dépense est une commission versée : annulez le versement depuis l'onglet Commissions."
+    },
+    "common": {
+      "cancel": "Annuler",
+      "save": "Enregistrer",
+      "edit": "Modifier",
+      "close": "Fermer"
+    },
+    "services": {
+      "title": "Prestations",
+      "hint": "Une prestation se vend sans stock, ici comme à l'écran Ventes. Les produits vendus au salon se créent dans Produits.",
+      "new": "Nouvelle prestation",
+      "name": "Nom",
+      "price": "Prix",
+      "duration": "Durée (minutes)",
+      "minutes": "{{count}} min",
+      "empty": "Aucune prestation pour le moment.",
+      "failed": "Impossible d'enregistrer la prestation."
+    },
+    "appointments": {
+      "title": "Rendez-vous",
+      "day": "Jour",
+      "new": "Nouveau rendez-vous",
+      "previousDay": "Jour précédent",
+      "nextDay": "Jour suivant",
+      "today": "Aujourd'hui",
+      "empty": "Aucun rendez-vous ce jour-là.",
+      "noStaff": "Ajoutez d'abord un employé dans l'onglet Commissions.",
+      "noService": "Ajoutez d'abord une prestation dans l'onglet Prestations.",
+      "staff": "Employé",
+      "time": "Heure",
+      "customer": "Client enregistré",
+      "noCustomer": "— Client de passage —",
+      "clientName": "Nom du client",
+      "clientPhone": "Téléphone",
+      "note": "Note",
+      "services": "Prestations",
+      "addService": "Ajouter une prestation…",
+      "quantityOf": "Quantité de {{name}}",
+      "remove": "Retirer {{name}}",
+      "walkIn": "Client de passage",
+      "overlap": "Chevauche un autre rendez-vous",
+      "checkout": "Encaisser",
+      "reprint": "Vente n° {{number}} enregistrée.",
+      "failed": "L'opération a échoué.",
+      "status": {
+        "booked": "Prévu",
+        "arrived": "Arrivé",
+        "done": "Encaissé",
+        "cancelled": "Annulé",
+        "noshow": "Absent"
+      },
+      "setStatus": {
+        "booked": "Remettre en attente",
+        "arrived": "Client arrivé",
+        "cancelled": "Annuler le rendez-vous",
+        "noshow": "Absent"
+      }
+    },
+    "checkout": {
+      "title": "Encaisser le rendez-vous",
+      "products": "Produits en plus",
+      "addProduct": "Ajouter un produit…",
+      "method": "Mode de paiement",
+      "discount": "Remise",
+      "amountPaid": "Montant payé",
+      "total": "Total : {{amount}}",
+      "credit": "Le reste est mis à crédit au nom du client.",
+      "needCustomer": "Un crédit exige un client : choisissez-en un ou saisissez son nom.",
+      "confirm": "Valider l'encaissement",
+      "sessionClosed": "Ouvrez d'abord la caisse (écran Ventes) pour encaisser.",
+      "cash": "Espèces",
+      "mobile_money": "Mobile money",
+      "card": "Carte",
+      "creditMethod": "Crédit"
+    },
+    "commissions": {
+      "title": "Commissions",
+      "from": "Du",
+      "to": "Au",
+      "staffTitle": "Employés",
+      "newStaff": "Nouvel employé",
+      "staffName": "Nom",
+      "kind": "Type de commission",
+      "percent": "Pourcentage du prix payé",
+      "amount": "Montant par prestation",
+      "value": "Valeur",
+      "active": "En activité",
+      "inactive": "Inactif",
+      "earned": "Acquis sur la période",
+      "due": "Reste dû",
+      "overpaid": "Trop versé",
+      "empty": "Aucun employé pour le moment.",
+      "statement": "Relevé de {{name}}",
+      "rules": "Exceptions par prestation",
+      "defaultRate": "Par défaut",
+      "rateOf": "Commission de {{name}} : {{rate}}",
+      "perService": "{{amount}} par prestation",
+      "noLines": "Aucune prestation sur cette période.",
+      "sale": "Vente",
+      "service": "Prestation",
+      "quantity": "Qté",
+      "base": "Payé",
+      "commission": "Commission",
+      "refund": "remboursement",
+      "pay": "Verser la commission",
+      "payAmount": "Montant à verser",
+      "method": "Mode de versement",
+      "confirmPay": "Confirmer le versement de {{amount}} à {{name}} ?",
+      "paid": "Versement enregistré (dépense « Salaires »).",
+      "payouts": "Versements",
+      "cancelPayout": "Annuler ce versement",
+      "cancelReason": "Motif de l'annulation",
+      "confirmCancel": "Confirmer l'annulation",
+      "cancelled": "Annulé : {{reason}}",
+      "unassigned": "Prestations vendues sans employé",
+      "assign": "Attribuer à…",
+      "expenseNote": "Commission {{name}} ({{from}} – {{to}})",
+      "failed": "L'opération a échoué."
+    }
+  },
+  "telephonie": {
+    "nav": {
+      "repairs": "Atelier",
+      "warranty": "Garantie",
+      "serials": "IMEI et séries"
+    },
+    "common": {
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "confirm": "Valider",
+      "close": "Fermer",
+      "masterOnly": "Sur un appareil relié, cet écran est en lecture seule : les opérations se font sur le Maître."
+    },
+    "errors": {
+      "warrantyInvalid": "La garantie est un nombre de mois entier, de 0 à 120.",
+      "notTracked": "Ce produit n'est pas suivi à l'IMEI.",
+      "serialTooShort": "Numéro trop court : {{serial}} (4 caractères au moins).",
+      "serialRepeated": "Le numéro {{serial}} est saisi deux fois.",
+      "serialAlready_in_stock": "Le numéro {{serial}} est déjà en stock.",
+      "serialAlready_sold": "L'appareil {{serial}} est déjà vendu.",
+      "serialAlready_removed": "L'appareil {{serial}} a été retiré du stock.",
+      "serialUnknown": "Numéro inconnu : {{serial}}. Enregistrez-le d'abord.",
+      "serialNotInSale": "L'appareil {{serial}} ne correspond à aucun article de l'opération.",
+      "serialsRequired": "Choisissez {{count}} numéro(s) de série / IMEI pour « {{product}} » (vente depuis l'écran Ventes).",
+      "returnedSerialsRequired": "Cochez les {{count}} appareil(s) rendu(s).",
+      "moreSerialsThanStock": "Plus de numéros que de stock pour « {{product}} » (stock : {{stock}}).",
+      "moreSerialsThanReceived": "{{entered}} numéros saisis pour {{received}} pièce(s) reçue(s).",
+      "serialsAtReceipt": "Les numéros se saisissent à la réception de la marchandise.",
+      "reasonRequired": "Indiquez le motif.",
+      "unitNotInStock": "Cet appareil n'est plus en stock.",
+      "deviceRequired": "Indiquez l'appareil.",
+      "problemRequired": "Indiquez la panne.",
+      "customerRequired": "Indiquez le client.",
+      "depositTooHigh": "L'acompte dépasse le devis.",
+      "quoteBelowDeposit": "Le devis ne peut pas être inférieur à l'acompte reçu.",
+      "quoteRequired": "Saisissez d'abord le devis.",
+      "statusInvalid": "État inconnu.",
+      "methodInvalid": "Mode de paiement non accepté.",
+      "repairClosed": "Cette réparation est déjà remise ou annulée.",
+      "repairNotReady": "L'appareil doit être « prêt » avant la remise.",
+      "repairSaleMismatch": "La réparation a changé entre-temps : rechargez et recommencez.",
+      "depositChoiceRequired": "Dites ce que devient l'acompte : le rendre ou le conserver."
+    },
+    "picker": {
+      "title": "IMEI / numéros de série vendus",
+      "none": "Aucun numéro enregistré pour ce produit : saisissez-le dans « IMEI et séries ».",
+      "filter": "Chercher un numéro"
+    },
+    "receipt": {
+      "serial": "IMEI/N° série : {{serial}}",
+      "serialWarranty": "IMEI/N° série : {{serial}} - garantie jusqu'au {{date}}"
+    },
+    "refund": {
+      "title": "Appareils rendus",
+      "hint": "Si tous les appareils d'un article reviennent, inutile de les cocher."
+    },
+    "units": {
+      "returnedNotRestocked": "Repris au remboursement, non remis en stock",
+      "status": {
+        "in_stock": "En stock",
+        "sold": "Vendu",
+        "removed": "Retiré"
+      }
+    },
+    "serials": {
+      "title": "IMEI et numéros de série",
+      "placeholder": "Un numéro par ligne (ou lecture au scanner)",
+      "count": "{{count}} numéro(s)",
+      "countOf": "{{entered}} / {{expected}}",
+      "mistyped": "IMEI à vérifier (clé de contrôle fausse) : {{serials}}",
+      "atReceipt": "IMEI / numéros de série reçus",
+      "profileTitle": "Suivi et garantie d'un produit",
+      "profileSaved": "Fiche enregistrée.",
+      "product": "Produit",
+      "chooseProduct": "Choisir un produit",
+      "track": "Suivre chaque pièce par son IMEI / numéro de série",
+      "warrantyMonths": "Garantie (mois, 0 = aucune)",
+      "warrantyNeedsTracking": "La garantie ne se retrouve que pour les produits suivis à l'IMEI / numéro de série.",
+      "stockTitle": "Produits suivis",
+      "empty": "Aucun produit suivi pour l'instant.",
+      "stockLine": "Stock : {{stock}} · numéros : {{registered}} · garantie : {{months}} mois",
+      "missing": "{{count}} sans numéro",
+      "excess": "{{count}} numéro(s) en trop",
+      "show": "Voir les numéros",
+      "register": "Ajouter les numéros manquants",
+      "registered": "Numéros enregistrés.",
+      "remove": "Retirer",
+      "removed": "Appareil retiré (la perte de stock se déclare dans Stock).",
+      "reason": "Motif (volé, défectueux…)"
+    },
+    "warranty": {
+      "title": "Recherche de garantie",
+      "search": "IMEI ou numéro de série",
+      "submit": "Chercher",
+      "hint": "4 caractères au moins ; les derniers chiffres suffisent.",
+      "none": "Aucun appareil trouvé.",
+      "notSoldHere": "Appareil non vendu ici (atelier)",
+      "soldOn": "Vente {{number}} du {{date}}",
+      "covered": "Sous garantie jusqu'au {{date}}",
+      "expired": "Garantie terminée le {{date}}",
+      "noWarranty": "Sans garantie",
+      "refunded": "Vente remboursée"
+    },
+    "repairs": {
+      "title": "Atelier de réparation",
+      "new": "Nouvelle réparation",
+      "productName": "Réparation",
+      "empty": "Aucune réparation en cours.",
+      "closed": "Terminées",
+      "customer": "Client",
+      "newCustomer": "Nouveau client",
+      "customerName": "Nom du client",
+      "phone": "Téléphone",
+      "device": "Appareil (marque, modèle)",
+      "serial": "IMEI / n° de série",
+      "problem": "Panne signalée",
+      "intakeNotes": "État et accessoires à la réception",
+      "quote": "Devis (prix TTC)",
+      "deposit": "Acompte",
+      "method": "Mode de paiement",
+      "noQuote": "Devis à établir",
+      "quoteShort": "Devis {{amount}}",
+      "depositShort": "acompte {{amount}}",
+      "state": "État",
+      "edit": "Modifier / devis",
+      "addDeposit": "Encaisser un acompte",
+      "deliver": "Remettre au client",
+      "balance": "Solde à encaisser : {{amount}}",
+      "cancel": "Annuler la réparation",
+      "cancelTitle": "Annuler la réparation {{number}}",
+      "cancelSubmit": "Confirmer l'annulation",
+      "refundDeposit": "Rendre l'acompte ({{amount}})",
+      "keepDeposit": "Conserver l'acompte ({{amount}}) : frais de diagnostic",
+      "status": {
+        "received": "Reçu",
+        "quoted": "Devis proposé",
+        "repairing": "En réparation",
+        "ready": "Prêt",
+        "delivered": "Remis",
+        "cancelled": "Annulé"
+      },
+      "outcome": {
+        "refunded": "acompte rendu",
+        "kept": "acompte conservé"
+      },
+      "balanceLiability": "Acomptes sur réparations",
+      "journal": {
+        "deposit": "Acompte réparation {{customer}}",
+        "refund": "Acompte rendu {{customer}}"
+      },
+      "export": {
+        "sheet": "Acomptes réparations",
+        "received": "Acompte reçu",
+        "refunded": "Acompte rendu",
+        "applied": "Imputé sur la vente",
+        "kept": "Acompte conservé",
+        "totalReceived": "Acomptes réparations reçus",
+        "totalRefunded": "Acomptes réparations rendus"
+      }
     }
   }
 }

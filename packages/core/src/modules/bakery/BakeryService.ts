@@ -8,6 +8,7 @@ import { roundMoney } from "../../domain/money";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import type { ApprovalInput } from "../../services/ApprovalService";
+import { getDayMovementTotals } from "../../services/dayMovements";
 import { logAction } from "../../services/AuditService";
 import { registerIngredientSource } from "../../services/saleExtensions";
 import {
@@ -572,8 +573,6 @@ export async function getEndOfDay(db: Database, storeId: number, day: string = t
   if (recipes.length === 0) return [];
   const from = localDayStartUtc(day);
   const to = localDayEndUtc(day);
-  const locationRows = await db.select({ id: schema.stockLocations.id }).from(schema.stockLocations).where(eq(schema.stockLocations.storeId, storeId));
-  const locationIds = locationRows.map((l) => l.id);
   const variantIds = recipes.map((r) => r.outputVariantId);
 
   const productions = await db
@@ -581,21 +580,7 @@ export async function getEndOfDay(db: Database, storeId: number, day: string = t
     .from(schema.bakeryProductions)
     .where(and(eq(schema.bakeryProductions.storeId, storeId), eq(schema.bakeryProductions.status, "done"), gte(schema.bakeryProductions.doneAt, from), lte(schema.bakeryProductions.doneAt, to)));
 
-  const movements = locationIds.length
-    ? await db
-        .select({ variantId: schema.stockMovements.variantId, type: schema.stockMovements.movementType, total: sql<number>`SUM(${schema.stockMovements.quantityDelta})` })
-        .from(schema.stockMovements)
-        .where(
-          and(
-            inArray(schema.stockMovements.variantId, variantIds),
-            inArray(schema.stockMovements.locationId, locationIds),
-            inArray(schema.stockMovements.movementType, ["sale", "return"]),
-            gte(schema.stockMovements.createdAt, from),
-            lte(schema.stockMovements.createdAt, to),
-          ),
-        )
-        .groupBy(schema.stockMovements.variantId, schema.stockMovements.movementType)
-    : [];
+  const movements = await getDayMovementTotals(db, storeId, day, variantIds, ["sale", "return"]);
   const levels = await getStockLevels(db, storeId);
 
   return recipes.map((r) => {

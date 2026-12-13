@@ -25,8 +25,8 @@ export type Vehicle = typeof schema.garageVehicles.$inferSelect;
 export type RepairOrder = typeof schema.garageOrders.$inferSelect;
 export type RepairLine = typeof schema.garageOrderLines.$inferSelect;
 export type RepairOrderWithLines = RepairOrder & { lines: RepairLine[]; total: number };
-export type OpenRepairStatus = "quote" | "accepted" | "in_progress" | "done";
-export const OPEN_REPAIR_STATUSES: OpenRepairStatus[] = ["quote", "accepted", "in_progress", "done"];
+export type OpenGarageStatus = "quote" | "accepted" | "in_progress" | "done";
+export const OPEN_GARAGE_STATUSES: OpenGarageStatus[] = ["quote", "accepted", "in_progress", "done"];
 export type GaragePaymentMethod = "cash" | "card" | "mobile_money";
 
 const METHODS: GaragePaymentMethod[] = ["cash", "card", "mobile_money"];
@@ -280,14 +280,14 @@ export async function saveRepairOrder(db: Database, input: SaveRepairOrderInput,
   return (await getRepairOrder(db, id))!;
 }
 
-export async function setRepairStatus(
+export async function setGarageStatus(
   db: Database,
-  input: { orderId: number; status: OpenRepairStatus; userId: number },
+  input: { orderId: number; status: OpenGarageStatus; userId: number },
   actingPermissions: PermissionSet,
 ): Promise<void> {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
-  if (!OPEN_REPAIR_STATUSES.includes(input.status)) throw new Error(t("garage.errors.statusInvalid"));
+  if (!OPEN_GARAGE_STATUSES.includes(input.status)) throw new Error(t("garage.errors.statusInvalid"));
   await withTransaction(async () => {
     const order = await getOpenOrder(db, input.orderId);
     await db.update(schema.garageOrders).set({ status: input.status }).where(eq(schema.garageOrders.id, order.id)).run();
@@ -301,7 +301,7 @@ export async function setRepairStatus(
   });
 }
 
-export async function addRepairDeposit(
+export async function addGarageDeposit(
   db: Database,
   input: { orderId: number; amount: number; method: GaragePaymentMethod; userId: number },
   actingPermissions: PermissionSet,
@@ -409,7 +409,7 @@ export async function getRepairInvoice(db: Database, orderId: number) {
   };
 }
 
-export interface CancelRepairInput {
+export interface CancelGarageOrderInput {
   orderId: number;
   /** Obligatoire si un acompte a été versé. */
   deposit?: "refund" | "keep";
@@ -418,7 +418,7 @@ export interface CancelRepairInput {
   approval?: ApprovalInput;
 }
 
-export async function cancelRepairOrder(db: Database, input: CancelRepairInput, actingPermissions: PermissionSet): Promise<void> {
+export async function cancelRepairOrder(db: Database, input: CancelGarageOrderInput, actingPermissions: PermissionSet): Promise<void> {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   const order = await getOpenOrder(db, input.orderId);

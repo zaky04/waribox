@@ -174,6 +174,63 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "telephonie",
+    labelKey: "settings.business.sectorTelephonie",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:telephonie:repairs",
+        labelKey: "telephonie.nav.repairs",
+        icon: IconLayers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/telephonie/RepairsPage").then((m) => ({ default: m.RepairsPage }))),
+      },
+      {
+        key: "module:telephonie:warranty",
+        labelKey: "telephonie.nav.warranty",
+        icon: IconBag,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/telephonie/WarrantyPage").then((m) => ({ default: m.WarrantyPage }))),
+      },
+      {
+        key: "module:telephonie:serials",
+        labelKey: "telephonie.nav.serials",
+        icon: IconBox,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/telephonie/SerialsPage").then((m) => ({ default: m.SerialsPage }))),
+      },
+    ],
+  },
+  {
+    id: "boucherie",
+    labelKey: "settings.business.sectorBoucherie",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:boucherie:cutting",
+        labelKey: "boucherie.nav.cutting",
+        icon: IconLayers,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/boucherie/ButcherCuttingPage").then((m) => ({ default: m.ButcherCuttingPage }))),
+      },
+      {
+        key: "module:boucherie:freshness",
+        labelKey: "boucherie.nav.freshness",
+        icon: IconBag,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/boucherie/ButcherFreshnessPage").then((m) => ({ default: m.ButcherFreshnessPage }))),
+      },
+      {
+        // La balance (codes PLU, étiquettes) est celle du supermarché : même écran, mêmes tables.
+        key: "module:boucherie:scale",
+        labelKey: "supermarche.nav.scale",
+        icon: IconBox,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/supermarche/SupermarcheScalePage").then((m) => ({ default: m.SupermarcheScalePage }))),
+      },
+    ],
+  },
+  {
     id: "quincaillerie",
     labelKey: "settings.business.sectorQuincaillerie",
     starterPack: "generic",
@@ -185,6 +242,34 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         icon: IconLayers,
         permission: "manage_products",
         Page: lazy(() => import("../features/quincaillerie/QuincailleriePricingPage").then((m) => ({ default: m.QuincailleriePricingPage }))),
+      },
+    ],
+  },
+  {
+    id: "salon",
+    labelKey: "settings.business.sectorSalon",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:salon:appointments",
+        labelKey: "salon.nav.appointments",
+        icon: IconBag,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/salon/SalonAppointmentsPage").then((m) => ({ default: m.SalonAppointmentsPage }))),
+      },
+      {
+        key: "module:salon:services",
+        labelKey: "salon.nav.services",
+        icon: IconLayers,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/salon/SalonServicesPage").then((m) => ({ default: m.SalonServicesPage }))),
+      },
+      {
+        key: "module:salon:commissions",
+        labelKey: "salon.nav.commissions",
+        icon: IconPercent,
+        permission: "manage_expenses",
+        Page: lazy(() => import("../features/salon/SalonCommissionsPage").then((m) => ({ default: m.SalonCommissionsPage }))),
       },
     ],
   },

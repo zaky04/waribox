@@ -5040,6 +5040,97 @@ L'exception de trou de migration 40-45 dans `integrity.test.ts` est temporaire.
 - **Vérifié** : `Habillement.test.ts` (18 tests, mutations), build et tests du monorepo.
 - **Pas vu** : aucun écran essayé dans le navigateur (essai global prévu après les fusions) ; pas d'essai sur deux appareils.
 
+
+## 2026-12-12 — Essai à l'écran des chantiers PR 25 à 33
+
+**Vu** (navigateur intégré, `http://<activite>.localhost:5201`) :
+- Migration d'une base créée par `bb2b49a` avec données (ventes, crédit, remboursement, ticket de service, dépense,
+  livraison gaz, commande restaurant) : bilan, ventes et stock identiques, schéma à 47.
+- Gaz : vente consignée, ticket PDF, livraison avec frais, remise du livreur, retour de bouteille, remboursement.
+- Quincaillerie : carton et prix de gros, devis au prix pro, PDF, conversion en vente ; bilan à écart nul.
+- Supermarché : démarque, planche d'étiquettes PDF (rendu vérifié), « prix changé depuis », Fermer.
+- Pressing : pièce perdue avec dédommagement (plafond respecté), pièce abîmée sans, statut d'une perdue bloqué,
+  tiroir et bilan justes.
+- Dépôt de boissons : les quatre onglets, vente (casier + bouteilles, consigne), retour de consigne, remboursement,
+  réception avec vides.
+- Commandes de gâteaux : bon de commande PDF, acompte rendu ou conservé, remise, réimpression ; tiroir et bilan justes.
+- Pharmacie : recherche par molécule dans les trois modes (le mode Simple filtre les tuiles), équivalents,
+  ordonnance exigée, date future refusée, registre et sa recherche.
+- Restaurant : tables par zone (doublon et suppression d'une table occupée refusés), transfert, fusion, addition en
+  parts égales (refusée tant que tout n'est pas en cuisine) et par plats ; ventes, ingrédients et bilan justes.
+- Habillement : article en grille avec stock et codes-barres, choix de la case à la caisse, échange d'une taille
+  (motif exigé, stock et bilan justes).
+- Mobile (375 px) : menus des neuf activités essayées sans débordement horizontal ; partage d'addition contrôlé à l'œil.
+- Anglais : mêmes menus ; il ne reste en français que des données saisies ou enregistrées (noms d'articles, notes de
+  mouvement, article « Commande spéciale »), des noms de pays et les catégories de dépense de départ.
+- « Pas d'écran sans sortie » : les panneaux et modales ouverts pendant l'essai ont un Annuler ou un Fermer.
+
+**Corrigé** (test + mutation) :
+- Compte de résultat : les dédommagements clients n'apparaissaient pas parmi les charges.
+- Gaz : la bouteille et le client restaient choisis après une vente (double enregistrement possible). Vu à l'écran
+  seulement (pas de test d'interface dans le web).
+- Remboursement : une vente à deux lignes du même article (casier + bouteilles) remettait le stock deux fois.
+- Gaz : la consigne était rendue deux fois (retour de bouteille puis remboursement). Une mutation survit (calcul des
+  bouteilles échangées), sur un cas que les écrans ne produisent pas.
+- Compte de résultat : les frais de livraison manquaient au chiffre d'affaires (écart au bilan du même montant).
+  Instantané des lectures comptables recapturé. La base d'essai gaz garde l'ancienne double consigne : aucune
+  correction rétroactive des données existantes n'est faite.
+
+`pnpm exec turbo run build test --force` : vert après les corrections.
+
+**PAS vu** : largeur mobile et anglais des panneaux, modales et formulaires ouverts depuis les menus (sauf ceux cités),
+impression sur une vraie imprimante, appareils Tauri/Android, mode réseau (Maître / appareil relié).
+
+**Relevé, non corrigé** : dans Suivi (pressing), une pièce perdue n'est pas signalée ; les étiquettes de rayon n'affichent
+pas la devise ; les catégories de dépense de départ restent en français en anglais.
+
+## 2026-12-12 — Activité « Téléphonie / électronique » (migration 48)
+
+Numéros de série / IMEI (réception, vente, remboursement), garantie par produit avec recherche, atelier de réparation (voir
+CLAUDE.md). Changements neutres du cœur : les crochets de vente reçoivent `extensions[id]` ; `receivePurchase` accepte
+`extensions`. 33 tests Vitest, 35 mutations toutes détectées. Aucun écran vu dans le navigateur.
+
+Décisions prises seul, à confirmer : pas de second IMEI (double SIM) ; réception sans numéros tolérée (bloquée à la vente) ;
+acompte conservé = recette sans TVA ; réparation gratuite close sans vente.
+
+## 2026-12-12 — Module « Salon de coiffure / beauté »
+
+Activité `salon` (voir CLAUDE.md, modules d'activité). Migration **49**.
+
+Décisions prises sans le propriétaire :
+- Les employés sont une liste propre au salon, pas les comptes utilisateurs (une coiffeuse n'a pas forcément de code).
+- Commission sur le prix réellement payé (TTC, remises déduites), sur les prestations seulement.
+- Versement enregistré comme dépense « Salaires », jamais plus que le dû, tous versements déduits.
+- Comptabilisée au versement : la commission acquise non versée n'est ni au bilan ni au résultat.
+
+Ajouts neutres au cœur : `createProductInTransaction`, `insertExpenseInTransaction`, `registerExpenseLock`, vente
+répliquée sans mouvement de stock acceptée pour les articles sans stock.
+
+Preuves : `Salon.test.ts` (18 tests), 23 mutations toutes détectées. `turbo run build` vert ; `turbo run build test` :
+un seul échec, délai de 5 s dépassé sous charge par `BalanceComplete.test.ts`, qui passe seul.
+
+`integrity.test.ts` : id 48 ajouté TEMPORAIREMENT aux ids inutilisés (session parallèle), à retirer à la fusion.
+
+Non fait : aucun écran vu dans un navigateur.
+
+
+## 2026-12-12 — Activité « Boucherie / poissonnerie »
+
+- **Fait** : activité `boucherie` (profil, stock obligatoire, registre web, pack de départ au kg) ; écran Découpe (pièce pesée,
+  morceaux pesés, perte affichée, reprise de la dernière découpe) ; écran Fraîcheur (dates limites, bilan du jour, périmés et
+  invendus) ; balance du supermarché réutilisée ; saisie du poids dans le panier. Migration 50.
+- **Décisions** : coût réparti sur les morceaux au prorata de leur valeur de vente, APRÈS avoir sorti la part de la perte à son
+  coût de lot (la perte est une charge, pas noyée dans le coût des morceaux, comme demandé) ; un morceau ne dépasse pas la date
+  limite de la pièce ; on ne découpe pas un lot périmé ; une perte de découpe suit le seuil d'approbation « stock » comme toute
+  perte (seuil par défaut 0 : un employé sans droit d'approbation doit appeler un responsable à chaque découpe avec perte, sauf
+  seuil relevé dans Paramètres) ; la production de la boulangerie n'est pas réutilisée telle quelle (plusieurs entrées vers un
+  produit, ici l'inverse) mais ses briques le sont (FEFO, lots au coût, dates, invendus, mouvements du jour).
+- **Cœur touché** : `consumeStockFefo` accepte `movementType: "loss"` ; `getDayMovementTotals` extrait de `getEndOfDay`.
+- **Vérifié** : `Butcher.test.ts` (mutations : répartition, perte, date, périmés, approbation, poids, unité, relais, bilan du
+  jour), build et tests du monorepo. `integrity.test.ts` : 48 et 49 ajoutés TEMPORAIREMENT aux ids inutilisés (chantiers
+  parallèles), à retirer après leur fusion.
+- **Pas vu** : aucun écran essayé dans le navigateur ; pas d'essai avec une vraie balance ni sur deux appareils.
+
 ## 2026-12-12 — Module garage / mécanique
 
 - Activité `garage` : véhicules par client, ordres de réparation, acompte, facturation par la vente normale (voir CLAUDE.md).

@@ -31,9 +31,14 @@ import {
   type ActivePromotionWithProducts,
   type MoleculeProduct,
   type PaymentMethod,
+  findUnitInStock,
+  listSaleSerials,
+  listSerialProfiles,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { buildReceipt, buildReceiptPdf, type ReceiptData } from "@gestion-boutique/printer";
+import { SerialPicker, type PickedSerial, type SerialLine } from "../telephonie/SerialPicker";
+import { serialReceiptNotes } from "../telephonie/serialNotes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
@@ -172,6 +177,12 @@ export function SalesPage() {
   // Pack Pharmacie : ordonnance (si le panier contient un produit sur ordonnance)
   // et équivalents proposés pour un produit du panier.
   const [prescription, setPrescription] = useState(EMPTY_PRESCRIPTION);
+  // Téléphonie : produits suivis à l'IMEI (vide pour les autres activités) et numéros choisis pour le panier.
+  const [trackedProducts, setTrackedProducts] = useState<Set<number>>(new Set());
+  const [pickedSerials, setPickedSerials] = useState<PickedSerial[]>([]);
+  // Copie à jour pour la lecture de code-barres (deux lectures peuvent précéder le rendu suivant).
+  const pickedRef = useRef<PickedSerial[]>([]);
+  pickedRef.current = pickedSerials;
   const [equivalents, setEquivalents] = useState<{ sourceName: string; items: MoleculeProduct[] } | null>(null);
   const [moleculeMatches, setMoleculeMatches] = useState<MoleculeProduct[]>([]);
   const [checkingOut, setCheckingOut] = useState(false);
@@ -199,6 +210,9 @@ export function SalesPage() {
     setLoyaltyRatio(settings.loyaltyPointsRatio);
     setBusinessSettings(settings);
     setHardware(settings.sectorType === "quincaillerie" ? await getHardwarePricing(db) : { packagings: [], wholesale: [] });
+    setTrackedProducts(
+      new Set(settings.sectorType === "telephonie" ? (await listSerialProfiles(db)).filter((p) => p.trackSerial).map((p) => p.productId) : []),
+    );
     if (settings.enablePromotions) {
       const promos = await getActivePromotionsWithProducts(db);
       setActivePromotions(promos);
@@ -308,6 +322,23 @@ export function SalesPage() {
   const handleBarcodeScan = useCallback(
     (code: string) => {
       const variant = variants.find((v) => v.barcode === code);
+      if (!variant && businessSettings?.sectorType === "telephonie") {
+        // Lecture de l'IMEI sur la boîte : le produit entre au panier et son numéro est déjà coché.
+        void findUnitInStock(db, code).then((unit) => {
+          const sold = unit && variants.find((v) => v.id === unit.variantId);
+          const soldProduct = sold && products.find((p) => p.id === sold.productId);
+          if (!unit || !sold || !soldProduct) {
+            setCheckoutError(t("sales.noProductForBarcode", { code }));
+            return;
+          }
+          setCheckoutError(null);
+          if (pickedRef.current.some((s) => s.serial === unit.serial)) return;
+          pickedRef.current = [...pickedRef.current, { variantId: sold.id, serial: unit.serial }];
+          setPickedSerials(pickedRef.current);
+          addVariantToCart(sold, soldProduct);
+        });
+        return;
+      }
       if (!variant) {
         const pack = hardware.packagings.find((p) => p.barcode === code);
         const packVariant = pack && variants.find((v) => v.id === pack.variantId);
@@ -317,8 +348,8 @@ export function SalesPage() {
           addVariantToCart(packVariant, packProduct, 1, pack);
           return;
         }
-        // Supermarché : étiquette de balance (code 13 chiffres « 2 PLU poids/montant ») → produit + quantité pesée.
-        if (businessSettings?.sectorType === "supermarche") {
+        // Supermarché et boucherie : étiquette de balance (code 13 chiffres « 2 PLU poids/montant ») → produit + quantité pesée.
+        if (businessSettings?.sectorType === "supermarche" || businessSettings?.sectorType === "boucherie") {
           void resolveScaleBarcode(db, code, getScaleMode()).then((line) => {
             const scaled = line && variants.find((v) => v.id === line.variantId);
             const scaledProduct = scaled && products.find((p) => p.id === scaled.productId);
@@ -480,6 +511,19 @@ export function SalesPage() {
   // alors que deux activations rapprochées (scanner, clavier, tactile) peuvent
   // arriver avant — chacune encaissait alors le même panier.
   const checkingOutRef = useRef(false);
+
+  // Numéros à choisir : une entrée par variante suivie du panier. Un numéro dont la ligne a disparu est oublié.
+  const serialLines: SerialLine[] = [];
+  for (const line of cart) {
+    if (!trackedProducts.has(line.productId)) continue;
+    const existing = serialLines.find((l) => l.variantId === line.variantId);
+    if (existing) existing.quantity += line.quantity;
+    else serialLines.push({ variantId: line.variantId, name: line.productName, quantity: line.quantity });
+  }
+  const serialsToSell = pickedSerials.filter((s) => serialLines.some((l) => l.variantId === s.variantId));
+  const serialPicker = serialLines.length > 0 && (
+    <SerialPicker lines={serialLines} selected={serialsToSell} onChange={setPickedSerials} />
+  );
   const handleCheckout = async () => {
     if (checkingOutRef.current) return;
     setCheckoutError(null);
@@ -531,6 +575,7 @@ export function SalesPage() {
         amountPaid: paidValue,
         surfaceLocationId,
         storeId: currentStoreId,
+        ...(serialsToSell.length > 0 ? { extensions: { telephonie: { serials: serialsToSell.map((s) => s.serial) } } } : {}),
       }, user.permissions));
 
       // Un lot périmé ne se vend pas : si la vente en a besoin, on propose la
@@ -549,8 +594,11 @@ export function SalesPage() {
       const customerName =
         customers.find((c) => c.id === Number(customerId))?.fullName || newCustomerName.trim() || undefined;
 
+      const serialNotes = serialsToSell.length > 0 ? serialReceiptNotes(t, await listSaleSerials(db, sale.id)) : [];
+
       setLastSaleNumber(sale.number);
       setLastReceipt({
+        notes: serialNotes.length > 0 ? serialNotes : undefined,
         businessName: businessSettings?.businessName ?? undefined,
         businessAddress: businessSettings?.address ?? undefined,
         businessPhone: businessSettings?.phone ?? undefined,
@@ -585,6 +633,7 @@ export function SalesPage() {
       setReceiptPhone(customers.find((c) => c.id === Number(customerId))?.phone ?? "");
       setPrintError(null);
       setCart([]);
+      setPickedSerials([]);
       setPrescription(EMPTY_PRESCRIPTION);
       setEquivalents(null);
       setCustomerId("");
@@ -859,6 +908,7 @@ export function SalesPage() {
             cashReceived={cashReceived}
             onCashReceived={setCashReceived}
             needsPrescription={cartNeedsPrescription}
+            extra={serialPicker || undefined}
             error={checkoutError}
             checkingOut={checkingOut}
             onCheckout={handleCheckout}
@@ -1121,8 +1171,8 @@ export function SalesPage() {
                             >
                               −
                             </button>
-                            {businessSettings?.sectorType === "quincaillerie" ? (
-                              // Saisie directe : 2,5 m ou 150 vis sans cliquer 150 fois.
+                            {businessSettings?.sectorType === "quincaillerie" || businessSettings?.sectorType === "boucherie" ? (
+                              // Saisie directe : 2,5 m, 1,350 kg ou 150 vis sans cliquer 150 fois.
                               <input
                                 key={`${line.key}:${line.quantity}`}
                                 type="number"
@@ -1241,6 +1291,7 @@ export function SalesPage() {
 
             <div style={{ ...cardStyle, marginTop: 0 }}>
               {cartNeedsPrescription && <PrescriptionFields value={prescription} onChange={setPrescription} />}
+              {serialPicker}
 
               <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: 0 }}>{t("sales.customerOptionalHint")}</p>
 

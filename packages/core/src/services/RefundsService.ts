@@ -31,15 +31,15 @@ export function allocateAcrossMagnitudes(
   return result;
 }
 
-// Quantité déjà remise en stock pour cette ligne de vente, tous
-// remboursements confondus — sert de point de départ à la ré-allocation par
-// lot (voir allocateAcrossMagnitudes) pour ne pas re-remettre en stock une
-// quantité déjà restituée par un remboursement partiel précédent.
-async function getTotalRestockedForSaleItem(db: Database, saleItemId: number): Promise<number> {
+// Quantité déjà remise en stock pour cette variante de la vente, toutes lignes et tous remboursements confondus — sert
+// de point de départ à la ré-allocation par lot (voir allocateAcrossMagnitudes). Par variante et non par ligne : une
+// vente peut porter plusieurs lignes du même article (casier + bouteilles), qui partagent les mêmes sorties de stock.
+async function getTotalRestockedForVariant(db: Database, saleId: number, variantId: number): Promise<number> {
   const rows = await db
     .select({ quantity: schema.refundItems.quantity })
     .from(schema.refundItems)
-    .where(and(eq(schema.refundItems.saleItemId, saleItemId), eq(schema.refundItems.restocked, true)));
+    .innerJoin(schema.saleItems, eq(schema.saleItems.id, schema.refundItems.saleItemId))
+    .where(and(eq(schema.saleItems.saleId, saleId), eq(schema.saleItems.variantId, variantId), eq(schema.refundItems.restocked, true)));
   return rows.reduce((sum, r) => sum + r.quantity, 0);
 }
 
@@ -236,7 +236,7 @@ async function createRefundInTransaction(
     // Calculé avant l'insertion de la ligne de remboursement ci-dessous,
     // qui porte déjà `restocked: line.restock` — sinon cette ligne se
     // compterait elle-même dans son propre "déjà restitué".
-    const priorRestocked = line.restock ? await getTotalRestockedForSaleItem(db, line.saleItemId) : 0;
+    const priorRestocked = line.restock ? await getTotalRestockedForVariant(db, input.saleId, line.variantId) : 0;
 
     await db.insert(schema.refundItems).values({
       refundId: refund.id,
@@ -276,7 +276,10 @@ async function createRefundInTransaction(
         throw new Error(t("coreErrors.refunds.cannotFindOriginalLocation"));
       }
       const locationId = firstMovement.locationId;
-      const magnitudes = saleMovements.map((m) => ({ batchId: m.batchId, qty: -m.quantityDelta }));
+      // Une entrée par lot : deux sorties du même lot (ou sans lot) se cumulent, sinon chacune serait rendue en entier.
+      const byBatch = new Map<number | null, number>();
+      for (const m of saleMovements) byBatch.set(m.batchId, (byBatch.get(m.batchId) ?? 0) - m.quantityDelta);
+      const magnitudes = [...byBatch].map(([batchId, qty]) => ({ batchId, qty }));
       const priorAllocation = allocateAcrossMagnitudes(magnitudes, priorRestocked);
       const newAllocation = allocateAcrossMagnitudes(magnitudes, priorRestocked + line.quantity);
       for (const m of magnitudes) {

@@ -132,6 +132,7 @@ export function JournalsPage() {
     damage: t("journals.lossReasons.damage"),
     theft: t("journals.lossReasons.theft"),
     unsold: t("journals.lossReasons.unsold"),
+    cutting: t("journals.lossReasons.cutting"),
     other: t("journals.lossReasons.other"),
   };
 
