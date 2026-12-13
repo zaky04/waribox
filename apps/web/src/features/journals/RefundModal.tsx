@@ -1,6 +1,6 @@
 import { useApproval } from "../approval/ApprovalProvider";
 import { formatAmount } from "../../lib/format";
-import { getStockExemptVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listSaleItems, type RefundMethod } from "@gestion-boutique/core";
+import { getStockExemptVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listSaleItems, listSaleSerials, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -48,12 +48,16 @@ export function RefundModal({
   const [loading, setLoading] = useState(true);
   // Lignes vendues sans sortie de leur propre stock (ex. plats) : remise en stock décochée par défaut.
   const [madeToOrder, setMadeToOrder] = useState<Set<number>>(new Set());
+  // Téléphonie : appareils de la vente encore chez le client, et ceux cochés comme rendus.
+  const [soldSerials, setSoldSerials] = useState<SaleSerial[]>([]);
+  const [returned, setReturned] = useState<string[]>([]);
 
   useEffect(() => {
     (async () => {
       const [saleItems, refundedQty] = await Promise.all([listSaleItems(db, sale.id), getRefundedQuantities(db, sale.id)]);
       const exempt = await getStockExemptVariants(db, saleItems.map((i) => i.variantId), sale.id);
       setMadeToOrder(exempt);
+      setSoldSerials((await listSaleSerials(db, sale.id)).filter((s) => !s.refunded));
       setItems(saleItems);
       setRefunded(refundedQty);
       const initialLines: Record<number, RefundLineState> = {};
@@ -96,12 +100,24 @@ export function RefundModal({
       return;
     }
 
+    // Seuls les numéros des articles effectivement remboursés sont transmis.
+    const refundedVariants = new Set(items.filter((i) => selected.some((l) => l.saleItemId === i.id)).map((i) => i.variantId));
+    const serials = soldSerials.filter((s) => refundedVariants.has(s.variantId) && returned.includes(s.serial)).map((s) => s.serial);
+
     setSaving(true);
     try {
       await approval.run((a) =>
         createRefund(
           db,
-          { saleId: sale.id, items: selected, reason: reason.trim(), method, userId: user.id, approval: a },
+          {
+            saleId: sale.id,
+            items: selected,
+            reason: reason.trim(),
+            method,
+            userId: user.id,
+            approval: a,
+            ...(serials.length > 0 ? { extensions: { telephonie: { serials } } } : {}),
+          },
           user.permissions,
         ),
       );
@@ -190,6 +206,24 @@ export function RefundModal({
             </table>
             {items.some((i) => madeToOrder.has(i.variantId)) && (
               <p style={{ marginTop: 8, fontSize: 13, color: "var(--color-text-muted)" }}>{t("journals.refundModal.madeToOrderHint")}</p>
+            )}
+
+            {soldSerials.length > 0 && (
+              <fieldset style={{ marginTop: 12, border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)" }}>
+                <legend>{t("telephonie.refund.title")}</legend>
+                {soldSerials.map((s) => (
+                  <label key={s.serial} style={{ display: "flex", gap: 8, padding: "4px 0" }}>
+                    <input
+                      type="checkbox"
+                      checked={returned.includes(s.serial)}
+                      onChange={(e) => setReturned((prev) => (e.target.checked ? [...prev, s.serial] : prev.filter((x) => x !== s.serial)))}
+                    />
+                    <span style={{ fontFamily: "var(--font-mono)" }}>{s.serial}</span>
+                    <span>{variantLabel(s.variantId)}</span>
+                  </label>
+                ))}
+                <p style={{ margin: "4px 0", fontSize: 13, color: "var(--color-text-muted)" }}>{t("telephonie.refund.hint")}</p>
+              </fieldset>
             )}
 
             <label style={{ display: "block", marginTop: 12 }}>

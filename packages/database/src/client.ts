@@ -920,6 +920,146 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE restaurant_orders ADD COLUMN shares_left INTEGER",
     ],
   },
+  // Téléphonie / électronique : fiches (suivi à l'IMEI, garantie), appareils à l'unité, ventes par appareil, atelier.
+  {
+    id: 48,
+    statements: [
+      `CREATE TABLE telephonie_profiles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_id INTEGER NOT NULL UNIQUE REFERENCES products(id),
+        track_serial INTEGER NOT NULL DEFAULT 0,
+        warranty_months INTEGER NOT NULL DEFAULT 0
+      )`,
+      `CREATE TABLE telephonie_units (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        serial TEXT NOT NULL UNIQUE,
+        status TEXT NOT NULL DEFAULT 'in_stock',
+        purchase_id INTEGER,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_telephonie_units_variant ON telephonie_units(variant_id, status)",
+      `CREATE TABLE telephonie_unit_sales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        unit_id INTEGER NOT NULL REFERENCES telephonie_units(id),
+        sale_id INTEGER NOT NULL,
+        warranty_months INTEGER NOT NULL DEFAULT 0,
+        warranty_end TEXT,
+        refund_id INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_telephonie_unit_sales_sale ON telephonie_unit_sales(sale_id)",
+      "CREATE INDEX idx_telephonie_unit_sales_unit ON telephonie_unit_sales(unit_id)",
+      `CREATE TABLE telephonie_repairs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        customer_id INTEGER NOT NULL REFERENCES customers(id),
+        customer_name TEXT NOT NULL,
+        customer_phone TEXT,
+        device TEXT NOT NULL,
+        serial TEXT,
+        problem TEXT NOT NULL,
+        intake_notes TEXT,
+        quote REAL,
+        deposit REAL NOT NULL DEFAULT 0,
+        deposit_method TEXT,
+        status TEXT NOT NULL DEFAULT 'received',
+        deposit_outcome TEXT,
+        sale_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER REFERENCES users(id),
+        closed_at TEXT
+      )`,
+      "CREATE INDEX idx_telephonie_repairs_store ON telephonie_repairs(store_id, status)",
+      "ALTER TABLE business_settings ADD COLUMN telephonie_repair_variant_id INTEGER",
+    ],
+  },
+  // Salon de coiffure / beauté : prestations, employés, rendez-vous et commissions.
+  {
+    id: 49,
+    statements: [
+      `CREATE TABLE salon_services (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        variant_id INTEGER NOT NULL UNIQUE REFERENCES product_variants(id),
+        duration_minutes INTEGER NOT NULL
+      )`,
+      `CREATE TABLE salon_staff (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        name TEXT NOT NULL,
+        commission_kind TEXT NOT NULL DEFAULT 'percent',
+        commission_value REAL NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        UNIQUE (store_id, name)
+      )`,
+      `CREATE TABLE salon_commission_rules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        staff_id INTEGER NOT NULL REFERENCES salon_staff(id),
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        kind TEXT NOT NULL,
+        value REAL NOT NULL,
+        UNIQUE (staff_id, variant_id)
+      )`,
+      `CREATE TABLE salon_appointments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        staff_id INTEGER NOT NULL REFERENCES salon_staff(id),
+        customer_id INTEGER REFERENCES customers(id),
+        client_name TEXT,
+        client_phone TEXT,
+        day TEXT NOT NULL,
+        start_time TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'booked',
+        note TEXT,
+        sale_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_at TEXT
+      )`,
+      `CREATE TABLE salon_appointment_services (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        appointment_id INTEGER NOT NULL REFERENCES salon_appointments(id),
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        quantity REAL NOT NULL DEFAULT 1
+      )`,
+      `CREATE TABLE salon_commission_entries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        staff_id INTEGER NOT NULL REFERENCES salon_staff(id),
+        sale_id INTEGER NOT NULL REFERENCES sales(id),
+        sale_item_id INTEGER NOT NULL REFERENCES sale_items(id),
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        refund_id INTEGER REFERENCES refunds(id),
+        quantity REAL NOT NULL,
+        base_amount REAL NOT NULL,
+        commission REAL NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE salon_commission_payouts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        staff_id INTEGER NOT NULL REFERENCES salon_staff(id),
+        period_from TEXT NOT NULL,
+        period_to TEXT NOT NULL,
+        amount REAL NOT NULL,
+        method TEXT NOT NULL,
+        expense_id INTEGER NOT NULL,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancel_reason TEXT,
+        cancelled_by INTEGER REFERENCES users(id)
+      )`,
+      "CREATE INDEX idx_salon_appointments_day ON salon_appointments(store_id, day)",
+      "CREATE INDEX idx_salon_appointment_services ON salon_appointment_services(appointment_id)",
+      "CREATE INDEX idx_salon_entries_staff ON salon_commission_entries(staff_id, created_at)",
+      "CREATE INDEX idx_salon_entries_item ON salon_commission_entries(sale_item_id)",
+    ],
+  },
   // Boucherie / poissonnerie : découpes (48, 49 et 51 réservés à d'autres chantiers en cours).
   {
     id: 50,

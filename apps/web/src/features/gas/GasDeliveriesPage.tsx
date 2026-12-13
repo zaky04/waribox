@@ -103,7 +103,7 @@ export function GasDeliveriesPage() {
           if (!user || storeId === undefined) return;
           void run(async () => {
             await createDelivery(db, { storeId, customerId: Number(customerId), items: [{ productId: Number(productId), quantity: Number(qty) }], mode, paymentMethod: method, address, slot, driverId: driverId ? Number(driverId) : undefined, deliveryFee: Number(deliveryFee) || 0, userId: user.id }, perms);
-            setQty("1"); setAddress(""); setDeliveryFee("");
+            setProductId(""); setCustomerId(""); setQty("1"); setAddress(""); setDeliveryFee("");
           });
         }}
       >

@@ -29,4 +29,6 @@ export * from "./restaurant";
 export * from "./quincaillerie";
 export * from "./vat";
 export * from "./boissons";
+export * from "./telephonie";
+export * from "./salon";
 export * from "./butcher";

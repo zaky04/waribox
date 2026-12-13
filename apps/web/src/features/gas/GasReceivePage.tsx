@@ -55,6 +55,7 @@ export function GasReceivePage() {
         user.permissions,
       );
       setNotice(t("gas.receive.done", { full: qty, empty: returned }));
+      setProductId("");
       setQty("1");
       setEmpties("0");
       await refresh();

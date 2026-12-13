@@ -1,6 +1,6 @@
 import { breakdownChange, spokenAmount, type PaymentMethod } from "@gestion-boutique/core";
 import { getCurrency } from "@gestion-boutique/i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { IconBanknote, IconCamera, IconPhone, IconSpeaker, IconSpeakerOff, IconTrash } from "../../components/icons";
 import { amountStyle, inputStyle } from "../../components/sharedStyles";
@@ -50,6 +50,8 @@ interface Props {
   cashReceived: string;
   onCashReceived: (value: string) => void;
   needsPrescription: boolean;
+  /** Saisie propre à un métier, avant la confirmation (ex. IMEI des appareils vendus). */
+  extra?: ReactNode;
   error: string | null;
   checkingOut: boolean;
   onCheckout: () => void;
@@ -271,6 +273,7 @@ export function SimpleCashScreen(props: Props) {
           <p style={{ textAlign: "center", fontSize: 18, fontWeight: 600, margin: 0 }}>{t("simpleCash.mobileHint")}</p>
         )}
 
+        {props.extra}
         {error && <p style={{ color: "var(--color-danger)", fontWeight: 600, margin: 0 }}>{error}</p>}
 
         <div style={{ display: "flex", gap: 10 }}>

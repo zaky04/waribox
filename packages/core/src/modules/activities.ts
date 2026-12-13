@@ -107,11 +107,26 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["multi_store", "quotes"],
   },
   {
+    // Salon de coiffure / beauté : prestations sans stock et rendez-vous. Le stock ne sert qu'aux produits vendus ;
+    // le versement d'une commission est une dépense.
+    id: "salon",
+    required: RETAIL_CORE,
+    suggested: ["stock", "suppliers", "purchases", "promotions", ...EVERYDAY],
+    optional: ["multi_store", "quotes"],
+  },
+  {
     // Dépôt de boissons / buvette : boissons en bouteilles et casiers consignés. Les consignes appartiennent à un client.
     id: "boissons",
     required: [...RETAIL_CORE, "stock", "suppliers", "purchases", "customers"],
     suggested: ["expenses", "controls"],
     optional: ["promotions", "multi_store", "quotes"],
+  },
+  {
+    // Téléphonie / électronique : chaque appareil sort du stock avec son IMEI ; atelier de réparation.
+    id: "telephonie",
+    required: [...RETAIL_CORE, "stock"],
+    suggested: ["suppliers", "purchases", "promotions", ...EVERYDAY],
+    optional: ["multi_store", "quotes"],
   },
   {
     // Le gaz suit des bouteilles (pleines = stock, vides = grand livre) et se réapprovisionne chez un fournisseur.

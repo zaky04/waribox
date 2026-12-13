@@ -8,6 +8,7 @@ import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { assertValidAmount } from "../domain/validation";
 import { buildSyncEvent, emitSyncEvent, type ExpenseCreatedEventPayload } from "../sync/syncEvents";
 import { assertMasterOnly } from "../domain/relayGuard";
+import { assertExpenseNotLocked } from "./expenseLocks";
 
 // Suggestions pour un datalist en UI — la catégorie reste un champ texte
 // libre (pas de table de référence rigide) pour ne pas bloquer un gérant sur
@@ -88,7 +89,20 @@ export async function insertExpense(
   // Enveloppé dans withTransaction (Phase 2, voir CLAUDE.md) — jusqu'ici
   // cette fonction ne l'était pas ; prérequis pour répliquer dépense+
   // paiement miroir comme un tout atomique.
-  const { expense, event } = await withTransaction(async () => {
+  const { expense, event } = await withTransaction(() => insertExpenseInTransaction(db, input, approvedBy, syncIds));
+
+  emitSyncEvent(event);
+  return expense;
+}
+
+// À appeler DANS une transaction déjà ouverte (un module qui paie quelque chose par une dépense) ; l'appelant émet
+// `event` après la validation de sa transaction.
+export async function insertExpenseInTransaction(
+  db: Database,
+  input: CreateExpenseInput,
+  approvedBy: number | null,
+  syncIds?: { expense: string; payment: string },
+) {
     const expenseSyncId = syncIds?.expense ?? crypto.randomUUID();
     const expense = await db
       .insert(schema.expenses)
@@ -147,10 +161,6 @@ export async function insertExpense(
     };
 
     return { expense, event: buildSyncEvent("expense.created", payload, { actorId: input.userId, approverId: approvedBy }) };
-  });
-
-  emitSyncEvent(event);
-  return expense;
 }
 
 export interface UpdateExpenseInput {
@@ -172,6 +182,7 @@ export async function updateExpense(
 ) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "edit_expenses");
+  await assertExpenseNotLocked(db, id);
   const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
   const before = await db.select().from(schema.expenses).where(eq(schema.expenses.id, id)).get();
   // Augmenter une dépense après coup est une sortie d'argent supplémentaire :
@@ -250,6 +261,7 @@ export async function deleteExpense(
   requirePermission(actingPermissions, "delete_expenses");
   const existing = await db.select().from(schema.expenses).where(eq(schema.expenses.id, id)).get();
   if (!existing) return;
+  await assertExpenseNotLocked(db, id);
   // Supprimer une dépense est le moyen classique d'effacer une sortie d'argent :
   // même seuil d'approbation que la saisie d'une dépense de ce montant.
   const approvedBy = await requireApproval(db, { kind: "expense", amount: existing.amount, userId, actingPermissions, approval });

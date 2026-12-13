@@ -1,0 +1,346 @@
+import {
+  addRepairDeposit,
+  cancelRepair,
+  createRepair,
+  deliverRepair,
+  hasPermission,
+  isRelayDevice,
+  listCustomers,
+  listRepairs,
+  OPEN_REPAIR_STATUSES,
+  setRepairStatus,
+  updateRepair,
+  type OpenRepairStatus,
+  type Repair,
+  type RepairList,
+  type RepairPaymentMethod,
+} from "@gestion-boutique/core";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useDatabase } from "../../app/DatabaseProvider";
+import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle, secondaryButtonStyle } from "../../components/sharedStyles";
+import { formatDateTime } from "../../lib/dateTime";
+import { formatMoney } from "../../lib/format";
+import { useApproval } from "../approval/ApprovalProvider";
+import { useAuth } from "../auth/useAuth";
+
+const METHODS: RepairPaymentMethod[] = ["cash", "card", "mobile_money"];
+const rowStyle = { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" } as const;
+
+type Panel = { kind: "create" } | { kind: "edit" | "deposit" | "deliver" | "cancel"; repair: Repair } | null;
+
+const emptyForm = () => ({
+  customerId: "",
+  customerName: "",
+  phone: "",
+  device: "",
+  serial: "",
+  problem: "",
+  intakeNotes: "",
+  quote: "",
+  deposit: "",
+  method: "cash" as RepairPaymentMethod,
+});
+
+export function RepairsPage() {
+  const { t } = useTranslation();
+  const db = useDatabase();
+  const { user, currentStoreId } = useAuth();
+  const approval = useApproval();
+  const [list, setList] = useState<RepairList>({ open: [], closed: [] });
+  const [customers, setCustomers] = useState<{ id: number; fullName: string }[]>([]);
+  const [panel, setPanel] = useState<Panel>(null);
+  const [form, setForm] = useState(emptyForm);
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<RepairPaymentMethod>("cash");
+  // Aucun choix d'acompte n'est coché d'avance : l'annulation doit dire explicitement ce que devient l'argent.
+  const [outcome, setOutcome] = useState<"refund" | "keep" | "">("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const permissions = user?.permissions ?? {};
+  const storeId = currentStoreId ?? undefined;
+  const relay = isRelayDevice();
+  const canRefund = hasPermission(permissions, "manage_refunds");
+
+  const refresh = useCallback(async () => {
+    if (storeId === undefined) return;
+    const [repairs, rows] = await Promise.all([listRepairs(db, storeId), listCustomers(db)]);
+    setList(repairs);
+    setCustomers(rows);
+  }, [db, storeId]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const open = (next: Panel) => {
+    setError(null);
+    setOutcome("");
+    setMethod("cash");
+    setAmount("");
+    if (next?.kind === "create") setForm(emptyForm());
+    if (next?.kind === "edit") {
+      const r = next.repair;
+      setForm({
+        ...emptyForm(),
+        device: r.device,
+        serial: r.serial ?? "",
+        problem: r.problem,
+        intakeNotes: r.intakeNotes ?? "",
+        quote: r.quote == null ? "" : String(r.quote),
+      });
+    }
+    setPanel(next);
+  };
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setError(null);
+    setBusy(true);
+    try {
+      await fn();
+      await refresh();
+      setPanel(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const set = (patch: Partial<ReturnType<typeof emptyForm>>) => setForm((f) => ({ ...f, ...patch }));
+  const field = (label: string, control: React.ReactNode, basis = "1 1 160px") => (
+    <label style={{ flex: basis, display: "flex", flexDirection: "column", gap: 2, fontSize: 13 }}>
+      {label}
+      {control}
+    </label>
+  );
+  const input = (value: string, key: keyof ReturnType<typeof emptyForm>, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <input style={{ ...inputStyle, marginTop: 0 }} value={value} onChange={(e) => set({ [key]: e.target.value })} {...extra} />
+  );
+  const methodSelect = (value: RepairPaymentMethod, onChange: (m: RepairPaymentMethod) => void) => (
+    <select style={{ ...inputStyle, marginTop: 0 }} value={value} onChange={(e) => onChange(e.target.value as RepairPaymentMethod)}>
+      {METHODS.map((m) => (
+        <option key={m} value={m}>{t(`sales.paymentMethods.${m}`)}</option>
+      ))}
+    </select>
+  );
+  const errorLine = error && <p role="alert" style={{ color: "var(--color-danger)", margin: 0 }}>{error}</p>;
+  const panelButtons = (submitLabel: string, disabled = false) => (
+    <div style={rowStyle}>
+      <button type="submit" style={primaryButtonStyle} disabled={busy || disabled}>{submitLabel}</button>
+      <button type="button" style={secondaryButtonStyle} onClick={() => open(null)}>{t("telephonie.common.cancel")}</button>
+    </div>
+  );
+
+  const repairForm = (editing: Repair | null) => (
+    <form
+      style={cardStyle}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (storeId === undefined || !user) return;
+        const fields = {
+          device: form.device,
+          serial: form.serial,
+          problem: form.problem,
+          intakeNotes: form.intakeNotes,
+          quote: form.quote === "" ? null : Number(form.quote),
+        };
+        void run(() =>
+          editing
+            ? updateRepair(db, { ...fields, repairId: editing.id, userId: user.id }, permissions)
+            : createRepair(
+                db,
+                {
+                  ...fields,
+                  storeId,
+                  customerId: form.customerId ? Number(form.customerId) : undefined,
+                  customerName: form.customerId ? undefined : form.customerName,
+                  customerPhone: form.phone,
+                  deposit: Number(form.deposit || 0),
+                  depositMethod: form.method,
+                  userId: user.id,
+                },
+                permissions,
+              ),
+        );
+      }}
+    >
+      <strong>{editing ? `${editing.number} — ${editing.customerName}` : t("telephonie.repairs.new")}</strong>
+      {!editing && (
+        <div style={rowStyle}>
+          {field(t("telephonie.repairs.customer"), (
+            <select style={{ ...inputStyle, marginTop: 0 }} value={form.customerId} onChange={(e) => set({ customerId: e.target.value })}>
+              <option value="">{t("telephonie.repairs.newCustomer")}</option>
+              {customers.map((c) => (
+                <option key={c.id} value={c.id}>{c.fullName}</option>
+              ))}
+            </select>
+          ))}
+          {!form.customerId && field(t("telephonie.repairs.customerName"), input(form.customerName, "customerName", { required: true }))}
+          {field(t("telephonie.repairs.phone"), input(form.phone, "phone", { type: "tel" }))}
+        </div>
+      )}
+      <div style={rowStyle}>
+        {field(t("telephonie.repairs.device"), input(form.device, "device", { required: true }))}
+        {field(t("telephonie.repairs.serial"), input(form.serial, "serial"))}
+      </div>
+      {field(t("telephonie.repairs.problem"), input(form.problem, "problem", { required: true }), "none")}
+      {field(t("telephonie.repairs.intakeNotes"), input(form.intakeNotes, "intakeNotes"), "none")}
+      <div style={rowStyle}>
+        {field(t("telephonie.repairs.quote"), input(form.quote, "quote", { type: "number", min: 0, step: "any" }))}
+        {!editing && field(t("telephonie.repairs.deposit"), input(form.deposit, "deposit", { type: "number", min: 0, step: "any" }))}
+        {!editing && Number(form.deposit) > 0 && field(t("telephonie.repairs.method"), methodSelect(form.method, (m) => set({ method: m })))}
+      </div>
+      {errorLine}
+      {panelButtons(t("telephonie.common.save"))}
+    </form>
+  );
+
+  const actionPanel = (r: Repair) => {
+    if (!panel || panel.kind === "create" || panel.repair.id !== r.id) return null;
+    if (panel.kind === "edit") return repairForm(r);
+    if (panel.kind === "deposit") {
+      return (
+        <form
+          style={cardStyle}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!user) return;
+            void run(() => addRepairDeposit(db, { repairId: r.id, amount: Number(amount), method, userId: user.id }, permissions));
+          }}
+        >
+          <div style={rowStyle}>
+            {field(t("telephonie.repairs.deposit"), <input style={{ ...inputStyle, marginTop: 0 }} type="number" min={0} step="any" value={amount} onChange={(e) => setAmount(e.target.value)} required />)}
+            {field(t("telephonie.repairs.method"), methodSelect(method, setMethod))}
+          </div>
+          {errorLine}
+          {panelButtons(t("telephonie.common.confirm"))}
+        </form>
+      );
+    }
+    if (panel.kind === "deliver") {
+      const balance = (r.quote ?? 0) - r.deposit;
+      return (
+        <form
+          style={cardStyle}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!user) return;
+            void run(() => deliverRepair(db, { repairId: r.id, paymentMethod: method, userId: user.id }, permissions));
+          }}
+        >
+          <strong>{t("telephonie.repairs.balance", { amount: formatMoney(balance) })}</strong>
+          {balance > 0 && field(t("telephonie.repairs.method"), methodSelect(method, setMethod), "none")}
+          {errorLine}
+          {panelButtons(t("telephonie.repairs.deliver"))}
+        </form>
+      );
+    }
+    return (
+      <form
+        style={cardStyle}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!user) return;
+          void run(() =>
+            approval.run((a) =>
+              cancelRepair(db, { repairId: r.id, deposit: outcome || undefined, refundMethod: method, userId: user.id, approval: a }, permissions),
+            ),
+          );
+        }}
+      >
+        <strong>{t("telephonie.repairs.cancelTitle", { number: r.number })}</strong>
+        {r.deposit > 0 && (
+          <>
+            {canRefund && (
+              <label style={{ display: "flex", gap: 8 }}>
+                <input type="radio" name="outcome" checked={outcome === "refund"} onChange={() => setOutcome("refund")} />
+                {t("telephonie.repairs.refundDeposit", { amount: formatMoney(r.deposit) })}
+              </label>
+            )}
+            <label style={{ display: "flex", gap: 8 }}>
+              <input type="radio" name="outcome" checked={outcome === "keep"} onChange={() => setOutcome("keep")} />
+              {t("telephonie.repairs.keepDeposit", { amount: formatMoney(r.deposit) })}
+            </label>
+            {outcome === "refund" && field(t("telephonie.repairs.method"), methodSelect(method, setMethod), "none")}
+          </>
+        )}
+        {errorLine}
+        {panelButtons(t("telephonie.repairs.cancelSubmit"), r.deposit > 0 && !outcome)}
+      </form>
+    );
+  };
+
+  const summary = (r: Repair) => (
+    <>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+        <strong>{r.number} — {r.customerName}{r.customerPhone ? ` (${r.customerPhone})` : ""}</strong>
+        <span style={badgeStyle(r.status === "ready" || r.status === "delivered" ? "ok" : r.status === "cancelled" ? "danger" : "info")}>
+          {t(`telephonie.repairs.status.${r.status}`)}
+        </span>
+      </div>
+      <div>{r.device}{r.serial ? ` · ${r.serial}` : ""} — {r.problem}</div>
+      {r.intakeNotes && <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>{r.intakeNotes}</div>}
+      <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>
+        {formatDateTime(r.createdAt)} · {r.quote == null ? t("telephonie.repairs.noQuote") : t("telephonie.repairs.quoteShort", { amount: formatMoney(r.quote) })}
+        {r.deposit > 0 ? ` · ${t("telephonie.repairs.depositShort", { amount: formatMoney(r.deposit) })}` : ""}
+        {r.depositOutcome ? ` · ${t(`telephonie.repairs.outcome.${r.depositOutcome}`)}` : ""}
+      </div>
+    </>
+  );
+
+  return (
+    <main style={pageStyle}>
+      <h1>{t("telephonie.repairs.title")}</h1>
+      {relay && <p style={{ color: "var(--color-warning)" }}>{t("telephonie.common.masterOnly")}</p>}
+      {!relay && panel?.kind !== "create" && (
+        <button type="button" style={primaryButtonStyle} onClick={() => open({ kind: "create" })}>{t("telephonie.repairs.new")}</button>
+      )}
+      {panel?.kind === "create" && repairForm(null)}
+
+      {list.open.length === 0 && <p>{t("telephonie.repairs.empty")}</p>}
+      {list.open.map((r) => (
+        <div key={r.id} style={cardStyle}>
+          {summary(r)}
+          {!relay && (
+            <div style={rowStyle}>
+              {field(t("telephonie.repairs.state"), (
+                <select
+                  style={{ ...inputStyle, marginTop: 0 }}
+                  value={r.status}
+                  disabled={busy}
+                  onChange={(e) => {
+                    if (!user) return;
+                    void run(() => setRepairStatus(db, { repairId: r.id, status: e.target.value as OpenRepairStatus, userId: user.id }, permissions));
+                  }}
+                >
+                  {OPEN_REPAIR_STATUSES.map((s) => (
+                    <option key={s} value={s} disabled={s !== "received" && r.quote == null}>{t(`telephonie.repairs.status.${s}`)}</option>
+                  ))}
+                </select>
+              ))}
+              <button type="button" style={secondaryButtonStyle} onClick={() => open({ kind: "edit", repair: r })}>{t("telephonie.repairs.edit")}</button>
+              <button type="button" style={secondaryButtonStyle} onClick={() => open({ kind: "deposit", repair: r })}>{t("telephonie.repairs.addDeposit")}</button>
+              {r.status === "ready" && (
+                <button type="button" style={primaryButtonStyle} onClick={() => open({ kind: "deliver", repair: r })}>{t("telephonie.repairs.deliver")}</button>
+              )}
+              <button type="button" style={secondaryButtonStyle} onClick={() => open({ kind: "cancel", repair: r })}>{t("telephonie.repairs.cancel")}</button>
+            </div>
+          )}
+          {/* Erreur d'un changement d'état, hors panneau. */}
+          {!panel && errorLine}
+          {actionPanel(r)}
+        </div>
+      ))}
+
+      {list.closed.length > 0 && (
+        <>
+          <h2>{t("telephonie.repairs.closed")}</h2>
+          {list.closed.map((r) => (
+            <div key={r.id} style={cardStyle}>{summary(r)}</div>
+          ))}
+        </>
+      )}
+    </main>
+  );
+}
