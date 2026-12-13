@@ -13,6 +13,7 @@ import { replayRefund } from "../services/RefundsService";
 import { replayCreditRepayment } from "../services/CreditsService";
 import { replayDebtPayment } from "../services/DebtsService";
 import { replayCashSessionClosed, replayCashSessionOpened } from "../services/CashSessionService";
+import { replayPurchaseCreated, replayPurchaseReceived } from "../services/PurchasesService";
 import { COMMAND_EVENT_TYPES } from "./syncEvents";
 import type {
   RefundCreatedEventPayload,
@@ -20,6 +21,8 @@ import type {
   DebtPaymentCreatedEventPayload,
   CashSessionOpenedEventPayload,
   CashSessionClosedEventPayload,
+  PurchaseCreatedEventPayload,
+  PurchaseReceivedEventPayload,
   ApprovalRequestCreatedEventPayload,
   ApprovalRequestDecidedEventPayload,
   ExpenseCreatedEventPayload,
@@ -627,6 +630,10 @@ export async function applyRemoteSyncEvent(
       return replayCashSessionOpened(db, event.payload as CashSessionOpenedEventPayload);
     case "cashSession.closed":
       return replayCashSessionClosed(db, event.payload as CashSessionClosedEventPayload);
+    case "purchase.created":
+      return replayPurchaseCreated(db, event.payload as PurchaseCreatedEventPayload, verifiedApproverId);
+    case "purchase.received":
+      return replayPurchaseReceived(db, event.payload as PurchaseReceivedEventPayload, verifiedApproverId);
     case "sale.created":
       return applySaleCreated(db, event.payload as SaleCreatedEventPayload);
     case "stockEntry.created":

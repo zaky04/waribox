@@ -1168,6 +1168,18 @@ export const MIGRATIONS: Migration[] = [
       backfillSyncId("cash_sessions"),
     ],
   },
+  {
+    // Mode réseau : achats et réceptions partagés entre appareils.
+    id: 55,
+    statements: [
+      "ALTER TABLE purchases ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_purchases_sync_id ON purchases(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("purchases"),
+      "ALTER TABLE purchase_items ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_purchase_items_sync_id ON purchase_items(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("purchase_items"),
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

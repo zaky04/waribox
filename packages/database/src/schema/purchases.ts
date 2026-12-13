@@ -7,6 +7,7 @@ import { users } from "./users";
 
 export const purchases = sqliteTable("purchases", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   number: text("number").notNull().unique(),
   supplierId: integer("supplier_id")
     .notNull()
@@ -28,6 +29,7 @@ export const purchases = sqliteTable("purchases", {
 
 export const purchaseItems = sqliteTable("purchase_items", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   purchaseId: integer("purchase_id")
     .notNull()
     .references(() => purchases.id),

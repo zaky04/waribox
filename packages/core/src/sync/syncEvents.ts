@@ -33,11 +33,13 @@ export type SyncEventType =
   | "creditRepayment.created"
   | "debtPayment.created"
   | "cashSession.opened"
+  | "purchase.created"
+  | "purchase.received"
   | "cashSession.closed";
 
 // Opérations qu'un appareil relié demande au Maître de REJOUER avec le même code que la sienne (voir docs/REPLICATION.md).
 // Reçues sur un appareil relié, elles ne sont pas rejouées : l'état des documents du Maître suffit (voir documents.ts).
-export const COMMAND_EVENT_TYPES: ReadonlySet<SyncEventType> = new Set<SyncEventType>(["refund.created", "creditRepayment.created", "debtPayment.created", "cashSession.opened", "cashSession.closed"]);
+export const COMMAND_EVENT_TYPES: ReadonlySet<SyncEventType> = new Set<SyncEventType>(["refund.created", "creditRepayment.created", "debtPayment.created", "cashSession.opened", "cashSession.closed", "purchase.created", "purchase.received"]);
 
 export interface SyncEvent<T = unknown> {
   eventId: string;
@@ -228,6 +230,33 @@ const listeners = new Set<SyncEventListener>();
  */
 export function emitSyncEvent(event: SyncEvent): void {
   for (const listener of listeners) listener(event);
+}
+
+export interface PurchaseCreatedEventPayload {
+  purchase: {
+    syncId: string;
+    number: string;
+    userId: number;
+    supplierId: number;
+    storeId: number;
+    invoiceReference: string | null;
+    createdAt: string;
+    /** Marchandise entrée tout de suite (sinon : réception contrôlée à venir). */
+    received: boolean;
+  };
+  lines: Array<{ syncId: string; variantId: number; quantity: number; unitCost: number; lotNumber?: string; expiryDate?: string; pack?: { name: string; factor: number } }>;
+  paymentMethod: string;
+  amountPaid?: number;
+  dueDate?: string;
+  debtSyncId: string | null;
+  paymentSyncId: string | null;
+  extensions?: Record<string, unknown>;
+}
+
+export interface PurchaseReceivedEventPayload {
+  receipt: { purchaseSyncId: string; userId: number; receivedAt: string; note?: string };
+  lines: Array<{ itemSyncId: string; receivedQuantity: number; lotNumber?: string; expiryDate?: string }>;
+  extensions?: Record<string, unknown>;
 }
 
 /** S'abonne aux événements de synchronisation. Renvoie une fonction de désabonnement. */

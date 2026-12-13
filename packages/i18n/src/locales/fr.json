@@ -534,7 +534,7 @@
   "network": {
     "heading": "Mode réseau",
     "description": "Partagez cette base avec d'autres appareils sur le même réseau local (Maître/Appareil relié), ou restez en mode Solo — un seul appareil, comme aujourd'hui.",
-    "intro": "Choisissez un rôle pour cet appareil : Maître (héberge le réseau) ou Appareil relié (rejoint un Maître déjà démarré). Les ventes, remboursements, règlements de créances et de dettes, sessions de caisse, mouvements de stock, dépenses et demandes d'approbation sont partagés entre les appareils reliés ; un appareil relié continue de fonctionner hors connexion et se resynchronise ensuite. Le Maître fait foi pour le catalogue (produits, prix, clients, utilisateurs, réglages) et le niveau de stock : l'appareil relié les reçoit automatiquement et ne les modifie pas. Achats, inventaires, rebuts, corrections de dépenses et ajustements de points se font sur le Maître.",
+    "intro": "Choisissez un rôle pour cet appareil : Maître (héberge le réseau) ou Appareil relié (rejoint un Maître déjà démarré). Les ventes, remboursements, règlements de créances et de dettes, sessions de caisse, achats et réceptions, mouvements de stock, dépenses et demandes d'approbation sont partagés entre les appareils reliés ; un appareil relié continue de fonctionner hors connexion et se resynchronise ensuite. Le Maître fait foi pour le catalogue (produits, prix, clients, utilisateurs, réglages) et le niveau de stock : l'appareil relié les reçoit automatiquement et ne les modifie pas. Inventaires, rebuts, corrections de dépenses et ajustements de points se font sur le Maître.",
     "deviceName": "Nom de cet appareil",
     "deviceNamePlaceholder": "Ex. : Téléphone du gérant",
     "defaultMasterName": "Maître WariBox",
@@ -606,7 +606,7 @@
     "banner": {
       "connected": "Appareil relié — connecté au Maître « {{master}} »",
       "offline": "Appareil relié — hors connexion : vos ventes sont gardées et seront envoyées au retour du réseau",
-      "rules": "Le catalogue et le stock viennent du Maître. Ventes, remboursements, règlements de créances et de dettes et caisse sont partagés. Achats, inventaires et corrections se font sur le Maître. Tickets de service et devis restent sur cet appareil (pas encore partagés).",
+      "rules": "Le catalogue et le stock viennent du Maître. Ventes, remboursements, règlements de créances et de dettes, caisse et achats sont partagés. Inventaires et corrections se font sur le Maître. Tickets de service et devis restent sur cet appareil (pas encore partagés).",
       "applyError": "Un changement venu du Maître n'a pas pu être appliqué : {{reason}}"
     },
     "joinConfirm": "Rejoindre un réseau remplace TOUTES les données de cet appareil (produits, clients, ventes, stock...) par celles du Maître. Une copie de sécurité va d'abord être enregistrée. Continuer ?",
@@ -1959,6 +1959,7 @@
     "network": {
       "masterOnlyCatalog": "Cet appareil est relié à un Maître : le catalogue (produits, prix, clients, fournisseurs, utilisateurs, réglages) se modifie sur le Maître, puis arrive ici automatiquement.",
       "invalidOperationTime": "heure de l'opération invalide (vérifie l'horloge de l'appareil)",
+      "purchaseModeDiffers": "Le réglage « réception contrôlée des achats » a changé sur le Maître : cet achat n'a pas été enregistré, ressaisissez-le.",
       "refundAmountDiffers": "Remboursement refusé : le Maître rendrait {{master}} et non {{device}} (la vente a changé entre-temps). Vérifie sur le Maître.",
       "masterOnlyOperation": "Cette opération n'est pas encore partagée entre appareils : fais-la sur le Maître (sinon son effet sur le stock serait annulé au prochain alignement).",
       "noReply": "Le Maître n'a pas répondu.",

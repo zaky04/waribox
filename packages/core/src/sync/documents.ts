@@ -2,7 +2,7 @@ import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { and, eq, gte, inArray, isNull, ne } from "drizzle-orm";
 import { inChunks } from "../domain/periodReads";
-import { uniqueSaleNumber } from "../services/documentNumber";
+import { uniquePurchaseNumber, uniqueSaleNumber } from "../services/documentNumber";
 
 // Documents que le Maître transmet aux appareils reliés (voir docs/REPLICATION.md). Le Maître fait foi : ce qu'il envoie
 // remplace ce que l'appareil a pour le même `sync_id`. Les références entre lignes (vente d'une créance…) voyagent par
@@ -39,7 +39,9 @@ const SPECS: DocumentSpec[] = [
   { key: "refundItems", table: schema.refundItems, refs: { refundId: schema.refunds, saleItemId: schema.saleItems } },
   { key: "customerCredits", table: schema.customerCredits, refs: { customerId: schema.customers, saleId: schema.sales }, omit: ["serviceOrderId"] },
   { key: "creditRepayments", table: schema.creditRepayments, refs: { creditId: schema.customerCredits } },
-  { key: "supplierDebts", table: schema.supplierDebts, refs: {}, omit: ["purchaseId"] },
+  { key: "purchases", table: schema.purchases, refs: {}, uniqueNumber: uniquePurchaseNumber },
+  { key: "purchaseItems", table: schema.purchaseItems, refs: { purchaseId: schema.purchases } },
+  { key: "supplierDebts", table: schema.supplierDebts, refs: { purchaseId: schema.purchases } },
   { key: "supplierDebtPayments", table: schema.supplierDebtPayments, refs: { debtId: schema.supplierDebts } },
   { key: "cashSessions", table: schema.cashSessions, refs: {} },
 ];
@@ -77,6 +79,13 @@ async function selectRows(db: Database, options: { history: boolean; now: Date }
     ...((await db.select().from(schema.supplierDebts).where(gte(schema.supplierDebts.createdAt, since))) as Record<string, unknown>[]),
     ...(await rowsWhere(db, schema.supplierDebts, schema.supplierDebts.id, ids(recentDebtPayments, "debtId"))),
   ]);
+  // Achats récents, commandes en attente de réception, et achats des dettes transmises.
+  const purchases = byId([
+    ...((await db.select().from(schema.purchases).where(eq(schema.purchases.status, "ordered"))) as Record<string, unknown>[]),
+    ...((await db.select().from(schema.purchases).where(gte(schema.purchases.createdAt, since))) as Record<string, unknown>[]),
+    ...((await db.select().from(schema.purchases).where(gte(schema.purchases.receivedAt, since))) as Record<string, unknown>[]),
+    ...(await rowsWhere(db, schema.purchases, schema.purchases.id, ids(debts, "purchaseId"))),
+  ]);
   const sales = byId([
     ...(options.history ? ((await db.select().from(schema.sales).where(gte(schema.sales.createdAt, since))) as Record<string, unknown>[]) : []),
     ...(await rowsWhere(db, schema.sales, schema.sales.id, [...ids(refunds, "saleId"), ...ids(credits, "saleId")])),
@@ -90,6 +99,8 @@ async function selectRows(db: Database, options: { history: boolean; now: Date }
 
   return {
     cashSessions,
+    purchases,
+    purchaseItems: byId(await rowsWhere(db, schema.purchaseItems, schema.purchaseItems.purchaseId, ids(purchases, "id"))),
     sales,
     saleItems: byId(await rowsWhere(db, schema.saleItems, schema.saleItems.saleId, ids(sales, "id"))),
     refunds: byId(refunds),
