@@ -4517,7 +4517,14 @@
       "cost": "Cost",
       "price": "Sale price",
       "margin": "Margin",
-      "estimateHint": "Cost estimated at the ingredients' current purchase price."
+      "estimateHint": "Cost estimated at the ingredients' current purchase price.",
+      "preparation": "This is a preparation (sauce, dough…)",
+      "preparationHint": "A preparation is used inside other sheets. It has no stock: when a dish is sold, its ingredients are taken out.",
+      "yield": "Quantity obtained",
+      "preparationIngredients": "Ingredients (for the quantity obtained)",
+      "preparationBadge": "Preparation: {{quantity}} {{unit}}",
+      "subSheet": "sub-sheet",
+      "costUnit": "Cost per {{unit}}"
     },
     "orders": {
       "title": "Table orders",
@@ -4572,7 +4579,10 @@
       "discountOnSplit": "No discount on a split bill.",
       "selectionInvalid": "Pick dishes from the order, within the available quantity.",
       "unsentSplit": "Send the lines concerned to the kitchen first.",
-      "sharesInvalid": "Invalid number of shares."
+      "sharesInvalid": "Invalid number of shares.",
+      "yieldInvalid": "The quantity obtained must be greater than zero.",
+      "cycle": "Loop: this preparation would end up among its own ingredients.",
+      "preparationUsed": "This preparation is used in other sheets: remove it from those sheets first."
     },
     "floor": {
       "title": "Floor plan",

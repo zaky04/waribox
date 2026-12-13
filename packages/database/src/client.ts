@@ -1143,6 +1143,16 @@ export const MIGRATIONS: Migration[] = [
   },
   // Boucherie : perte de découpe tolérée sans approbation (en % du poids de la pièce).
   { id: 52, statements: ["ALTER TABLE business_settings ADD COLUMN butcher_loss_tolerance_percent REAL NOT NULL DEFAULT 10"] },
+  // Restaurant : sous-fiches (préparations dont la fiche produit plusieurs unités).
+  {
+    id: 53,
+    statements: [
+      `CREATE TABLE restaurant_preparations (
+        variant_id INTEGER PRIMARY KEY REFERENCES product_variants(id),
+        yield_quantity REAL NOT NULL
+      )`,
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

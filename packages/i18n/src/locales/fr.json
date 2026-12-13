@@ -4517,7 +4517,14 @@
       "cost": "Coût de revient",
       "price": "Prix de vente",
       "margin": "Marge",
-      "estimateHint": "Coût estimé au prix d'achat courant des ingrédients."
+      "estimateHint": "Coût estimé au prix d'achat courant des ingrédients.",
+      "preparation": "C'est une préparation (sauce, pâte…)",
+      "preparationHint": "Une préparation entre dans d'autres fiches. Elle n'a pas de stock : à la vente, ses ingrédients sortent.",
+      "yield": "Quantité obtenue",
+      "preparationIngredients": "Ingrédients (pour la quantité obtenue)",
+      "preparationBadge": "Préparation : {{quantity}} {{unit}}",
+      "subSheet": "sous-fiche",
+      "costUnit": "Coût par {{unit}}"
     },
     "orders": {
       "title": "Commandes par table",
@@ -4572,7 +4579,10 @@
       "discountOnSplit": "Pas de remise sur une addition partagée.",
       "selectionInvalid": "Choisissez des plats de la commande, en quantité disponible.",
       "unsentSplit": "Envoyez d'abord en cuisine les lignes concernées.",
-      "sharesInvalid": "Nombre de parts invalide."
+      "sharesInvalid": "Nombre de parts invalide.",
+      "yieldInvalid": "La quantité obtenue doit être supérieure à zéro.",
+      "cycle": "Boucle : cette préparation se retrouverait dans ses propres ingrédients.",
+      "preparationUsed": "Cette préparation sert dans d'autres fiches : retirez-la d'abord de ces fiches."
     },
     "floor": {
       "title": "Plan de salle",

@@ -18,6 +18,8 @@ import { planPayment, quantitiesByVariant, type OrderSplit, type PayableLine, ty
 //   est celui des recettes de la boulangerie (`computeRecipeCost`, rendement = 1 portion).
 // - Un plat avec fiche n'a PAS de stock propre (il se prépare à la commande) : voir `registerStockExemption`. À
 //   l'encaissement, ses ingrédients sortent du stock (extension de vente, même transaction que la vente).
+// - Une SOUS-FICHE (« préparation » : sauce, pâte…) a un rendement : ses ingrédients valent pour N unités. Elle sert
+//   d'ingrédient à des plats ou à d'autres préparations, et se développe jusqu'aux matières premières (coût, sorties).
 // - Une boisson ou tout produit sans fiche se vend comme d'habitude, depuis son stock.
 // - Une commande est ouverte par table, envoyée en cuisine (ticket) en une ou plusieurs fois, puis encaissée par
 //   `createSale` (`payOrder`). Écritures réservées au Maître (non répliquées).
@@ -31,8 +33,10 @@ export const RESTAURANT_MODULE_ID = "restaurant";
 
 export interface DishSheetInput {
   dishVariantId: number;
-  /** Quantités pour UNE portion, dans l'unité du produit ingrédient. */
+  /** Quantités pour UNE portion (ou pour `preparationYield` unités), dans l'unité du produit ingrédient. */
   items: { ingredientVariantId: number; quantity: number }[];
+  /** Sous-fiche : nombre d'unités de cette préparation que donnent les quantités ci-dessus (absent = plat). */
+  preparationYield?: number | null;
   userId?: number;
 }
 
@@ -47,46 +51,89 @@ export async function setDishSheet(db: Database, input: DishSheetInput, actingPe
     if (seen.has(item.ingredientVariantId)) throw new Error(t("restaurant.errors.duplicateIngredient"));
     seen.add(item.ingredientVariantId);
   }
+  const preparationYield = input.preparationYield ?? null;
+  if (preparationYield != null && !(Number.isFinite(preparationYield) && preparationYield > 0)) throw new Error(t("restaurant.errors.yieldInvalid"));
   const ids = [input.dishVariantId, ...seen];
   const found = await db.select({ id: schema.productVariants.id }).from(schema.productVariants).where(inArray(schema.productVariants.id, ids));
   if (found.length !== ids.length) throw new Error(t("restaurant.errors.productNotFound"));
-  // Un ingrédient ne peut pas être lui-même un plat avec fiche (pas de sous-fiches ici : l'ingrédient doit être en stock).
-  const sheeted = await db.select({ id: schema.restaurantDishItems.dishVariantId }).from(schema.restaurantDishItems).where(inArray(schema.restaurantDishItems.dishVariantId, [...seen]));
-  if (sheeted.length > 0) throw new Error(t("restaurant.errors.ingredientIsDish"));
-  // Et un produit déjà utilisé comme ingrédient ne devient pas un plat (il n'aurait plus de stock vendable).
-  const used = await db.select({ id: schema.restaurantDishItems.id }).from(schema.restaurantDishItems).where(eq(schema.restaurantDishItems.ingredientVariantId, input.dishVariantId)).get();
-  if (used) throw new Error(t("restaurant.errors.dishIsIngredient"));
 
   return withTransaction(async () => {
+    const sheets = await loadSheets(db);
+    // Un plat n'entre pas dans une autre fiche (seule une préparation, qui a un rendement, le peut).
+    for (const id of seen) if (sheets.items.has(id) && !sheets.yields.has(id)) throw new Error(t("restaurant.errors.ingredientIsDish"));
+    // Et un produit déjà utilisé comme ingrédient ne devient pas un plat (il n'aurait plus de stock vendable).
+    const used = [...sheets.items].some(([dish, items]) => dish !== input.dishVariantId && items.some((i) => i.ingredientVariantId === input.dishVariantId));
+    if (used && preparationYield == null) throw new Error(t("restaurant.errors.dishIsIngredient"));
+    // Pas de boucle : une préparation ne peut pas dépendre d'elle-même, directement ou par ses sous-fiches.
+    const visited = new Set<number>();
+    const reaches = (variantId: number): boolean => {
+      if (variantId === input.dishVariantId) return true;
+      if (visited.has(variantId)) return false;
+      visited.add(variantId);
+      return (sheets.items.get(variantId) ?? []).some((i) => reaches(i.ingredientVariantId));
+    };
+    if ([...seen].some(reaches)) throw new Error(t("restaurant.errors.cycle"));
+
     await db.delete(schema.restaurantDishItems).where(eq(schema.restaurantDishItems.dishVariantId, input.dishVariantId));
+    await db.delete(schema.restaurantPreparations).where(eq(schema.restaurantPreparations.variantId, input.dishVariantId));
     for (const item of input.items) {
       await db.insert(schema.restaurantDishItems).values({ dishVariantId: input.dishVariantId, ingredientVariantId: item.ingredientVariantId, quantity: item.quantity });
     }
-    await logAction(db, { userId: input.userId, action: "set_restaurant_dish_sheet", entity: "product_variant", entityId: input.dishVariantId, metadata: { items: input.items.length } });
+    if (preparationYield != null) await db.insert(schema.restaurantPreparations).values({ variantId: input.dishVariantId, yieldQuantity: preparationYield });
+    await logAction(db, { userId: input.userId, action: "set_restaurant_dish_sheet", entity: "product_variant", entityId: input.dishVariantId, metadata: { items: input.items.length, preparationYield } });
   });
 }
+
+interface Sheets {
+  /** Variante ayant une fiche (plat ou préparation) → ses lignes. */
+  items: Map<number, { ingredientVariantId: number; quantity: number }[]>;
+  /** Préparations seulement : unités obtenues. */
+  yields: Map<number, number>;
+}
+
+async function loadSheets(db: Database): Promise<Sheets> {
+  const rows = await db.select().from(schema.restaurantDishItems).orderBy(asc(schema.restaurantDishItems.id));
+  const preparations = await db.select().from(schema.restaurantPreparations);
+  const items: Sheets["items"] = new Map();
+  for (const r of rows) items.set(r.dishVariantId, [...(items.get(r.dishVariantId) ?? []), r]);
+  return { items, yields: new Map(preparations.map((p) => [p.variantId, p.yieldQuantity] as const)) };
+}
+
+/** Profondeur maximale de sous-fiches (les boucles sont refusées à la saisie ; garde-fou). */
+const MAX_DEPTH = 8;
 
 export async function removeDishSheet(db: Database, dishVariantId: number, userId: number | undefined, actingPermissions: PermissionSet) {
   assertMasterOnly("catalog");
   requirePermission(actingPermissions, "manage_products");
-  await db.delete(schema.restaurantDishItems).where(eq(schema.restaurantDishItems.dishVariantId, dishVariantId));
-  await logAction(db, { userId, action: "remove_restaurant_dish_sheet", entity: "product_variant", entityId: dishVariantId });
+  await withTransaction(async () => {
+    const used = await db.select({ id: schema.restaurantDishItems.id }).from(schema.restaurantDishItems).where(eq(schema.restaurantDishItems.ingredientVariantId, dishVariantId)).get();
+    const preparation = await db.select().from(schema.restaurantPreparations).where(eq(schema.restaurantPreparations.variantId, dishVariantId)).get();
+    // Retirer la fiche d'une préparation utilisée en ferait un ingrédient sans stock : les plats ne sortiraient plus rien.
+    if (preparation && used) throw new Error(t("restaurant.errors.preparationUsed"));
+    await db.delete(schema.restaurantDishItems).where(eq(schema.restaurantDishItems.dishVariantId, dishVariantId));
+    await db.delete(schema.restaurantPreparations).where(eq(schema.restaurantPreparations.variantId, dishVariantId));
+    await logAction(db, { userId, action: "remove_restaurant_dish_sheet", entity: "product_variant", entityId: dishVariantId });
+  });
 }
 
 export interface DishView {
   dishVariantId: number;
   name: string;
+  unit: string;
+  /** Sous-fiche : unités obtenues (null = plat, fiche d'une portion). */
+  preparationYield: number | null;
   salePrice: number;
-  ingredients: { ingredientVariantId: number; name: string; unit: string; quantity: number; unitCost: number }[];
+  ingredients: { ingredientVariantId: number; name: string; unit: string; quantity: number; unitCost: number; isPreparation: boolean }[];
+  /** Coût d'une portion, ou d'une unité de la préparation. */
   costPerPortion: number;
   marginPerPortion: number;
   marginPercent: number;
 }
 
-/** Plats avec fiche, leur coût de revient estimé (prix d'achat courant des ingrédients) et leur marge. */
+/** Plats et préparations avec fiche, leur coût de revient estimé (prix d'achat courant des ingrédients) et leur marge. */
 export async function listDishes(db: Database): Promise<DishView[]> {
-  const items = await db.select().from(schema.restaurantDishItems);
-  if (items.length === 0) return [];
+  const sheets = await loadSheets(db);
+  if (sheets.items.size === 0) return [];
   const variantRows = await db
     .select({
       variantId: schema.productVariants.id,
@@ -99,19 +146,24 @@ export async function listDishes(db: Database): Promise<DishView[]> {
     .from(schema.productVariants)
     .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId));
   const byId = new Map(variantRows.map((v) => [v.variantId, v] as const));
-  const dishIds = [...new Set(items.map((i) => i.dishVariantId))];
-  return dishIds
-    .map((id) => {
+  // Coût d'une unité : prix d'achat, ou — pour une préparation — coût de sa sous-fiche rapporté à son rendement, sans
+  // arrondi intermédiaire (un coût au gramme arrondi à la devise fausserait tout).
+  const unitCostOf = (variantId: number, depth = 0): number => {
+    const yieldQuantity = sheets.yields.get(variantId);
+    if (yieldQuantity == null || depth > MAX_DEPTH) return byId.get(variantId)?.purchasePrice ?? 0;
+    return (sheets.items.get(variantId) ?? []).reduce((n, i) => n + i.quantity * unitCostOf(i.ingredientVariantId, depth + 1), 0) / yieldQuantity;
+  };
+  return [...sheets.items]
+    .map(([id, items]) => {
       const dish = byId.get(id);
-      const ingredients = items
-        .filter((i) => i.dishVariantId === id)
-        .map((i) => {
-          const v = byId.get(i.ingredientVariantId);
-          return { ingredientVariantId: i.ingredientVariantId, name: v?.name ?? `#${i.ingredientVariantId}`, unit: v?.unit ?? "unite", quantity: i.quantity, unitCost: v?.purchasePrice ?? 0 };
-        });
+      const preparationYield = sheets.yields.get(id) ?? null;
+      const ingredients = items.map((i) => {
+        const v = byId.get(i.ingredientVariantId);
+        return { ingredientVariantId: i.ingredientVariantId, name: v?.name ?? `#${i.ingredientVariantId}`, unit: v?.unit ?? "unite", quantity: i.quantity, unitCost: unitCostOf(i.ingredientVariantId), isPreparation: sheets.yields.has(i.ingredientVariantId) };
+      });
       const salePrice = dish ? (dish.priceOverride ?? dish.salePrice) : 0;
-      const cost = computeRecipeCost(ingredients, 1, salePrice);
-      return { dishVariantId: id, name: dish?.name ?? `#${id}`, salePrice, ingredients, costPerPortion: cost.costPerUnit, marginPerPortion: cost.marginPerUnit, marginPercent: cost.marginPercent };
+      const cost = computeRecipeCost(ingredients, preparationYield ?? 1, salePrice);
+      return { dishVariantId: id, name: dish?.name ?? `#${id}`, unit: dish?.unit ?? "unite", preparationYield, salePrice, ingredients, costPerPortion: cost.costPerUnit, marginPerPortion: cost.marginPerUnit, marginPercent: cost.marginPercent };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -340,15 +392,22 @@ export async function payOrder(db: Database, input: PayOrderInput, actingPermiss
   );
 }
 
-/** Nombre d'ingrédients à sortir pour une quantité de plats : somme par ingrédient. */
+/**
+ * Matières premières à sortir pour des quantités vendues : somme par ingrédient, sous-fiches développées (une préparation
+ * ne sort jamais elle-même du stock).
+ */
 export async function ingredientNeeds(db: Database, dishes: { variantId: number; quantity: number }[]): Promise<Map<number, number>> {
-  const sheets = await db.select().from(schema.restaurantDishItems).where(inArray(schema.restaurantDishItems.dishVariantId, dishes.map((d) => d.variantId)));
+  const sheets = await loadSheets(db);
   const needs = new Map<number, number>();
-  for (const d of dishes) {
-    for (const s of sheets.filter((x) => x.dishVariantId === d.variantId)) {
-      needs.set(s.ingredientVariantId, (needs.get(s.ingredientVariantId) ?? 0) + s.quantity * d.quantity);
+  // `quantity` : portions d'un plat, ou unités d'une préparation.
+  const expand = (variantId: number, quantity: number, depth: number) => {
+    const factor = quantity / (sheets.yields.get(variantId) ?? 1);
+    for (const item of sheets.items.get(variantId) ?? []) {
+      const needed = item.quantity * factor;
+      if (sheets.yields.has(item.ingredientVariantId) && depth < MAX_DEPTH) expand(item.ingredientVariantId, needed, depth + 1);
+      else needs.set(item.ingredientVariantId, (needs.get(item.ingredientVariantId) ?? 0) + needed);
     }
-  }
+  };
+  for (const d of dishes) expand(d.variantId, d.quantity, 0);
   return needs;
 }
-
