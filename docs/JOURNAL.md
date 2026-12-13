@@ -5169,3 +5169,10 @@ Tauri / Android, panier au poids en 375 px.
 - Achats : le champ « Ajouter un article » garde le nom du produit après l'enregistrement.
 - Historique des ventes : une vente entièrement remboursée reste « Payée » (ou « Partielle » si elle était à crédit).
 - Remboursement d'une vente avec remise sur la facture : montants à centimes en francs CFA (ex. 4 642,85).
+
+## 2026-12-13 — Boulangerie : double clic à la fin de journée
+
+« Sortir les invendus » et « Tout sortir » restaient actifs pendant l'enregistrement : trois clics rapides sortaient trois
+fois les invendus (reproduit à l'écran : reste 10, puis -20). Les deux boutons sont désactivés le temps de l'écriture, comme
+à la boucherie. Vérifié à l'écran après correction (reste 10, trois clics, reste 0). Pas de test automatique : le projet n'a
+pas de test d'interface.
