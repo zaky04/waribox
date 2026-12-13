@@ -5240,3 +5240,8 @@ sur la ligne de frais attrapée) ; pas vérifié à l'écran.
 Ticket commun depuis Vente boissons et l'historique des ventes : consigne encaissée à part et emballages rendus, relus
 dans les grands livres (`registerReceiptExtras("boissons")`). Testé (mutation attrapée), pas vérifié à l'écran. Restent
 ouverts, en attente d'une décision du propriétaire : emballages suivis depuis l'écran Ventes normal, consigne fournisseur.
+
+## 2026-12-13 — Limites des modules métier : garage
+
+Remise sur la facture (approbations de la caisse, jamais sous l'acompte) et pièces prises en réserve (migration 53,
+`SaleItemInput.locationId` neutre ; le remboursement rend chaque lot à son emplacement). Testé, pas vérifié à l'écran.

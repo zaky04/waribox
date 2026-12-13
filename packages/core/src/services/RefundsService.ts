@@ -275,7 +275,8 @@ async function createRefundInTransaction(
         if ((await getStockExemptVariants(db, [line.variantId], input.saleId)).has(line.variantId)) continue;
         throw new Error(t("coreErrors.refunds.cannotFindOriginalLocation"));
       }
-      const locationId = firstMovement.locationId;
+      // Chaque lot revient là d'où il est sorti (une même vente peut sortir de la surface et de la réserve).
+      const locationByBatch = new Map(saleMovements.map((m) => [m.batchId, m.locationId] as const));
       // Une entrée par lot : deux sorties du même lot (ou sans lot) se cumulent, sinon chacune serait rendue en entier.
       const byBatch = new Map<number | null, number>();
       for (const m of saleMovements) byBatch.set(m.batchId, (byBatch.get(m.batchId) ?? 0) - m.quantityDelta);
@@ -289,7 +290,7 @@ async function createRefundInTransaction(
         if (delta <= 0) continue;
         await recordMovement(db, {
           variantId: line.variantId,
-          locationId,
+          locationId: locationByBatch.get(m.batchId) ?? firstMovement.locationId,
           quantityDelta: delta,
           movementType: "return",
           referenceType: "refund",

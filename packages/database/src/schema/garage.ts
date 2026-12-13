@@ -57,4 +57,6 @@ export const garageOrderLines = sqliteTable("garage_order_lines", {
   label: text("label").notNull(),
   quantity: real("quantity").notNull(),
   unitPrice: real("unit_price").notNull(), // TTC
+  // Pièce à prendre en réserve plutôt qu'en surface de vente.
+  fromReserve: integer("from_reserve", { mode: "boolean" }).notNull().default(false),
 });

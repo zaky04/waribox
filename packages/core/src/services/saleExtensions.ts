@@ -11,7 +11,7 @@ export interface SaleExtensionContext {
   customerId: number | null;
   storeId: number;
   userId: number;
-  items: { variantId: number; quantity: number }[];
+  items: { variantId: number; quantity: number; locationId?: number }[];
   paymentMethod: string;
   /** Données propres au module, telles que fournies par l'écran de vente. */
   data: unknown;

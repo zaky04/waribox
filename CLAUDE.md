@@ -470,11 +470,13 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   variantes du catalogue, main-d'œuvre = libellé libre). États devis → accepté → en cours → terminé → facturé / annulé.
   Rien ne sort du stock avant la **facturation** (`invoiceRepairOrder` = `createSale` + extension `garage` qui relit l'ordre et
   compare articles et total dans la transaction : une seule sortie). La main-d'œuvre est vendue sous un article interne sans
-  stock (`business_settings.garage_labor_variant_id`, « Prestation atelier » dans l'historique des ventes). **Acompte**
+  stock (`business_settings.garage_labor_variant_id`, « Prestation atelier » dans l'historique des ventes). **Remise** à la facture (montant, approbations de la caisse, jamais sous
+  l'acompte). Une pièce peut être **prise en réserve** (`garage_order_lines.from_reserve`, migration 53 ; `SaleItemInput.locationId`,
+  neutre, même boutique ; le remboursement rend chaque lot là d'où il est sorti). **Acompte**
   (`garage_order_deposit`) : hors chiffre d'affaires, dette au bilan, journal de trésorerie, dossier comptable ; jamais
   au-dessus du total ; à l'annulation il est rendu (droit et plafond de remboursement) ou conservé (vente sans TVA). Écritures
   réservées au Maître ; trois tables dans l'instantané, sans clé étrangère vers les clients (numérotation différente). Limites :
-  un seul acompte rendu en bloc, pas de remise à la facture, pièces prises en surface de vente seulement, prix figé au devis
+  un seul acompte rendu en bloc, prix figé au devis
   (sous le catalogue = approbation).
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).

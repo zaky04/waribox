@@ -344,6 +344,88 @@ describe("garage — annulation", () => {
   });
 });
 
+describe("garage — remise et pièces en réserve", () => {
+  const at = async (variantId: number, locationId: number) =>
+    (await getStockLevels(db())).filter((l) => l.variantId === variantId && l.locationId === locationId).reduce((s, l) => s + l.quantity, 0);
+  const newPart = async (name: string) => {
+    const { defaultVariant } = await createProduct(db(), { name, unit: "unite", purchasePrice: 500, salePrice: 1000, createdBy: biz.admin.id }, admin());
+    const supplierId = (await createSupplier(db(), { name: `F ${name}`, createdBy: biz.admin.id }, admin())).id;
+    await createPurchase(
+      db(),
+      { userId: biz.admin.id, supplierId, storeId: biz.storeId, paymentMethod: "card", items: [{ variantId: defaultVariant.id, quantity: 8, unitCost: 500 }] },
+      admin(),
+    );
+    return defaultVariant.id;
+  };
+
+  it("sort la pièce d'où l'ordre le dit, et le remboursement la rend au même endroit", async () => {
+    const pad = await newPart("Plaquettes");
+    await transferStock(db(), { variantId: pad, fromLocationId: biz.locations.reserve, toLocationId: biz.locations.surface, quantity: 3, userId: biz.admin.id }, admin());
+    const created = await quote({
+      lines: [
+        { kind: "part", variantId: pad, quantity: 1, unitPrice: 1000 },
+        { kind: "part", variantId: pad, quantity: 2, unitPrice: 1000, fromReserve: true },
+      ],
+    });
+    expect(created.lines.map((l) => l.fromReserve)).toEqual([false, true]);
+    await accept(created.id);
+    const sale = await invoice(created.id);
+    expect([await at(pad, biz.locations.surface), await at(pad, biz.locations.reserve)]).toEqual([2, 3]);
+    const items = await listSaleItems(db(), sale.id);
+    await createRefund(
+      db(),
+      { saleId: sale.id, userId: biz.admin.id, method: "cash", reason: "erreur", items: items.map((i) => ({ saleItemId: i.id, quantity: i.quantity, restock: true })) },
+      admin(),
+    );
+    expect([await at(pad, biz.locations.surface), await at(pad, biz.locations.reserve)]).toEqual([3, 5]);
+  });
+
+  it("réserve insuffisante : rien n'est facturé ; une vente qui ignore la provenance est refusée", async () => {
+    const belt = await newPart("Courroie");
+    await transferStock(db(), { variantId: belt, fromLocationId: biz.locations.reserve, toLocationId: biz.locations.surface, quantity: 4, userId: biz.admin.id }, admin());
+    const short = await quote({ lines: [{ kind: "part", variantId: belt, quantity: 5, unitPrice: 1000, fromReserve: true }] });
+    await accept(short.id);
+    await expect(invoice(short.id)).rejects.toThrow();
+    expect((await reload(short.id)).status).toBe("accepted");
+    const forged = await quote({ lines: [{ kind: "part", variantId: belt, quantity: 1, unitPrice: 1000, fromReserve: true }] });
+    await accept(forged.id);
+    await expect(
+      createSale(
+        db(),
+        {
+          userId: biz.admin.id,
+          customerId: car.customerId,
+          saleMode: "form",
+          items: [{ variantId: belt, quantity: 1, unitPrice: 1000 }],
+          paymentMethod: "cash",
+          surfaceLocationId: biz.locations.surface,
+          storeId: biz.storeId,
+          extensions: { garage: { orderId: forged.id, outcome: "invoiced" } },
+        },
+        admin(),
+      ),
+    ).rejects.toThrow(t("garage.errors.saleMismatch"));
+    expect([await at(belt, biz.locations.surface), await at(belt, biz.locations.reserve)]).toEqual([4, 4]);
+  });
+
+  it("remise sur la facture : jamais sous l'acompte, responsable pour un caissier, recette et caisse nettes", async () => {
+    const created = await quote({ lines: [{ kind: "labor", label: "Diagnostic", quantity: 1, unitPrice: 20000 }] });
+    await accept(created.id);
+    await deposit(created.id, 8000);
+    const bill = (discount: number, user = biz.admin, approval?: { approverId: number; pin: string }) =>
+      invoiceRepairOrder(db(), { orderId: created.id, paymentMethod: "cash", userId: user.id, discount, approval }, user.permissions);
+    await expect(bill(12001)).rejects.toThrow(t("garage.errors.discountBelowDeposit"));
+    await expect(bill(-1)).rejects.toThrow(t("garage.errors.discountInvalid"));
+    await expect(bill(2000, biz.cashier)).rejects.toThrow(ApprovalRequiredError);
+    const flow = await cashFlow();
+    const sale = await bill(2000, biz.cashier, { approverId: biz.admin.id, pin: ADMIN_APPROVAL_PIN });
+    expect([sale.total, sale.discount, sale.paymentStatus]).toEqual([18000, 2000, "paid"]);
+    expect(await cashFlow()).toBe(flow + 10000);
+    expect((await getRepairInvoice(db(), created.id))!.amountPaid).toBe(18000);
+    expect(await gap()).toBeCloseTo(0, 6);
+  });
+});
+
 describe("garage — boutiques et appareil relié", () => {
   it("la liste se limite à la boutique", async () => {
     expect((await listRepairOrders(db(), biz.storeId + 99)).closed).toEqual([]);

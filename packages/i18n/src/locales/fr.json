@@ -1865,6 +1865,7 @@
       "reasonRequired": "Un motif est obligatoire pour rembourser une vente."
     },
     "sales": {
+      "locationNotInStore": "Cet emplacement de stock n'appartient pas à la boutique de la vente.",
       "itemRequired": "La vente doit contenir au moins un article.",
       "insufficientStock": "Stock insuffisant en surface de vente pour cet article (disponible : {{available}}).",
       "loyaltyRequiresCustomer": "Impossible d'utiliser des points de fidélité sans client identifié.",
@@ -4890,6 +4891,8 @@
       "vehicles": "Véhicules"
     },
     "errors": {
+      "discountBelowDeposit": "La remise ferait passer la facture sous l'acompte déjà encaissé.",
+      "discountInvalid": "La remise doit être un montant positif.",
       "orderClosed": "Cet ordre de réparation est introuvable, déjà facturé ou annulé.",
       "quoteNotAccepted": "Ce devis n'est pas encore accepté : marquez-le « Accepté » avant de facturer.",
       "saleMismatch": "La vente ne correspond pas à l'ordre de réparation (il a peut-être été modifié). Recommencez.",
@@ -4956,6 +4959,10 @@
       "km": "{{km}} km"
     },
     "orders": {
+      "sourceReserve": "Réserve",
+      "sourceSurface": "Surface de vente",
+      "source": "Prendre en",
+      "discount": "Remise sur la facture",
       "title": "Réparations",
       "hint": "Devis d'abord ; les pièces sortent du stock de la surface de vente à la facturation seulement.",
       "relay": "Appareil relié : consultation seule, les réparations se gèrent sur l'appareil principal.",

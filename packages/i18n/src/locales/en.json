@@ -1865,6 +1865,7 @@
       "reasonRequired": "A reason is required to refund a sale."
     },
     "sales": {
+      "locationNotInStore": "That stock location does not belong to the sale's store.",
       "itemRequired": "The sale must contain at least one item.",
       "insufficientStock": "Insufficient stock on the sales floor for this item (available: {{available}}).",
       "loyaltyRequiresCustomer": "Cannot use loyalty points without an identified customer.",
@@ -4890,6 +4891,8 @@
       "vehicles": "Vehicles"
     },
     "errors": {
+      "discountBelowDeposit": "That discount would bring the invoice below the deposit already received.",
+      "discountInvalid": "The discount must be a positive amount.",
       "orderClosed": "This repair order was not found, or is already invoiced or cancelled.",
       "quoteNotAccepted": "This estimate is not accepted yet: mark it as accepted before invoicing.",
       "saleMismatch": "The sale does not match the repair order (it may have been changed). Please try again.",
@@ -4956,6 +4959,10 @@
       "km": "{{km}} km"
     },
     "orders": {
+      "sourceReserve": "Store room",
+      "sourceSurface": "Shop floor",
+      "source": "Take from",
+      "discount": "Invoice discount",
       "title": "Repairs",
       "hint": "Estimate first; parts leave the sales floor stock only when invoiced.",
       "relay": "Paired device: read-only, repairs are managed on the main device.",

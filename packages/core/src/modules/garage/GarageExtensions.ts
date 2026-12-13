@@ -20,6 +20,8 @@ export const GARAGE_DEPOSIT_REFUND_KIND = "garage_order_refund";
 export interface GarageSaleData {
   orderId: number;
   outcome: "invoiced" | "kept";
+  /** Remise accordée à la facturation. */
+  discount?: number;
 }
 
 // L'acompte entre en caisse sans être du chiffre d'affaires ; le rendre le fait sortir.
@@ -57,10 +59,14 @@ registerSalePrepayment(GARAGE_MODULE_ID, {
   },
 });
 
-const quantities = (items: { variantId: number; quantity: number }[]) => {
-  const map = new Map<number, number>();
-  for (const item of items) map.set(item.variantId, (map.get(item.variantId) ?? 0) + item.quantity);
-  return JSON.stringify([...map].sort(([a], [b]) => a - b));
+// Quantités par article ET par provenance (réserve ou surface) : la vente doit sortir de là où l'ordre le dit.
+const quantities = (items: { variantId: number; quantity: number; locationId?: number; fromReserve?: boolean }[]) => {
+  const map = new Map<string, number>();
+  for (const item of items) {
+    const key = `${item.variantId}:${item.fromReserve || item.locationId != null ? "reserve" : "surface"}`;
+    map.set(key, (map.get(key) ?? 0) + item.quantity);
+  }
+  return JSON.stringify([...map].sort(([a], [b]) => a.localeCompare(b)));
 };
 
 // Dans la transaction de la vente : l'ordre est relu, la vente doit correspondre à ses lignes, puis il est clos. Un
@@ -70,7 +76,7 @@ registerSaleExtension(GARAGE_MODULE_ID, async (ctx) => {
   const order = await openOrder(ctx.db, data.orderId);
   const sale = await ctx.db.select({ total: schema.sales.total }).from(schema.sales).where(eq(schema.sales.id, ctx.saleId)).get();
   const labor = await laborVariantId(ctx.db);
-  let expectedItems: { variantId: number; quantity: number }[];
+  let expectedItems: { variantId: number; quantity: number; fromReserve?: boolean }[];
   let expectedTotal: number;
   if (data.outcome === "kept") {
     expectedItems = [{ variantId: labor!, quantity: 1 }];
@@ -78,8 +84,10 @@ registerSaleExtension(GARAGE_MODULE_ID, async (ctx) => {
   } else {
     if (order.status === "quote") throw new Error(t("garage.errors.quoteNotAccepted"));
     const lines = await ctx.db.select().from(schema.garageOrderLines).where(eq(schema.garageOrderLines.orderId, order.id));
-    expectedItems = lines.map((l) => ({ variantId: l.variantId ?? labor!, quantity: l.quantity }));
-    expectedTotal = roundMoney(lines.reduce((sum, l) => sum + roundMoney(l.quantity * l.unitPrice), 0));
+    expectedItems = lines.map((l) => ({ variantId: l.variantId ?? labor!, quantity: l.quantity, fromReserve: l.fromReserve }));
+    expectedTotal = roundMoney(lines.reduce((sum, l) => sum + roundMoney(l.quantity * l.unitPrice), 0) - (data.discount ?? 0));
+    // La remise ne descend jamais sous l'acompte déjà encaissé.
+    if (expectedTotal < order.deposit) throw new Error(t("garage.errors.discountBelowDeposit"));
   }
   const matches =
     ctx.storeId === order.storeId &&
