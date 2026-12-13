@@ -1373,6 +1373,12 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE refunds ADD COLUMN fne_certified_at TEXT",
     ],
   },
+  {
+    // FNE : NCC du client (facture B2B). Les ventes restées « failed » ont pu perdre la réponse de la DGI (l'ancien
+    // code ne distinguait pas un refus) : elles attendent désormais une décision, pour ne jamais certifier deux fois.
+    id: 68,
+    statements: ["ALTER TABLE customers ADD COLUMN ncc TEXT", "UPDATE sales SET fne_status = 'uncertain' WHERE fne_status = 'failed'"],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

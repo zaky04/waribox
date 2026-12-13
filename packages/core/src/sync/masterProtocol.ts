@@ -1,6 +1,7 @@
 import type { Database } from "@gestion-boutique/database";
 import { withTransaction } from "@gestion-boutique/database";
 import { WsMessage, WsMessageTypes } from "@gestion-boutique/network";
+import { emitFneQueued } from "../fne/fneEvents";
 import { issuePinChallenge, PIN_VERIFY_CONTEXT, pinChallengeKind, verifyPinProof } from "../auth/pinProof";
 import { decideApprovalRequestRemote } from "../services/ApprovalRequestsService";
 import { logAction } from "../services/AuditService";
@@ -163,6 +164,8 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
       const approverId = grants.check(event.grantId, event.approverId, deviceId) ? (event.approverId as number) : null;
       await withTransaction(() => applyRemoteSyncEvent(db, event, "worker", approverId));
       if (event.grantId) grants.consume(event.grantId);
+      // La vente ou le remboursement reçu peut avoir une facture ou un avoir à certifier.
+      if (event.type === "sale.created" || event.type === "refund.created") emitFneQueued();
       // L'autorisation ne sert qu'à la validation : on ne la consigne pas ni ne la rediffuse.
       const { grantId: _grantId, ...loggable } = event;
       const seq = await appendToSyncLog(db, loggable, deviceId);

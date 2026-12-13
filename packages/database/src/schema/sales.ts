@@ -33,7 +33,7 @@ export const sales = sqliteTable("sales", {
   // Statut de certification FNE (Facture Normalisée Électronique, Côte
   // d'Ivoire — voir CLAUDE.md) — NULL tant que la FNE n'a jamais été activée
   // pour cette vente, jamais un faux "en attente". Voir packages/core/src/fne/.
-  fneStatus: text("fne_status"), // 'pending' | 'certified' | 'failed'
+  fneStatus: text("fne_status"), // 'pending' | 'sending' | 'certified' | 'failed' | 'uncertain'
   fneReference: text("fne_reference"), // numéro de facture normé renvoyé par la DGI
   fneNcc: text("fne_ncc"),
   fneQrToken: text("fne_qr_token"),

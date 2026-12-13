@@ -24,6 +24,36 @@ export function gridLabel(attributes: string | null | undefined): string {
   return [taille, couleur].filter(Boolean).join(" / ");
 }
 
+interface VariantLike {
+  attributes: string | null;
+  parentVariantId?: number | null;
+}
+
+export function variantPresentation(variant: VariantLike): string {
+  try {
+    return (JSON.parse(variant.attributes ?? "{}") as { presentation?: string }).presentation ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function variantFullName(variant: VariantLike, productName: string): string {
+  if (variant.parentVariantId != null) {
+    const presentation = variantPresentation(variant);
+    return presentation ? `${productName} (${presentation})` : productName;
+  }
+  // Taille / couleur : « Chemise (M / Rouge) » ; les autres attributs gardent leur forme historique.
+  const grid = gridLabel(variant.attributes);
+  if (grid) return `${productName} (${grid})`;
+  const attrs = variant.attributes && variant.attributes !== "{}" ? ` (${variant.attributes})` : "";
+  return `${productName}${attrs}`;
+}
+
+// Nom porté sur la vente, son ticket et la facture certifiée : la case taille/couleur ou la présentation sont précisées.
+export function variantDisplayName(variant: VariantLike, productName: string): string {
+  return variant.parentVariantId == null && !gridLabel(variant.attributes) ? productName : variantFullName(variant, productName);
+}
+
 const LETTER_SIZES = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "4XL", "5XL"];
 
 /** Tailles dans l'ordre du métier : lettres (XS…XXL), puis nombres (pointures, tours de taille), le reste inchangé. */

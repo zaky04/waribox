@@ -17,6 +17,7 @@ import { replayPurchaseCreated, replayPurchaseReceived } from "../services/Purch
 import { replayServiceOrderCreated, replayServiceOrderPayment, replayServiceOrderItemStatus, replayServiceOrderUpdated, replayServiceOrderItemUpdated, replayServiceOrderCancelled } from "../services/ServiceOrdersService";
 import { replayStockCountClosed } from "../services/InventoryService";
 import { COMMAND_EVENT_TYPES } from "./syncEvents";
+import { enqueueFneCertification } from "../fne/fneQueue";
 import type {
   RefundCreatedEventPayload,
   CreditRepaymentCreatedEventPayload,
@@ -263,7 +264,8 @@ async function validateSaleCreated(db: Database, payload: SaleCreatedEventPayloa
   }
 }
 
-async function applySaleCreated(db: Database, payload: SaleCreatedEventPayload): Promise<void> {
+// `certify` : le Maître reçoit la vente d'un appareil relié, c'est à lui de la faire certifier (FNE).
+async function applySaleCreated(db: Database, payload: SaleCreatedEventPayload, certify: boolean): Promise<void> {
   const existing = await db.select({ id: schema.sales.id }).from(schema.sales).where(eq(schema.sales.syncId, payload.sale.syncId)).get();
   if (existing) return;
 
@@ -386,6 +388,11 @@ async function applySaleCreated(db: Database, payload: SaleCreatedEventPayload):
       })
       .where(eq(schema.customers.id, customerId))
       .run();
+  }
+
+  if (certify) {
+    const settings = await db.select({ fneEnabled: schema.businessSettings.fneEnabled }).from(schema.businessSettings).where(eq(schema.businessSettings.id, 1)).get();
+    if (settings?.fneEnabled) await enqueueFneCertification(db, sale.id);
   }
 }
 
@@ -658,7 +665,7 @@ export async function applyRemoteSyncEvent(
     case "stockCount.closed":
       return replayStockCountClosed(db, event.payload as StockCountClosedEventPayload, verifiedApproverId);
     case "sale.created":
-      return applySaleCreated(db, event.payload as SaleCreatedEventPayload);
+      return applySaleCreated(db, event.payload as SaleCreatedEventPayload, origin === "worker");
     case "stockEntry.created":
       return applyStockEntryCreated(db, event.payload as StockEntryCreatedEventPayload);
     case "stockLoss.created":

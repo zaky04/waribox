@@ -507,7 +507,21 @@
       "testFailure": "Connexion impossible.",
       "testServerReached": "Le serveur FNE a répondu (bon signe) :",
       "retryNow_one": "{{count}} vente en attente de certification — réessayer maintenant",
-      "retryNow_other": "{{count}} ventes en attente de certification — réessayer maintenant"
+      "retryNow_other": "{{count}} ventes en attente de certification — réessayer maintenant",
+      "sales": {
+        "heading": "Factures FNE à suivre",
+        "status": {
+          "failed": "Refusée, nouvelle tentative automatique",
+          "uncertain": "Réponse perdue : vérifie sur la plateforme FNE si la facture existe avant de la renvoyer"
+        },
+        "resend": "Renvoyer",
+        "resendChecked": "Vérifié, absente : renvoyer",
+        "alreadyDone": "Déjà sur la FNE",
+        "referencePlaceholder": "Numéro de la facture",
+        "validate": "Enregistrer le numéro",
+        "cancel": "Annuler",
+        "failure": "Action impossible."
+      }
     },
     "saved": "Enregistré.",
     "saving": "Enregistrement...",
@@ -1228,7 +1242,8 @@
       "nameRequired": "Le nom complet est requis.",
       "deltaRequired": "Le delta doit être différent de zéro.",
       "adjustFailed": "Impossible d'ajuster les points."
-    }
+    },
+    "ncc": "NCC (facture FNE entreprise)"
   },
   "products": {
     "title": "Produits",
@@ -1921,7 +1936,9 @@
     "fne": {
       "unknownTaxRate": "Taux de TVA {{rate}} % inconnu de la FNE (18, 9 ou 0 % seulement) : facture à établir sur la plateforme.",
       "creditNoteNotOpen": "Cet avoir n'est plus à traiter.",
-      "referenceRequired": "Saisis le numéro de l'avoir affiché sur la plateforme FNE."
+      "referenceRequired": "Saisis le numéro de l'avoir affiché sur la plateforme FNE.",
+      "saleNotOpen": "Cette facture n'est plus à traiter.",
+      "invoiceReferenceRequired": "Saisis le numéro de la facture affiché sur la plateforme FNE."
     },
     "common": {
       "invalidQuantity": "Quantité invalide : elle doit être un nombre supérieur à 0.",
@@ -2216,7 +2233,8 @@
       "fneCertified": "Facture certifiée FNE : {{reference}}",
       "prescription": "Ordonnance n° {{reference}}",
       "fnePending": "En attente de certification FNE",
-      "fneFailed": "Certification FNE en attente (nouvelle tentative automatique)"
+      "fneFailed": "Certification FNE en attente (nouvelle tentative automatique)",
+      "fneUncertain": "Certification FNE à vérifier"
     },
     "shelfLabel": {
       "markdown": "-{{percent}} %",
@@ -2438,6 +2456,9 @@
     },
     "kitchenTicket": {
       "table": "Table {{table}}"
+    },
+    "fne": {
+      "deliveryFee": "Frais de livraison"
     }
   },
   "roles": {

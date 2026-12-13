@@ -92,7 +92,7 @@ describe("avoir FNE au remboursement", () => {
   it("attend la certification de la vente avant d'envoyer l'avoir", async () => {
     const sale = await sell();
     const refund = await refundOf(sale.id);
-    const down = fakeDgi({ sign: async () => Promise.reject(new FneApiError("hors service", 500)) });
+    const down = fakeDgi({ sign: async () => Promise.reject(new FneApiError("Invalid API Key", 401)) });
     await processFneQueue(db(), down.transport);
     expect(down.refunds).toHaveLength(0);
     expect((await stored(refund.id)).fneStatus).toBe("pending");

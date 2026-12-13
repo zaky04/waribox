@@ -1,6 +1,6 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { FneCertifiedItem, FneInvoiceItem, FneSignResult } from "./fneTypes";
 
 // Accès à la file d'attente de certification FNE (__fne_queue, voir
@@ -19,10 +19,27 @@ export interface PendingFneCertification {
   attemptCount: number;
 }
 
-/** Tout ce qui attend encore d'être certifié (ou re-tenté après un échec) sur cet appareil. */
+/**
+ * Ce que la file peut envoyer seule : en attente, ou refusé explicitement par la DGI. Une certification « incertaine »
+ * reste dans la file mais attend la décision d'une personne (voir fneSales.ts).
+ */
 export async function listPendingFneCertifications(db: Database): Promise<PendingFneCertification[]> {
-  const rows = await db.select().from(schema.fneQueue);
-  return rows.map((row) => ({ queueId: row.id, saleId: row.saleId, attemptCount: row.attemptCount }));
+  return db
+    .select({ queueId: schema.fneQueue.id, saleId: schema.fneQueue.saleId, attemptCount: schema.fneQueue.attemptCount })
+    .from(schema.fneQueue)
+    .innerJoin(schema.sales, eq(schema.sales.id, schema.fneQueue.saleId))
+    .where(inArray(schema.sales.fneStatus, ["pending", "failed"]))
+    .orderBy(schema.fneQueue.id);
+}
+
+/** Réserve la vente juste avant l'appel : `false` si elle n'est plus à envoyer (traitée ou tranchée entre-temps). */
+export async function claimFneCertification(db: Database, saleId: number): Promise<boolean> {
+  const claimed = await db
+    .update(schema.sales)
+    .set({ fneStatus: "sending" })
+    .where(and(eq(schema.sales.id, saleId), inArray(schema.sales.fneStatus, ["pending", "failed"])))
+    .returning({ id: schema.sales.id });
+  return claimed.length > 0;
 }
 
 /**
@@ -74,8 +91,17 @@ export async function markFneCertified(
   await db.delete(schema.fneQueue).where(eq(schema.fneQueue.id, queueId)).run();
 }
 
-/** Tentative échouée : incrémente le compteur, garde la ligne en file pour une nouvelle tentative (jamais bloquant pour la vente elle-même). */
-export async function markFneAttemptFailed(db: Database, queueId: number, saleId: number, error: string): Promise<void> {
+/**
+ * Tentative échouée (jamais bloquant pour la vente). `failed` = rien n'a été créé chez la DGI, la file réessaiera ;
+ * `uncertain` = la facture existe peut-être, plus aucun envoi automatique.
+ */
+export async function markFneAttemptFailed(
+  db: Database,
+  queueId: number,
+  saleId: number,
+  error: string,
+  status: "failed" | "uncertain",
+): Promise<void> {
   const row = await db.select().from(schema.fneQueue).where(eq(schema.fneQueue.id, queueId)).get();
   const attemptCount = (row?.attemptCount ?? 0) + 1;
   await db
@@ -83,5 +109,5 @@ export async function markFneAttemptFailed(db: Database, queueId: number, saleId
     .set({ attemptCount, lastAttemptAt: new Date().toISOString(), lastError: error })
     .where(eq(schema.fneQueue.id, queueId))
     .run();
-  await db.update(schema.sales).set({ fneStatus: "failed", fneError: error }).where(eq(schema.sales.id, saleId)).run();
+  await db.update(schema.sales).set({ fneStatus: status, fneError: error }).where(eq(schema.sales.id, saleId)).run();
 }
