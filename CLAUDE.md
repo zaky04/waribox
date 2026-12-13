@@ -407,9 +407,12 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   d'abord **essayée** (extension `habillement` qui l'annule en fin de transaction) pour ne pas rembourser un échange
   impossible ; si la vraie vente échoue malgré tout, `ExchangeIncompleteError` dit ce qui a déjà été rendu (ne pas
   relancer l'échange). « Même article au prix payé » est une remise manuelle (approbation des remises). Réservé au Maître.
-  Limites : promotions « facture » et points non appliqués à la vente de remplacement, pas de ticket imprimé depuis
-  l'échange (réimpression par l'historique), le code-barres et les étiquettes de la page Produits ne visent que la première
-  case (les étiquettes par case sont sur la page Tailles et couleurs), pas de prix par taille dans l'écran.
+  **Prix par taille** (`sizePrices`, éditeur de Tailles et couleurs) : `price_override` des cases de la taille, toutes
+  couleurs ; vide ou égal au prix de l'article = la case suit l'article. Sur un article existant : droit
+  `edit_product_prices` et seuil d'approbation prix. **Ticket d'échange** : ticket commun de la vente de remplacement,
+  avec ce qui a été repris et la différence (`registerReceiptExtras`, relu dans le journal d'audit).
+  Limites : promotions « facture » et points non appliqués à la vente de remplacement, le code-barres et les étiquettes de la
+  page Produits ne visent que la première case (les étiquettes par case sont sur la page Tailles et couleurs).
 - **Téléphonie / électronique** ([modules/telephonie](packages/core/src/modules/telephonie), activité `telephonie`, onglets
   Atelier / Garantie / IMEI et séries, migration 48) : le stock reste celui du cœur ; `telephonie_units` dit QUELS appareils le
   composent (numéro normalisé, unique ; jamais plus d'appareils en stock que de stock à l'enregistrement),

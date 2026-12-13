@@ -8,7 +8,7 @@ import { saveGeneratedFile } from "../lib/saveFile";
 import { secondaryButtonStyle } from "./sharedStyles";
 
 /** Ticket d'une vente enregistrée : PDF, et impression si une imprimante est connectée. */
-export function SaleReceiptButtons({ saleId, notes }: { saleId: number; notes?: string[] }) {
+export function SaleReceiptButtons({ saleId }: { saleId: number }) {
   const { t } = useTranslation();
   const db = useDatabase();
   const printer = usePrinter();
@@ -17,7 +17,7 @@ export function SaleReceiptButtons({ saleId, notes }: { saleId: number; notes?: 
   const run = async (print: boolean) => {
     setError(null);
     try {
-      const data = await buildSaleReceiptData(db, saleId, notes);
+      const data = await buildSaleReceiptData(db, saleId);
       if (!data) return;
       if (print) await printer.print(await buildReceipt(data));
       else await saveGeneratedFile(buildReceiptPdf(data), `ticket-${data.saleNumber}.pdf`);

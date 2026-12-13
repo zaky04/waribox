@@ -4664,6 +4664,14 @@
     }
   },
   "habillement": {
+    "receipt": {
+      "even": "Even exchange",
+      "givenBack": "Given back to the customer: {{amount}}",
+      "paidMore": "Difference paid by the customer: {{amount}}",
+      "debtReduced": "Debt cleared: {{amount}}",
+      "returnValue": "Returned items: {{amount}}",
+      "exchangeOf": "Exchange of receipt no. {{number}}"
+    },
     "nav": {
       "articles": "Sizes and colours",
       "exchange": "Exchanges"
@@ -4676,6 +4684,8 @@
     "pickCell": "{{name}}: pick the size and colour from the list.",
     "pickerHint": "The figure is the stock available on the shop floor.",
     "articles": {
+      "sizePriceOf": "Price of size {{size}}",
+      "sizePrices": "Price by size (empty = item price)",
       "title": "Items by size and colour",
       "hint": "Each cell has its own stock and barcode. Purchases, sales and counts are done cell by cell.",
       "add": "New item",

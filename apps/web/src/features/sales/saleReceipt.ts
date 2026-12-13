@@ -16,9 +16,8 @@ import { variantDisplayName } from "../../lib/variantLabel";
 import { serialReceiptNotes } from "../telephonie/serialNotes";
 
 // Ticket d'une vente déjà enregistrée : historique, rendez-vous encaissé, échange… Tout est relu dans la base, avec ce
-// que les modules y ajoutent (`registerReceiptExtras`) : réimprimer redonne le même ticket. `notes` = lignes propres à
-// l'écran appelant, imprimées avant celles des modules.
-export async function buildSaleReceiptData(db: Database, saleId: number, notes: string[] = []): Promise<ReceiptData | null> {
+// que les modules y ajoutent (`registerReceiptExtras`) : réimprimer redonne le même ticket.
+export async function buildSaleReceiptData(db: Database, saleId: number): Promise<ReceiptData | null> {
   const sale = await db.select().from(schema.sales).where(eq(schema.sales.id, saleId)).get();
   if (!sale) return null;
   const items = await listSaleItems(db, saleId);
@@ -49,7 +48,7 @@ export async function buildSaleReceiptData(db: Database, saleId: number, notes: 
     if (!pack) return { label: name, quantity: item.quantity, unitPrice: item.unitPrice, total: item.total };
     return { label: t("sales.packLineLabel", { product: name, pack: pack.name }), quantity: pack.count, unitPrice: pack.price, total: item.total };
   });
-  const allNotes = [...notes, ...serialReceiptNotes(t, serials), ...extras.notes];
+  const allNotes = [...serialReceiptNotes(t, serials), ...extras.notes];
   return {
     businessName: settings?.businessName ?? undefined,
     businessAddress: settings?.address ?? undefined,

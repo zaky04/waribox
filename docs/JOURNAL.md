@@ -5220,3 +5220,10 @@ affichage du réglage. La découpe, les commissions et le seuil des invendus n'o
   point d'extension neutre `registerReceiptExtras`. Au passage : une vente entièrement à crédit réimprimée depuis
   l'historique n'affiche plus son total comme « payé ».
 - **Preuves** : 2 tests, quatre mutations détectées. Rien vu à l'écran.
+
+## 2026-12-13 — Limites des modules métier : habillement
+
+- Prix par taille saisi sur Tailles et couleurs (à la création et en complétant un article) ; la caisse, le choix de
+  case et les étiquettes l'affichent ; la tuile d'un article en grille montre le prix de l'article.
+- Ticket (PDF ou imprimante) depuis l'échange ; la reprise et la différence y figurent, aussi à la réimpression.
+- **Preuves** : 3 tests, cinq mutations détectées. Rien vu à l'écran.

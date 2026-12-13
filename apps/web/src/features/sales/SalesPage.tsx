@@ -244,7 +244,7 @@ export function SalesPage() {
       const base = productVariants.find((v) => v.parentVariantId == null);
       // Article en tailles / couleurs : une seule tuile, qui ouvre le choix de la case.
       const grid = isGridProduct(variants, product.id);
-      if (base) tiles.push({ key: `v${base.id}`, product, variant: base, grid, label: product.name, price: base.priceOverride ?? product.salePrice });
+      if (base) tiles.push({ key: `v${base.id}`, product, variant: base, grid, label: product.name, price: grid ? product.salePrice : (base.priceOverride ?? product.salePrice) });
       for (const v of productVariants.filter((x) => x.parentVariantId != null)) {
         tiles.push({ key: `v${v.id}`, product, variant: v, label: variantDisplayName(v, product.name), price: v.priceOverride ?? product.salePrice });
       }
@@ -857,6 +857,7 @@ export function SalesPage() {
       {gridProduct && (
         <VariantGridPicker
           productName={gridProduct.name}
+          basePrice={gridProduct.salePrice}
           variants={variants.filter((v) => v.productId === gridProduct.id && v.isActive)}
           locationId={surfaceLocationId}
           storeId={currentStoreId ?? undefined}

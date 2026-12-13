@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { cardStyle } from "../../components/sharedStyles";
+import { formatMoney } from "../../lib/format";
 import { modalBackdrop, secondaryButton, tdStyle, thStyle } from "./common";
 
 type Variant = typeof schema.productVariants.$inferSelect;
@@ -11,6 +12,7 @@ type Variant = typeof schema.productVariants.$inferSelect;
 // Choix d'une case taille × couleur : en colonnes les tailles, en lignes les couleurs, avec le stock de l'emplacement.
 export function VariantGridPicker({
   productName,
+  basePrice,
   variants,
   locationId,
   storeId,
@@ -18,6 +20,8 @@ export function VariantGridPicker({
   onClose,
 }: {
   productName: string;
+  /** Prix de l'article (les cases sans prix propre). */
+  basePrice: number;
   variants: Variant[];
   /** Emplacement dont on montre le stock (surface de vente à la caisse). */
   locationId: number | null;
@@ -38,6 +42,8 @@ export function VariantGridPicker({
   const cells = variants.map((v) => ({ variant: v, ...readGridAttributes(v.attributes) })).filter((c) => c.taille || c.couleur);
   const sizes = sortSizes([...new Set(cells.map((c) => c.taille ?? ""))]);
   const colors = [...new Set(cells.map((c) => c.couleur ?? ""))];
+  // Prix affiché sur les cases seulement quand une taille a le sien.
+  const priced = cells.some((c) => c.variant.priceOverride != null);
 
   return (
     <div style={modalBackdrop} onClick={onClose}>
@@ -76,6 +82,7 @@ export function VariantGridPicker({
                           onClick={() => onPick(cell.variant)}
                         >
                           {stock ? quantity : "…"}
+                          {priced && <small style={{ display: "block" }}>{formatMoney(cell.variant.priceOverride ?? basePrice)}</small>}
                         </button>
                       )}
                     </td>

@@ -4664,6 +4664,14 @@
     }
   },
   "habillement": {
+    "receipt": {
+      "even": "Échange sans différence",
+      "givenBack": "Rendu au client : {{amount}}",
+      "paidMore": "Différence payée par le client : {{amount}}",
+      "debtReduced": "Dette effacée : {{amount}}",
+      "returnValue": "Articles repris : {{amount}}",
+      "exchangeOf": "Échange du ticket n° {{number}}"
+    },
     "nav": {
       "articles": "Tailles et couleurs",
       "exchange": "Échanges"
@@ -4676,6 +4684,8 @@
     "pickCell": "{{name}} : choisissez la taille et la couleur dans la liste.",
     "pickerHint": "Le chiffre est le stock disponible en surface de vente.",
     "articles": {
+      "sizePriceOf": "Prix de la taille {{size}}",
+      "sizePrices": "Prix par taille (vide = prix de l'article)",
       "title": "Articles par taille et couleur",
       "hint": "Chaque case a son stock et son code-barres. Les achats, ventes et inventaires se font case par case.",
       "add": "Nouvel article",

@@ -39,6 +39,8 @@ interface Editor {
   sizes: string;
   colors: string;
   cells: Record<string, CellState>;
+  /** Saisie du prix par taille (clé en minuscules). */
+  sizePrices: Record<string, string>;
 }
 
 const PRESETS = { clothes: "XS, S, M, L, XL, XXL", shoes: "36, 37, 38, 39, 40, 41, 42, 43, 44, 45" };
@@ -88,6 +90,7 @@ export function ClothingArticlesPage() {
       sizes: article ? article.sizes.filter(Boolean).join(", ") : "",
       colors: article ? article.colors.filter(Boolean).join(", ") : "",
       cells: {},
+      sizePrices: Object.fromEntries(Object.entries(article?.sizePrices ?? {}).map(([size, price]) => [size.toLowerCase(), String(price)])),
     });
   };
 
@@ -126,9 +129,16 @@ export function ClothingArticlesPage() {
         cells.push({ size, color, quantity, barcode: state?.barcode });
       }
     }
+    // Prix par taille : on n'envoie que les champs modifiés (vide = retour au prix de l'article).
+    const initial = Object.fromEntries(Object.entries(editor.article?.sizePrices ?? {}).map(([size, price]) => [size.toLowerCase(), String(price)]));
+    const sizePrices: Record<string, number | null> = {};
+    for (const size of colSizes.filter(Boolean)) {
+      const value = (editor.sizePrices[size.toLowerCase()] ?? "").trim();
+      if (value !== (initial[size.toLowerCase()] ?? "")) sizePrices[size] = value === "" ? null : Number(value);
+    }
     setSaving(true);
     try {
-      const common = { cells, locationId: locationId ? Number(locationId) : undefined, generateBarcodes: generate, userId: user.id };
+      const common = { sizePrices, cells, locationId: locationId ? Number(locationId) : undefined, generateBarcodes: generate, userId: user.id };
       await approval.run(async (a) => {
         if (editor.article) {
           await addClothingCells(db, { ...common, productId: editor.article.productId, approval: a }, permissions);
@@ -227,6 +237,29 @@ export function ClothingArticlesPage() {
             {t("habillement.articles.colors")}
             <input style={inputStyle} value={editor.colors} onChange={(e) => patch({ colors: e.target.value })} placeholder={t("habillement.articles.colorsExample")} />
           </label>
+
+          {sizes.length > 0 && (
+            <div>
+              <div style={{ fontSize: 13 }}>{t("habillement.articles.sizePrices")}</div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {sizes.map((size) => (
+                  <label key={size} style={{ fontSize: 13, display: "flex", flexDirection: "column", alignItems: "center" }}>
+                    {size}
+                    <input
+                      style={smallInput}
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder={String(editor.article?.salePrice ?? editor.salePrice)}
+                      aria-label={t("habillement.articles.sizePriceOf", { size })}
+                      value={editor.sizePrices[size.toLowerCase()] ?? ""}
+                      onChange={(e) => patch({ sizePrices: { ...editor.sizePrices, [size.toLowerCase()]: e.target.value } })}
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
 
           {colSizes.length > 0 && (
             <>
@@ -332,7 +365,12 @@ export function ClothingArticlesPage() {
               <thead>
                 <tr>
                   <th style={thStyle} />
-                  {a.sizes.map((s) => <th key={s} style={thStyle}>{s || "—"}</th>)}
+                  {a.sizes.map((s) => (
+                    <th key={s} style={thStyle}>
+                      {s || "—"}
+                      {a.sizePrices[s] != null && <small style={{ display: "block", fontWeight: 400 }}>{formatMoney(a.sizePrices[s]!)}</small>}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
