@@ -5243,3 +5243,6 @@ d'avoir ; jamais essayé contre la DGI ni à l'écran avec une vraie clé.
 mot de passe de sauvegarde ; chiffrement dans l'application (SQLite3 Multiple Ciphers, clé de secours, conversion sur une
 copie vérifiée) seulement après un prototype prouvant la compatibilité avec le VFS OPFS SAH-pool, non documentée. Aucun
 code, aucune donnée convertie, rien téléchargé en dehors de la documentation. En attente du propriétaire.
+
+**Décision du propriétaire (même jour)** : chiffrement du disque (BitLocker, Android) et mot de passe de sauvegarde
+seulement ; pas de chiffrement dans l'application, pas de prototype, aucun téléchargement.

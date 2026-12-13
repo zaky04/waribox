@@ -1,6 +1,11 @@
 # Chiffrement de la base au repos — étude et recommandation
 
-13 décembre 2026. **Rien n'est codé ni converti** : ce document attend une décision du propriétaire.
+13 décembre 2026. **Rien n'est codé ni converti.**
+
+> **Décision du propriétaire (13 décembre 2026)** : on s'en tient au **chiffrement du disque** (BitLocker ou chiffrement
+> de l'appareil sur Windows, chiffrement d'Android) et au **mot de passe de sauvegarde** (point 1). Pas de chiffrement
+> dans l'application, pas de prototype, aucun téléchargement. La suite du document reste comme référence si la question
+> revient.
 
 ## Aujourd'hui
 
@@ -100,9 +105,9 @@ Aucun changement de protocole : les appareils échangent des données, pas des f
 réglage, le mot de passe et la clé de secours sont propres à chaque appareil. Un appareil relié en a autant besoin que le
 Maître (il contient le catalogue et les empreintes de mots de passe).
 
-## Décisions attendues
+## À faire sur chaque appareil
 
-1. S'en tenir au chiffrement du disque et des sauvegardes (point 1), ou viser le chiffrement dans l'application ?
-2. Si oui : un mot de passe à chaque démarrage est-il acceptable ?
-3. Si oui : autoriser le téléchargement du bundle WASM (806 Ko, depuis les publications GitHub du projet) pour le
-   prototype. Aucune base réelle ne sera touchée.
+- Windows : vérifier que BitLocker ou « chiffrement de l'appareil » est actif, et garder la clé de récupération hors de
+  la machine.
+- Android : verrouillage d'écran actif.
+- WariBox : définir un mot de passe de sauvegarde, et le noter en lieu sûr (perdu = sauvegardes irrécupérables).
