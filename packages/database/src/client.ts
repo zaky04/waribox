@@ -1172,6 +1172,19 @@ export const MIGRATIONS: Migration[] = [
       "CREATE UNIQUE INDEX idx_telephonie_units_serial2 ON telephonie_units(serial2)",
     ],
   },
+  // Téléphonie : pièces détachées prévues sur une réparation, sorties du stock à la remise.
+  {
+    id: 56,
+    statements: [
+      `CREATE TABLE telephonie_repair_parts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        repair_id INTEGER NOT NULL REFERENCES telephonie_repairs(id),
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        quantity REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_telephonie_repair_parts ON telephonie_repair_parts(repair_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

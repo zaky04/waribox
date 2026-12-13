@@ -691,6 +691,7 @@
       "return": "Customer return"
     },
     "lossReasons": {
+      "repair_free": "Parts of a free repair",
       "expiry": "Expiry",
       "unsold": "Unsold",
       "damage": "Damage / Destruction",
@@ -5288,6 +5289,10 @@
       "masterOnly": "On a linked device this screen is read-only: operations are done on the Master."
     },
     "errors": {
+      "partTracked": "“{{product}}” is tracked by IMEI: it is sold with its number, not used as a part.",
+      "partUnknown": "Part not found.",
+      "partQuantity": "A part quantity must be positive.",
+      "partMissing": "Not enough stock for part “{{part}}” (short by {{missing}}).",
       "serialsTwoDevices": "These numbers belong to two different devices: “{{serial}}”.",
       "twoSerialsMax": "At most two numbers per device: “{{serial}}”.",
       "warrantyInvalid": "Warranty is a whole number of months, from 0 to 120.",
@@ -5380,6 +5385,12 @@
       "refunded": "Sale refunded"
     },
     "repairs": {
+      "inStock": "{{count}} in stock",
+      "quantity": "Quantity",
+      "removePart": "Remove",
+      "addPart": "Add a part…",
+      "partsHint": "Included in the quote. They leave stock when the device is handed back (free repair: recorded as a loss).",
+      "parts": "Parts",
       "ticketPdf": "Drop-off ticket (PDF)",
       "ticketPrint": "Print drop-off ticket",
       "title": "Repair shop",

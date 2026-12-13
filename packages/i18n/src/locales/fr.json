@@ -691,6 +691,7 @@
       "return": "Retour client"
     },
     "lossReasons": {
+      "repair_free": "Pièces d'une réparation offerte",
       "expiry": "Péremption",
       "unsold": "Invendus",
       "damage": "Casse / Destruction",
@@ -5288,6 +5289,10 @@
       "masterOnly": "Sur un appareil relié, cet écran est en lecture seule : les opérations se font sur le Maître."
     },
     "errors": {
+      "partTracked": "« {{product}} » est suivi à l'IMEI : il se vend avec son numéro, pas comme pièce.",
+      "partUnknown": "Pièce introuvable.",
+      "partQuantity": "La quantité d'une pièce doit être positive.",
+      "partMissing": "Stock insuffisant pour la pièce « {{part}} » (manque {{missing}}).",
       "serialsTwoDevices": "Ces numéros appartiennent à deux appareils différents : « {{serial}} ».",
       "twoSerialsMax": "Deux numéros au plus par appareil : « {{serial}} ».",
       "warrantyInvalid": "La garantie est un nombre de mois entier, de 0 à 120.",
@@ -5380,6 +5385,12 @@
       "refunded": "Vente remboursée"
     },
     "repairs": {
+      "inStock": "{{count}} en stock",
+      "quantity": "Quantité",
+      "removePart": "Retirer",
+      "addPart": "Ajouter une pièce…",
+      "partsHint": "Comprises dans le devis. Elles sortent du stock à la remise de l'appareil (réparation gratuite : en perte).",
+      "parts": "Pièces",
       "ticketPdf": "Ticket de dépôt (PDF)",
       "ticketPrint": "Imprimer le ticket de dépôt",
       "title": "Atelier de réparation",

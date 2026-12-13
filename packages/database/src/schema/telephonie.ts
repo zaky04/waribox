@@ -80,3 +80,15 @@ export const telephonieRepairs = sqliteTable("telephonie_repairs", {
   closedBy: integer("closed_by").references(() => users.id),
   closedAt: text("closed_at"),
 });
+
+// Pièces détachées d'une réparation : comprises dans le devis, sorties du stock à la remise (seul leur coût compte).
+export const telephonieRepairParts = sqliteTable("telephonie_repair_parts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  repairId: integer("repair_id")
+    .notNull()
+    .references(() => telephonieRepairs.id),
+  variantId: integer("variant_id")
+    .notNull()
+    .references(() => productVariants.id),
+  quantity: real("quantity").notNull(),
+});

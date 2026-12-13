@@ -9,12 +9,14 @@ import { localDateTime } from "../../services/AccountantExportService";
 import { registerAccountantSection } from "../../services/accountantExtensions";
 import { registerBalanceLiability } from "../../services/balanceExtensions";
 import { registerTreasuryEntries } from "../../services/journalExtensions";
-import { registerIngredientSource, registerSaleExtension, registerSalePrepayment, registerStockExemption } from "../../services/saleExtensions";
+import { consumeStockFefo, ensureLocationsForStore } from "../../services/StockService";
+import { registerIngredientSource, registerSaleCostSource, registerSaleExtension, registerSalePrepayment, registerStockExemption } from "../../services/saleExtensions";
 
 // Tout ce que l'atelier de réparation déclare au cœur (voir RepairService). Même principe que les commandes spéciales de
 // la boulangerie : acompte hors chiffre d'affaires, vente du prix entier à la remise.
 
 export const REPAIR_EXTENSION_ID = "telephonie-repair";
+export const REPAIR_PARTS_MOVEMENT = "phone_repair";
 export const REPAIR_DEPOSIT_KIND = "phone_repair_deposit";
 export const REPAIR_DEPOSIT_REFUND_KIND = "phone_repair_refund";
 
@@ -55,6 +57,70 @@ registerSalePrepayment(REPAIR_EXTENSION_ID, {
   },
 });
 
+/**
+ * Sort du stock les pièces d'une réparation : réserve d'abord, puis surface de vente (FEFO). Tout ou rien : une pièce
+ * manquante refuse la remise (corriger le stock ou la liste). SANS transaction.
+ */
+export async function consumeRepairParts(
+  db: Database,
+  repair: { id: number; storeId: number; number: string },
+  out: { movementType: "adjustment" | "loss"; referenceType: string; referenceId?: number; userId: number },
+): Promise<number> {
+  const parts = await db.select().from(schema.telephonieRepairParts).where(eq(schema.telephonieRepairParts.repairId, repair.id)).orderBy(asc(schema.telephonieRepairParts.id));
+  if (parts.length === 0) return 0;
+  const locations = await ensureLocationsForStore(db, repair.storeId);
+  for (const part of parts) {
+    let remaining = part.quantity;
+    for (const locationId of [locations.reserve, locations.surface_vente]) {
+      const row = await db
+        .select({ total: sql<number>`COALESCE(SUM(${schema.stockMovements.quantityDelta}), 0)` })
+        .from(schema.stockMovements)
+        .where(and(eq(schema.stockMovements.variantId, part.variantId), eq(schema.stockMovements.locationId, locationId)))
+        .get();
+      const take = Math.min(remaining, Math.max(0, Number(row?.total ?? 0)));
+      if (take <= 0) continue;
+      await consumeStockFefo(db, { ...out, variantId: part.variantId, locationId, quantity: take, note: repair.number, includeExpired: true });
+      remaining -= take;
+    }
+    if (remaining > 1e-9) {
+      const product = await db
+        .select({ name: schema.products.name })
+        .from(schema.productVariants)
+        .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+        .where(eq(schema.productVariants.id, part.variantId))
+        .get();
+      throw new Error(t("telephonie.errors.partMissing", { part: product?.name ?? "", missing: remaining }));
+    }
+  }
+  return parts.length;
+}
+
+// Coût des pièces d'une réparation remise, rattaché à la vente de la réparation (marges et compte de résultat).
+registerSaleCostSource(REPAIR_EXTENSION_ID, async (db, saleIds) => {
+  const movements = await inChunks(saleIds, (ids) =>
+    db.select().from(schema.stockMovements).where(and(eq(schema.stockMovements.referenceType, REPAIR_PARTS_MOVEMENT), inArray(schema.stockMovements.referenceId, ids))),
+  );
+  if (movements.length === 0) return [];
+  const sold = (await repairVariant(db))!;
+  const batches = await inChunks([...new Set(movements.map((m) => m.batchId).filter((id): id is number => id != null))], (ids) =>
+    db.select().from(schema.stockBatches).where(inArray(schema.stockBatches.id, ids)),
+  );
+  const batchCost = new Map(batches.map((b) => [b.id, b.unitCost]));
+  const prices = await inChunks([...new Set(movements.map((m) => m.variantId))], (ids) =>
+    db
+      .select({ variantId: schema.productVariants.id, price: schema.products.purchasePrice })
+      .from(schema.productVariants)
+      .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+      .where(inArray(schema.productVariants.id, ids)),
+  );
+  const priceOf = new Map(prices.map((p) => [p.variantId, p.price]));
+  return movements.map((m) => ({
+    saleId: m.referenceId!,
+    variantId: sold,
+    cost: -m.quantityDelta * ((m.batchId != null ? batchCost.get(m.batchId) : undefined) ?? priceOf.get(m.variantId) ?? 0),
+  }));
+});
+
 // Dans la transaction de la vente : la réparation est relue, la vente doit lui correspondre, puis elle est close.
 registerSaleExtension(REPAIR_EXTENSION_ID, async (ctx) => {
   const data = ctx.data as RepairSaleData;
@@ -70,6 +136,10 @@ registerSaleExtension(REPAIR_EXTENSION_ID, async (ctx) => {
     expected != null &&
     Math.abs((sale?.total ?? NaN) - expected) < 0.005;
   if (!matches) throw new Error(t("telephonie.errors.repairSaleMismatch"));
+  // Les pièces quittent le stock avec l'appareil ; un acompte conservé après annulation n'en sort aucune.
+  if (data.outcome === "delivered") {
+    await consumeRepairParts(ctx.db, repair, { movementType: "adjustment", referenceType: REPAIR_PARTS_MOVEMENT, referenceId: ctx.saleId, userId: ctx.userId });
+  }
   await ctx.db
     .update(schema.telephonieRepairs)
     .set({

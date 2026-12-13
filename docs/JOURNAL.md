@@ -5262,3 +5262,8 @@ Les consignes CLIENTS n'ont toujours pas d'écriture au journal de trésorerie S
 
 Second IMEI en colonne `serial2` (migration 55), saisi « IMEI1 + IMEI2 » partout où un numéro s'entre. Ticket de dépôt
 d'atelier (ESC/POS et PDF) depuis l'écran Atelier.
+
+## 2026-12-13 — Téléphonie : pièces de l'atelier
+
+Décision du propriétaire : pièces comprises dans le devis, sorties du stock à la remise, seul leur coût compte.
+Migration 56. Choix fait ici : une réparation gratuite passe ses pièces en perte ; une pièce manquante refuse la remise.
