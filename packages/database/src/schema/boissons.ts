@@ -3,6 +3,7 @@ import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { customers } from "./customers";
 import { products } from "./products";
 import { stores } from "./stores";
+import { suppliers } from "./suppliers";
 import { users } from "./users";
 
 // Module « Dépôt de boissons / buvette » (voir packages/core/src/modules/boissons). Le stock de boissons PLEINES reste
@@ -62,6 +63,25 @@ export const boissonDepositMovements = sqliteTable("boisson_deposit_movements", 
   quantityDelta: integer("quantity_delta").notNull(),
   amountDelta: real("amount_delta").notNull(),
   // 'deposit_sale' | 'deposit_return' | 'deposit_refund'
+  movementType: text("movement_type").notNull(),
+  referenceType: text("reference_type"),
+  referenceId: integer("reference_id"),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Grand livre des consignes VERSÉES aux fournisseurs : payées à part à la réception, récupérées quand on rend les vides.
+export const boissonSupplierDeposits = sqliteTable("boisson_supplier_deposit_movements", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  supplierId: integer("supplier_id")
+    .notNull()
+    .references(() => suppliers.id),
+  containerId: integer("container_id")
+    .notNull()
+    .references(() => boissonContainers.id),
+  quantityDelta: integer("quantity_delta").notNull(),
+  amountDelta: real("amount_delta").notNull(),
+  // 'deposit_paid' | 'deposit_recovered'
   movementType: text("movement_type").notNull(),
   referenceType: text("reference_type"),
   referenceId: integer("reference_id"),

@@ -40,6 +40,10 @@ export function BoissonsReceivePage() {
   const [form, setForm] = useState(emptyLine);
   const [lines, setLines] = useState<Line[]>([]);
   const [returned, setReturned] = useState<Record<number, string>>({});
+  // Consigne du fournisseur : saisie à la place du nombre proposé (emballages reçus pleins) et du montant unitaire.
+  const [consigned, setConsigned] = useState<Record<number, string>>({});
+  const [unitDeposits, setUnitDeposits] = useState<Record<number, string>>({});
+  const [depositMethod, setDepositMethod] = useState<"cash" | "card" | "mobile_money">("cash");
   const [method, setMethod] = useState<"cash" | "card" | "mobile_money" | "credit">("cash");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -67,6 +71,19 @@ export function BoissonsReceivePage() {
   });
   const total = known.reduce((n, l) => n + bottlesOf(l.line, l.drink) * unitCostOf(l.line, l.drink), 0);
 
+  const receivedOf = (containerId: number) =>
+    known.reduce(
+      (n, l) =>
+        n + (l.drink.profile.bottleContainerId === containerId ? bottlesOf(l.line, l.drink) : 0) + (l.drink.profile.crateContainerId === containerId ? l.line.crates : 0),
+      0,
+    );
+  const deposits = containers.map((c) => {
+    const quantity = consigned[c.id] === undefined ? receivedOf(c.id) : count(consigned[c.id]!);
+    const unit = unitDeposits[c.id] === undefined ? c.depositAmount : Number(unitDeposits[c.id]);
+    return { container: c, quantity, unit };
+  });
+  const depositTotal = deposits.reduce((n, d) => n + d.quantity * (d.unit || 0), 0);
+
   const addLine = (e: React.FormEvent) => {
     e.preventDefault();
     if (!row) return;
@@ -86,7 +103,8 @@ export function BoissonsReceivePage() {
     setBusy(true);
     try {
       const data: BoissonsPurchaseData = {
-        lines: containers.map((c) => ({ containerId: c.id, emptiesReturned: count(returned[c.id] ?? "") })),
+        lines: deposits.map((d) => ({ containerId: d.container.id, emptiesReturned: count(returned[d.container.id] ?? ""), consigned: d.quantity, unitDeposit: d.unit || 0 })),
+        depositMethod,
       };
       await createPurchase(
         db,
@@ -110,6 +128,8 @@ export function BoissonsReceivePage() {
       setNotice(t("boissons.receive.done"));
       setLines([]);
       setReturned({});
+      setConsigned({});
+      setUnitDeposits({});
       await refresh();
     } catch (err) {
       setError(errorMessage(err));
@@ -184,6 +204,30 @@ export function BoissonsReceivePage() {
                     <input style={inputStyle} type="number" min="0" max={c.empty} step="1" value={returned[c.id] ?? ""} onChange={(e) => setReturned({ ...returned, [c.id]: e.target.value })} />
                   </label>
                 ))}
+              </fieldset>
+            )}
+            {containers.length > 0 && known.length > 0 && (
+              <fieldset style={{ border: "1px solid var(--color-border)", display: "flex", flexDirection: "column", gap: 8 }}>
+                <legend>{t("boissons.receive.depositTitle")}</legend>
+                <small style={hintStyle}>{t("boissons.receive.depositHint")}</small>
+                {deposits.map((d) => (
+                  <div key={d.container.id} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <label style={fieldStyle}>
+                      {d.container.name}
+                      <input style={inputStyle} type="number" min="0" step="1" value={consigned[d.container.id] ?? String(d.quantity)} onChange={(e) => setConsigned({ ...consigned, [d.container.id]: e.target.value })} />
+                    </label>
+                    <label style={fieldStyle}>
+                      {t("boissons.receive.unitDeposit")}
+                      <input style={inputStyle} type="number" min="0" step="any" value={unitDeposits[d.container.id] ?? String(d.container.depositAmount)} onChange={(e) => setUnitDeposits({ ...unitDeposits, [d.container.id]: e.target.value })} />
+                    </label>
+                  </div>
+                ))}
+                <select style={inputStyle} aria-label={t("boissons.receive.depositMethod")} value={depositMethod} onChange={(e) => setDepositMethod(e.target.value as typeof depositMethod)}>
+                  <option value="cash">{t("boissons.common.cash")}</option>
+                  <option value="mobile_money">{t("boissons.common.mobileMoney")}</option>
+                  <option value="card">{t("boissons.common.card")}</option>
+                </select>
+                <strong>{t("boissons.receive.depositTotal", { amount: formatMoney(depositTotal) })}</strong>
               </fieldset>
             )}
             <select style={inputStyle} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>

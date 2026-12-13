@@ -1145,6 +1145,25 @@ export const MIGRATIONS: Migration[] = [
   { id: 52, statements: ["ALTER TABLE business_settings ADD COLUMN butcher_loss_tolerance_percent REAL NOT NULL DEFAULT 10"] },
   // Garage : pièce prise en réserve.
   { id: 53, statements: ["ALTER TABLE garage_order_lines ADD COLUMN from_reserve INTEGER NOT NULL DEFAULT 0"] },
+  // Boissons : consignes d'emballages versées aux fournisseurs (grand livre).
+  {
+    id: 54,
+    statements: [
+      `CREATE TABLE boisson_supplier_deposit_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        supplier_id INTEGER NOT NULL REFERENCES suppliers(id),
+        container_id INTEGER NOT NULL REFERENCES boisson_containers(id),
+        quantity_delta INTEGER NOT NULL,
+        amount_delta REAL NOT NULL,
+        movement_type TEXT NOT NULL,
+        reference_type TEXT,
+        reference_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_boisson_supplier_deposit ON boisson_supplier_deposit_movements(supplier_id, container_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

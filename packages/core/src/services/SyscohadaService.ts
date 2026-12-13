@@ -526,7 +526,8 @@ export async function getJournalTresorerie(
   for (const e of await getTreasuryEntries({ db, utcFrom: normalized.from, utcTo: normalized.to, storeId })) {
     const date = utcToLocalDay(e.at);
     const treasury = treasuryAccount(accounts, e.method);
-    const [debit, credit] = e.amount > 0 ? [treasury, accounts.clients] : [accounts.clients, treasury];
+    const other = accounts[e.counterpart ?? "clients"];
+    const [debit, credit] = e.amount > 0 ? [treasury, other] : [other, treasury];
     lines.push(line(date, e.piece, debit, e.label, Math.abs(e.amount), 0));
     lines.push(line(date, e.piece, credit, e.label, 0, Math.abs(e.amount)));
   }

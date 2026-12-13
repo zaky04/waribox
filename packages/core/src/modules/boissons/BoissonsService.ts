@@ -315,19 +315,29 @@ export async function adjustEmptyContainers(
   await logAction(db, { userId: input.userId, action: "boisson_adjust_empties", entity: "boisson_container", entityId: input.containerId, metadata: { delta: input.delta, reason: input.reason } });
 }
 
-/** Des vides repartent chez le fournisseur hors d'un achat. */
+/** Des vides repartent chez le fournisseur hors d'un achat. Avec un fournisseur, sa consigne est récupérée. */
 export async function returnContainersToSupplier(
   db: Database,
-  input: { containerId: number; storeId: number; quantity: number; supplierName?: string; userId?: number },
+  input: { containerId: number; storeId: number; quantity: number; supplierId?: number; method?: SupplierDepositMethod; userId?: number },
   actingPermissions: PermissionSet,
-) {
+): Promise<{ refundAmount: number }> {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_stock");
   assertPositiveInt(input.quantity);
-  await withTransaction(() =>
-    recordContainerMovementInTx(db, { containerId: input.containerId, storeId: input.storeId, delta: -input.quantity, movementType: "supplier_return", note: input.supplierName, userId: input.userId }),
-  );
-  await logAction(db, { userId: input.userId, action: "boisson_return_empties_to_supplier", entity: "boisson_container", entityId: input.containerId, metadata: { quantity: input.quantity, supplier: input.supplierName } });
+  const refundAmount = await withTransaction(async () => {
+    await recordContainerMovementInTx(db, { containerId: input.containerId, storeId: input.storeId, delta: -input.quantity, movementType: "supplier_return", userId: input.userId });
+    if (input.supplierId == null || input.userId == null) return 0;
+    return recoverSupplierDepositInTx(db, {
+      supplierId: input.supplierId,
+      containerId: input.containerId,
+      storeId: input.storeId,
+      quantity: input.quantity,
+      method: input.method ?? "cash",
+      userId: input.userId,
+    });
+  });
+  await logAction(db, { userId: input.userId, action: "boisson_return_empties_to_supplier", entity: "boisson_container", entityId: input.containerId, metadata: { quantity: input.quantity, supplierId: input.supplierId, refundAmount } });
+  return { refundAmount };
 }
 
 /** Vides en magasin par type d'emballage, dans une boutique. */
@@ -431,4 +441,111 @@ export async function listBoissonHoldings(db: Database): Promise<BoissonHoldingR
       deposit: Number(r.deposit),
     }))
     .sort((a, b) => a.customerName.localeCompare(b.customerName) || a.containerName.localeCompare(b.containerName));
+}
+
+// ------------------------------------------------------------------------------------ Consignes versées aux fournisseurs
+
+export type SupplierDepositMethod = "cash" | "card" | "mobile_money";
+
+export async function getSupplierContainerHolding(db: Database, supplierId: number, containerId: number): Promise<{ quantity: number; deposit: number }> {
+  const table = schema.boissonSupplierDeposits;
+  const row = await db
+    .select({ quantity: sql<number>`COALESCE(SUM(${table.quantityDelta}), 0)`, deposit: sql<number>`COALESCE(SUM(${table.amountDelta}), 0)` })
+    .from(table)
+    .where(and(eq(table.supplierId, supplierId), eq(table.containerId, containerId)))
+    .get();
+  return { quantity: Number(row?.quantity ?? 0), deposit: Number(row?.deposit ?? 0) };
+}
+
+interface SupplierDepositInput {
+  supplierId: number;
+  containerId: number;
+  storeId: number;
+  quantity: number;
+  method: SupplierDepositMethod;
+  userId: number;
+  referenceType?: string;
+  referenceId?: number;
+}
+
+async function writeSupplierDepositInTx(db: Database, input: SupplierDepositInput, direction: 1 | -1, amount: number): Promise<void> {
+  if (!["cash", "card", "mobile_money"].includes(input.method)) throw new Error(t("boissons.errors.depositMethod"));
+  const movement = await db
+    .insert(schema.boissonSupplierDeposits)
+    .values({
+      supplierId: input.supplierId,
+      containerId: input.containerId,
+      quantityDelta: direction * input.quantity,
+      amountDelta: direction * amount,
+      movementType: direction > 0 ? "deposit_paid" : "deposit_recovered",
+      referenceType: input.referenceType ?? null,
+      referenceId: input.referenceId ?? null,
+      createdBy: input.userId,
+    })
+    .returning()
+    .get();
+  if (amount > 0) {
+    await db.insert(schema.payments).values({
+      referenceType: direction > 0 ? "boisson_supplier_deposit" : "boisson_supplier_deposit_refund",
+      referenceId: movement.id,
+      method: input.method,
+      amount,
+      receivedBy: input.userId,
+      storeId: input.storeId,
+    });
+  }
+}
+
+/** Consigne payée au fournisseur pour des emballages reçus pleins. SANS transaction (depuis l'achat). */
+export async function paySupplierDepositInTx(db: Database, input: SupplierDepositInput & { unitDeposit?: number }): Promise<void> {
+  assertPositiveInt(input.quantity);
+  const unit = input.unitDeposit ?? (await requireContainer(db, input.containerId)).depositAmount;
+  if (!Number.isFinite(unit) || unit < 0) throw new Error(t("boissons.errors.depositInvalid"));
+  await writeSupplierDepositInTx(db, input, 1, roundMoney(unit * input.quantity));
+}
+
+/**
+ * Des vides repartent chez ce fournisseur : on récupère la consigne moyenne versée, au plus pour ce qu'il nous en doit.
+ * SANS transaction. Renvoie le montant récupéré.
+ */
+export async function recoverSupplierDepositInTx(db: Database, input: SupplierDepositInput): Promise<number> {
+  const held = await getSupplierContainerHolding(db, input.supplierId, input.containerId);
+  const count = Math.min(input.quantity, held.quantity);
+  if (count <= 0) return 0;
+  const amount = roundMoney((held.deposit / held.quantity) * count);
+  await writeSupplierDepositInTx(db, { ...input, quantity: count }, -1, amount);
+  return amount;
+}
+
+export interface BoissonSupplierHoldingRow {
+  supplierId: number;
+  supplierName: string;
+  containerId: number;
+  containerName: string;
+  quantity: number;
+  deposit: number;
+}
+
+/** Ce que chaque fournisseur nous doit : une ligne par fournisseur et type d'emballage encore consigné. */
+export async function listBoissonSupplierHoldings(db: Database): Promise<BoissonSupplierHoldingRow[]> {
+  const table = schema.boissonSupplierDeposits;
+  const rows = await db
+    .select({ supplierId: table.supplierId, containerId: table.containerId, quantity: sql<number>`SUM(${table.quantityDelta})`, deposit: sql<number>`SUM(${table.amountDelta})` })
+    .from(table)
+    .groupBy(table.supplierId, table.containerId);
+  const held = rows.filter((r) => Number(r.quantity) > 0);
+  if (held.length === 0) return [];
+  const [suppliers, containers] = await Promise.all([db.select({ id: schema.suppliers.id, name: schema.suppliers.name }).from(schema.suppliers), listContainers(db)]);
+  const supplierName = new Map(suppliers.map((s) => [s.id, s.name]));
+  const containerName = new Map(containers.map((c) => [c.id, c.name]));
+  return held
+    .map((r) => ({
+      supplierId: r.supplierId,
+      supplierName: supplierName.get(r.supplierId) ?? "",
+      containerId: r.containerId,
+      containerName: containerName.get(r.containerId) ?? "",
+      quantity: Number(r.quantity),
+      deposit: Number(r.deposit),
+    }))
+    .sort((a, b) => a.supplierName.localeCompare(b.supplierName) || a.containerName.localeCompare(b.containerName));
 }

@@ -4750,6 +4750,10 @@
     }
   },
   "boissons": {
+    "journal": {
+      "recovered": "Container deposit recovered from {{supplier}}",
+      "paid": "Container deposit paid to {{supplier}}"
+    },
     "panel": {
       "customerNeeded": "The deposit is recorded against a customer: pick one, or tick “Drunk on site / handed back”.",
       "toCollect": "Deposit to collect on top: {{amount}}",
@@ -4769,6 +4773,7 @@
       "deposits": "Deposits"
     },
     "errors": {
+      "depositMethod": "That payment method is not accepted for the deposit.",
       "quantityPositive": "The quantity must be a positive whole number.",
       "containerNotFound": "Container type not found.",
       "productNotFound": "This drink has no container setup.",
@@ -4801,6 +4806,8 @@
       "none": "None"
     },
     "containers": {
+      "noSupplier": "No supplier",
+      "supplierPick": "Supplier (to recover the deposit)",
       "title": "Containers",
       "hint": "Create your deposit bottle and crate types, then tell each drink which ones it uses.",
       "typesTitle": "Container types and empties in the shop",
@@ -4851,6 +4858,11 @@
       "bottleSummary": "{{count}} bottle(s)"
     },
     "receive": {
+      "depositTotal": "Deposit to pay: {{amount}}",
+      "depositMethod": "Deposit payment",
+      "unitDeposit": "Deposit per container",
+      "depositHint": "Paid separately, not part of the invoice. Suggested count = containers received full; enter 0 if the supplier takes no deposit.",
+      "depositTitle": "Supplier deposit",
       "title": "Drinks delivery",
       "hint": "Crates received go into storage; record the empties handed back to the supplier.",
       "pickSupplier": "Pick a supplier",
@@ -4866,6 +4878,9 @@
       "total": "Total: {{amount}}"
     },
     "deposits": {
+      "supplier": "Supplier",
+      "suppliersHint": "Recovered when the empties go back: at delivery, or with “Return to supplier” on the Containers page.",
+      "suppliersTitle": "Deposits paid to suppliers",
       "title": "Container deposits",
       "hint": "What customers hold, and the deposit owed back to them.",
       "liability": "Deposits to give back: {{amount}}",
@@ -4889,6 +4904,7 @@
       "totalReturned": "Container deposits returned"
     },
     "balance": {
+      "supplierDeposits": "Deposits paid to suppliers",
       "deposits": "Container deposits to give back"
     }
   },

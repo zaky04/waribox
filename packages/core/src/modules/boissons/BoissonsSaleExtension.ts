@@ -5,7 +5,15 @@ import { roundMoney } from "../../domain/money";
 import { assertMasterOnly, isRelayDevice } from "../../domain/relayGuard";
 import { registerReceiptExtras } from "../../services/receiptExtensions";
 import { registerPurchaseExtension, registerRefundExtension, registerSaleHook } from "../../services/saleExtensions";
-import { BOISSONS_MODULE_ID, getContainerHolding, getEmptyContainerBalance, recordContainerMovementInTx } from "./BoissonsService";
+import {
+  BOISSONS_MODULE_ID,
+  getContainerHolding,
+  getEmptyContainerBalance,
+  paySupplierDepositInTx,
+  recordContainerMovementInTx,
+  recoverSupplierDepositInTx,
+  type SupplierDepositMethod,
+} from "./BoissonsService";
 
 // Emballages d'une vente de boissons. Les écrans joignent (clé `extensions.boissons`) une entrée par variante :
 //  - `crates` : casiers qui partent avec la vente (les quantités de la vente restent en bouteilles) ;
@@ -111,27 +119,37 @@ registerSaleHook(BOISSONS_MODULE_ID, async (ctx) => {
 });
 
 // Réception chez le fournisseur : les pleines entrent par l'achat normal ; les vides rendues sortent du magasin dans la
-// même transaction (impossible d'en rendre plus qu'on n'en a).
+// même transaction (impossible d'en rendre plus qu'on n'en a). La consigne du fournisseur est à part de la facture et des
+// charges : on récupère celle des vides rendues, puis on paie celle des emballages reçus pleins.
 export interface BoissonsPurchaseData {
-  lines: { containerId: number; emptiesReturned: number }[];
+  lines: { containerId: number; emptiesReturned: number; consigned?: number; unitDeposit?: number }[];
+  /** Mode de paiement (et de récupération) des consignes ; espèces par défaut. */
+  depositMethod?: SupplierDepositMethod;
 }
 
 registerPurchaseExtension(BOISSONS_MODULE_ID, async (ctx) => {
   const data = ctx.data as BoissonsPurchaseData;
   if (!data || !Array.isArray(data.lines)) return;
   assertMasterOnly("operation");
+  const purchase = await ctx.db.select({ supplierId: schema.purchases.supplierId }).from(schema.purchases).where(eq(schema.purchases.id, ctx.purchaseId)).get();
+  const common = { supplierId: purchase!.supplierId, storeId: ctx.storeId, method: data.depositMethod ?? "cash", userId: ctx.userId, referenceType: "purchase", referenceId: ctx.purchaseId };
   for (const line of data.lines) {
-    if (line.emptiesReturned === 0) continue;
-    if (!Number.isInteger(line.emptiesReturned) || line.emptiesReturned < 0) throw new Error(t("boissons.errors.quantityPositive"));
-    await recordContainerMovementInTx(ctx.db, {
-      containerId: line.containerId,
-      storeId: ctx.storeId,
-      delta: -line.emptiesReturned,
-      movementType: "supplier_return",
-      referenceType: "purchase",
-      referenceId: ctx.purchaseId,
-      userId: ctx.userId,
-    });
+    if (line.emptiesReturned !== 0) {
+      if (!Number.isInteger(line.emptiesReturned) || line.emptiesReturned < 0) throw new Error(t("boissons.errors.quantityPositive"));
+      await recordContainerMovementInTx(ctx.db, {
+        containerId: line.containerId,
+        storeId: ctx.storeId,
+        delta: -line.emptiesReturned,
+        movementType: "supplier_return",
+        referenceType: "purchase",
+        referenceId: ctx.purchaseId,
+        userId: ctx.userId,
+      });
+      await recoverSupplierDepositInTx(ctx.db, { ...common, containerId: line.containerId, quantity: line.emptiesReturned });
+    }
+    if (line.consigned) {
+      await paySupplierDepositInTx(ctx.db, { ...common, containerId: line.containerId, quantity: line.consigned, unitDeposit: line.unitDeposit });
+    }
   }
 });
 

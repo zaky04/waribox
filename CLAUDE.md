@@ -387,9 +387,14 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   Rien n'est partagé avec le gaz au-delà des points d'extension du cœur. **Écran Ventes normal, caisse simplifiée, devis converti** : la consigne est un **crochet** de vente (`registerSaleHook`) : sans
   saisie, les bouteilles partent avec le client, consigne encaissée et client obligatoire ; le panneau « Emballages consignés »
   (`SalePanel` du registre web, [salePanel.ts](apps/web/src/modules/salePanel.ts), neutre) permet « bu sur place / rendu » et les
-  casiers emportés. Un appareil relié ne consigne rien (grands livres non répliqués). Limites : pas de consigne fournisseur, pas de promotions sur l'écran boissons, variante de
+  casiers emportés. Un appareil relié ne consigne rien (grands livres non répliqués). Limites : pas de promotions sur l'écran boissons, variante de
   base seulement. **Ticket** : ticket commun depuis Vente boissons et l'historique, avec la consigne (hors total) et les
   emballages rendus par type (`registerReceiptExtras`).
+  **Consigne fournisseur** (grand livre `boisson_supplier_deposit_movements`, migration 54) : payée à part à la réception
+  (`extensions.boissons.lines[].consigned`, hors facture et hors charges, `boisson_supplier_deposit`), suivie par fournisseur,
+  récupérée au montant moyen quand les vides repartent (à la réception, ou « Rendre au fournisseur » avec le fournisseur
+  choisi). C'est une **créance au bilan** (`registerBalanceAsset`, neutre, balanceExtensions.ts) et une écriture de trésorerie
+  en face du compte Fournisseurs (`TreasuryEntry.counterpart`). Un achat annulé ou retourné ne la reprend pas.
 - **Pharmacie** ([PharmacyService.ts](packages/core/src/modules/pharmacie/PharmacyService.ts), onglet « Ordonnances ») :
   **rien de médical n'est affirmé ni décidé** — l'application liste, le pharmacien choisit. DCI, dosage, forme et « sur
   ordonnance » sont des champs de `products`. **Équivalents** = même DCI et même dosage (forme si les deux l'ont,

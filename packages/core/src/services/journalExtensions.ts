@@ -17,6 +17,8 @@ export interface TreasuryEntry {
   piece: string;
   label: string;
   method: string | null;
+  /** Compte en face de la trésorerie ; « clients » par défaut. */
+  counterpart?: "clients" | "fournisseurs";
   /** Positif = argent qui entre, négatif = argent rendu. */
   amount: number;
 }

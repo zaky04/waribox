@@ -4750,6 +4750,10 @@
     }
   },
   "boissons": {
+    "journal": {
+      "recovered": "Consigne d'emballages récupérée de {{supplier}}",
+      "paid": "Consigne d'emballages versée à {{supplier}}"
+    },
     "panel": {
       "customerNeeded": "La consigne est au nom d'un client : choisissez-le, ou cochez « Bu sur place / rendu ».",
       "toCollect": "Consigne à encaisser en plus : {{amount}}",
@@ -4769,6 +4773,7 @@
       "deposits": "Consignes"
     },
     "errors": {
+      "depositMethod": "Mode de paiement de la consigne non accepté.",
       "quantityPositive": "La quantité doit être un nombre entier positif.",
       "containerNotFound": "Type d'emballage introuvable.",
       "productNotFound": "Cette boisson n'a pas de fiche emballages.",
@@ -4801,6 +4806,8 @@
       "none": "Aucun"
     },
     "containers": {
+      "noSupplier": "Sans fournisseur",
+      "supplierPick": "Fournisseur (pour récupérer sa consigne)",
       "title": "Emballages",
       "hint": "Créez vos types de bouteilles et de casiers consignés, puis indiquez à chaque boisson lesquels elle utilise.",
       "typesTitle": "Types d'emballages et vides en magasin",
@@ -4851,6 +4858,11 @@
       "bottleSummary": "{{count}} bouteille(s)"
     },
     "receive": {
+      "depositTotal": "Consigne à verser : {{amount}}",
+      "depositMethod": "Paiement de la consigne",
+      "unitDeposit": "Consigne par emballage",
+      "depositHint": "Payée à part, hors facture. Nombre proposé = emballages reçus pleins ; mettez 0 si le fournisseur ne consigne pas.",
+      "depositTitle": "Consigne du fournisseur",
       "title": "Réception de boissons",
       "hint": "Les casiers reçus entrent en réserve ; indiquez les vides rendues au fournisseur.",
       "pickSupplier": "Choisir un fournisseur",
@@ -4866,6 +4878,9 @@
       "total": "Total : {{amount}}"
     },
     "deposits": {
+      "supplier": "Fournisseur",
+      "suppliersHint": "Récupérées quand les vides repartent : à la réception, ou par « Rendre au fournisseur » dans Emballages.",
+      "suppliersTitle": "Consignes versées aux fournisseurs",
       "title": "Consignes d'emballages",
       "hint": "Ce que les clients détiennent, et la consigne à leur rendre.",
       "liability": "Consignes à rendre : {{amount}}",
@@ -4889,6 +4904,7 @@
       "totalReturned": "Consignes d'emballages rendues"
     },
     "balance": {
+      "supplierDeposits": "Consignes versées aux fournisseurs",
       "deposits": "Consignes d'emballages à rendre"
     }
   },

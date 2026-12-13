@@ -5251,3 +5251,9 @@ Remise sur la facture (approbations de la caisse, jamais sous l'acompte) et piè
 Décision du propriétaire : consigne encaissée par défaut et client obligatoire, sauf « bu sur place / rendu » coché. Le
 module passe d'une extension à un crochet de vente (toute vente de l'activité, sauf appareil relié) ; point d'extension
 web neutre `SalePanel`. Un devis converti sans client est donc refusé s'il contient une boisson consignée.
+
+## 2026-12-13 — Boissons : consigne fournisseur
+
+Décision du propriétaire : payée à part à la réception, suivie par fournisseur, hors facture et hors charges, récupérée
+quand on rend les vides. Migration 54 ; point d'extension neutre `registerBalanceAsset` (actif du bilan, écran et exports).
+Les consignes CLIENTS n'ont toujours pas d'écriture au journal de trésorerie SYSCOHADA (manque d'avant ce chantier).

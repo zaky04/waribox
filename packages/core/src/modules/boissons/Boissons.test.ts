@@ -12,6 +12,7 @@ import { listPurchaseUnits } from "../../services/purchaseUnits";
 import { createRefund } from "../../services/RefundsService";
 import { getCashFlow } from "../../services/ReportsService";
 import { createSale } from "../../services/SalesService";
+import { getJournalTresorerie } from "../../services/SyscohadaService";
 import { updateSettings } from "../../services/SettingsService";
 import { transferStock } from "../../services/StockService";
 import { createSupplier } from "../../services/SuppliersService";
@@ -28,6 +29,7 @@ import {
   getContainerHolding,
   getEmptyContainerBalance,
   listBoissons,
+  listBoissonSupplierHoldings,
   recordContainerReturn,
   removeContainer,
   returnContainersToSupplier,
@@ -365,5 +367,49 @@ describe("fournisseur, comptabilité et réglages", () => {
     } finally {
       setRelayDevice(false);
     }
+  });
+});
+
+describe("consignes versées aux fournisseurs", () => {
+  const owed = async () => (await listBoissonSupplierHoldings(device.db!)).find((r) => r.containerId === crateId);
+  const receive = (consigned: number, emptiesReturned: number) =>
+    createPurchase(
+      device.db!,
+      {
+        userId: biz.admin.id,
+        supplierId,
+        storeId: biz.storeId,
+        paymentMethod: "cash",
+        items: [{ variantId, quantity: 12, unitCost: 200 }],
+        extensions: { boissons: { lines: [{ containerId: crateId, emptiesReturned, consigned, unitDeposit: 1500 }] } },
+      },
+      perms(),
+    );
+
+  it("payées à part à la réception, à l'actif, puis récupérées quand les vides repartent", async () => {
+    await adjustEmptyContainers(device.db!, { containerId: crateId, storeId: biz.storeId, delta: 5, reason: "stock" }, perms());
+    const day = new Date().toISOString().slice(0, 10);
+    const flow = async () => (await getCashFlow(device.db!, { from: "2000-01-01", to: day })).byMonth.reduce((n, m) => n + m.net, 0);
+    const sheet = () => getBalanceSheet(device.db!, day);
+    const [before, gapBefore, cash] = [await flow(), (await sheet()).equityGap, await drawer()];
+
+    await receive(3, 0);
+    // Facture 2 400 + consigne 4 500, à part.
+    expect(await flow()).toBeCloseTo(before - 2400 - 4500, 6);
+    expect(await drawer()).toBe(cash - 2400 - 4500);
+    expect(await owed()).toMatchObject({ quantity: 3, deposit: 4500 });
+    expect((await sheet()).moduleAssets).toMatchObject([{ id: "boissons", amount: 4500 }]);
+    expect((await sheet()).equityGap).toBeCloseTo(gapBefore, 6);
+    const journal = await getJournalTresorerie(device.db!, { from: day, to: day });
+    expect(journal.filter((l) => l.piece.startsWith("CF-")).map((l) => l.debit + l.credit)).toEqual([4500, 4500]);
+
+    // Deux vides repartent avec la livraison suivante, sans nouvelle consigne.
+    await receive(0, 2);
+    expect(await owed()).toMatchObject({ quantity: 1, deposit: 1500 });
+    // Puis deux hors achat : on ne récupère que ce que le fournisseur doit encore.
+    const out = await returnContainersToSupplier(device.db!, { containerId: crateId, storeId: biz.storeId, quantity: 2, supplierId, userId: biz.admin.id }, perms());
+    expect(out.refundAmount).toBe(1500);
+    expect(await owed()).toBeUndefined();
+    expect((await sheet()).moduleAssets).toEqual([]);
   });
 });
