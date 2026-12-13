@@ -119,6 +119,7 @@
     "decisionsToSeeDetail": "{{count}} of your requests have been decided."
   },
   "sales": {
+    "receiptPdf": "PDF receipt",
     "title": "Sales",
     "packLineLabel": "{{product}} ({{pack}})",
     "modePos": "Counter Mode",
@@ -5074,6 +5075,7 @@
       "commissions": "Commissions"
     },
     "errors": {
+      "points": "This customer can redeem at most {{max}} points on this checkout.",
       "name": "Enter a name.",
       "duration": "The duration must be a number of minutes between 1 and 1440.",
       "notAService": "This is not a salon service.",
@@ -5150,6 +5152,7 @@
       }
     },
     "checkout": {
+      "promoDiscount": "Promotions: −{{amount}}",
       "title": "Charge the appointment",
       "products": "Extra products",
       "addProduct": "Add a product…",

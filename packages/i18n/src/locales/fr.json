@@ -119,6 +119,7 @@
     "decisionsToSeeDetail": "{{count}} de vos demandes ont été tranchées."
   },
   "sales": {
+    "receiptPdf": "Ticket PDF",
     "title": "Ventes",
     "packLineLabel": "{{product}} ({{pack}})",
     "modePos": "Mode Caisse",
@@ -5074,6 +5075,7 @@
       "commissions": "Commissions"
     },
     "errors": {
+      "points": "Ce client peut échanger au plus {{max}} points sur cet encaissement.",
       "name": "Indiquez un nom.",
       "duration": "La durée doit être un nombre de minutes entre 1 et 1440.",
       "notAService": "Ce n'est pas une prestation du salon.",
@@ -5150,6 +5152,7 @@
       }
     },
     "checkout": {
+      "promoDiscount": "Promotions : −{{amount}}",
       "title": "Encaisser le rendez-vous",
       "products": "Produits en plus",
       "addProduct": "Ajouter un produit…",

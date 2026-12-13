@@ -436,8 +436,16 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   sans mouvement si tous ses articles sont sans stock. Une commission est une **charge quand elle est gagnée** et une dette tant qu'elle n'est pas versée (bilan « Commissions
   dues aux employés », négative si trop versé) ; au journal SYSCOHADA : charge / 422, puis le versement solde le 422
   ([accruedChargeExtensions.ts](packages/core/src/services/accruedChargeExtensions.ts), point d'extension neutre). Les
-  exports qui listent les dépenses montrent toujours les versements. Limites : pas de ticket depuis Rendez-vous (réimpression par l'historique), promotions et points
-  non proposés à l'encaissement d'un rendez-vous, une prestation ne se retire pas du catalogue.
+  exports qui listent les dépenses montrent toujours les versements. **Encaissement d'un
+  rendez-vous** : promotions en cours (cochées d'avance) et points comme à la caisse, calculés par `priceCheckout`
+  ([checkoutPricing.ts](packages/core/src/modules/salon/checkoutPricing.ts), partagé écran / service). **Ticket** : depuis
+  Rendez-vous (PDF ou imprimante), par le constructeur commun ci-dessous. Limite : une prestation ne se retire pas du
+  catalogue.
+- **Ticket d'une vente enregistrée** : [saleReceipt.ts](apps/web/src/features/sales/saleReceipt.ts)
+  (`buildSaleReceiptData`, boutons [SaleReceiptButtons](apps/web/src/components/SaleReceiptButtons.tsx)) sert l'historique
+  et les écrans de module. Un module y ajoute ses lignes (frais compris dans le total) et ses mentions par
+  `registerReceiptExtras` ([receiptExtensions.ts](packages/core/src/services/receiptExtensions.ts)) : ne pas réécrire un
+  constructeur de ticket par métier.
 - **Boucherie / poissonnerie** ([modules/boucherie](packages/core/src/modules/boucherie), activité `boucherie`, onglets Découpe /
   Fraîcheur / Balance, migration 50 : `butcher_cuttings`, `butcher_cutting_outputs`). **Découpe** (`cutPiece`, transaction
   propre) : sort la pièce en FEFO (réserve ou surface, **lots périmés jamais**), entre chaque morceau en surface de vente dans

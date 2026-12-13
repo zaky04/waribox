@@ -5210,3 +5210,13 @@ s'applique à chaque découpe : plusieurs petites découpes restent chacune sous
 
 **Preuves** : 827 tests core verts, sept mutations détectées. À l'écran : champ d'ajout sur Achats, statut « Remboursée »,
 affichage du réglage. La découpe, les commissions et le seuil des invendus n'ont été vérifiés que par les tests.
+
+## 2026-12-13 — Limites des modules métier : salon
+
+- Encaissement d'un rendez-vous : promotions en cours (cochées d'avance, décochables) et points de fidélité, avec les
+  règles de la caisse (`priceCheckout`, partagé entre l'écran et `checkoutAppointment`). Demander plus de points que
+  possible est refusé, jamais réduit en silence. La commission porte sur le montant payé.
+- Ticket depuis Rendez-vous. Le constructeur de ticket de l'historique est devenu commun (`buildSaleReceiptData`), avec un
+  point d'extension neutre `registerReceiptExtras`. Au passage : une vente entièrement à crédit réimprimée depuis
+  l'historique n'affiche plus son total comme « payé ».
+- **Preuves** : 2 tests, quatre mutations détectées. Rien vu à l'écran.
