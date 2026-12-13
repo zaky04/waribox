@@ -45,7 +45,7 @@ registerPriceRule("quincaillerie", async (db, lines, { customerId }) => {
 registerPurchaseUnits("quincaillerie", async (db) => {
   if ((await getSettings(db)).sectorType !== "quincaillerie") return [];
   const rows = await db.select().from(schema.quincailleriePackagings);
-  return rows.map(({ id, variantId, name, factor }) => ({ id, variantId, name, factor }));
+  return rows.map(({ id, variantId, name, factor, price }) => ({ id, variantId, name, factor, price }));
 });
 
 async function catalogPrice(db: Database, variantId: number): Promise<number> {

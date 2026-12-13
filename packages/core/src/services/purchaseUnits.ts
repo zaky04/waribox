@@ -10,6 +10,8 @@ export interface PurchaseUnit {
   name: string;
   /** Unités de base contenues. */
   factor: number;
+  /** Prix de vente du conditionnement entier, si le métier en fixe un (devis, bons de service). */
+  price?: number;
 }
 
 export type PurchaseUnitProvider = (db: Database) => Promise<PurchaseUnit[]>;

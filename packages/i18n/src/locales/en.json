@@ -1554,6 +1554,8 @@
     }
   },
   "serviceOrders": {
+    "fromCatalogPlaceholder": "Pick an item or a box…",
+    "fromCatalog": "Catalogue item (prefills label and price, stock unchanged)",
     "title": "Service tickets",
     "newTicket": "New ticket",
     "tracking": "Tracking",

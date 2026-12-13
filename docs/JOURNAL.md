@@ -5267,3 +5267,8 @@ d'atelier (ESC/POS et PDF) depuis l'écran Atelier.
 
 Décision du propriétaire : pièces comprises dans le devis, sorties du stock à la remise, seul leur coût compte.
 Migration 56. Choix fait ici : une réparation gratuite passe ses pièces en perte ; une pièce manquante refuse la remise.
+
+## 2026-12-13 — Quincaillerie : carton sur devis et bons de service
+
+Devis : on choisit un carton, la trace suit jusqu'à la vente (migration 57). Bons de service (décision du propriétaire) :
+choisir un article ou un carton préremplit libellé et prix, aucun mouvement de stock.

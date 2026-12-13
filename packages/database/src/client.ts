@@ -1185,6 +1185,11 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_telephonie_repair_parts ON telephonie_repair_parts(repair_id)",
     ],
   },
+  // Devis : trace du conditionnement choisi (carton, rouleau…), comme sur les ventes et les achats.
+  {
+    id: 57,
+    statements: ["ALTER TABLE quote_items ADD COLUMN pack_name TEXT", "ALTER TABLE quote_items ADD COLUMN pack_factor REAL"],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

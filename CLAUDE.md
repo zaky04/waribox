@@ -357,8 +357,10 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `pricing.ts`, partagé entre l'écran et le contrôle de la vente. **Point d'extension neutre** `registerPriceRule`
   (saleExtensions.ts) : sans lui, un prix sous le catalogue exigerait un responsable ; la règle ne vaut que si
   `sectorType = quincaillerie`. **Devis** : mêmes prix que la vente (`quoteUnitPrices`, QuotesService, même règle à la
-  création et à la conversion ; le devis ne dépasse jamais le prix demandé). **Bons de service** : non (lignes libres,
-  sans lien au catalogue). Fixer ces prix exige `edit_product_prices` (+ approbation au-delà du seuil). Les deux
+  création et à la conversion ; le devis ne dépasse jamais le prix demandé). **Devis au carton** (migration 57,
+  `quote_items.pack_name/pack_factor`) : l'écran Devis propose les cartons (`PurchaseUnit.price`), la conversion transporte la
+  trace à la vente. **Bons de service** : choisir un article ou un carton préremplit libellé et prix de la ligne, sans aucun
+  mouvement de stock (ni prix de gros). Fixer ces prix exige `edit_product_prices` (+ approbation au-delà du seuil). Les deux
   tables sont dans l'instantané. La saisie directe des quantités dans le panier (2,5 m) est propre à ce métier. Pas de
   liste de réapprovisionnement propre : la page Achats en propose déjà une. **Achat au carton** : point d'extension neutre
   `registerPurchaseUnits` / `listPurchaseUnits` ([purchaseUnits.ts](packages/core/src/services/purchaseUnits.ts)) ; la page
@@ -369,7 +371,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   aucun calcul n'en dépend) ; `packTrace` relit « N × carton à tel prix » pour le ticket réimprimé, l'historique des
   achats et la réception (comptée d'office en cartons). Une vente d'un appareil relié la transporte jusqu'au Maître
   (un Maître plus ancien l'ignore). Limites : les opérations d'avant la migration 36 restent en unités, étiquettes à
-  l'unité (une par carton saisi), devis et bons de service au prix de détail ; la fenêtre de remboursement et les
+  l'unité (une par carton saisi), la fenêtre de remboursement et les
   rapports restent en unité de base.
 - **Dépôt de boissons / buvette** ([modules/boissons](packages/core/src/modules/boissons), activité `boissons`, onglets Vente /
   Réception / Emballages / Consignes, migration 44) : stock **en bouteilles** ; des **types d'emballages**

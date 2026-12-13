@@ -1554,6 +1554,8 @@
     }
   },
   "serviceOrders": {
+    "fromCatalogPlaceholder": "Choisir un article ou un carton…",
+    "fromCatalog": "Article du catalogue (libellé et prix préremplis, stock inchangé)",
     "title": "Tickets de service",
     "newTicket": "Nouveau ticket",
     "tracking": "Suivi",
