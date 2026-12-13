@@ -1,7 +1,8 @@
 import { useApproval } from "../approval/ApprovalProvider";
 import { formatAmount } from "../../lib/format";
-import { getStockExemptVariants, getNothingToRestockVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listSaleItems, listSaleSerials, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
+import { getStockExemptVariants, getNothingToRestockVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listRefundsForSale, listSaleItems, planRefundAmounts, listSaleSerials, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
+import { getCurrency } from "@gestion-boutique/i18n";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
@@ -40,6 +41,7 @@ export function RefundModal({
 
   const [items, setItems] = useState<SaleItem[]>([]);
   const [refunded, setRefunded] = useState<Record<number, number>>({});
+  const [refundedTotal, setRefundedTotal] = useState(0);
   const [lines, setLines] = useState<Record<number, RefundLineState>>({});
   const [reason, setReason] = useState("");
   const [method, setMethod] = useState<RefundMethod>("cash");
@@ -63,6 +65,7 @@ export function RefundModal({
       setSoldSerials((await listSaleSerials(db, sale.id)).filter((s) => !s.refunded));
       setItems(saleItems);
       setRefunded(refundedQty);
+      setRefundedTotal((await listRefundsForSale(db, sale.id)).reduce((sum, r) => sum + r.total, 0));
       const initialLines: Record<number, RefundLineState> = {};
       for (const item of saleItems) {
         initialLines[item.id] = { quantity: "", restock: !exempt.has(item.variantId) };
@@ -76,11 +79,16 @@ export function RefundModal({
 
   // Une remise sur la facture est répartie sur les lignes (même règle que le service).
   const paidFactor = invoiceDiscountFactor(sale.discount, items.reduce((sum, item) => sum + item.total, 0));
-  const previewTotal = items.reduce((sum, item) => {
-    const qty = Number(lines[item.id]?.quantity ?? 0);
-    if (!qty || qty <= 0) return sum;
-    return sum + (item.total * paidFactor * qty) / item.quantity;
-  }, 0);
+  // Même calcul que le service (arrondi compris) : le montant affiché est celui qui sera rendu.
+  const picked = items.map((item) => ({ item, qty: Math.max(0, Number(lines[item.id]?.quantity ?? 0) || 0) }));
+  const previewTotal = planRefundAmounts({
+    lines: picked.filter((p) => p.qty > 0).map((p) => (p.item.total * paidFactor * p.qty) / p.item.quantity),
+    priorExact: items.reduce((sum, item) => sum + (item.total * paidFactor * (refunded[item.id] ?? 0)) / item.quantity, 0),
+    decimals: getCurrency().decimals,
+    saleTotal: sale.total,
+    refundedTotal,
+    everythingReturned: picked.every((p) => (refunded[p.item.id] ?? 0) + p.qty >= p.item.quantity),
+  }).total;
 
   const handleSubmit = async () => {
     if (!user) return;

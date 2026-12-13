@@ -5176,3 +5176,18 @@ Tauri / Android, panier au poids en 375 px.
 fois les invendus (reproduit à l'écran : reste 10, puis -20). Les deux boutons sont désactivés le temps de l'écriture, comme
 à la boucherie. Vérifié à l'écran après correction (reste 10, trois clics, reste 0). Pas de test automatique : le projet n'a
 pas de test d'interface.
+
+## 2026-12-13 — Remboursements arrondis à la devise
+
+**Décision du propriétaire** : en francs CFA, un remboursement ne porte plus de centimes (une remise sur la facture ou une
+quantité décimale donnait par exemple 4 642,85).
+
+- `planRefundAmounts` (`domain/money.ts`) arrondit aux décimales de la devise (au franc en XOF/XAF, au centime sinon). Il
+  est partagé entre `createRefund` et la fenêtre de remboursement : le montant affiché est celui qui est rendu.
+- L'arrondi porte sur le **cumul** remboursé de la vente : des retours un par un ne rendent jamais plus que ce qui a été
+  payé. Quand tout est rendu, on rend exactement le reste, frais de livraison exclus.
+- La TVA du remboursement n'est pas arrondie au franc (inchangé), ni les totaux de vente.
+- Un ancien remboursement au centime reste tel quel ; le dernier retour de la vente solde l'écart, centimes compris.
+- **Preuves** : `RefundRounding.test.ts` (5 tests), quatre mutations détectées. `AccountingTotals.test.ts` attend désormais
+  97 et 100 F au lieu de 96,67 et 99,67. À l'écran : montant affiché puis remboursement d'une vente sans remise ; le cas
+  avec remise n'a été couvert que par les tests.

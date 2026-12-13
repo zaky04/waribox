@@ -100,7 +100,7 @@ describe("totaux comptables", () => {
     // Rembourser une ligne rend sa part payée, pas le prix plein ; rendre tout rend exactement le total.
     const items = await lines(sale.id);
     const first = await refund(sale.id, [{ saleItemId: items[0]!.id, quantity: 1 }]);
-    expect(first.total).toBe(96.67);
+    expect(first.total).toBe(97);
     const rest = await refund(sale.id, [{ saleItemId: items[1]!.id, quantity: 1 }, { saleItemId: items[2]!.id, quantity: 1 }]);
     expect(round(first.total + rest.total)).toBe(290);
     await expectBalanced();
@@ -112,8 +112,8 @@ describe("totaux comptables", () => {
   it("ne change rien à une vente sans remise sur la facture", async () => {
     const sale = await sell([{ quantity: 3, discount: 1 }], 0);
     const [item] = await lines(sale.id);
-    expect((await refund(sale.id, [{ saleItemId: item!.id, quantity: 1 }])).total).toBe(99.67);
-    expect((await refund(sale.id, [{ saleItemId: item!.id, quantity: 2 }])).total).toBe(199.33);
+    expect((await refund(sale.id, [{ saleItemId: item!.id, quantity: 1 }])).total).toBe(100);
+    expect((await refund(sale.id, [{ saleItemId: item!.id, quantity: 2 }])).total).toBe(199);
     await expectBalanced();
   });
 });
