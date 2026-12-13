@@ -283,4 +283,4 @@ registerRefundExtension(BOISSONS_MODULE_ID, async (ctx) => {
       }
     }
   }
-});
+}, { masterOnlySector: "boissons" });

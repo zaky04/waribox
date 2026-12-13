@@ -8,7 +8,7 @@ import { createGrantStore } from "./approvalGrants";
 import { applyRemoteSyncEvent } from "./applyRemoteEvents";
 import { buildCatalogSnapshot } from "./snapshot";
 import { appendToSyncLog, getMaxSyncSeq, isDeviceRevoked, listSyncLogSince, revokeDevice as revokeDeviceInStore } from "./syncStore";
-import type { SyncEvent } from "./syncEvents";
+import { COMMAND_EVENT_TYPES, type SyncEvent } from "./syncEvents";
 import { t } from "@gestion-boutique/i18n";
 
 // Cœur du protocole côté Maître, sans réseau ni interface : on lui donne une
@@ -40,6 +40,7 @@ const KNOWN_EVENT_TYPES = new Set([
   "expense.created",
   "approvalRequest.created",
   "approvalRequest.decided",
+  ...COMMAND_EVENT_TYPES,
 ]);
 
 function isSyncEvent(value: unknown): value is SyncEvent {

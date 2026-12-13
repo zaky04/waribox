@@ -278,6 +278,7 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
             pendingAcksRef.current.delete(message.correlationId);
             const reason = typeof message.payload.reason === "string" ? message.payload.reason : t("network.worker.errors.rejected");
             void markOutboxRejected(db, outboxId, reason).then(refreshRejected);
+            sync.noteRejected();
           }
         } else if (message.type === WsMessageTypes.syncAck) {
           const outboxId = pendingAcksRef.current.get(message.correlationId);
@@ -336,7 +337,7 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
     if (!enabled) return;
     unsubscribeLocalSyncRef.current = onSyncEvent((event) => {
       // Synchrone : un état du Maître demandé avant cet événement serait périmé (voir workerSync.ts).
-      sync.noteLocalEvent();
+      sync.noteLocalEvent(event);
       void (async () => {
         // L'autorisation du Maître pour le responsable qui a approuvé (si besoin) part avec l'événement.
         const outboxId = await enqueueOutbox(db, attachApprovalGrant(event));

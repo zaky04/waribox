@@ -28,7 +28,12 @@ export type SyncEventType =
   | "stockBreakdown.created"
   | "expense.created"
   | "approvalRequest.created"
-  | "approvalRequest.decided";
+  | "approvalRequest.decided"
+  | "refund.created";
+
+// Opérations qu'un appareil relié demande au Maître de REJOUER avec le même code que la sienne (voir docs/REPLICATION.md).
+// Reçues sur un appareil relié, elles ne sont pas rejouées : l'état des documents du Maître suffit (voir documents.ts).
+export const COMMAND_EVENT_TYPES: ReadonlySet<SyncEventType> = new Set<SyncEventType>(["refund.created"]);
 
 export interface SyncEvent<T = unknown> {
   eventId: string;
@@ -153,6 +158,15 @@ export interface ExpenseCreatedEventPayload {
     storeId: number | null;
   };
   payment: { syncId: string; method: string; amount: number; storeId: number | null; createdAt: string };
+}
+
+export interface RefundCreatedEventPayload {
+  refund: { syncId: string; saleSyncId: string; userId: number; reason: string; method: string; createdAt: string };
+  lines: { syncId: string; saleItemSyncId: string; quantity: number; restock: boolean }[];
+  // Ce que l'appareil d'origine a réellement rendu : le Maître refuse s'il arrive à autre chose.
+  total: number;
+  cashRefund: number;
+  extensions?: Record<string, unknown>;
 }
 
 // Demande d'approbation (dépense, stock manuel) : copie de la ligne, l'identité est le syncId.

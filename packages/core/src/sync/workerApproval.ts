@@ -49,7 +49,7 @@ export async function isEventAlreadyApplied(db: Database, event: SyncEvent): Pro
   }
 }
 
-async function loadActorPermissions(db: Database, userId: number | null | undefined): Promise<PermissionSet> {
+export async function loadActorPermissions(db: Database, userId: number | null | undefined): Promise<PermissionSet> {
   if (userId == null) return {};
   const row = await db
     .select({ permissions: schema.roles.permissions, overrides: schema.users.permissionOverrides })

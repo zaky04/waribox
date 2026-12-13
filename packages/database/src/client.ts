@@ -124,6 +124,11 @@ export interface Migration {
   statements: string[];
 }
 
+// Donne un identifiant universel (forme UUID v4) aux lignes qui n'en ont pas.
+function backfillSyncId(table: string): string {
+  return `UPDATE ${table} SET sync_id = lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))) WHERE sync_id IS NULL`;
+}
+
 export const MIGRATIONS: Migration[] = [
   {
     id: 1,
@@ -1143,6 +1148,18 @@ export const MIGRATIONS: Migration[] = [
   },
   // Boucherie : perte de découpe tolérée sans approbation (en % du poids de la pièce).
   { id: 52, statements: ["ALTER TABLE business_settings ADD COLUMN butcher_loss_tolerance_percent REAL NOT NULL DEFAULT 10"] },
+  // Mode réseau : identité universelle des documents échangés entre Maître et appareils reliés (voir docs/REPLICATION.md),
+  // y compris pour les lignes écrites avant.
+  {
+    id: 53,
+    statements: [
+      ...["refunds", "refund_items", "credit_repayments", "supplier_debts", "supplier_debt_payments"].flatMap((table) => [
+        `ALTER TABLE ${table} ADD COLUMN sync_id TEXT`,
+        `CREATE UNIQUE INDEX idx_${table}_sync_id ON ${table}(sync_id) WHERE sync_id IS NOT NULL`,
+      ]),
+      ...["sales", "sale_items", "payments", "customer_credits", "refunds", "refund_items", "credit_repayments", "supplier_debts", "supplier_debt_payments"].map(backfillSyncId),
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

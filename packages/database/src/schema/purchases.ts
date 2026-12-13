@@ -49,6 +49,7 @@ export const purchaseItems = sqliteTable("purchase_items", {
 
 export const supplierDebts = sqliteTable("supplier_debts", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   supplierId: integer("supplier_id")
     .notNull()
     .references(() => suppliers.id),
@@ -65,6 +66,7 @@ export const supplierDebts = sqliteTable("supplier_debts", {
 
 export const supplierDebtPayments = sqliteTable("supplier_debt_payments", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   debtId: integer("debt_id")
     .notNull()
     .references(() => supplierDebts.id),

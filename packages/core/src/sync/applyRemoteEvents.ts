@@ -9,7 +9,10 @@ import { computeTaxAmount, saleTaxTotal } from "../domain/tax";
 import { getStockExemptVariants } from "../services/saleExtensions";
 import { applyApprovalRequestCreated, applyApprovalRequestDecided } from "../services/ApprovalRequestsService";
 import { APPROVAL_GATED_EVENT_TYPES, assertWorkerEventApproved, isEventAlreadyApplied } from "./workerApproval";
+import { replayRefund } from "../services/RefundsService";
+import { COMMAND_EVENT_TYPES } from "./syncEvents";
 import type {
+  RefundCreatedEventPayload,
   ApprovalRequestCreatedEventPayload,
   ApprovalRequestDecidedEventPayload,
   ExpenseCreatedEventPayload,
@@ -316,6 +319,8 @@ async function applySaleCreated(db: Database, payload: SaleCreatedEventPayload):
       method: payload.payment.method,
       amount: payload.payment.amount,
       storeId: payload.payment.storeId,
+      receivedBy: payload.sale.userId,
+      createdAt: payload.sale.createdAt,
     });
   }
 
@@ -600,7 +605,11 @@ export async function applyRemoteSyncEvent(
   if (origin === "worker" && APPROVAL_GATED_EVENT_TYPES.has(event.type) && !(await isEventAlreadyApplied(db, event))) {
     await assertWorkerEventApproved(db, event, verifiedApproverId);
   }
+  // Une opération « à rejouer » n'est rejouée que par le Maître ; un appareil relié reçoit l'état des documents.
+  if (origin === "master" && COMMAND_EVENT_TYPES.has(event.type)) return;
   switch (event.type) {
+    case "refund.created":
+      return replayRefund(db, event.payload as RefundCreatedEventPayload, verifiedApproverId);
     case "sale.created":
       return applySaleCreated(db, event.payload as SaleCreatedEventPayload);
     case "stockEntry.created":

@@ -9,6 +9,7 @@ import { users } from "./users";
 // client via payments (referenceType "refund").
 export const refunds = sqliteTable("refunds", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   saleId: integer("sale_id")
     .notNull()
     .references(() => sales.id),
@@ -28,6 +29,7 @@ export const refunds = sqliteTable("refunds", {
 
 export const refundItems = sqliteTable("refund_items", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   refundId: integer("refund_id")
     .notNull()
     .references(() => refunds.id),

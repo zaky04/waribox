@@ -117,4 +117,4 @@ registerRefundExtension(TELEPHONIE_MODULE_ID, async (ctx) => {
   }
   const stray = provided.find((s) => !used.has(s));
   if (stray) throw new Error(t("telephonie.errors.serialNotInSale", { serial: stray }));
-});
+}, { masterOnlySector: "telephonie" });
