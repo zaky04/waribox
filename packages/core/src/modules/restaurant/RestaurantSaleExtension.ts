@@ -12,10 +12,12 @@ import { RESTAURANT_MODULE_ID, getDishVariantIds, ingredientNeeds, planOrderPaym
 // Un plat avec fiche technique n'a pas de stock : `createSale` ne le contrôle ni ne le décrémente.
 // Pour une vente donnée (remboursement) : les plats actuels ET ceux dont des ingrédients sont sortis à cette vente (la fiche
 // a pu être retirée depuis), moins tout ce qui est réellement sorti de son propre stock à la vente.
-// Matières premières (écartées de la grille de vente sans prix) : les ingrédients des fiches.
-registerIngredientSource(RESTAURANT_MODULE_ID, async (db) =>
-  (await db.select({ id: schema.restaurantDishItems.ingredientVariantId }).from(schema.restaurantDishItems)).map((r) => r.id),
-);
+// Matières premières (écartées de la grille de vente sans prix) : les ingrédients des fiches et les préparations.
+registerIngredientSource(RESTAURANT_MODULE_ID, async (db) => {
+  const items = await db.select({ id: schema.restaurantDishItems.ingredientVariantId }).from(schema.restaurantDishItems);
+  const preparations = await db.select({ id: schema.restaurantPreparations.variantId }).from(schema.restaurantPreparations);
+  return [...items, ...preparations].map((r) => r.id);
+});
 
 registerStockExemption(RESTAURANT_MODULE_ID, async (db, variantIds, saleId) => {
   const dishes = await getDishVariantIds(db, variantIds);

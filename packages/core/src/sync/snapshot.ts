@@ -4,6 +4,7 @@ import { eq, getTableName, inArray, is, sql } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { REMOTE_PIN_HASH } from "../auth/pin";
 import { DEVICE_LOCAL_SETTINGS } from "../domain/relayGuard";
+import { applyDocuments, buildDocuments, type Documents } from "./documents";
 import { getCatalogHashes, setCatalogHashes } from "./syncStore";
 
 // État que le Maître transmet à un appareil relié — voir CLAUDE.md, mode réseau.
@@ -58,6 +59,7 @@ export interface CatalogSnapshot {
   roles?: Array<typeof schema.roles.$inferSelect>;
   users?: Array<typeof schema.users.$inferSelect>;
   /** Fusionnés par syncId. */
+  serviceTariffs?: Array<typeof schema.serviceTariffs.$inferSelect>;
   customers?: Array<typeof schema.customers.$inferSelect>;
   stockBatches?: Array<typeof schema.stockBatches.$inferSelect>;
   // Demandes d'approbation encore en attente au moment du premier appairage : un téléphone
@@ -67,6 +69,8 @@ export interface CatalogSnapshot {
   // rapport avec ce qu'un appareil relié a besoin de faire : il ne quitte jamais le Maître.
   // Les hash de PIN sont remplacés par un marqueur (voir buildCatalogSnapshot).
   businessSettings?: Omit<typeof schema.businessSettings.$inferSelect, "maintenanceCodeHash" | "maintenanceCodeFailedAttempts" | "maintenanceCodeLockedUntil">;
+  /** Documents (ventes récentes, créances, dettes…) : voir documents.ts. */
+  documents?: Documents;
   /** Soldes de stock du Maître à `asOfSeq` — l'appareil relié s'y aligne. */
   stockBalances?: StockBalance[];
   /** Empreinte de chaque table transmise (l'appareil les garde pour ne redemander que ce qui change). */
@@ -74,7 +78,7 @@ export interface CatalogSnapshot {
 }
 
 /** Tables remplacées en bloc, dans l'ordre d'application. */
-const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale", "boissonContainers", "boissonProfiles", "bakeryOrders", "telephonieProfiles", "salonServices", "garageVehicles", "garageOrders", "garageOrderLines"] as const;
+const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale", "boissonContainers", "boissonProfiles", "bakeryOrders", "telephonieProfiles", "salonServices", "garageVehicles", "garageOrders", "garageOrderLines", "serviceTariffs"] as const;
 const MERGED_TABLES = ["stockBatches", "customers"] as const;
 type ReplacedTable = (typeof REPLACED_TABLES)[number];
 
@@ -155,6 +159,7 @@ export async function buildCatalogSnapshot(db: Database, options: BuildSnapshotO
     productVariants: byIdentity(await db.select().from(schema.productVariants)),
     stockLocations: byIdentity(await db.select().from(schema.stockLocations)),
     suppliers: byIdentity(await db.select().from(schema.suppliers)),
+    serviceTariffs: byIdentity(await db.select().from(schema.serviceTariffs)),
     quincailleriePackagings: byIdentity(await db.select().from(schema.quincailleriePackagings)),
     quincaillerieWholesale: byIdentity(await db.select().from(schema.quincaillerieWholesale)),
     boissonContainers: byIdentity(await db.select().from(schema.boissonContainers)),
@@ -179,6 +184,12 @@ export async function buildCatalogSnapshot(db: Database, options: BuildSnapshotO
     if (name === "businessSettings") snapshot.businessSettings = businessSettings;
     else (snapshot as unknown as Record<string, unknown>)[name] = rows;
   }
+  // Documents : un seul bloc, renvoyé entier dès qu'il a changé. Les ventes récentes ne partent qu'une fois par appareil.
+  const documents = await buildDocuments(db);
+  hashes.documents = await sha256Hex(JSON.stringify(documents));
+  hashes.salesHistory = "1";
+  if (known.salesHistory !== "1") snapshot.documents = await buildDocuments(db, { history: true });
+  else if (known.documents !== hashes.documents) snapshot.documents = documents;
   if (options.includePending) {
     const pending = await db.select().from(schema.approvalRequests).where(eq(schema.approvalRequests.status, "pending"));
     snapshot.approvalRequests = pending.filter((r) => r.syncId);
@@ -237,6 +248,7 @@ const TABLE_OBJECTS: Record<ReplacedTable, Parameters<Database["delete"]>[0]> = 
   productVariants: schema.productVariants,
   stockLocations: schema.stockLocations,
   suppliers: schema.suppliers,
+  serviceTariffs: schema.serviceTariffs,
   quincailleriePackagings: schema.quincailleriePackagings,
   quincaillerieWholesale: schema.quincaillerieWholesale,
   boissonContainers: schema.boissonContainers,
@@ -322,6 +334,7 @@ export async function applyCatalogSnapshot(db: Database, snapshot: CatalogSnapsh
   }
   if (snapshot.stockBatches) await mergeBatches(db, snapshot.stockBatches);
   if (snapshot.customers) await mergeCustomers(db, snapshot.customers);
+  if (snapshot.documents) await applyDocuments(db, snapshot.documents);
   if (snapshot.approvalRequests) {
     await replaceAll(db, schema.approvalRequests, snapshot.approvalRequests.map(({ id: _id, ...rest }) => rest));
   }

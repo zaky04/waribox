@@ -254,4 +254,4 @@ registerRefundExtension(GAS_MODULE_ID, async (ctx) => {
       }
     }
   }
-});
+}, { masterOnlySector: "gaz" });

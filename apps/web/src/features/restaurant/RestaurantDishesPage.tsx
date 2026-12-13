@@ -3,7 +3,7 @@ import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
-import { cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
+import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
 import { formatMoney } from "../../lib/format";
 import { useAuth } from "../auth/useAuth";
 import { unitLabel } from "../../lib/unitLabel";
@@ -26,6 +26,8 @@ export function RestaurantDishesPage() {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [dishId, setDishId] = useState("");
+  const [isPreparation, setIsPreparation] = useState(false);
+  const [yieldQty, setYieldQty] = useState("");
   const [lines, setLines] = useState<Line[]>([{ variantId: "", quantity: "" }]);
 
   const refresh = useCallback(async () => {
@@ -43,6 +45,8 @@ export function RestaurantDishesPage() {
     setError(null);
     setEditing(true);
     setDishId(d ? String(d.dishVariantId) : "");
+    setIsPreparation(d?.preparationYield != null);
+    setYieldQty(d?.preparationYield != null ? String(d.preparationYield) : "");
     setLines(d ? d.ingredients.map((i) => ({ variantId: String(i.ingredientVariantId), quantity: String(i.quantity) })) : [{ variantId: "", quantity: "" }]);
   };
 
@@ -61,7 +65,7 @@ export function RestaurantDishesPage() {
     void run(async () => {
       await setDishSheet(
         db,
-        { dishVariantId: Number(dishId), items: lines.filter((l) => l.variantId).map((l) => ({ ingredientVariantId: Number(l.variantId), quantity: Number(l.quantity) })), userId: user?.id },
+        { dishVariantId: Number(dishId), items: lines.filter((l) => l.variantId).map((l) => ({ ingredientVariantId: Number(l.variantId), quantity: Number(l.quantity) })), preparationYield: isPreparation ? Number(yieldQty) : null, userId: user?.id },
         permissions,
       );
       setEditing(false);
@@ -85,7 +89,19 @@ export function RestaurantDishesPage() {
             <option value="">{t("restaurant.dishes.pickDish")}</option>
             {variants.map((v) => <option key={v.id} value={v.id}>{label(v)}</option>)}
           </select>
-          <strong>{t("restaurant.dishes.ingredients")}</strong>
+          <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <input type="checkbox" checked={isPreparation} onChange={(e) => setIsPreparation(e.target.checked)} />
+            {t("restaurant.dishes.preparation")}
+          </label>
+          <small style={{ color: "var(--color-text-muted)" }}>{t("restaurant.dishes.preparationHint")}</small>
+          {isPreparation && (
+            <label style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              {t("restaurant.dishes.yield")}
+              <input style={{ ...inputStyle, width: 120, marginTop: 0 }} type="number" min="0" step="any" value={yieldQty} onChange={(e) => setYieldQty(e.target.value)} required />
+              <span style={{ color: "var(--color-text-muted)" }}>{unitLabel(unitOf(variants.find((x) => String(x.id) === dishId)))}</span>
+            </label>
+          )}
+          <strong>{isPreparation ? t("restaurant.dishes.preparationIngredients") : t("restaurant.dishes.ingredients")}</strong>
           {lines.map((l, i) => (
             <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <select style={{ ...inputStyle, flex: "2 1 160px", marginTop: 0 }} value={l.variantId} onChange={(e) => setLine(i, { variantId: e.target.value })} aria-label={t("restaurant.dishes.pickIngredient")}>
@@ -111,17 +127,26 @@ export function RestaurantDishesPage() {
         dishes.map((d) => (
           <div key={d.dishVariantId} style={{ ...cardStyle, marginTop: 12 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-              <strong>{d.name}</strong>
+              <strong>
+                {d.name}
+                {d.preparationYield != null && <span style={badgeStyle("info")}> {t("restaurant.dishes.preparationBadge", { quantity: d.preparationYield, unit: unitLabel(d.unit) })}</span>}
+              </strong>
               <span style={{ display: "flex", gap: 8 }}>
                 <button type="button" style={secondaryButton} onClick={() => open(d)}>{t("restaurant.dishes.edit")}</button>
                 <button type="button" style={secondaryButton} onClick={() => void run(() => removeDishSheet(db, d.dishVariantId, user?.id, permissions))}>{t("restaurant.dishes.delete")}</button>
               </span>
             </div>
-            <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>{d.ingredients.map((i) => `${i.name} ${i.quantity} ${unitLabel(i.unit)}`).join(" · ")}</div>
+            <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>
+              {d.ingredients.map((i) => `${i.name} ${i.quantity} ${unitLabel(i.unit)}${i.isPreparation ? ` (${t("restaurant.dishes.subSheet")})` : ""}`).join(" · ")}
+            </div>
             <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 14 }}>
-              <span>{t("restaurant.dishes.cost")} : <strong>{formatMoney(d.costPerPortion)}</strong></span>
-              <span>{t("restaurant.dishes.price")} : <strong>{formatMoney(d.salePrice)}</strong></span>
-              <span>{t("restaurant.dishes.margin")} : <strong>{formatMoney(d.marginPerPortion)} ({d.marginPercent} %)</strong></span>
+              <span>{d.preparationYield != null ? t("restaurant.dishes.costUnit", { unit: unitLabel(d.unit) }) : t("restaurant.dishes.cost")} : <strong>{formatMoney(d.costPerPortion)}</strong></span>
+              {(d.preparationYield == null || d.salePrice > 0) && (
+                <>
+                  <span>{t("restaurant.dishes.price")} : <strong>{formatMoney(d.salePrice)}</strong></span>
+                  <span>{t("restaurant.dishes.margin")} : <strong>{formatMoney(d.marginPerPortion)} ({d.marginPercent} %)</strong></span>
+                </>
+              )}
             </div>
           </div>
         ))

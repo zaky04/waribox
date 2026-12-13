@@ -124,6 +124,11 @@ export interface Migration {
   statements: string[];
 }
 
+// Donne un identifiant universel (forme UUID v4) aux lignes qui n'en ont pas.
+function backfillSyncId(table: string): string {
+  return `UPDATE ${table} SET sync_id = lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))) WHERE sync_id IS NULL`;
+}
+
 export const MIGRATIONS: Migration[] = [
   {
     id: 1,
@@ -1143,6 +1148,231 @@ export const MIGRATIONS: Migration[] = [
   },
   // Boucherie : perte de découpe tolérée sans approbation (en % du poids de la pièce).
   { id: 52, statements: ["ALTER TABLE business_settings ADD COLUMN butcher_loss_tolerance_percent REAL NOT NULL DEFAULT 10"] },
+  // Restaurant : sous-fiches (préparations dont la fiche produit plusieurs unités).
+  {
+    id: 53,
+    statements: [
+      `CREATE TABLE restaurant_preparations (
+        variant_id INTEGER PRIMARY KEY REFERENCES product_variants(id),
+        yield_quantity REAL NOT NULL
+      )`,
+    ],
+  },
+  // Boulangerie : plusieurs tailles par recette (rendement propre à chacune).
+  {
+    id: 54,
+    statements: [
+      `CREATE TABLE bakery_recipe_sizes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        recipe_id INTEGER NOT NULL REFERENCES bakery_recipes(id),
+        output_variant_id INTEGER NOT NULL UNIQUE REFERENCES product_variants(id),
+        yield_quantity REAL NOT NULL
+      )`,
+      "ALTER TABLE bakery_productions ADD COLUMN output_variant_id INTEGER",
+    ],
+  },
+  // Boucherie : annulation d'une découpe et perte habituelle propre à chaque pièce.
+  {
+    id: 55,
+    statements: [
+      "ALTER TABLE butcher_cuttings ADD COLUMN cancelled_at TEXT",
+      "ALTER TABLE butcher_cuttings ADD COLUMN cancelled_by INTEGER REFERENCES users(id)",
+      "ALTER TABLE butcher_cuttings ADD COLUMN cancel_reason TEXT",
+      `CREATE TABLE butcher_piece_yields (
+        variant_id INTEGER PRIMARY KEY REFERENCES product_variants(id),
+        loss_percent REAL NOT NULL
+      )`,
+    ],
+  },
+  // Pharmacie : assurance / tiers payant (organismes, produits pris en charge, créances, règlements, rejets).
+  {
+    id: 56,
+    statements: [
+      `CREATE TABLE pharmacy_insurers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        contact TEXT,
+        coverage_rate REAL NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE TABLE pharmacy_insurable_products (
+        product_id INTEGER PRIMARY KEY REFERENCES products(id),
+        insurable INTEGER NOT NULL
+      )`,
+      `CREATE TABLE insurance_claims (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sale_id INTEGER NOT NULL UNIQUE REFERENCES sales(id),
+        insurer_id INTEGER NOT NULL REFERENCES pharmacy_insurers(id),
+        store_id INTEGER,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        member_number TEXT NOT NULL,
+        patient_name TEXT NOT NULL,
+        rate REAL NOT NULL,
+        base_amount REAL NOT NULL,
+        amount REAL NOT NULL,
+        invoiced_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      "CREATE INDEX idx_insurance_claims_insurer ON insurance_claims(insurer_id)",
+      "CREATE INDEX idx_insurance_claims_created ON insurance_claims(created_at)",
+      `CREATE TABLE insurance_claim_refunds (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        claim_id INTEGER NOT NULL REFERENCES insurance_claims(id),
+        refund_id INTEGER NOT NULL REFERENCES refunds(id),
+        amount REAL NOT NULL,
+        lost_amount REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE TABLE insurance_rejections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        claim_id INTEGER NOT NULL REFERENCES insurance_claims(id),
+        amount REAL NOT NULL,
+        mode TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        credit_id INTEGER REFERENCES customer_credits(id),
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE TABLE insurance_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        insurer_id INTEGER NOT NULL REFERENCES pharmacy_insurers(id),
+        store_id INTEGER,
+        method TEXT NOT NULL,
+        amount REAL NOT NULL,
+        paid_at TEXT NOT NULL,
+        note TEXT,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        cancelled_at TEXT,
+        cancelled_by INTEGER REFERENCES users(id),
+        cancel_reason TEXT
+      )`,
+      `CREATE TABLE insurance_payment_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        payment_id INTEGER NOT NULL REFERENCES insurance_payments(id),
+        claim_id INTEGER NOT NULL REFERENCES insurance_claims(id),
+        amount REAL NOT NULL
+      )`,
+      "ALTER TABLE business_settings ADD COLUMN syscohada_account_assureurs TEXT NOT NULL DEFAULT '4112'",
+      "ALTER TABLE business_settings ADD COLUMN syscohada_account_pertes_creances TEXT NOT NULL DEFAULT '651'",
+    ],
+  },
+  // Garage : pièce prise en réserve.
+  { id: 57, statements: ["ALTER TABLE garage_order_lines ADD COLUMN from_reserve INTEGER NOT NULL DEFAULT 0"] },
+  // Boissons : consignes d'emballages versées aux fournisseurs (grand livre).
+  {
+    id: 58,
+    statements: [
+      `CREATE TABLE boisson_supplier_deposit_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        supplier_id INTEGER NOT NULL REFERENCES suppliers(id),
+        container_id INTEGER NOT NULL REFERENCES boisson_containers(id),
+        quantity_delta INTEGER NOT NULL,
+        amount_delta REAL NOT NULL,
+        movement_type TEXT NOT NULL,
+        reference_type TEXT,
+        reference_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_boisson_supplier_deposit ON boisson_supplier_deposit_movements(supplier_id, container_id)",
+    ],
+  },
+  // Téléphonie : second IMEI d'un appareil à deux cartes SIM.
+  {
+    id: 59,
+    statements: [
+      "ALTER TABLE telephonie_units ADD COLUMN serial2 TEXT",
+      "CREATE UNIQUE INDEX idx_telephonie_units_serial2 ON telephonie_units(serial2)",
+    ],
+  },
+  // Téléphonie : pièces détachées prévues sur une réparation, sorties du stock à la remise.
+  {
+    id: 60,
+    statements: [
+      `CREATE TABLE telephonie_repair_parts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        repair_id INTEGER NOT NULL REFERENCES telephonie_repairs(id),
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        quantity REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_telephonie_repair_parts ON telephonie_repair_parts(repair_id)",
+    ],
+  },
+  // Devis : trace du conditionnement choisi (carton, rouleau…), comme sur les ventes et les achats.
+  {
+    id: 61,
+    statements: ["ALTER TABLE quote_items ADD COLUMN pack_name TEXT", "ALTER TABLE quote_items ADD COLUMN pack_factor REAL"],
+  },
+  // Mode réseau : identité universelle des documents échangés entre Maître et appareils reliés (voir docs/REPLICATION.md),
+  // y compris pour les lignes écrites avant.
+  {
+    id: 62,
+    statements: [
+      ...["refunds", "refund_items", "credit_repayments", "supplier_debts", "supplier_debt_payments"].flatMap((table) => [
+        `ALTER TABLE ${table} ADD COLUMN sync_id TEXT`,
+        `CREATE UNIQUE INDEX idx_${table}_sync_id ON ${table}(sync_id) WHERE sync_id IS NOT NULL`,
+      ]),
+      ...["sales", "sale_items", "payments", "customer_credits", "refunds", "refund_items", "credit_repayments", "supplier_debts", "supplier_debt_payments"].map(backfillSyncId),
+    ],
+  },
+  {
+    id: 63,
+    statements: [
+      "ALTER TABLE cash_sessions ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_cash_sessions_sync_id ON cash_sessions(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("cash_sessions"),
+    ],
+  },
+  {
+    // Mode réseau : achats et réceptions partagés entre appareils.
+    id: 64,
+    statements: [
+      "ALTER TABLE purchases ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_purchases_sync_id ON purchases(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("purchases"),
+      "ALTER TABLE purchase_items ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_purchase_items_sync_id ON purchase_items(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("purchase_items"),
+    ],
+  },
+  {
+    // Mode réseau : tickets de service partagés entre appareils.
+    id: 65,
+    statements: [
+      "ALTER TABLE service_orders ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_service_orders_sync_id ON service_orders(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("service_orders"),
+      "ALTER TABLE service_order_items ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_service_order_items_sync_id ON service_order_items(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("service_order_items"),
+    ],
+  },
+  {
+    // Mode réseau : inventaires d'un appareil relié envoyés au Maître.
+    id: 66,
+    statements: [
+      "ALTER TABLE stock_counts ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_stock_counts_sync_id ON stock_counts(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("stock_counts"),
+    ],
+  },
+  {
+    // Avoir FNE au remboursement : la DGI désigne la facture et ses lignes par ses propres identifiants (réponse de
+    // certification), à conserver ; l'état de l'avoir vit sur le remboursement.
+    id: 67,
+    statements: [
+      "ALTER TABLE sales ADD COLUMN fne_invoice_id TEXT",
+      "ALTER TABLE sale_items ADD COLUMN fne_item_id TEXT",
+      "ALTER TABLE refunds ADD COLUMN fne_status TEXT",
+      "ALTER TABLE refunds ADD COLUMN fne_reference TEXT",
+      "ALTER TABLE refunds ADD COLUMN fne_qr_token TEXT",
+      "ALTER TABLE refunds ADD COLUMN fne_balance_sticker INTEGER",
+      "ALTER TABLE refunds ADD COLUMN fne_error TEXT",
+      "ALTER TABLE refunds ADD COLUMN fne_certified_at TEXT",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

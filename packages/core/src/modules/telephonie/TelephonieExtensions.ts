@@ -5,7 +5,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { todayISO } from "../../domain/expiry";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { registerPurchaseExtension, registerRefundExtension, registerSaleHook } from "../../services/saleExtensions";
-import { getVariantProfiles, registerUnitsInTx } from "./TelephonieService";
+import { findUnit, getVariantProfiles, registerUnitsInTx } from "./TelephonieService";
 import { normalizeSerial, warrantyEndDate } from "./serials";
 
 // Ce que le suivi à l'IMEI déclare au cœur : vente (quels appareils partent), réception (lesquels entrent) et
@@ -46,8 +46,9 @@ registerSaleHook(TELEPHONIE_MODULE_ID, async (ctx) => {
 
   const chosen = new Map<number, number>();
   const today = todayISO();
+  // Les deux IMEI d'un même appareil ne font pas deux appareils : le second le trouve déjà vendu.
   for (const serial of serials) {
-    const unit = await ctx.db.select().from(schema.telephonieUnits).where(eq(schema.telephonieUnits.serial, serial)).get();
+    const unit = await findUnit(ctx.db, serial);
     if (!unit) throw new Error(t("telephonie.errors.serialUnknown", { serial }));
     if (unit.status !== "in_stock") throw new Error(t(`telephonie.errors.serialAlready_${unit.status}`, { serial }));
     if (!wanted.has(unit.variantId)) throw new Error(t("telephonie.errors.serialNotInSale", { serial }));
@@ -87,7 +88,7 @@ registerPurchaseExtension(TELEPHONIE_MODULE_ID, async (ctx) => {
 registerRefundExtension(TELEPHONIE_MODULE_ID, async (ctx) => {
   const provided = ((ctx.data as TelephonieRefundData | undefined)?.serials ?? []).map(normalizeSerial).filter(Boolean);
   const open = await ctx.db
-    .select({ linkId: schema.telephonieUnitSales.id, unitId: schema.telephonieUnits.id, variantId: schema.telephonieUnits.variantId, serial: schema.telephonieUnits.serial })
+    .select({ linkId: schema.telephonieUnitSales.id, unitId: schema.telephonieUnits.id, variantId: schema.telephonieUnits.variantId, serial: schema.telephonieUnits.serial, serial2: schema.telephonieUnits.serial2 })
     .from(schema.telephonieUnitSales)
     .innerJoin(schema.telephonieUnits, eq(schema.telephonieUnits.id, schema.telephonieUnitSales.unitId))
     .where(and(eq(schema.telephonieUnitSales.saleId, ctx.saleId), isNull(schema.telephonieUnitSales.refundId)))
@@ -98,13 +99,14 @@ registerRefundExtension(TELEPHONIE_MODULE_ID, async (ctx) => {
     if (sold.length === 0) continue;
     const lines = ctx.lines.filter((l) => l.variantId === variantId);
     const count = Math.min(lines.reduce((sum, l) => sum + l.quantity, 0), sold.length);
-    let chosen = sold.filter((u) => provided.includes(u.serial));
+    let chosen = sold.filter((u) => provided.includes(u.serial) || (u.serial2 != null && provided.includes(u.serial2)));
     // Tout revient : inutile de demander lesquels.
     if (chosen.length === 0 && count === sold.length) chosen = sold;
     if (chosen.length !== count) throw new Error(t("telephonie.errors.returnedSerialsRequired", { count }));
     let restockLeft = lines.filter((l) => l.restock).reduce((sum, l) => sum + l.quantity, 0);
     for (const unit of chosen) {
       used.add(unit.serial);
+      if (unit.serial2) used.add(unit.serial2);
       const restock = restockLeft > 0;
       restockLeft -= 1;
       await ctx.db.update(schema.telephonieUnitSales).set({ refundId: ctx.refundId }).where(eq(schema.telephonieUnitSales.id, unit.linkId)).run();
@@ -117,4 +119,4 @@ registerRefundExtension(TELEPHONIE_MODULE_ID, async (ctx) => {
   }
   const stray = provided.find((s) => !used.has(s));
   if (stray) throw new Error(t("telephonie.errors.serialNotInSale", { serial: stray }));
-});
+}, { masterOnlySector: "telephonie" });

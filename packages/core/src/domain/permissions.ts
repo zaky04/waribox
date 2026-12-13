@@ -11,6 +11,7 @@ export const PERMISSIONS = [
   "edit_service_orders",
   // Déclarer une pièce perdue ou abîmée, et verser un dédommagement (pressing).
   "manage_service_incidents",
+  "manage_insurance",
   "manage_customers",
   "edit_customers",
   "manage_suppliers",
@@ -74,7 +75,7 @@ export type PermissionOverrides = Partial<Record<Permission, boolean>>;
 // Regroupement pour l'écran de gestion des droits (chaque permission dans une
 // seule catégorie).
 export const PERMISSION_CATEGORIES: { key: string; permissions: Permission[] }[] = [
-  { key: "sales", permissions: ["manage_sales", "open_close_cash", "sell_on_credit", "manage_refunds", "manage_quotes", "edit_quotes", "manage_service_orders", "edit_service_orders", "manage_service_incidents", "manage_promotions"] },
+  { key: "sales", permissions: ["manage_sales", "open_close_cash", "sell_on_credit", "manage_refunds", "manage_quotes", "edit_quotes", "manage_service_orders", "edit_service_orders", "manage_service_incidents", "manage_promotions", "manage_insurance"] },
   { key: "stock", permissions: ["manage_products", "edit_product_prices", "view_costs", "manage_stock", "transfer_stock", "record_stock_losses", "manage_inventory"] },
   { key: "people", permissions: ["manage_customers", "edit_customers", "adjust_loyalty_points", "manage_suppliers", "edit_suppliers", "manage_purchases", "receive_purchases"] },
   { key: "finance", permissions: ["manage_credits", "manage_debts", "manage_expenses", "edit_expenses", "delete_expenses", "manage_vat_payments", "view_margins", "view_accounting"] },
@@ -271,6 +272,7 @@ export const DEFAULT_ROLES: Record<DefaultRoleKey, { name: string; permissions: 
       manage_service_orders: true,
       edit_service_orders: true,
       manage_service_incidents: true,
+      manage_insurance: true,
       manage_customers: true,
       edit_customers: true,
       manage_suppliers: true,

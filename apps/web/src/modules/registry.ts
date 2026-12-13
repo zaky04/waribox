@@ -1,5 +1,6 @@
 import type { Permission } from "@gestion-boutique/core";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import type { SalePanelProps } from "./salePanel";
 import { IconBag, IconBox, IconCart, IconHanger, IconLayers, IconPercent, IconPill, IconTruck, IconUtensils, type IconProps } from "../components/icons";
 
 // Registre des modules d'activité côté interface. Pour ajouter un métier (pressing, supermarché…) :
@@ -33,6 +34,8 @@ export interface ActivityModule {
   starterPack?: "generic" | "pharmacy";
   /** La fiche client propose la marque « professionnel » (prix réservés par le module). */
   professionalCustomers?: boolean;
+  /** Saisie ajoutée à l'écran Ventes normal et à la caisse simplifiée (voir salePanel.ts). */
+  SalePanel?: LazyExoticComponent<ComponentType<SalePanelProps>>;
 }
 
 export const ACTIVITY_MODULES: ActivityModule[] = [
@@ -47,6 +50,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         icon: IconLayers,
         permission: "manage_sales",
         Page: lazy(() => import("../features/pharmacie/PrescriptionRegisterPage").then((m) => ({ default: m.PrescriptionRegisterPage }))),
+      },
+      {
+        key: "module:pharmacie:insurance",
+        labelKey: "pharmacy.insurance.tab",
+        icon: IconLayers,
+        permission: "manage_insurance",
+        Page: lazy(() => import("../features/pharmacie/InsurancePage").then((m) => ({ default: m.InsurancePage }))),
       },
     ],
     productsTab: { icon: IconPill, labelKey: "nav.productsPharmacie" },
@@ -275,6 +285,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
   },
   {
     id: "boissons",
+    SalePanel: lazy(() => import("../features/boissons/BoissonsSalePanel").then((m) => ({ default: m.BoissonsSalePanel }))),
     labelKey: "settings.business.sectorBoissons",
     starterPack: "generic",
     tabs: [

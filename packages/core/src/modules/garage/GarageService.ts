@@ -41,6 +41,8 @@ export interface RepairLineInput {
   quantity: number;
   /** TTC. */
   unitPrice: number;
+  /** Pièce à prendre en réserve plutôt qu'en surface de vente. */
+  fromReserve?: boolean;
 }
 
 /** Total TTC d'un ordre : le même arrondi par ligne que la vente. */
@@ -203,7 +205,7 @@ async function writeLines(db: Database, orderId: number, lines: RepairLineInput[
       : undefined;
     if (!part || line.variantId === settings.garageLaborVariantId) throw new Error(t("garage.errors.partRequired"));
     const grid = gridLabel(part.attributes);
-    rows.push({ ...base, kind: "part", variantId: line.variantId, label: grid ? `${part.name} (${grid})` : part.name });
+    rows.push({ ...base, kind: "part", variantId: line.variantId, label: grid ? `${part.name} (${grid})` : part.name, fromReserve: line.fromReserve ?? false });
   }
   const total = repairTotal(rows);
   if (total < deposit) throw new Error(t("garage.errors.totalBelowDeposit"));
@@ -359,7 +361,9 @@ export interface InvoiceRepairInput {
   /** « credit » : rien n'est encaissé maintenant, le reste devient une créance du client. */
   paymentMethod: GaragePaymentMethod | "credit";
   userId: number;
-  /** Prix d'une pièce sous le catalogue, crédit hors plafond. */
+  /** Remise sur la facture (montant TTC) : soumise aux mêmes approbations qu'à la caisse. */
+  discount?: number;
+  /** Prix d'une pièce sous le catalogue, remise, crédit hors plafond. */
   approval?: ApprovalInput;
 }
 
@@ -371,10 +375,18 @@ export async function invoiceRepairOrder(db: Database, input: InvoiceRepairInput
   const order = await getOpenOrder(db, input.orderId);
   if (order.status === "quote") throw new Error(t("garage.errors.quoteNotAccepted"));
   if (order.lines.length === 0) throw new Error(t("garage.errors.noLines"));
+  const discount = roundMoney(input.discount ?? 0);
+  if (!Number.isFinite(discount) || discount < 0) throw new Error(t("garage.errors.discountInvalid"));
+  if (roundMoney(order.total - discount) < order.deposit) throw new Error(t("garage.errors.discountBelowDeposit"));
   const laborId = await ensureLaborVariant(db);
-  const items = order.lines.map((l) => ({ variantId: l.variantId ?? laborId, quantity: l.quantity, unitPrice: l.unitPrice }));
-  const rates = await taxRates(db, items.map((i) => i.variantId));
   const locations = await ensureLocationsForStore(db, order.storeId);
+  const items = order.lines.map((l) => ({
+    variantId: l.variantId ?? laborId,
+    quantity: l.quantity,
+    unitPrice: l.unitPrice,
+    ...(l.fromReserve ? { locationId: locations.reserve } : {}),
+  }));
+  const rates = await taxRates(db, items.map((i) => i.variantId));
   // `createSale` ouvre sa propre transaction ; l'extension « garage » y relit l'ordre, vérifie la vente et le clôt.
   return createSale(
     db,
@@ -387,8 +399,9 @@ export async function invoiceRepairOrder(db: Database, input: InvoiceRepairInput
       amountPaid: input.paymentMethod === "credit" ? 0 : undefined,
       surfaceLocationId: locations.surface_vente,
       storeId: order.storeId,
+      discount: discount || undefined,
       approval: input.approval,
-      extensions: { [GARAGE_MODULE_ID]: { orderId: order.id, outcome: "invoiced" } satisfies GarageSaleData },
+      extensions: { [GARAGE_MODULE_ID]: { orderId: order.id, outcome: "invoiced", discount } satisfies GarageSaleData },
     },
     actingPermissions,
   );

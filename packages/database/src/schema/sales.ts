@@ -12,7 +12,7 @@ export const sales = sqliteTable("sales", {
   // événements de synchronisation entre appareils, jamais l'id brut (deux
   // appareils ont chacun leurs propres compteurs, sans rapport entre eux).
   // NULL pour toute ligne créée avant l'introduction du mode réseau.
-  syncId: text("sync_id"),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   number: text("number").notNull().unique(), // ex: VTE-2026-000123
   customerId: integer("customer_id").references(() => customers.id),
   userId: integer("user_id")
@@ -40,6 +40,8 @@ export const sales = sqliteTable("sales", {
   fneBalanceSticker: integer("fne_balance_sticker"),
   fneError: text("fne_error"),
   fneCertifiedAt: text("fne_certified_at"),
+  // Identifiant DGI de la facture certifiée (`invoice.id`) : exigé par l'appel d'avoir.
+  fneInvoiceId: text("fne_invoice_id"),
   // Ordonnance (pack Pharmacie) : référence et prescripteur, enregistrés quand la
   // vente contient un produit délivré sur ordonnance.
   prescriptionRef: text("prescription_ref"),
@@ -51,7 +53,7 @@ export const sales = sqliteTable("sales", {
 export const saleItems = sqliteTable("sale_items", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   // Voir le commentaire sur sales.syncId.
-  syncId: text("sync_id"),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   saleId: integer("sale_id")
     .notNull()
     .references(() => sales.id),
@@ -66,12 +68,14 @@ export const saleItems = sqliteTable("sale_items", {
   // Ligne vendue en conditionnement (voir core domain/pack.ts) : `quantity` et `unitPrice` restent en unité de base.
   packName: text("pack_name"),
   packFactor: real("pack_factor"),
+  // Identifiant DGI de la ligne sur la facture certifiée (`invoice.items[].id`), exigé par l'appel d'avoir.
+  fneItemId: text("fne_item_id"),
 });
 
 export const payments = sqliteTable("payments", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   // Voir le commentaire sur sales.syncId.
-  syncId: text("sync_id"),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   referenceType: text("reference_type").notNull(), // 'sale' | 'purchase' | 'credit_repayment' | 'debt_payment'
   referenceId: integer("reference_id").notNull(),
   method: text("method").notNull(), // 'cash' | 'card' | 'mobile_money' | 'credit'

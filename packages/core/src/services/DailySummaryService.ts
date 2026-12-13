@@ -3,6 +3,7 @@ import { schema } from "@gestion-boutique/database";
 import { formatMoneyPlain, t } from "@gestion-boutique/i18n";
 import { roundMoney } from "../domain/money";
 import { getControlsReport } from "./ControlsService";
+import { withoutCancelledCuttingLosses } from "./LossesService";
 import { and, asc, eq, gte, inArray, isNotNull, lte } from "drizzle-orm";
 import { getSalesSummary } from "./ReportsService";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
@@ -78,7 +79,7 @@ export async function getDailySummary(db: Database, date: string, storeId?: numb
   let lossValue = 0;
   let entryCount = 0;
   let entryValue = 0;
-  for (const m of movements) {
+  for (const m of await withoutCancelledCuttingLosses(db, movements)) {
     if (!inDay(m.createdAt) || !storeOk(locationStore.get(m.locationId))) continue;
     const cost = costOfVariant.get(m.variantId) ?? 0;
     if (m.movementType === "loss") {

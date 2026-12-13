@@ -119,6 +119,7 @@
     "decisionsToSeeDetail": "{{count}} of your requests have been decided."
   },
   "sales": {
+    "receiptPdf": "PDF receipt",
     "title": "Sales",
     "packLineLabel": "{{product}} ({{pack}})",
     "modePos": "Counter Mode",
@@ -216,6 +217,14 @@
     "modeSimple": "Simple"
   },
   "salesHistory": {
+    "creditNoteCertified": "FNE credit note {{reference}}",
+    "creditNote": {
+      "pending": "FNE credit note pending",
+      "sending": "Sending FNE credit note",
+      "failed": "FNE credit note rejected",
+      "uncertain": "Check FNE credit note",
+      "manual": "Issue FNE credit note by hand"
+    },
     "refunded": "Refunded",
     "title": "Sales History",
     "reportError": "Could not generate the report.",
@@ -460,6 +469,24 @@
       "defineCodeFirst": "Set a maintenance code first"
     },
     "fne": {
+      "creditNotes": {
+        "heading": "FNE credit notes to follow up",
+        "invoice": "Original FNE invoice: {{reference}}",
+        "status": {
+          "pending": "Waiting to be sent",
+          "sending": "Being sent",
+          "failed": "Rejected by the tax office, retried automatically",
+          "uncertain": "Response lost: check on the FNE platform whether the credit note exists before resending",
+          "manual": "To be issued on the FNE platform (the invoice lacks the identifiers needed to send it automatically)"
+        },
+        "resend": "Resend",
+        "resendChecked": "Checked, missing: resend",
+        "alreadyDone": "Already issued on FNE",
+        "referencePlaceholder": "Credit note number (A…)",
+        "validate": "Save number",
+        "cancel": "Cancel",
+        "failure": "Action failed."
+      },
       "heading": "Electronic invoicing (FNE)",
       "hint": "Côte d'Ivoire — mandatory since December 1, 2025. Activatable shell: has no effect until a real DGI API key is entered below. A sale always completes immediately, even if certification fails or is offline.",
       "enable": "Enable FNE",
@@ -534,7 +561,7 @@
   "network": {
     "heading": "Network mode",
     "description": "Share this database with other devices on the same local network (Master/Worker), or stay in Solo mode — a single device, as today.",
-    "intro": "Choose a role for this device: Master (hosts the network) or Linked device (joins a Master that is already running). Sales, stock movements, expenses and approval requests are shared between linked devices; a linked device keeps working offline and catches up afterwards. The Master is the reference for the catalog (products, prices, customers, users, settings) and the stock level: the linked device receives them automatically and does not edit them. Purchases, refunds, stock counts, write-offs, expense corrections and manual points adjustments are done on the Master.",
+    "intro": "Choose a role for this device: Main (hosts the network) or Linked device (joins a main device already running). Sales, refunds, credit and debt settlements, cash drawer sessions, purchases and receipts, service tickets, stock counts, stock movements, expenses and approval requests are shared between linked devices; a linked device keeps working offline and resyncs afterwards. The main device is the reference for the catalog (products, prices, customers, users, settings) and stock levels: a linked device receives them automatically and does not change them. Write-offs, expense corrections and point adjustments are done on the main device.",
     "deviceName": "This device's name",
     "deviceNamePlaceholder": "E.g.: Manager's phone",
     "defaultMasterName": "WariBox Master",
@@ -606,7 +633,7 @@
     "banner": {
       "connected": "Linked device — connected to Master “{{master}}”",
       "offline": "Linked device — offline: your sales are kept and will be sent when the network is back",
-      "rules": "The catalog and stock come from the Master. Purchases, refunds, stock counts and corrections are done on the Master. Credit and debt payments, service tickets, quotes and the cash drawer stay on this device (not shared yet).",
+      "rules": "Catalog and stock come from the main device. Sales, refunds, credit and debt settlements, the cash drawer, purchases, stock counts and service tickets are shared. Corrections are done on the main device. Quotes stay on this device (not shared yet).",
       "applyError": "A change from the Master could not be applied: {{reason}}"
     },
     "joinConfirm": "Joining a network replaces ALL the data on this device (products, customers, sales, stock...) with the Master's. A safety copy will be saved first. Continue?",
@@ -648,7 +675,9 @@
       "services": "Services sold",
       "pertes": "Stock losses",
       "variationStocks": "Inventory change (offset of losses)",
-      "tvaDue": "VAT payable (payments to the State)"
+      "tvaDue": "VAT payable (payments to the State)",
+      "assureurs": "Insurance companies (third-party payer)",
+      "pertesCreances": "Losses on receivables (insurance rejections)"
     },
     "heading": "Account numbers",
     "hint": "Editable at any time — the SYSCOHADA chart of accounts is occasionally revised by OHADA, without the role of each account (Customers, Sales, Cash...) changing.",
@@ -690,6 +719,7 @@
       "return": "Customer return"
     },
     "lossReasons": {
+      "repair_free": "Parts of a free repair",
       "expiry": "Expiry",
       "unsold": "Unsold",
       "damage": "Damage / Destruction",
@@ -954,6 +984,113 @@
       "seller": "Sold by",
       "returned": "{{count}} refunded",
       "failed": "Could not read the register."
+    },
+    "insurance": {
+      "tab": "Insurance",
+      "balanceAsset": "Due from insurers",
+      "lossCategory": "Insurance rejections",
+      "summaryShare": "Insurance: insurers' shares for the period",
+      "summaryDue": "Insurance: still due on these sales",
+      "sheet": "Insurance",
+      "journal": {
+        "loss": "Insurance rejection written off ({{piece}})",
+        "toPatient": "Insurance rejection charged to patient ({{piece}})",
+        "payment": "Payment from insurer {{insurer}}",
+        "paymentCancel": "Cancelled payment from {{insurer}}"
+      },
+      "columns": {
+        "date": "Date",
+        "sale": "Sale",
+        "insurer": "Insurer",
+        "patient": "Patient",
+        "member": "Member number",
+        "rate": "Rate (%)",
+        "share": "Insurer's share",
+        "paid": "Paid",
+        "rejected": "Rejected",
+        "due": "Still due"
+      },
+      "title": "Insurance billing",
+      "masterOnly": "Insurance billing is managed on the main device.",
+      "failed": "The operation failed.",
+      "tabs": {
+        "claims": "Claims and statements",
+        "payments": "Payments",
+        "insurers": "Insurers",
+        "products": "Covered products"
+      },
+      "allInsurers": "All insurers",
+      "openOnly": "Only what is still open",
+      "selectedDue": "{{count}} claim(s) — still due: {{amount}}",
+      "exportPdf": "Statement PDF",
+      "exportExcel": "Statement Excel",
+      "markInvoiced": "Mark as sent",
+      "recordPayment": "Record a payment",
+      "pickInsurer": "Choose an insurer to prepare a statement or record its payment.",
+      "paymentFrom": "Payment from {{insurer}}",
+      "amountReceived": "Amount received",
+      "method": "Payment method",
+      "methods": {
+        "cash": "Cash",
+        "card": "Card or cheque",
+        "mobile_money": "Mobile Money",
+        "bank_transfer": "Bank transfer"
+      },
+      "note": "Reference or note",
+      "save": "Save",
+      "cancel": "Cancel",
+      "close": "Close",
+      "reason": "Reason",
+      "reject": "Rejection",
+      "rejectTitle": "Rejection on sale {{sale}} ({{patient}})",
+      "rejectedAmount": "Rejected amount",
+      "bearer": "Who bears this amount?",
+      "bearerPatient": "The patient (customer debt)",
+      "bearerLoss": "The pharmacy (write-off)",
+      "confirmRejection": "Record the rejection",
+      "noClaims": "No claim to show.",
+      "noPayments": "No payment recorded.",
+      "noInsurers": "No insurer yet. Add one to offer insurance cover at checkout.",
+      "select": "Select sale {{sale}}",
+      "cancelPayment": "Cancel",
+      "cancelPaymentTitle": "Cancel the payment from {{insurer}} ({{amount}})",
+      "confirmCancelPayment": "Cancel this payment",
+      "cancelled": "Cancelled: {{reason}}",
+      "newInsurer": "Add an insurer",
+      "insurerName": "Insurer name",
+      "contact": "Contact",
+      "active": "Offered at checkout",
+      "inactive": "Disabled",
+      "edit": "Edit",
+      "productsHint": "Tick the covered products. By default: prescription products.",
+      "refineSearch": "Only the first 100 are shown: refine your search.",
+      "statement": "Statement",
+      "statementTitle": "Statement — {{insurer}}",
+      "statementSubtitle": "Prepared on {{date}}",
+      "statementTotal": "Total due",
+      "status": {
+        "toInvoice": "To send",
+        "invoiced": "Sent",
+        "partial": "Partly settled",
+        "settled": "Settled",
+        "rejected": "Rejected",
+        "overpaid": "Overpaid, to deduct"
+      },
+      "sale": {
+        "insurer": "Insurance cover",
+        "none": "None",
+        "memberNumber": "Member number",
+        "rate": "Coverage rate (%)",
+        "insurerShare": "Insurer pays",
+        "patientShare": "Patient pays",
+        "nothingCovered": "No item in this cart is covered.",
+        "noInsurer": "No insurer recorded yet (Insurance tab).",
+        "missing": "Enter the member number and the patient's name."
+      },
+      "receipt": {
+        "share": "Covered by {{insurer}} ({{rate}}%): {{amount}}",
+        "patient": "Patient share: {{amount}}"
+      }
     }
   },
   "stock": {
@@ -1552,6 +1689,8 @@
     }
   },
   "serviceOrders": {
+    "fromCatalogPlaceholder": "Pick an item or a box…",
+    "fromCatalog": "Catalogue item (prefills label and price, stock unchanged)",
     "title": "Service tickets",
     "newTicket": "New ticket",
     "tracking": "Tracking",
@@ -1779,6 +1918,11 @@
     "gold": "Gold"
   },
   "coreErrors": {
+    "fne": {
+      "unknownTaxRate": "VAT rate {{rate}}% is unknown to FNE (18, 9 or 0% only): issue the invoice on the platform.",
+      "creditNoteNotOpen": "This credit note no longer needs handling.",
+      "referenceRequired": "Enter the credit note number shown on the FNE platform."
+    },
     "common": {
       "invalidQuantity": "Invalid quantity: it must be a number greater than 0.",
       "invalidPrice": "Invalid price: it must be zero or a positive number.",
@@ -1864,6 +2008,7 @@
       "reasonRequired": "A reason is required to refund a sale."
     },
     "sales": {
+      "locationNotInStore": "That stock location does not belong to the sale's store.",
       "itemRequired": "The sale must contain at least one item.",
       "insufficientStock": "Insufficient stock on the sales floor for this item (available: {{available}}).",
       "loyaltyRequiresCustomer": "Cannot use loyalty points without an identified customer.",
@@ -1923,7 +2068,25 @@
       "breakQuantityPositive": "Enter the number of boxes to break down (above zero).",
       "noPackLink": "This product has no broken-down presentation (e.g. blister): add it in Products first.",
       "notEnoughToBreak": "Not enough sellable boxes to break down ({{available}} available).",
-      "prescriptionDateInvalid": "Invalid prescription date (it cannot be in the future)."
+      "prescriptionDateInvalid": "Invalid prescription date (it cannot be in the future).",
+      "insurance": {
+        "rateInvalid": "The coverage rate must be between 0 and 100%.",
+        "nameRequired": "Enter the insurer's name.",
+        "nameTaken": "An insurer already has this name.",
+        "notPharmacy": "Insurance billing is only available for a pharmacy business.",
+        "insurerInactive": "This insurer no longer exists or is disabled.",
+        "patientRequired": "Insurance cover requires the patient's name and member number.",
+        "nothingCovered": "No item in this sale is covered.",
+        "paidTooMuch": "The amount received exceeds the patient's share.",
+        "methodInvalid": "Choose a payment method.",
+        "dateInvalid": "The payment date cannot be in the future.",
+        "cashToday": "Cash is recorded on the day it is received.",
+        "tooMuch": "The amount exceeds what is still due ({{due}}).",
+        "reasonRequired": "A reason is required.",
+        "alreadyCancelled": "This payment cannot be found or is already cancelled.",
+        "modeInvalid": "Choose who bears the rejection.",
+        "claimNotFound": "Claim not found."
+      }
     },
     "cashSession": {
       "notFound": "Cash session not found.",
@@ -1958,6 +2121,11 @@
     },
     "network": {
       "masterOnlyCatalog": "This device is linked to a Master: the catalog (products, prices, customers, suppliers, users, settings) is edited on the Master and arrives here automatically.",
+      "invalidOperationTime": "invalid operation time (check the device clock)",
+      "stockCountOutdated": "Stock count refused: the stock changed on the main device while this device was counting. Count again after resyncing.",
+      "ticketAmountDiffers": "Ticket refused: the main device computes {{master}} instead of {{device}} (rate or surcharge changed). Enter it again.",
+      "purchaseModeDiffers": "The \"controlled purchase receipt\" setting changed on the Master: this purchase was not recorded, enter it again.",
+      "refundAmountDiffers": "Refund refused: the main device would give back {{master}}, not {{device}} (the sale changed in the meantime). Check on the main device.",
       "masterOnlyOperation": "This operation is not shared between devices yet: do it on the Master (otherwise its effect on stock would be undone at the next alignment).",
       "noReply": "The Master did not answer.",
       "notConnected": "Not connected to the Master.",
@@ -2020,6 +2188,18 @@
     "countryRequired": "This number can't be completed: first choose the business country in Settings → Company, or save the number with its dialling code (+225…)."
   },
   "documents": {
+    "repairTicket": {
+      "keep": "Bring this ticket at pick-up.",
+      "balance": "Balance due: {{amount}}",
+      "deposit": "Deposit paid: {{amount}}",
+      "quote": "Quote: {{amount}}",
+      "noQuote": "Quote: to be prepared",
+      "intake": "Condition and accessories: {{notes}}",
+      "problem": "Fault: {{problem}}",
+      "serial": "IMEI / serial no.: {{serial}}",
+      "device": "Device: {{device}}",
+      "title": "REPAIR DROP-OFF"
+    },
     "common": {
       "phone": "Phone: {{phone}}",
       "customer": "Customer: {{name}}",
@@ -2332,7 +2512,9 @@
     "services": "Services sold",
     "pertes": "Sundry expenses — stock losses",
     "variationStocks": "Change in goods inventory",
-    "tvaDue": "State, VAT payable"
+    "tvaDue": "State, VAT payable",
+    "assureurs": "Insurance companies (third-party payer)",
+    "pertesCreances": "Losses on receivables"
   },
   "syscohadaLabels": {
     "walkInCustomer": "Walk-in customer",
@@ -2702,7 +2884,8 @@
     "approve_prices": "Approve price changes",
     "approve_payments": "Approve supplier payments",
     "manage_vat_payments": "Record VAT payments",
-    "manage_service_incidents": "Report lost or damaged pieces"
+    "manage_service_incidents": "Report lost or damaged pieces",
+    "manage_insurance": "Manage insurance billing (insurers, statements, payments, rejections)"
   },
   "purchasesControls": {
     "invoiceReference": "Supplier invoice number",
@@ -4049,7 +4232,10 @@
       "producedInvalid": "The number of pieces made must be greater than zero.",
       "shortageLine": "{{name}}: {{needed}} needed, {{available}} left",
       "shortage": "Ingredients are missing from the store room — {{lines}}.",
-      "cycle": "Recipe loop: a product cannot depend on itself, even through a sub-recipe."
+      "cycle": "Recipe loop: a product cannot depend on itself, even through a sub-recipe.",
+      "duplicateSize": "Each size must be a different product from the main one.",
+      "sizeIntermediate": "An intermediate product has no sizes.",
+      "sizeNotFound": "This size does not belong to the recipe."
     },
     "recipes": {
       "title": "Recipes",
@@ -4080,7 +4266,11 @@
       "intermediate": "Intermediate product (dough, cream… not sold, kept in the store room)",
       "intermediateHint": "Another recipe can use it as an ingredient; if there is not enough, it is made automatically.",
       "intermediateBadge": "intermediate",
-      "subRecipeBadge": "sub-recipe"
+      "subRecipeBadge": "sub-recipe",
+      "sizes": "Other sizes",
+      "sizesHint": "The same dough shaped differently: pick the product and the number of pieces one batch gives.",
+      "addSize": "Add a size",
+      "sizeLine": "{{name}}: {{quantity}} pieces per batch · cost {{cost}} · margin {{margin}}"
     },
     "production": {
       "title": "Production",
@@ -4114,7 +4304,11 @@
       "suggestShort": "Short in store room: {{lines}}",
       "suggestPlanAll": "Plan all",
       "subBatch": "Made automatically for \"{{parent}}\"",
-      "autoHint": "If an ingredient is itself a recipe (dough…), the missing amount is made automatically."
+      "autoHint": "If an ingredient is itself a recipe (dough…), the missing amount is made automatically.",
+      "size": "Size to make",
+      "useSeasons": "Take holidays into account",
+      "suggestUnsold": "Usual unsold: {{quantity}} per day.",
+      "suggestUnsoldDown": "Usual unsold: {{quantity}} per day. Rounded down to the half batch below."
     },
     "endOfDay": {
       "title": "End of day",
@@ -4517,7 +4711,14 @@
       "cost": "Cost",
       "price": "Sale price",
       "margin": "Margin",
-      "estimateHint": "Cost estimated at the ingredients' current purchase price."
+      "estimateHint": "Cost estimated at the ingredients' current purchase price.",
+      "preparation": "This is a preparation (sauce, dough…)",
+      "preparationHint": "A preparation is used inside other sheets. It has no stock: when a dish is sold, its ingredients are taken out.",
+      "yield": "Quantity obtained",
+      "preparationIngredients": "Ingredients (for the quantity obtained)",
+      "preparationBadge": "Preparation: {{quantity}} {{unit}}",
+      "subSheet": "sub-sheet",
+      "costUnit": "Cost per {{unit}}"
     },
     "orders": {
       "title": "Table orders",
@@ -4572,7 +4773,10 @@
       "discountOnSplit": "No discount on a split bill.",
       "selectionInvalid": "Pick dishes from the order, within the available quantity.",
       "unsentSplit": "Send the lines concerned to the kitchen first.",
-      "sharesInvalid": "Invalid number of shares."
+      "sharesInvalid": "Invalid number of shares.",
+      "yieldInvalid": "The quantity obtained must be greater than zero.",
+      "cycle": "Loop: this preparation would end up among its own ingredients.",
+      "preparationUsed": "This preparation is used in other sheets: remove it from those sheets first."
     },
     "floor": {
       "title": "Floor plan",
@@ -4663,6 +4867,14 @@
     }
   },
   "habillement": {
+    "receipt": {
+      "even": "Even exchange",
+      "givenBack": "Given back to the customer: {{amount}}",
+      "paidMore": "Difference paid by the customer: {{amount}}",
+      "debtReduced": "Debt cleared: {{amount}}",
+      "returnValue": "Returned items: {{amount}}",
+      "exchangeOf": "Exchange of receipt no. {{number}}"
+    },
     "nav": {
       "articles": "Sizes and colours",
       "exchange": "Exchanges"
@@ -4675,6 +4887,8 @@
     "pickCell": "{{name}}: pick the size and colour from the list.",
     "pickerHint": "The figure is the stock available on the shop floor.",
     "articles": {
+      "sizePriceOf": "Price of size {{size}}",
+      "sizePrices": "Price by size (empty = item price)",
       "title": "Items by size and colour",
       "hint": "Each cell has its own stock and barcode. Purchases, sales and counts are done cell by cell.",
       "add": "New item",
@@ -4738,6 +4952,21 @@
     }
   },
   "boissons": {
+    "journal": {
+      "recovered": "Container deposit recovered from {{supplier}}",
+      "paid": "Container deposit paid to {{supplier}}"
+    },
+    "panel": {
+      "customerNeeded": "The deposit is recorded against a customer: pick one, or tick “Drunk on site / handed back”.",
+      "toCollect": "Deposit to collect on top: {{amount}}",
+      "returned": "Drunk on site / handed back",
+      "crates": "Crates taken away",
+      "title": "Returnable containers"
+    },
+    "receipt": {
+      "deposit": "Deposit {{count}} × {{name}}: {{amount}} (not in total)",
+      "returned": "Containers handed back: {{count}} × {{name}}"
+    },
     "crate": "Crate",
     "nav": {
       "sale": "Drinks sale",
@@ -4746,6 +4975,7 @@
       "deposits": "Deposits"
     },
     "errors": {
+      "depositMethod": "That payment method is not accepted for the deposit.",
       "quantityPositive": "The quantity must be a positive whole number.",
       "containerNotFound": "Container type not found.",
       "productNotFound": "This drink has no container setup.",
@@ -4778,6 +5008,8 @@
       "none": "None"
     },
     "containers": {
+      "noSupplier": "No supplier",
+      "supplierPick": "Supplier (to recover the deposit)",
       "title": "Containers",
       "hint": "Create your deposit bottle and crate types, then tell each drink which ones it uses.",
       "typesTitle": "Container types and empties in the shop",
@@ -4828,6 +5060,11 @@
       "bottleSummary": "{{count}} bottle(s)"
     },
     "receive": {
+      "depositTotal": "Deposit to pay: {{amount}}",
+      "depositMethod": "Deposit payment",
+      "unitDeposit": "Deposit per container",
+      "depositHint": "Paid separately, not part of the invoice. Suggested count = containers received full; enter 0 if the supplier takes no deposit.",
+      "depositTitle": "Supplier deposit",
       "title": "Drinks delivery",
       "hint": "Crates received go into storage; record the empties handed back to the supplier.",
       "pickSupplier": "Pick a supplier",
@@ -4843,6 +5080,9 @@
       "total": "Total: {{amount}}"
     },
     "deposits": {
+      "supplier": "Supplier",
+      "suppliersHint": "Recovered when the empties go back: at delivery, or with “Return to supplier” on the Containers page.",
+      "suppliersTitle": "Deposits paid to suppliers",
       "title": "Container deposits",
       "hint": "What customers hold, and the deposit owed back to them.",
       "liability": "Deposits to give back: {{amount}}",
@@ -4866,6 +5106,7 @@
       "totalReturned": "Container deposits returned"
     },
     "balance": {
+      "supplierDeposits": "Deposits paid to suppliers",
       "deposits": "Container deposits to give back"
     }
   },
@@ -4875,6 +5116,8 @@
       "vehicles": "Vehicles"
     },
     "errors": {
+      "discountBelowDeposit": "That discount would bring the invoice below the deposit already received.",
+      "discountInvalid": "The discount must be a positive amount.",
       "orderClosed": "This repair order was not found, or is already invoiced or cancelled.",
       "quoteNotAccepted": "This estimate is not accepted yet: mark it as accepted before invoicing.",
       "saleMismatch": "The sale does not match the repair order (it may have been changed). Please try again.",
@@ -4941,6 +5184,10 @@
       "km": "{{km}} km"
     },
     "orders": {
+      "sourceReserve": "Store room",
+      "sourceSurface": "Shop floor",
+      "source": "Take from",
+      "discount": "Invoice discount",
       "title": "Repairs",
       "hint": "Estimate first; parts leave the sales floor stock only when invoiced.",
       "relay": "Paired device: read-only, repairs are managed on the main device.",
@@ -5004,7 +5251,12 @@
       "tooHeavy": "The cuts ({{outputs}}) weigh more than the piece ({{input}}).",
       "productNotFound": "Product not found.",
       "unitMismatch": "Cuts must use the same unit as the piece ({{unit}}).",
-      "notEnough": "Not enough \"{{name}}\" at this location: {{available}} available, {{expired}} expired that cannot be cut."
+      "notEnough": "Not enough \"{{name}}\" at this location: {{available}} available, {{expired}} expired that cannot be cut.",
+      "percentInvalid": "The percentage must be between 0 and 100.",
+      "reasonRequired": "Give a reason for cancelling.",
+      "cuttingNotFound": "Cutting not found.",
+      "alreadyCancelled": "This cutting is already cancelled.",
+      "outputUsed": "Cannot cancel: part of \"{{name}}\" has already been sold, thrown away or moved."
     },
     "cutting": {
       "title": "Cutting",
@@ -5035,7 +5287,21 @@
       "pieces": "Cuts (weight × cost per kg)",
       "cost": "Cost",
       "lossCost": "Loss",
-      "noKg": "First create your per-kg products (Products page)."
+      "noKg": "First create your per-kg products (Products page).",
+      "usual": "Usually: {{yield}}% in cuts, {{loss}}% lost (over {{count}} cuttings). Loss accepted without a manager: {{percent}}%.",
+      "usualNone": "No cutting of this piece yet. Loss accepted without a manager: {{percent}}%.",
+      "usualWeight": "usually ≈ {{weight}} kg",
+      "tolerance": "Usual loss for this piece (%)",
+      "toleranceGeneral": "Empty = general setting",
+      "toleranceSave": "Save this yield",
+      "toleranceSaved": "Usual loss saved.",
+      "overTolerance": "The loss is above the usual {{percent}}% for this piece: a manager may be required.",
+      "cancel": "Cancel cutting",
+      "reason": "Reason for cancelling",
+      "confirmCancel": "Confirm",
+      "back": "Back",
+      "cancelled": "Cutting cancelled: the piece is back in stock.",
+      "cancelledBadge": "Cancelled on {{date}}: {{reason}}"
     },
     "freshness": {
       "title": "Freshness",
@@ -5074,6 +5340,7 @@
       "commissions": "Commissions"
     },
     "errors": {
+      "points": "This customer can redeem at most {{max}} points on this checkout.",
       "name": "Enter a name.",
       "duration": "The duration must be a number of minutes between 1 and 1440.",
       "notAService": "This is not a salon service.",
@@ -5150,6 +5417,7 @@
       }
     },
     "checkout": {
+      "promoDiscount": "Promotions: −{{amount}}",
       "title": "Charge the appointment",
       "products": "Extra products",
       "addProduct": "Add a product…",
@@ -5229,6 +5497,12 @@
       "masterOnly": "On a linked device this screen is read-only: operations are done on the Master."
     },
     "errors": {
+      "partTracked": "“{{product}}” is tracked by IMEI: it is sold with its number, not used as a part.",
+      "partUnknown": "Part not found.",
+      "partQuantity": "A part quantity must be positive.",
+      "partMissing": "Not enough stock for part “{{part}}” (short by {{missing}}).",
+      "serialsTwoDevices": "These numbers belong to two different devices: “{{serial}}”.",
+      "twoSerialsMax": "At most two numbers per device: “{{serial}}”.",
       "warrantyInvalid": "Warranty is a whole number of months, from 0 to 120.",
       "notTracked": "This product is not tracked by serial number.",
       "serialTooShort": "Serial too short: {{serial}} (at least 4 characters).",
@@ -5319,6 +5593,14 @@
       "refunded": "Sale refunded"
     },
     "repairs": {
+      "inStock": "{{count}} in stock",
+      "quantity": "Quantity",
+      "removePart": "Remove",
+      "addPart": "Add a part…",
+      "partsHint": "Included in the quote. They leave stock when the device is handed back (free repair: recorded as a loss).",
+      "parts": "Parts",
+      "ticketPdf": "Drop-off ticket (PDF)",
+      "ticketPrint": "Print drop-off ticket",
       "title": "Repair shop",
       "new": "New repair",
       "productName": "Repair",

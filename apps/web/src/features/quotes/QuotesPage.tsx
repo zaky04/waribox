@@ -9,6 +9,9 @@ import {
   listCustomers,
   listLocations,
   listProducts,
+  listPurchaseUnits,
+  packTrace,
+  type PurchaseUnit,
   listQuoteItems,
   listQuotes,
   quoteUnitPrices,
@@ -42,6 +45,9 @@ type Customer = typeof schema.customers.$inferSelect;
 type Quote = typeof schema.quotes.$inferSelect;
 
 interface CartLine {
+  /** Une ligne à l'unité et une ligne en cartons du même article restent distinctes. */
+  key: string;
+  pack?: { name: string; factor: number };
   variantId: number;
   productName: string;
   unitPrice: number;
@@ -85,6 +91,8 @@ export function QuotesPage() {
     null,
   );
   const [quotes, setQuotes] = useState<Quote[]>([]);
+  // Conditionnements vendables (cartons, rouleaux…) proposés par le métier, avec leur prix.
+  const [packs, setPacks] = useState<PurchaseUnit[]>([]);
 
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customerId, setCustomerId] = useState("");
@@ -116,6 +124,7 @@ export function QuotesPage() {
     setCustomers(customersRows);
     setBusinessSettings(settings);
     setQuotes(quoteRows);
+    setPacks((await listPurchaseUnits(db)).filter((u) => u.price != null));
     const surface = locations.find((l) => l.type === "surface_vente" || l.type.startsWith("surface_vente#"));
     setSurfaceLocationId(surface?.id ?? null);
   }, [db, currentStoreId]);
@@ -129,39 +138,43 @@ export function QuotesPage() {
   const resolveTaxRate = (product: Product) =>
     businessSettings?.taxEnabled ? (product.taxRate ?? businessSettings.defaultTaxRate ?? 0) : 0;
 
-  const addToCart = (product: Product, cell?: (typeof variants)[number]) => {
+  const addToCart = (product: Product, cell?: (typeof variants)[number], pack?: PurchaseUnit) => {
     const variant = cell ?? variants.find((v) => v.productId === product.id);
     if (!variant) return;
+    const key = pack ? `${variant.id}:${pack.id}` : String(variant.id);
+    // La quantité d'une ligne « carton » est en unités de base : un clic ajoute un carton entier.
+    const step = pack?.factor ?? 1;
     setCart((prev) => {
-      const existing = prev.find((line) => line.variantId === variant.id);
-      if (existing) {
-        return prev.map((line) =>
-          line.variantId === variant.id ? { ...line, quantity: line.quantity + 1 } : line,
-        );
+      if (prev.some((line) => line.key === key)) {
+        return prev.map((line) => (line.key === key ? { ...line, quantity: line.quantity + step } : line));
       }
       return [
         ...prev,
         {
+          key,
+          pack: pack ? { name: pack.name, factor: pack.factor } : undefined,
           variantId: variant.id,
-          productName: variantDisplayName(variant, product.name),
-          unitPrice: variant.priceOverride ?? product.salePrice,
-          quantity: 1,
+          productName: pack ? `${variantDisplayName(variant, product.name)} — ${pack.name} (${pack.factor})` : variantDisplayName(variant, product.name),
+          unitPrice: pack ? pack.price! / pack.factor : (variant.priceOverride ?? product.salePrice),
+          quantity: step,
           taxRate: resolveTaxRate(product),
         },
       ];
     });
   };
 
-  const updateQuantity = (variantId: number, quantity: number) => {
-    setCart((prev) =>
-      quantity <= 0
-        ? prev.filter((line) => line.variantId !== variantId)
-        : prev.map((line) => (line.variantId === variantId ? { ...line, quantity } : line)),
-    );
+  const packOptions = packs.flatMap((u) => {
+    const variant = variants.find((v) => v.id === u.variantId);
+    const product = products.find((p) => p.id === variant?.productId);
+    return variant && product?.isActive ? [{ value: `u:${u.id}`, label: `${variantDisplayName(variant, product.name)} — ${u.name} (${u.factor})` }] : [];
+  });
+
+  const updateQuantity = (key: string, quantity: number) => {
+    setCart((prev) => (quantity <= 0 ? prev.filter((line) => line.key !== key) : prev.map((line) => (line.key === key ? { ...line, quantity } : line))));
   };
 
-  const removeLine = (variantId: number) => {
-    setCart((prev) => prev.filter((line) => line.variantId !== variantId));
+  const removeLine = (key: string) => {
+    setCart((prev) => prev.filter((line) => line.key !== key));
   };
 
   useEffect(() => {
@@ -214,6 +227,7 @@ export function QuotesPage() {
           quantity: line.quantity,
           unitPrice: line.unitPrice,
           taxRate: line.taxRate,
+          pack: line.pack,
         })),
         validUntil: validUntil || undefined,
         createdBy: user?.id,
@@ -245,12 +259,11 @@ export function QuotesPage() {
       lines: items.map((item) => {
         const variant = variants.find((v) => v.id === item.variantId);
         const product = products.find((p) => p.id === variant?.productId);
-        return {
-          description: variant && product ? variantDisplayName(variant, product.name) : "Article",
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          total: item.total,
-        };
+        const name = variant && product ? variantDisplayName(variant, product.name) : "Article";
+        const pack = packTrace(item, item.unitPrice);
+        return pack
+          ? { description: `${name} — ${pack.name} (${item.packFactor})`, quantity: pack.count, unitPrice: pack.price, total: item.total }
+          : { description: name, quantity: item.quantity, unitPrice: item.unitPrice, total: item.total };
       }),
       subtotal: items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0),
       tax: items.reduce((sum, i) => {
@@ -312,11 +325,18 @@ export function QuotesPage() {
             <SearchableSelect
               value=""
               onChange={(id) => {
+                if (id.startsWith("u:")) {
+                  const pack = packs.find((u) => `u:${u.id}` === id);
+                  const variant = variants.find((v) => v.id === pack?.variantId);
+                  const product = products.find((p) => p.id === variant?.productId);
+                  if (pack && product) addToCart(product, variant, pack);
+                  return;
+                }
                 const cell = id.startsWith("v:") ? variants.find((v) => `v:${v.id}` === id) : undefined;
                 const product = products.find((p) => p.id === (cell ? cell.productId : Number(id)));
                 if (product) addToCart(product, cell);
               }}
-              options={productOptions(products, variants)}
+              options={[...productOptions(products, variants), ...packOptions]}
               emptyLabel={t("quotes.chooseProduct")}
               placeholder={t("quotes.searchProductPlaceholder")}
             />
@@ -336,20 +356,21 @@ export function QuotesPage() {
                   </thead>
                   <tbody>
                     {lines.map((line) => (
-                      <tr key={line.variantId}>
+                      <tr key={line.key}>
                         <td style={tdStyle}>{line.productName}</td>
                         <td style={tdStyle}>
                           <input
                             type="number"
-                            value={line.quantity}
-                            onChange={(e) => updateQuantity(line.variantId, Number(e.target.value))}
+                            value={line.pack ? line.quantity / line.pack.factor : line.quantity}
+                            aria-label={line.pack?.name ?? t("quotes.quantity")}
+                            onChange={(e) => updateQuantity(line.key, Number(e.target.value) * (line.pack?.factor ?? 1))}
                             style={{ ...inputStyle, width: 60, marginTop: 0 }}
                           />
                         </td>
                         <td style={tdStyle}>{formatAmount(line.quantity * line.unitPrice)}</td>
                         <td style={tdStyle}>
                           <button
-                            onClick={() => removeLine(line.variantId)}
+                            onClick={() => removeLine(line.key)}
                             style={{ background: "transparent", border: "none", color: "var(--color-danger)", cursor: "pointer", display: "flex" }}
                           >
                             <IconX size={16} />

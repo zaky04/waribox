@@ -11,6 +11,7 @@ import { createProduct } from "../../services/ProductsService";
 import { createPurchase } from "../../services/PurchasesService";
 import { transferStock } from "../../services/StockService";
 import { createSupplier } from "../../services/SuppliersService";
+import { getReceiptExtras } from "../../services/receiptExtensions";
 import "./GasSaleExtension";
 import { completeDelivery, createDelivery, listDriverCashDue } from "./GasDeliveryService";
 import { getGasReceiptExtras, gasReceiptNotes } from "./GasReceiptService";
@@ -97,6 +98,11 @@ describe("ticket gaz", () => {
     const exchange = await order(2, { deliveryFee: 1500 });
     const ex = await completeDelivery(device.db!, { deliveryId: exchange.id, userId: biz.admin.id }, biz.admin.permissions);
     expect(await getGasReceiptExtras(device.db!, ex.saleId)).toEqual({ deliveryFee: 1500, emptiesTaken: 2, depositBottles: 0, depositAmount: 0 });
+    // Le ticket commun (historique des ventes) reprend les frais en ligne et les vides en mention.
+    const receipt = await getReceiptExtras(device.db!, ex.saleId);
+    expect(receipt.lines).toEqual([{ label: "Frais de livraison", quantity: 1, unitPrice: 1500, total: 1500 }]);
+    expect(receipt.notes).toEqual([expect.stringContaining("2")]);
+    expect(await getReceiptExtras(device.db!, 999999)).toEqual({ lines: [], notes: [] });
 
     const deposit = await order(1, { mode: "deposit", paymentMethod: "cash" });
     const dep = await completeDelivery(device.db!, { deliveryId: deposit.id, userId: biz.admin.id }, biz.admin.permissions);

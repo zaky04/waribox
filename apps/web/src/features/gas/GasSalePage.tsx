@@ -9,7 +9,7 @@ import { saveGeneratedFile } from "../../lib/saveFile";
 import { useAuth } from "../auth/useAuth";
 import { PrinterPanel } from "../printer/PrinterPanel";
 import { usePrinter } from "../printer/usePrinter";
-import { buildGasReceiptData } from "./gasReceipt";
+import { buildSaleReceiptData } from "../sales/saleReceipt";
 
 type Customer = typeof schema.customers.$inferSelect;
 type Mode = "exchange" | "deposit";
@@ -146,7 +146,7 @@ export function GasSalePage() {
               onClick={async () => {
                 setReceiptError(null);
                 try {
-                  const data = await buildGasReceiptData(db, lastSaleId);
+                  const data = await buildSaleReceiptData(db, lastSaleId);
                   if (!data) throw new Error(t("gas.receipt.noSale"));
                   await printer.print(await buildReceipt(data));
                 } catch (err) {
@@ -162,7 +162,7 @@ export function GasSalePage() {
               onClick={async () => {
                 setReceiptError(null);
                 try {
-                  const data = await buildGasReceiptData(db, lastSaleId);
+                  const data = await buildSaleReceiptData(db, lastSaleId);
                   if (!data) throw new Error(t("gas.receipt.noSale"));
                   await saveGeneratedFile(buildReceiptPdf(data), `ticket-gaz-${data.saleNumber}.pdf`);
                 } catch (err) {

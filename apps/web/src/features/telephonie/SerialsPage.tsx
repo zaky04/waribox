@@ -6,6 +6,7 @@ import {
   listSerialProfiles,
   listSerialStock,
   listUnitsInStock,
+  joinSerials,
   parseSerialList,
   registerSerials,
   removeUnit,
@@ -191,7 +192,7 @@ export function SerialsPage() {
                 )}
                 {units.map((unit) => (
                   <div key={unit.id} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                    <span style={{ fontFamily: "var(--font-mono)", flex: "1 1 180px" }}>{unit.serial}</span>
+                    <span style={{ fontFamily: "var(--font-mono)", flex: "1 1 180px" }}>{joinSerials(unit.serial, unit.serial2)}</span>
                     {canStock && removing !== unit.id && (
                       <button type="button" style={secondaryButtonStyle} onClick={() => { setRemoving(unit.id); setReason(""); }}>
                         {t("telephonie.serials.remove")}

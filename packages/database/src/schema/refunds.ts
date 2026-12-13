@@ -9,6 +9,7 @@ import { users } from "./users";
 // client via payments (referenceType "refund").
 export const refunds = sqliteTable("refunds", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   saleId: integer("sale_id")
     .notNull()
     .references(() => sales.id),
@@ -23,11 +24,21 @@ export const refunds = sqliteTable("refunds", {
   taxTotal: real("tax_total").notNull().default(0),
   total: real("total").notNull(),
   approvedBy: integer("approved_by"),
+  // Avoir FNE (voir core fne/) : NULL = la vente n'était pas soumise à la FNE ; 'pending' | 'sending' | 'certified' |
+  // 'failed' (refusé par la DGI, réessayé) | 'uncertain' (réponse perdue : jamais renvoyé seul) | 'manual' (à établir
+  // sur la plateforme FNE).
+  fneStatus: text("fne_status"),
+  fneReference: text("fne_reference"),
+  fneQrToken: text("fne_qr_token"),
+  fneBalanceSticker: integer("fne_balance_sticker"),
+  fneError: text("fne_error"),
+  fneCertifiedAt: text("fne_certified_at"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const refundItems = sqliteTable("refund_items", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   refundId: integer("refund_id")
     .notNull()
     .references(() => refunds.id),

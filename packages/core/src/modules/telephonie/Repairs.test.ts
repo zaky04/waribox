@@ -21,11 +21,18 @@ import {
   createRepair,
   deliverRepair,
   listRepairs,
+  listRepairParts,
+  setRepairParts,
   setRepairStatus,
   updateRepair,
   type OpenRepairStatus,
 } from "./RepairService";
 import { searchSerial } from "./TelephonieService";
+import { getStockLosses } from "../../services/LossesService";
+import { createProduct } from "../../services/ProductsService";
+import { createPurchase } from "../../services/PurchasesService";
+import { getStockLevels } from "../../services/StockService";
+import { createSupplier } from "../../services/SuppliersService";
 
 let device: TestDevice;
 let biz: SeededBusiness;
@@ -263,5 +270,57 @@ describe("atelier — protections et lectures", () => {
     expect([found!.serial, found!.status, found!.repairs.map((r) => r.number)]).toEqual(["IMEILISTE1", null, [o.number]]);
     const exported = await buildAccountantExport(db(), range);
     expect(exported.sheets.at(-1)!.rows.length).toBeGreaterThan(0);
+  });
+});
+
+describe("atelier — pièces détachées", () => {
+  const part = async (name: string, quantity: number) => {
+    const p = await createProduct(db(), { name, purchasePrice: 1000, salePrice: 2000, createdBy: biz.admin.id }, admin());
+    const variantId = p.defaultVariant.id;
+    const supplierId = (await createSupplier(db(), { name: `Grossiste ${name}`, createdBy: biz.admin.id }, admin())).id;
+    await createPurchase(db(), { userId: biz.admin.id, supplierId, storeId: biz.storeId, paymentMethod: "card", items: [{ variantId, quantity, unitCost: 1500 }] }, admin());
+    return variantId;
+  };
+  const stock = async (variantId: number) =>
+    (await getStockLevels(db(), biz.storeId)).filter((l) => l.variantId === variantId).reduce((n, l) => n + l.quantity, 0);
+  const set = (repairId: number, parts: { variantId: number; quantity: number }[]) => setRepairParts(db(), { repairId, parts, userId: biz.admin.id }, admin());
+  const cogs = async () => (await getIncomeStatement(db(), range)).cogs;
+
+  it("sorties à la remise seulement, au coût de leur lot, sans changer le prix", async () => {
+    const screen = await part("Écran", 3);
+    const before = await cogs();
+    const o = await repair({ deposit: 0, serial: "IMEI5551" });
+    await set(o.id, [{ variantId: screen, quantity: 1 }, { variantId: screen, quantity: 1 }]);
+    expect(await listRepairParts(db(), [o.id])).toMatchObject([{ variantId: screen, quantity: 2 }]);
+    await ready(o.id);
+    expect(await stock(screen)).toBe(3);
+    const sale = await deliver(o.id);
+    expect(sale!.total).toBe(11800);
+    expect(await stock(screen)).toBe(1);
+    expect((await cogs()) - before).toBeCloseTo(3000, 6);
+  });
+
+  it("une pièce manquante refuse la remise sans rien écrire", async () => {
+    const battery = await part("Batterie", 1);
+    const o = await repair({ deposit: 0, serial: "IMEI5552" });
+    await set(o.id, [{ variantId: battery, quantity: 2 }]);
+    await ready(o.id);
+    const sales = await salesCount();
+    await expect(deliver(o.id)).rejects.toThrow("Batterie");
+    expect(await salesCount()).toBe(sales);
+    expect(await stock(battery)).toBe(1);
+    expect((await reload(o.id)).status).toBe("ready");
+    await expect(set(o.id, [{ variantId: battery, quantity: 0 }])).rejects.toThrow();
+  });
+
+  it("réparation offerte : les pièces passent en perte", async () => {
+    const glass = await part("Vitre", 2);
+    const o = await repair({ deposit: 0, quote: 0, serial: "IMEI5553" });
+    await set(o.id, [{ variantId: glass, quantity: 1 }]);
+    await ready(o.id);
+    const before = (await getStockLosses(db(), range)).total;
+    await deliver(o.id);
+    expect(await stock(glass)).toBe(1);
+    expect((await getStockLosses(db(), range)).total - before).toBeCloseTo(1500, 6);
   });
 });

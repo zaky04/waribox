@@ -11,7 +11,7 @@ export interface SaleExtensionContext {
   customerId: number | null;
   storeId: number;
   userId: number;
-  items: { variantId: number; quantity: number }[];
+  items: { variantId: number; quantity: number; locationId?: number }[];
   paymentMethod: string;
   /** Données propres au module, telles que fournies par l'écran de vente. */
   data: unknown;
@@ -125,9 +125,20 @@ export interface RefundExtensionContext {
 }
 
 const refundHandlers = new Map<string, (ctx: RefundExtensionContext) => Promise<void>>();
+const masterOnlyRefundSectors = new Set<string>();
 
-export function registerRefundExtension(moduleId: string, handler: (ctx: RefundExtensionContext) => Promise<void>): void {
+export function registerRefundExtension(
+  moduleId: string,
+  handler: (ctx: RefundExtensionContext) => Promise<void>,
+  // Activité dont les ventes ont des registres que seul le Maître détient : remboursement chez lui.
+  options: { masterOnlySector?: string } = {},
+): void {
   refundHandlers.set(moduleId, handler);
+  if (options.masterOnlySector) masterOnlyRefundSectors.add(options.masterOnlySector);
+}
+
+export function isRefundMasterOnly(sectorType: string | null | undefined): boolean {
+  return !!sectorType && masterOnlyRefundSectors.has(sectorType);
 }
 
 export async function runRefundExtensions(
@@ -234,8 +245,14 @@ export async function getAuthorizedUnitPrices(
 // Argent encaissé AVANT la vente (acompte) : la vente ne l'encaisse pas une seconde fois. `collect` est appelé DANS la
 // transaction de la vente avec les données de l'extension du même module ; il relit et vérifie ce qui a été encaissé
 // (l'écran ne donne jamais le montant). `paidFor` sert à réimprimer le ticket d'une vente déjà enregistrée.
+/** Ce que le payeur d'avance peut lire de la vente en cours (totaux de ligne TTC, remise sur la facture). */
+export interface PrepaymentSale {
+  lines: { variantId: number; total: number }[];
+  discount: number;
+}
+
 export interface SalePrepayment {
-  collect: (db: Database, data: unknown) => Promise<number>;
+  collect: (db: Database, data: unknown, sale: PrepaymentSale) => Promise<number>;
   paidFor: (db: Database, saleId: number) => Promise<number>;
 }
 
@@ -245,10 +262,10 @@ export function registerSalePrepayment(moduleId: string, prepayment: SalePrepaym
   prepayments.set(moduleId, prepayment);
 }
 
-export async function getSalePrepayment(db: Database, extensions: Record<string, unknown> | undefined): Promise<number> {
+export async function getSalePrepayment(db: Database, extensions: Record<string, unknown> | undefined, sale: PrepaymentSale): Promise<number> {
   let amount = 0;
   for (const [moduleId, data] of Object.entries(extensions ?? {})) {
-    amount += (await prepayments.get(moduleId)?.collect(db, data)) ?? 0;
+    amount += (await prepayments.get(moduleId)?.collect(db, data, sale)) ?? 0;
   }
   return amount;
 }
@@ -256,5 +273,34 @@ export async function getSalePrepayment(db: Database, extensions: Record<string,
 export async function getPrepaidAmountForSale(db: Database, saleId: number): Promise<number> {
   let amount = 0;
   for (const prepayment of prepayments.values()) amount += await prepayment.paidFor(db, saleId);
+  return amount;
+}
+
+// Tiers qui a porté une partie de la vente (assurance) : au remboursement, sa part lui revient au lieu d'être rendue au
+// client. Appelé dans la transaction du remboursement ; le module enregistre ce qu'il retire et renvoie ce montant.
+export interface RefundPayerContext {
+  db: Database;
+  saleId: number;
+  refundId: number;
+  total: number;
+  saleTotal: number;
+  everythingReturned: boolean;
+}
+
+const refundPayers = new Map<string, (ctx: RefundPayerContext) => Promise<number>>();
+
+export function registerRefundPayer(
+  moduleId: string,
+  payer: (ctx: RefundPayerContext) => Promise<number>,
+  options: { masterOnlySector?: string } = {},
+): void {
+  // Un appareil relié ne connaît pas la part du tiers : il rendrait trop d'argent au client. Remboursement chez le Maître.
+  if (options.masterOnlySector) masterOnlyRefundSectors.add(options.masterOnlySector);
+  refundPayers.set(moduleId, payer);
+}
+
+export async function getRefundThirdPartyShare(ctx: RefundPayerContext): Promise<number> {
+  let amount = 0;
+  for (const payer of refundPayers.values()) amount += await payer(ctx);
   return amount;
 }

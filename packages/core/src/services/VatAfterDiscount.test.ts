@@ -155,4 +155,17 @@ describe("FNE", () => {
     expect(payload.discount).toBeCloseTo(10, 8); // 10 sur les 100 restants après la remise de ligne
     expect(payload.items[0]!.discount).toBeCloseTo(50, 8);
   });
+
+  it("envoie le prix hors taxe : la TVA ajoutée par la DGI redonne le montant encaissé", async () => {
+    const sale = await sell([{ variant: 0, quantity: 2, unitPrice: 118 }, { variant: 1, quantity: 1, unitPrice: 109 }, { variant: 2, quantity: 1, unitPrice: 100 }]);
+    const items = await itemsOf(sale.id);
+    const settings = { phone: "0", email: "a@b.c", fneEstablishment: null, fnePointOfSale: null };
+    const payload = buildFneInvoicePayload(sale, items, null, settings);
+    expect(payload.items.map((i) => i.amount)).toEqual([100, 100, 100]);
+    const rates = { TVA: 18, TVAB: 9, TVAC: 0, TVAD: 0 };
+    const total = payload.items.reduce((s, i) => s + i.amount * i.quantity * (1 + rates[i.taxes[0]!] / 100), 0);
+    expect(total).toBeCloseTo(sale.total, 4);
+    // Un taux que la FNE ne connaît pas n'est pas envoyé sous un autre code.
+    expect(() => buildFneInvoicePayload(sale, [{ ...items[0]!, taxRate: 7.5 }], null, settings)).toThrow();
+  });
 });

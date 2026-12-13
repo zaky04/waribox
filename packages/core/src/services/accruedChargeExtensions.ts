@@ -22,6 +22,9 @@ export interface AccruedCharge {
   label: string;
   /** Catégorie de charge (celle des dépenses, pour le compte de résultat et le compte SYSCOHADA). */
   category: string;
+  /** Comptes propres à cette charge, à la place de la correspondance par catégorie et du compte du module. */
+  chargeAccount?: PayableAccount;
+  account?: PayableAccount;
 }
 
 export interface PayableAccount {
@@ -47,7 +50,7 @@ export async function getAccruedCharges(ctx: AccruedChargeContext): Promise<(Acc
   const charges: (AccruedCharge & { account: PayableAccount })[] = [];
   for (const provider of providers.values()) {
     const account = provider.payableAccount();
-    charges.push(...(await provider.charges(ctx)).map((c) => ({ ...c, account })));
+    charges.push(...(await provider.charges(ctx)).map((c) => ({ ...c, account: c.account ?? account })));
   }
   return charges;
 }

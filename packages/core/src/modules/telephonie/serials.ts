@@ -15,6 +15,16 @@ export function parseSerialList(text: string): string[] {
     .filter(Boolean);
 }
 
+/** « IMEI1+IMEI2 » (double SIM) → les numéros de l'appareil ; une saisie simple n'en donne qu'un. */
+export function splitDualSerial(serial: string): string[] {
+  return serial.split("+").filter(Boolean);
+}
+
+/** Affichage des numéros d'un appareil. */
+export function joinSerials(serial: string, serial2: string | null): string {
+  return serial2 ? `${serial} / ${serial2}` : serial;
+}
+
 /** Vrai pour 15 chiffres dont la clé de Luhn est juste. */
 export function isValidImei(serial: string): boolean {
   if (!/^\d{15}$/.test(serial)) return false;

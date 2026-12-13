@@ -1,39 +1,63 @@
 import { schema } from "@gestion-boutique/database";
-import { t } from "@gestion-boutique/i18n";
+import { formatAmountPlain, t } from "@gestion-boutique/i18n";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { roundMoney } from "../../domain/money";
-import { assertMasterOnly } from "../../domain/relayGuard";
-import { registerPurchaseExtension, registerRefundExtension, registerSaleExtension } from "../../services/saleExtensions";
-import { BOISSONS_MODULE_ID, getContainerHolding, getEmptyContainerBalance, recordContainerMovementInTx } from "./BoissonsService";
+import { assertMasterOnly, isRelayDevice } from "../../domain/relayGuard";
+import { registerReceiptExtras } from "../../services/receiptExtensions";
+import { registerPurchaseExtension, registerRefundExtension, registerSaleHook } from "../../services/saleExtensions";
+import {
+  BOISSONS_MODULE_ID,
+  getContainerHolding,
+  getEmptyContainerBalance,
+  paySupplierDepositInTx,
+  recordContainerMovementInTx,
+  recoverSupplierDepositInTx,
+  type SupplierDepositMethod,
+} from "./BoissonsService";
 
-// Données que l'écran de vente boissons joint à `createSale` (clé `extensions.boissons`), une entrée par variante :
+// Emballages d'une vente de boissons. Les écrans joignent (clé `extensions.boissons`) une entrée par variante :
 //  - `crates` : casiers qui partent avec la vente (les quantités de la vente restent en bouteilles) ;
 //  - `bottlesReturned` / `cratesReturned` : emballages qui restent au magasin (vides rendues en échange, ou boisson
 //    consommée sur place) — ils entrent dans les vides.
 // Le reste part avec le client : consigne encaissée À PART du total de la vente (ce n'est pas du chiffre d'affaires).
+//
+// C'est un CROCHET : il s'applique à toute vente de l'activité, d'où qu'elle vienne. Une boisson à consigne sans entrée
+// (autre écran, devis converti) part avec le client : bouteilles consignées, client obligatoire.
 export interface BoissonsSaleData {
   lines: { variantId: number; crates: number; bottlesReturned: number; cratesReturned: number }[];
 }
 
 const isCount = (n: number, max: number) => Number.isInteger(n) && n >= 0 && n <= max;
 
-registerSaleExtension(BOISSONS_MODULE_ID, async (ctx) => {
-  const data = ctx.data as BoissonsSaleData;
-  if (!data || !Array.isArray(data.lines) || data.lines.length === 0) return;
-  assertMasterOnly("operation");
-  // Deux entrées pour une même variante compteraient deux fois les mêmes bouteilles.
-  if (new Set(data.lines.map((l) => l.variantId)).size !== data.lines.length) throw new Error(t("boissons.errors.lineNotInSale"));
+registerSaleHook(BOISSONS_MODULE_ID, async (ctx) => {
+  const data = ctx.data as BoissonsSaleData | undefined;
+  const given = data && Array.isArray(data.lines) ? data.lines : null;
+  if (given) {
+    assertMasterOnly("operation");
+    // Deux entrées pour une même variante compteraient deux fois les mêmes bouteilles.
+    if (new Set(given.map((l) => l.variantId)).size !== given.length) throw new Error(t("boissons.errors.lineNotInSale"));
+    if (given.some((l) => !ctx.items.some((i) => i.variantId === l.variantId))) throw new Error(t("boissons.errors.lineNotInSale"));
+  } else {
+    // Sans saisie : l'appareil relié ne tient pas les grands livres, et une autre activité ne consigne rien.
+    if (isRelayDevice()) return;
+    const settings = await ctx.db.select({ sectorType: schema.businessSettings.sectorType }).from(schema.businessSettings).get();
+    if (settings?.sectorType !== BOISSONS_MODULE_ID) return;
+  }
   // La consigne n'est pas à crédit : payée tout de suite, en espèces par défaut.
   const method = ctx.paymentMethod === "credit" ? "cash" : ctx.paymentMethod;
 
-  for (const line of data.lines) {
-    const bottles = ctx.items.filter((i) => i.variantId === line.variantId).reduce((n, i) => n + i.quantity, 0);
-    if (bottles <= 0) throw new Error(t("boissons.errors.lineNotInSale"));
-    const variant = await ctx.db.select().from(schema.productVariants).where(eq(schema.productVariants.id, line.variantId)).get();
+  for (const variantId of new Set(ctx.items.map((i) => i.variantId))) {
+    const entry = given?.find((l) => l.variantId === variantId);
+    const variant = await ctx.db.select().from(schema.productVariants).where(eq(schema.productVariants.id, variantId)).get();
     const profile = variant
       ? await ctx.db.select().from(schema.boissonProfiles).where(eq(schema.boissonProfiles.productId, variant.productId)).get()
       : undefined;
-    if (!profile) throw new Error(t("boissons.errors.productNotFound"));
+    if (!profile) {
+      if (entry) throw new Error(t("boissons.errors.productNotFound"));
+      continue;
+    }
+    const line = entry ?? { variantId, crates: 0, bottlesReturned: 0, cratesReturned: 0 };
+    const bottles = ctx.items.filter((i) => i.variantId === variantId).reduce((n, i) => n + i.quantity, 0);
     const crateRoom = profile.bottlesPerCrate > 0 ? Math.floor(bottles / profile.bottlesPerCrate) : 0;
     if (!isCount(line.crates, crateRoom)) throw new Error(t("boissons.errors.tooManyCrates"));
 
@@ -95,27 +119,37 @@ registerSaleExtension(BOISSONS_MODULE_ID, async (ctx) => {
 });
 
 // Réception chez le fournisseur : les pleines entrent par l'achat normal ; les vides rendues sortent du magasin dans la
-// même transaction (impossible d'en rendre plus qu'on n'en a).
+// même transaction (impossible d'en rendre plus qu'on n'en a). La consigne du fournisseur est à part de la facture et des
+// charges : on récupère celle des vides rendues, puis on paie celle des emballages reçus pleins.
 export interface BoissonsPurchaseData {
-  lines: { containerId: number; emptiesReturned: number }[];
+  lines: { containerId: number; emptiesReturned: number; consigned?: number; unitDeposit?: number }[];
+  /** Mode de paiement (et de récupération) des consignes ; espèces par défaut. */
+  depositMethod?: SupplierDepositMethod;
 }
 
 registerPurchaseExtension(BOISSONS_MODULE_ID, async (ctx) => {
   const data = ctx.data as BoissonsPurchaseData;
   if (!data || !Array.isArray(data.lines)) return;
   assertMasterOnly("operation");
+  const purchase = await ctx.db.select({ supplierId: schema.purchases.supplierId }).from(schema.purchases).where(eq(schema.purchases.id, ctx.purchaseId)).get();
+  const common = { supplierId: purchase!.supplierId, storeId: ctx.storeId, method: data.depositMethod ?? "cash", userId: ctx.userId, referenceType: "purchase", referenceId: ctx.purchaseId };
   for (const line of data.lines) {
-    if (line.emptiesReturned === 0) continue;
-    if (!Number.isInteger(line.emptiesReturned) || line.emptiesReturned < 0) throw new Error(t("boissons.errors.quantityPositive"));
-    await recordContainerMovementInTx(ctx.db, {
-      containerId: line.containerId,
-      storeId: ctx.storeId,
-      delta: -line.emptiesReturned,
-      movementType: "supplier_return",
-      referenceType: "purchase",
-      referenceId: ctx.purchaseId,
-      userId: ctx.userId,
-    });
+    if (line.emptiesReturned !== 0) {
+      if (!Number.isInteger(line.emptiesReturned) || line.emptiesReturned < 0) throw new Error(t("boissons.errors.quantityPositive"));
+      await recordContainerMovementInTx(ctx.db, {
+        containerId: line.containerId,
+        storeId: ctx.storeId,
+        delta: -line.emptiesReturned,
+        movementType: "supplier_return",
+        referenceType: "purchase",
+        referenceId: ctx.purchaseId,
+        userId: ctx.userId,
+      });
+      await recoverSupplierDepositInTx(ctx.db, { ...common, containerId: line.containerId, quantity: line.emptiesReturned });
+    }
+    if (line.consigned) {
+      await paySupplierDepositInTx(ctx.db, { ...common, containerId: line.containerId, quantity: line.consigned, unitDeposit: line.unitDeposit });
+    }
   }
 });
 
@@ -283,4 +317,46 @@ registerRefundExtension(BOISSONS_MODULE_ID, async (ctx) => {
       }
     }
   }
+}, { masterOnlySector: "boissons" });
+
+// Ticket : la consigne encaissée à part (hors total) et les emballages rendus ou bus sur place, relus dans les grands
+// livres de CETTE vente.
+registerReceiptExtras(BOISSONS_MODULE_ID, async (db, saleId) => {
+  const deposits = await db
+    .select({ name: schema.boissonContainers.name, count: schema.boissonDepositMovements.quantityDelta, amount: schema.boissonDepositMovements.amountDelta })
+    .from(schema.boissonDepositMovements)
+    .innerJoin(schema.boissonContainers, eq(schema.boissonContainers.id, schema.boissonDepositMovements.containerId))
+    .where(
+      and(
+        eq(schema.boissonDepositMovements.referenceType, "sale"),
+        eq(schema.boissonDepositMovements.referenceId, saleId),
+        eq(schema.boissonDepositMovements.movementType, "deposit_sale"),
+      ),
+    );
+  const returned = await db
+    .select({ name: schema.boissonContainers.name, count: schema.boissonEmptyMovements.quantityDelta })
+    .from(schema.boissonEmptyMovements)
+    .innerJoin(schema.boissonContainers, eq(schema.boissonContainers.id, schema.boissonEmptyMovements.containerId))
+    .where(
+      and(
+        eq(schema.boissonEmptyMovements.referenceType, "sale"),
+        eq(schema.boissonEmptyMovements.referenceId, saleId),
+        eq(schema.boissonEmptyMovements.movementType, "exchange"),
+      ),
+    );
+  // Une ligne par type d'emballage, même quand plusieurs boissons le partagent.
+  const sum = (rows: { name: string; count: number; amount?: number }[]) => {
+    const byName = new Map<string, { count: number; amount: number }>();
+    for (const row of rows) {
+      const entry = byName.get(row.name) ?? { count: 0, amount: 0 };
+      byName.set(row.name, { count: entry.count + row.count, amount: entry.amount + (row.amount ?? 0) });
+    }
+    return [...byName];
+  };
+  return {
+    notes: [
+      ...sum(returned).map(([name, r]) => t("boissons.receipt.returned", { count: r.count, name })),
+      ...sum(deposits).map(([name, d]) => t("boissons.receipt.deposit", { count: d.count, name, amount: formatAmountPlain(roundMoney(d.amount)) })),
+    ],
+  };
 });

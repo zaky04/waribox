@@ -27,17 +27,20 @@ export function BakeryProductionPage() {
   const [batches, setBatches] = useState("1");
   const [plannedFor, setPlannedFor] = useState(today());
   const [produced, setProduced] = useState<Record<number, string>>({});
+  const [sizeId, setSizeId] = useState("");
+  // Fêtes : la demande monte avant Tabaski, l'Aïd, Noël... (voir domain/seasonality.ts). Désactivable, comme aux achats.
+  const [useSeasons, setUseSeasons] = useState(true);
 
   const permissions = user?.permissions ?? {};
   const storeId = currentStoreId ?? undefined;
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
-    const [r, p, s] = await Promise.all([listRecipes(db, { activeOnly: true }), listProductions(db, { storeId }), getSuggestedPlan(db, storeId)]);
+    const [r, p, s] = await Promise.all([listRecipes(db, { activeOnly: true }), listProductions(db, { storeId }), getSuggestedPlan(db, storeId, undefined, { useSeasons })]);
     setRecipes(r);
     setProductions(p);
     setSuggestions(s);
-  }, [db, storeId]);
+  }, [db, storeId, useSeasons]);
   useEffect(() => { void refresh(); }, [refresh]);
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -52,6 +55,8 @@ export function BakeryProductionPage() {
 
   const selected = recipes.find((r) => String(r.id) === recipeId);
   const n = Number(batches);
+  const selectedYield = selected?.sizes.find((z) => String(z.outputVariantId) === sizeId)?.yieldQuantity ?? selected?.yieldQuantity ?? 0;
+  const season = suggestions[0];
   const planned = productions.filter((p) => p.status === "planned");
   const history = productions.filter((p) => p.status !== "planned");
   const statusBadge = (s: string) => badgeStyle(s === "done" ? "ok" : s === "cancelled" ? "danger" : "info");
@@ -72,7 +77,7 @@ export function BakeryProductionPage() {
                 style={secondaryButton}
                 onClick={() => storeId !== undefined && void run(async () => {
                   for (const s of suggestions.filter((x) => x.suggestedBatches > 0)) {
-                    await planProduction(db, { recipeId: s.recipeId, storeId, batches: s.suggestedBatches, plannedFor: today(), userId: user?.id }, permissions);
+                    await planProduction(db, { recipeId: s.recipeId, outputVariantId: s.variantId, storeId, batches: s.suggestedBatches, plannedFor: today(), userId: user?.id }, permissions);
                   }
                 })}
               >
@@ -81,15 +86,25 @@ export function BakeryProductionPage() {
             )}
           </div>
           <small style={{ color: "var(--color-text-muted)" }}>{t("bakery.production.suggestHint")}</small>
+          <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <input type="checkbox" checked={useSeasons} onChange={(e) => setUseSeasons(e.target.checked)} />
+            {t("bakery.production.useSeasons")}
+          </label>
+          {season && season.seasonEvents.length > 0 && (
+            <small>
+              <strong>{t("seasons.title", { factor: String(season.seasonFactor).replace(".", ",") })}</strong>{" "}
+              {season.seasonEvents.map((e) => t("seasons.upcoming", { name: t(`seasons.events.${e.key}`), days: e.daysUntil })).join(" · ")}
+            </small>
+          )}
           {suggestions.map((s) => (
-            <div key={s.recipeId} style={{ borderTop: "1px solid var(--color-border)", paddingTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
+            <div key={s.variantId} style={{ borderTop: "1px solid var(--color-border)", paddingTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                <strong>{s.recipeName}</strong>
+                <strong>{s.name}</strong>
                 {s.suggestedBatches > 0 && (
                   <button
                     type="button"
                     style={primaryButtonStyle}
-                    onClick={() => storeId !== undefined && void run(() => planProduction(db, { recipeId: s.recipeId, storeId, batches: s.suggestedBatches, plannedFor: today(), userId: user?.id }, permissions))}
+                    onClick={() => storeId !== undefined && void run(() => planProduction(db, { recipeId: s.recipeId, outputVariantId: s.variantId, storeId, batches: s.suggestedBatches, plannedFor: today(), userId: user?.id }, permissions))}
                   >
                     {t("bakery.production.suggestPlan", { batches: s.suggestedBatches })}
                   </button>
@@ -106,6 +121,11 @@ export function BakeryProductionPage() {
                       : t("bakery.production.suggestAll", { count: s.daysUsed })}
                   </small>
                   {s.suggestedBatches === 0 && <small>{t("bakery.production.suggestEnough")}</small>}
+                  {s.unsoldAverage > 0 && (
+                    <small style={{ color: "var(--color-text-muted)" }}>
+                      {t(s.roundedDown ? "bakery.production.suggestUnsoldDown" : "bakery.production.suggestUnsold", { quantity: Math.round(s.unsoldAverage * 10) / 10 })}
+                    </small>
+                  )}
                 </>
               )}
               {s.shortages.length > 0 && (
@@ -124,23 +144,30 @@ export function BakeryProductionPage() {
           e.preventDefault();
           if (storeId === undefined) return;
           void run(async () => {
-            await planProduction(db, { recipeId: Number(recipeId), storeId, batches: n, plannedFor, userId: user?.id }, permissions);
+            await planProduction(db, { recipeId: Number(recipeId), outputVariantId: sizeId ? Number(sizeId) : undefined, storeId, batches: n, plannedFor, userId: user?.id }, permissions);
             setRecipeId("");
+            setSizeId("");
             setBatches("1");
           });
         }}
       >
-        <select style={inputStyle} value={recipeId} onChange={(e) => setRecipeId(e.target.value)} required aria-label={t("bakery.production.recipe")}>
+        <select style={inputStyle} value={recipeId} onChange={(e) => { setRecipeId(e.target.value); setSizeId(""); }} required aria-label={t("bakery.production.recipe")}>
           <option value="">{t("bakery.production.pickRecipe")}</option>
           {recipes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </select>
+        {selected && selected.sizes.length > 0 && (
+          <select style={inputStyle} value={sizeId} onChange={(e) => setSizeId(e.target.value)} aria-label={t("bakery.production.size")}>
+            <option value="">{`${selected.outputName} (${selected.yieldQuantity})`}</option>
+            {selected.sizes.map((z) => <option key={z.outputVariantId} value={z.outputVariantId}>{`${z.outputName} (${z.yieldQuantity})`}</option>)}
+          </select>
+        )}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <input style={{ ...inputStyle, flex: "1 1 120px", marginTop: 0 }} type="number" min="0" step="any" placeholder={t("bakery.production.batches")} value={batches} onChange={(e) => setBatches(e.target.value)} required />
           <input style={{ ...inputStyle, flex: "1 1 150px", marginTop: 0 }} type="date" aria-label={t("bakery.production.plannedFor")} value={plannedFor} onChange={(e) => setPlannedFor(e.target.value)} />
         </div>
         {selected && n > 0 && (
           <small style={{ color: "var(--color-text-muted)" }}>
-            {t("bakery.production.willMake", { count: Math.round(selected.yieldQuantity * n * 1000) / 1000 })} — {t("bakery.production.needs")} :{" "}
+            {t("bakery.production.willMake", { count: Math.round(selectedYield * n * 1000) / 1000 })} — {t("bakery.production.needs")} :{" "}
             {selected.ingredients.map((i) => `${i.name} ${Math.round(i.quantity * n * 1000) / 1000} ${unitLabel(i.unit)}`).join(" · ")}
           </small>
         )}
@@ -153,7 +180,7 @@ export function BakeryProductionPage() {
       {planned.map((p) => (
         <div key={p.id} style={{ ...cardStyle, marginTop: 12 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-            <strong>{p.recipeName} × {p.batches} <span style={badgeStyle("info")}>{t("bakery.production.planned")}</span></strong>
+            <strong>{p.recipeName}{p.sizeName ? ` — ${p.sizeName}` : ""} × {p.batches} <span style={badgeStyle("info")}>{t("bakery.production.planned")}</span></strong>
             <span style={{ color: "var(--color-text-muted)" }}>{p.plannedFor} · {t("bakery.production.expected", { count: p.plannedQuantity })}</span>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -182,7 +209,7 @@ export function BakeryProductionPage() {
             <div key={p.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", padding: "8px 0", borderBottom: "1px solid var(--color-border)" }}>
               <span style={{ paddingLeft: p.parentProductionId != null ? 16 : 0 }}>
                 {p.parentProductionId != null && "↳ "}
-                {p.recipeName} × {p.batches} <span style={statusBadge(p.status)}>{t(`bakery.production.${p.status}`)}</span>
+                {p.recipeName}{p.sizeName ? ` — ${p.sizeName}` : ""} × {p.batches} <span style={statusBadge(p.status)}>{t(`bakery.production.${p.status}`)}</span>
                 {p.parentProductionId != null && (
                   <small style={{ color: "var(--color-text-muted)" }}> {t("bakery.production.subBatch", { parent: history.find((h) => h.id === p.parentProductionId)?.recipeName ?? "" })}</small>
                 )}

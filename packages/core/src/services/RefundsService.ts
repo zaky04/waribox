@@ -8,8 +8,14 @@ import { logAction } from "./AuditService";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { checkApproval, verifyApprovalInput, type ApprovalInput } from "./ApprovalService";
 import { recordMovement } from "./StockService";
-import { assertMasterOnly } from "../domain/relayGuard";
-import { getStockExemptVariants, runRefundExtensions } from "./saleExtensions";
+import { isRelayDevice, MasterOnlyError } from "../domain/relayGuard";
+import { loadActorPermissions } from "../sync/workerApproval";
+import { assertReplayTime } from "../sync/replay";
+import { buildSyncEvent, emitSyncEvent, type RefundCreatedEventPayload } from "../sync/syncEvents";
+import { getRefundThirdPartyShare, getStockExemptVariants, isRefundMasterOnly, runRefundExtensions } from "./saleExtensions";
+import { getSettings } from "./SettingsService";
+import { ensureLocationsForStore } from "./StockService";
+import { emitFneQueued } from "../fne/fneEvents";
 
 // Répartit `amount` unités sur une liste de lots ordonnée (même ordre FEFO
 // que consumeStockFefo, dérivé de l'ordre des mouvements de vente) en
@@ -92,7 +98,6 @@ export async function getRefundedQuantities(db: Database, saleId: number): Promi
 }
 
 export async function createRefund(db: Database, input: CreateRefundInput, actingPermissions: PermissionSet) {
-  assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_refunds");
 
   if (input.items.length === 0) {
@@ -103,6 +108,8 @@ export async function createRefund(db: Database, input: CreateRefundInput, actin
   if (!input.reason?.trim()) {
     throw new Error(t("coreErrors.refunds.reasonRequired"));
   }
+  // Une vente dont les registres propres au métier restent chez le Maître (consigne, numéros de série) se rembourse chez lui.
+  if (isRelayDevice() && isRefundMasterOnly((await getSettings(db)).sectorType)) throw new MasterOnlyError("operation");
   // Le responsable éventuel est vérifié ICI, hors transaction (son compteur
   // d'essais doit survivre à un rollback) ; le contrôle du plafond se fait dans
   // la transaction, une fois le total réellement calculé.
@@ -113,7 +120,88 @@ export async function createRefund(db: Database, input: CreateRefundInput, actin
   // sinon deux remboursements concurrents sur la même ligne de vente
   // pourraient tous deux valider la même quantité restante avant qu'aucun
   // n'écrive, causant un double remboursement.
-  return withTransaction(() => createRefundInTransaction(db, input, actingPermissions, verifiedApproverId));
+  const { refund, event } = await withTransaction(async () => {
+    const done = await createRefundInTransaction(db, input, actingPermissions, verifiedApproverId);
+    return { refund: done.refund, event: await buildRefundEvent(db, input, done, verifiedApproverId) };
+  });
+  emitSyncEvent(event);
+  // Avoir FNE en attente : certification tentée en arrière-plan, jamais bloquante (voir fne/fneProcessor.ts).
+  if (refund.fneStatus === "pending") emitFneQueued();
+  return refund;
+}
+
+async function buildRefundEvent(db: Database, input: CreateRefundInput, done: RefundOutcome, verifiedApproverId: number | null) {
+  const { refund } = done;
+  const sale = (await db.select({ syncId: schema.sales.syncId }).from(schema.sales).where(eq(schema.sales.id, refund.saleId)).get())!;
+  const rows = await db
+    .select({ syncId: schema.refundItems.syncId, saleItemSyncId: schema.saleItems.syncId, quantity: schema.refundItems.quantity, restock: schema.refundItems.restocked })
+    .from(schema.refundItems)
+    .innerJoin(schema.saleItems, eq(schema.saleItems.id, schema.refundItems.saleItemId))
+    .where(eq(schema.refundItems.refundId, refund.id))
+    .orderBy(asc(schema.refundItems.id));
+  const payload: RefundCreatedEventPayload = {
+    refund: { syncId: refund.syncId!, saleSyncId: sale.syncId!, userId: refund.userId, reason: refund.reason!, method: refund.method, createdAt: refund.createdAt },
+    lines: rows.map((r) => ({ syncId: r.syncId!, saleItemSyncId: r.saleItemSyncId!, quantity: r.quantity, restock: r.restock })),
+    total: refund.total,
+    cashRefund: done.cashRefund,
+    ...(input.extensions ? { extensions: input.extensions } : {}),
+  };
+  return buildSyncEvent("refund.created", payload, { actorId: input.userId, approverId: verifiedApproverId });
+}
+
+/**
+ * Maître : rejoue un remboursement fait sur un appareil relié, dans la transaction ouverte par l'appelant. Mêmes
+ * contrôles qu'ici (droit, quantités restantes, plafond) ; refus si l'argent rendu ne serait pas le même.
+ */
+export async function replayRefund(db: Database, payload: RefundCreatedEventPayload, verifiedApproverId: number | null): Promise<void> {
+  const { refund } = payload;
+  if (await db.select({ id: schema.refunds.id }).from(schema.refunds).where(eq(schema.refunds.syncId, refund.syncId)).get()) return;
+  if (isRefundMasterOnly((await getSettings(db)).sectorType)) throw new MasterOnlyError("operation");
+
+  const sale = await db.select().from(schema.sales).where(eq(schema.sales.syncId, refund.saleSyncId)).get();
+  if (!sale) throw new Error(t("coreErrors.refunds.saleNotFound"));
+  const saleItems = await db.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, sale.id));
+  const itemSyncIds = new Map<number, string>();
+  const items = payload.lines.map((line) => {
+    const saleItem = saleItems.find((i) => i.syncId === line.saleItemSyncId);
+    if (!saleItem) throw new Error(t("coreErrors.refunds.saleItemNotFound"));
+    itemSyncIds.set(saleItem.id, line.syncId);
+    return { saleItemId: saleItem.id, quantity: line.quantity, restock: line.restock };
+  });
+  // Une seule ligne par article vendu, comme à l'écran : deux lignes sur le même passeraient le contrôle de quantité.
+  if (itemSyncIds.size !== items.length || items.some((i) => !(i.quantity > 0))) throw new Error(t("coreErrors.refunds.noValidQuantity"));
+  if (!refund.reason?.trim()) throw new Error(t("coreErrors.refunds.reasonRequired"));
+
+  assertReplayTime(refund.createdAt);
+  const actingPermissions = await loadActorPermissions(db, refund.userId);
+  requirePermission(actingPermissions, "manage_refunds");
+  const input: CreateRefundInput = {
+    saleId: sale.id,
+    items,
+    reason: refund.reason,
+    method: refund.method as RefundMethod,
+    userId: refund.userId,
+    extensions: payload.extensions,
+  };
+  const done = await createRefundInTransaction(db, input, actingPermissions, verifiedApproverId, {
+    syncId: refund.syncId,
+    createdAt: refund.createdAt,
+    itemSyncIds,
+  });
+  if (Math.abs(done.cashRefund - payload.cashRefund) > 0.005 || Math.abs(done.refund.total - payload.total) > 0.005) {
+    throw new Error(t("coreErrors.network.refundAmountDiffers", { master: done.cashRefund, device: payload.cashRefund }));
+  }
+}
+
+interface RefundReplay {
+  syncId: string;
+  createdAt: string;
+  itemSyncIds: Map<number, string>;
+}
+
+interface RefundOutcome {
+  refund: typeof schema.refunds.$inferSelect;
+  cashRefund: number;
 }
 
 async function createRefundInTransaction(
@@ -121,7 +209,8 @@ async function createRefundInTransaction(
   input: CreateRefundInput,
   actingPermissions: PermissionSet,
   verifiedApproverId: number | null,
-) {
+  replay?: RefundReplay,
+): Promise<RefundOutcome> {
   const sale = await db.select().from(schema.sales).where(eq(schema.sales.id, input.saleId)).get();
   if (!sale) {
     throw new Error(t("coreErrors.refunds.saleNotFound"));
@@ -228,6 +317,9 @@ async function createRefundInTransaction(
       taxTotal,
       total,
       approvedBy: approvedBy ?? undefined,
+      // Une vente soumise à la FNE (certifiée ou encore en file) doit recevoir un avoir.
+      fneStatus: sale.fneStatus ? "pending" : null,
+      ...(replay ? { syncId: replay.syncId, createdAt: replay.createdAt } : {}),
     })
     .returning()
     .get();
@@ -239,6 +331,7 @@ async function createRefundInTransaction(
     const priorRestocked = line.restock ? await getTotalRestockedForVariant(db, input.saleId, line.variantId) : 0;
 
     await db.insert(schema.refundItems).values({
+      ...(replay ? { syncId: replay.itemSyncIds.get(line.saleItemId) } : {}),
       refundId: refund.id,
       saleItemId: line.saleItemId,
       quantity: line.quantity,
@@ -273,9 +366,25 @@ async function createRefundInTransaction(
         // Article sans stock propre (ex. plat préparé à la commande) : rien à remettre sur lui — il ne doit jamais gagner
         // de stock ; son module restitue ce qui doit l'être (extension de remboursement, plus bas).
         if ((await getStockExemptVariants(db, [line.variantId], input.saleId)).has(line.variantId)) continue;
+        // Appareil relié : une vente reçue du Maître n'a pas ses sorties de stock ici. On remet en surface de vente ;
+        // le Maître choisit les lots, et l'alignement du stock reprend les siens.
+        if (isRelayDevice()) {
+          const locations = await ensureLocationsForStore(db, sale.storeId ?? 1);
+          await recordMovement(db, {
+            variantId: line.variantId,
+            locationId: locations.surface_vente,
+            quantityDelta: line.quantity,
+            movementType: "return",
+            referenceType: "refund",
+            referenceId: refund.id,
+            userId: input.userId,
+          });
+          continue;
+        }
         throw new Error(t("coreErrors.refunds.cannotFindOriginalLocation"));
       }
-      const locationId = firstMovement.locationId;
+      // Chaque lot revient là d'où il est sorti (une même vente peut sortir de la surface et de la réserve).
+      const locationByBatch = new Map(saleMovements.map((m) => [m.batchId, m.locationId] as const));
       // Une entrée par lot : deux sorties du même lot (ou sans lot) se cumulent, sinon chacune serait rendue en entier.
       const byBatch = new Map<number | null, number>();
       for (const m of saleMovements) byBatch.set(m.batchId, (byBatch.get(m.batchId) ?? 0) - m.quantityDelta);
@@ -289,7 +398,7 @@ async function createRefundInTransaction(
         if (delta <= 0) continue;
         await recordMovement(db, {
           variantId: line.variantId,
-          locationId,
+          locationId: locationByBatch.get(m.batchId) ?? firstMovement.locationId,
           quantityDelta: delta,
           movementType: "return",
           referenceType: "refund",
@@ -305,14 +414,19 @@ async function createRefundInTransaction(
   // client DEVAIT encore, on ne rembourse en argent que le surplus. Avant, le
   // remboursement sortait la totalité en espèces alors que le client n'en avait
   // payé qu'une partie, et la créance restait due pour des articles rendus.
+  // Part portée par un tiers (assurance) : elle lui revient, on ne la rend pas au client.
+  const thirdParty = roundMoney(
+    Math.min(total, await getRefundThirdPartyShare({ db, saleId: sale.id, refundId: refund.id, total, saleTotal: sale.total, everythingReturned })),
+  );
+  const owedToClient = roundMoney(total - thirdParty);
   let creditReduced = 0;
-  if (total > 0) {
+  if (owedToClient > 0) {
     const openCredits = await db
       .select()
       .from(schema.customerCredits)
       .where(eq(schema.customerCredits.saleId, input.saleId))
       .orderBy(asc(schema.customerCredits.id));
-    let toCancel = total;
+    let toCancel = owedToClient;
     for (const credit of openCredits) {
       if (toCancel <= 0.005) break;
       if (credit.remainingBalance <= 0) continue;
@@ -367,7 +481,7 @@ async function createRefundInTransaction(
     }
   }
 
-  const cashRefund = roundMoney(total - creditReduced);
+  const cashRefund = roundMoney(owedToClient - creditReduced);
   if (cashRefund > 0) {
     await db.insert(schema.payments).values({
       referenceType: "refund",
@@ -376,6 +490,7 @@ async function createRefundInTransaction(
       amount: cashRefund,
       receivedBy: input.userId,
       storeId: sale.storeId,
+      ...(replay ? { createdAt: replay.createdAt } : {}),
     });
   }
 
@@ -411,7 +526,7 @@ async function createRefundInTransaction(
     metadata: { saleNumber: sale.number, total, cashRefund, creditReduced, reason: input.reason, method: input.method, approvedBy },
   });
 
-  return refund;
+  return { refund, cashRefund };
 }
 
 export async function listRefundsForSale(db: Database, saleId: number) {

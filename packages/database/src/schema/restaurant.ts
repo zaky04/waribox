@@ -22,6 +22,16 @@ export const restaurantDishItems = sqliteTable(
   (t) => [unique().on(t.dishVariantId, t.ingredientVariantId)],
 );
 
+// Sous-fiche (« préparation » : sauce, pâte…) : la fiche de cette variante, dans restaurant_dish_items, donne les
+// ingrédients pour `yield_quantity` unités (et non pour une portion). Elle entre dans les fiches des plats et n'a pas de
+// stock : à la vente, ses propres ingrédients sortent.
+export const restaurantPreparations = sqliteTable("restaurant_preparations", {
+  variantId: integer("variant_id")
+    .primaryKey()
+    .references(() => productVariants.id),
+  yieldQuantity: real("yield_quantity").notNull(),
+});
+
 // Table de la salle (plan) : les commandes la désignent par son nom, la saisie libre reste possible.
 export const restaurantTables = sqliteTable(
   "restaurant_tables",

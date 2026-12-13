@@ -1,4 +1,4 @@
-import { cutPiece, ensureLocationsForStore, getSellableQuantity, listAllVariants, listCuttings, listProducts, type CutLocation, type CuttingView } from "@gestion-boutique/core";
+import { cancelCutting, cutPiece, ensureLocationsForStore, getPieceYield, getSellableQuantity, listAllVariants, listCuttings, listProducts, setPieceLossPercent, type CutLocation, type CuttingView, type PieceYield } from "@gestion-boutique/core";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
@@ -39,6 +39,10 @@ export function ButcherCuttingPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [usual, setUsual] = useState<PieceYield | null>(null);
+  const [tolerance, setTolerance] = useState("");
+  const [cancelling, setCancelling] = useState<number | null>(null);
+  const [reason, setReason] = useState("");
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
@@ -63,6 +67,20 @@ export function ButcherCuttingPage() {
     return () => { cancelled = true; };
   }, [db, storeId, source, from, history]);
 
+  useEffect(() => {
+    if (!source) {
+      setUsual(null);
+      return;
+    }
+    let cancelled = false;
+    void getPieceYield(db, Number(source)).then((y) => {
+      if (cancelled) return;
+      setUsual(y);
+      setTolerance(y.lossPercent == null ? "" : String(y.lossPercent));
+    });
+    return () => { cancelled = true; };
+  }, [db, source, history]);
+
   const perKg = variants.filter((v) => products.find((p) => p.id === v.productId)?.unit === "kg");
   const total = round3(lines.reduce((n, l) => n + (Number(l.weight) || 0), 0));
   const piece = Number(inputWeight) || 0;
@@ -70,7 +88,41 @@ export function ButcherCuttingPage() {
   const filled = lines.filter((l) => l.variantId && Number(l.weight) > 0);
   const lastOfSource = history.find((c) => c.sourceVariantId === Number(source));
 
+  // Poids habituel en indication seulement : jamais rempli d'avance, le morceau se pèse.
+  const expectedWeight = (variantId: string) => {
+    const usualOutput = usual?.outputs.find((o) => o.variantId === Number(variantId));
+    return usualOutput && piece > 0 ? t("boucherie.cutting.usualWeight", { weight: round3(usualOutput.weightPerUnit * piece) }) : undefined;
+  };
+
   const setLine = (index: number, patch: Partial<Line>) => setLines((all) => all.map((l, i) => (i === index ? { ...l, ...patch } : l)));
+
+  const run = async (fn: () => Promise<unknown>, done: string) => {
+    setError(null);
+    setInfo(null);
+    setSaving(true);
+    try {
+      await fn();
+      setInfo(done);
+      await refresh();
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveTolerance = () =>
+    void run(() => setPieceLossPercent(db, Number(source), tolerance.trim() === "" ? null : Number(tolerance), user?.id, permissions), t("boucherie.cutting.toleranceSaved"));
+
+  const cancel = async (cuttingId: number) => {
+    const ok = await run(() => approval.run((a) => cancelCutting(db, { cuttingId, reason, userId: user?.id, approval: a }, permissions)), t("boucherie.cutting.cancelled"));
+    if (ok) {
+      setCancelling(null);
+      setReason("");
+    }
+  };
 
   const reset = () => {
     setSource("");
@@ -142,6 +194,22 @@ export function ButcherCuttingPage() {
           </label>
         </div>
         {available !== null && <small style={{ color: "var(--color-text-muted)" }}>{t("boucherie.cutting.available", { quantity: available })}</small>}
+        {usual && (
+          <small style={{ color: "var(--color-text-muted)" }}>
+            {usual.averageLossPercent == null
+              ? t("boucherie.cutting.usualNone", { percent: usual.toleratedPercent })
+              : t("boucherie.cutting.usual", { loss: usual.averageLossPercent, yield: Math.round((100 - usual.averageLossPercent) * 10) / 10, count: usual.count, percent: usual.toleratedPercent })}
+          </small>
+        )}
+        {usual && permissions.manage_settings && (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+            <label style={{ flex: "1 1 180px" }}>
+              {t("boucherie.cutting.tolerance")}
+              <input style={inputStyle} type="number" min="0" max="100" step="any" inputMode="decimal" value={tolerance} onChange={(e) => setTolerance(e.target.value)} placeholder={t("boucherie.cutting.toleranceGeneral")} />
+            </label>
+            <button type="button" style={secondaryButton} disabled={saving} onClick={saveTolerance}>{t("boucherie.cutting.toleranceSave")}</button>
+          </div>
+        )}
 
         {lines.map((line, i) => (
           <div key={i} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -154,7 +222,7 @@ export function ButcherCuttingPage() {
               <option value="">{t("boucherie.cutting.pickPiece")}</option>
               {perKg.filter((v) => String(v.id) !== source).map((v) => <option key={v.id} value={v.id}>{variantLabel(v, products)}</option>)}
             </select>
-            <input style={{ ...inputStyle, flex: "1 1 100px", marginTop: 0 }} type="number" min="0" step="any" inputMode="decimal" aria-label={t("boucherie.cutting.weight")} placeholder={t("boucherie.cutting.weight")} value={line.weight} onChange={(e) => setLine(i, { weight: e.target.value })} />
+            <input style={{ ...inputStyle, flex: "1 1 100px", marginTop: 0 }} type="number" min="0" step="any" inputMode="decimal" aria-label={t("boucherie.cutting.weight")} placeholder={expectedWeight(line.variantId) ?? t("boucherie.cutting.weight")} value={line.weight} onChange={(e) => setLine(i, { weight: e.target.value })} />
             <input style={{ ...inputStyle, flex: "1 1 100px", marginTop: 0 }} type="number" min="0" max="365" step="1" aria-label={t("boucherie.cutting.days")} placeholder={t("boucherie.cutting.days")} value={line.days} onChange={(e) => setLine(i, { days: e.target.value })} />
             <button type="button" style={secondaryButton} disabled={lines.length === 1} onClick={() => setLines((all) => all.filter((_, j) => j !== i))}>{t("boucherie.cutting.removeLine")}</button>
           </div>
@@ -170,6 +238,9 @@ export function ButcherCuttingPage() {
         </div>
 
         {piece > 0 && loss >= 0 && <strong>{t("boucherie.cutting.loss", { weight: loss, percent: Math.round((loss / piece) * 1000) / 10 })}</strong>}
+        {usual && piece > 0 && loss >= 0 && (loss / piece) * 100 > usual.toleratedPercent + 1e-9 && (
+          <strong style={errorStyle}>{t("boucherie.cutting.overTolerance", { percent: usual.toleratedPercent })}</strong>
+        )}
         {piece > 0 && loss < 0 && <strong style={errorStyle}>{t("boucherie.cutting.over", { weight: -loss })}</strong>}
         <input style={{ ...inputStyle, marginTop: 0 }} placeholder={t("boucherie.cutting.note")} aria-label={t("boucherie.cutting.note")} value={note} onChange={(e) => setNote(e.target.value)} />
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -191,6 +262,7 @@ export function ButcherCuttingPage() {
                 <th style={thStyle}>{t("boucherie.cutting.pieces")}</th>
                 <th style={thStyle}>{t("boucherie.cutting.cost")}</th>
                 <th style={thStyle}>{t("boucherie.cutting.lossCost")}</th>
+                <th style={thStyle} />
               </tr>
             </thead>
             <tbody>
@@ -201,6 +273,19 @@ export function ButcherCuttingPage() {
                   <td style={tdStyle}>{c.outputs.map((o) => <div key={o.variantId}>{o.name} : {o.weight} kg × {formatMoney(o.unitCost)}</div>)}</td>
                   <td style={tdStyle}>{formatMoney(c.inputCost)}</td>
                   <td style={tdStyle}>{c.lossWeight} kg · {formatMoney(c.lossCost)}</td>
+                  <td style={tdStyle}>
+                    {c.cancelledAt ? (
+                      <small>{t("boucherie.cutting.cancelledBadge", { date: formatDateTime(c.cancelledAt), reason: c.cancelReason ?? "" })}</small>
+                    ) : cancelling === c.id ? (
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <input style={{ ...inputStyle, width: 180, marginTop: 0 }} aria-label={t("boucherie.cutting.reason")} placeholder={t("boucherie.cutting.reason")} value={reason} onChange={(e) => setReason(e.target.value)} />
+                        <button type="button" style={primaryButtonStyle} disabled={saving || !reason.trim()} onClick={() => void cancel(c.id)}>{t("boucherie.cutting.confirmCancel")}</button>
+                        <button type="button" style={secondaryButton} onClick={() => setCancelling(null)}>{t("boucherie.cutting.back")}</button>
+                      </div>
+                    ) : (
+                      <button type="button" style={secondaryButton} onClick={() => { setCancelling(c.id); setReason(""); }}>{t("boucherie.cutting.cancel")}</button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -7,6 +7,7 @@ import {
   removeContainer,
   removeProfile,
   returnContainersToSupplier,
+  listSuppliers,
   saveContainer,
   saveProfile,
   type BoissonProfile,
@@ -43,6 +44,8 @@ export function BoissonsContainersPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [container, setContainer] = useState(emptyContainer);
   const [profile, setProfile] = useState(emptyProfile);
+  const [suppliers, setSuppliers] = useState<Awaited<ReturnType<typeof listSuppliers>>>([]);
+  const [supplierId, setSupplierId] = useState("");
   const [movement, setMovement] = useState<{ mode: "adjust" | "supplier"; target: Stocked } | null>(null);
   const [quantity, setQuantity] = useState("");
   const [reason, setReason] = useState("");
@@ -109,13 +112,15 @@ export function BoissonsContainersPage() {
       () =>
         movement.mode === "adjust"
           ? adjustEmptyContainers(db, { ...base, delta: Number(quantity), reason }, permissions)
-          : returnContainersToSupplier(db, { ...base, quantity: Number(quantity) }, permissions),
+          : returnContainersToSupplier(db, { ...base, quantity: Number(quantity), supplierId: supplierId ? Number(supplierId) : undefined }, permissions),
       () => setMovement(null),
     );
   };
 
   const openMovement = (mode: "adjust" | "supplier", target: Stocked) => {
     setMovement({ mode, target });
+    setSupplierId("");
+    if (mode === "supplier") void listSuppliers(db).then(setSuppliers);
     setQuantity("");
     setReason("");
     setError(null);
@@ -215,6 +220,19 @@ export function BoissonsContainersPage() {
             {t(movement.mode === "adjust" ? "boissons.containers.adjustDelta" : "boissons.containers.quantity")}
             <input style={inputStyle} type="number" step="1" min={movement.mode === "adjust" ? undefined : 1} value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
           </label>
+          {movement.mode === "supplier" && (
+            <label style={fieldStyle}>
+              {t("boissons.containers.supplierPick")}
+              <select style={inputStyle} value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+                <option value="">{t("boissons.containers.noSupplier")}</option>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {movement.mode === "adjust" && (
             <label style={fieldStyle}>
               {t("boissons.containers.reason")}

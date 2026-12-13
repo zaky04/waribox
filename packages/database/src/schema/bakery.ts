@@ -40,6 +40,20 @@ export const bakeryRecipeItems = sqliteTable("bakery_recipe_items", {
   quantity: real("quantity").notNull(),
 });
 
+// Autres tailles d'une recette : la même pâte donne `yield_quantity` pièces de cette variante par fournée (à la place
+// des pièces du produit principal). Une variante n'est produite que par UNE recette ou UNE taille.
+export const bakeryRecipeSizes = sqliteTable("bakery_recipe_sizes", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  recipeId: integer("recipe_id")
+    .notNull()
+    .references(() => bakeryRecipes.id),
+  outputVariantId: integer("output_variant_id")
+    .notNull()
+    .unique()
+    .references(() => productVariants.id),
+  yieldQuantity: real("yield_quantity").notNull(),
+});
+
 // Une fournée : « planned » (à faire) puis « done » (faite : stock mis à jour) ou « cancelled ».
 export const bakeryProductions = sqliteTable("bakery_productions", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -59,6 +73,8 @@ export const bakeryProductions = sqliteTable("bakery_productions", {
   ingredientCost: real("ingredient_cost"),
   unitCost: real("unit_cost"),
   stockBatchId: integer("stock_batch_id"),
+  // Produit fabriqué : le principal ou une autre taille (NULL = fournées d'avant les tailles : le principal).
+  outputVariantId: integer("output_variant_id"),
   // Fournée d'un intermédiaire déclenchée automatiquement par la fournée parente (NULL = fournée demandée).
   parentProductionId: integer("parent_production_id"),
   note: text("note"),

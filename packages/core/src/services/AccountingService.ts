@@ -7,7 +7,7 @@ import { inChunks, byId } from "../domain/periodReads";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 import { listExpenses } from "./ExpensesService";
 import { getStockLosses } from "./LossesService";
-import { getModuleLiabilities, type BalanceLiability } from "./balanceExtensions";
+import { getModuleAssets, getModuleLiabilities, type BalanceLiability } from "./balanceExtensions";
 import { getAccruedCharges, getSettlingExpenses } from "./accruedChargeExtensions";
 import { getServiceOrdersDueTotal } from "./ServiceOrdersService";
 import { getServiceCompensationsTotal } from "./ServiceIncidentsService";
@@ -116,7 +116,10 @@ export interface BalanceSheet {
   vatCollected: number;
   vatPaid: number;
   vatDue: number;
+  // Créances propres aux modules d'activité (ex. assureurs en pharmacie) ; absent quand il n'y en a pas.
   // Dettes propres aux modules d'activité (voir balanceExtensions), ex. les consignes de gaz à rendre.
+  /** Créances propres à un métier (consignes versées aux fournisseurs). */
+  moduleAssets: (BalanceLiability & { id: string })[];
   moduleLiabilities: (BalanceLiability & { id: string })[];
   passifTotal: number;
   equity: number;
@@ -183,11 +186,12 @@ export async function getBalanceSheet(db: Database, asOfDate: string): Promise<B
   const supplierAdvances = await getAdvancesPaid(db, orderIds, localDayEndUtc(asOfDate.slice(0, 10)));
 
   const vatDue = vat.due;
-  const actifTotal = cash + stockValue + receivables + supplierAdvances;
+  const moduleAssets = await getModuleAssets({ db, utcTo: localDayEndUtc(asOfDate.slice(0, 10)) });
+  const actifTotal = cash + stockValue + receivables + supplierAdvances + moduleAssets.reduce((sum, a) => sum + a.amount, 0);
   const passifTotal = payables + vatDue + moduleLiabilities.reduce((sum, l) => sum + l.amount, 0);
   const equity = actifTotal - passifTotal; // résiduel, pas un compte de capitaux propres suivi
   const cumulativeResult = sinceOrigin.netIncome;
   const equityGap = roundMoney(equity - cumulativeResult);
 
-  return { asOfDate, cash, stockValue, receivables, ticketReceivables, supplierAdvances, actifTotal, payables, vatCollected: vat.collected, vatPaid: vat.paid, vatDue, moduleLiabilities, passifTotal, equity, cumulativeResult, equityGap };
+  return { asOfDate, cash, stockValue, receivables, ticketReceivables, supplierAdvances, moduleAssets, actifTotal, payables, vatCollected: vat.collected, vatPaid: vat.paid, vatDue, moduleLiabilities, passifTotal, equity, cumulativeResult, equityGap };
 }

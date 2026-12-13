@@ -1,6 +1,6 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
-import { t } from "@gestion-boutique/i18n";
+import { formatAmountPlain, t } from "@gestion-boutique/i18n";
 import { and, eq, inArray } from "drizzle-orm";
 import { invoiceDiscountFactor, roundMoney } from "../../domain/money";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
@@ -9,6 +9,7 @@ import type { ApprovalInput } from "../../services/ApprovalService";
 import { logAction } from "../../services/AuditService";
 import { getActivePromotionsWithProducts } from "../../services/PromotionsService";
 import { createRefund, getRefundedQuantities, type RefundItemInput, type RefundMethod } from "../../services/RefundsService";
+import { registerReceiptExtras } from "../../services/receiptExtensions";
 import { createSale, type CreateSaleInput, type SaleItemInput } from "../../services/SalesService";
 import { getSettings } from "../../services/SettingsService";
 import { registerSaleExtension } from "../../services/saleExtensions";
@@ -33,6 +34,41 @@ registerSaleExtension(EXTENSION, async (ctx) => {
     entityId: ctx.saleId,
     metadata: { refundId: data.refundId, originalSaleId: data.originalSaleId },
   });
+});
+
+// Ticket de la vente de remplacement (à l'échange ou réimprimé) : ce qui a été repris et la différence réglée, relus
+// dans le journal d'audit de la vente et dans le remboursement.
+registerReceiptExtras(EXTENSION, async (db, saleId) => {
+  const log = await db
+    .select({ metadata: schema.auditLog.metadata })
+    .from(schema.auditLog)
+    .where(and(eq(schema.auditLog.action, "clothing_exchange"), eq(schema.auditLog.entity, "sale"), eq(schema.auditLog.entityId, saleId)))
+    .get();
+  if (!log?.metadata) return {};
+  const { refundId, originalSaleId } = JSON.parse(log.metadata) as { refundId: number; originalSaleId: number };
+  const [refund, original, sale, payment] = await Promise.all([
+    db.select({ total: schema.refunds.total }).from(schema.refunds).where(eq(schema.refunds.id, refundId)).get(),
+    db.select({ number: schema.sales.number }).from(schema.sales).where(eq(schema.sales.id, originalSaleId)).get(),
+    db.select({ total: schema.sales.total }).from(schema.sales).where(eq(schema.sales.id, saleId)).get(),
+    db
+      .select({ amount: schema.payments.amount })
+      .from(schema.payments)
+      .where(and(eq(schema.payments.referenceType, "refund"), eq(schema.payments.referenceId, refundId)))
+      .get(),
+  ]);
+  if (!refund || !original || !sale) return {};
+  const cashBack = payment?.amount ?? 0;
+  const difference = roundMoney(sale.total - cashBack);
+  const notes = [t("habillement.receipt.exchangeOf", { number: original.number }), t("habillement.receipt.returnValue", { amount: formatAmountPlain(refund.total) })];
+  if (refund.total - cashBack > 0.001) notes.push(t("habillement.receipt.debtReduced", { amount: formatAmountPlain(roundMoney(refund.total - cashBack)) }));
+  notes.push(
+    difference > 0
+      ? t("habillement.receipt.paidMore", { amount: formatAmountPlain(difference) })
+      : difference < 0
+        ? t("habillement.receipt.givenBack", { amount: formatAmountPlain(-difference) })
+        : t("habillement.receipt.even"),
+  );
+  return { notes };
 });
 
 /** Le retour est enregistré mais la vente de remplacement a échoué : il reste à rendre l'argent au client. */

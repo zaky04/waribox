@@ -15,4 +15,7 @@ export const quoteItems = sqliteTable("quote_items", {
   discount: real("discount").notNull().default(0),
   taxRate: real("tax_rate").notNull().default(0),
   total: real("total").notNull(),
+  // Conditionnement choisi au moment du devis (NULL = à l'unité) ; quantité et prix restent en unité de base.
+  packName: text("pack_name"),
+  packFactor: real("pack_factor"),
 });

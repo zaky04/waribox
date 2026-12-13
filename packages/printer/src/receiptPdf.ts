@@ -3,6 +3,7 @@ import { jsPDF } from "jspdf";
 import { padLine, type ReceiptData } from "./receipt";
 import type { ServiceOrderTicketData } from "./serviceTicket";
 import { bakeryOrderTicketLines, type BakeryOrderTicketData } from "./bakeryOrderTicket";
+import { repairTicketLines, type RepairTicketData } from "./repairTicket";
 
 // 58mm/80mm sont les deux presets réels du secteur (voir ReceiptData.columns)
 // — un réglage personnalisé est simplement rattaché au plus proche des deux,
@@ -296,5 +297,16 @@ export function buildBakeryOrderTicketPdf(data: BakeryOrderTicketData): Blob {
   const measure = createMeasurer(widthMm, computeFontSize(usableWidthMm, columns));
   const lines: PdfLine[] = [];
   for (const { text, ...style } of bakeryOrderTicketLines(data)) pushWrapped(lines, measure, text, usableWidthMm * WRAP_SAFETY_MARGIN, style);
+  return renderLines(lines, widthMm, columns);
+}
+
+/** Copie PDF du ticket de dépôt d'un appareil à l'atelier. */
+export function buildRepairTicketPdf(data: RepairTicketData): Blob {
+  const columns = data.columns ?? 32;
+  const widthMm = widthMmFromColumns(columns);
+  const usableWidthMm = widthMm - MARGIN_MM * 2;
+  const measure = createMeasurer(widthMm, computeFontSize(usableWidthMm, columns));
+  const lines: PdfLine[] = [];
+  for (const { text, ...style } of repairTicketLines(data)) pushWrapped(lines, measure, text, usableWidthMm * WRAP_SAFETY_MARGIN, style);
   return renderLines(lines, widthMm, columns);
 }

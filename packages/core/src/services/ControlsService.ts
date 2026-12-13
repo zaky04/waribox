@@ -5,6 +5,7 @@ import { roundMoney } from "../domain/money";
 import { getStockCountReport } from "./InventoryService";
 import { getSettings } from "./SettingsService";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
+import { withoutCancelledCuttingLosses } from "./LossesService";
 
 // Tableau de bord "Contrôles" : indicateurs d'anomalies par employé et par
 // fournisseur sur une période — pas une accusation, des signaux à vérifier. Les
@@ -405,7 +406,7 @@ export async function getControlsReport(db: Database, range: ControlsRange, stor
   }
 
   // Mouvements de stock manuels
-  for (const m of movements) {
+  for (const m of await withoutCancelledCuttingLosses(db, movements)) {
     if (!inRange(m.createdAt) || m.createdBy == null) continue;
     if (!storeOk(locationStore.get(m.locationId))) continue;
     const cost = costByVariant.get(m.variantId) ?? 0;

@@ -8,7 +8,7 @@ import { stores } from "./stores";
 export const customerCredits = sqliteTable("customer_credits", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   // Voir CLAUDE.md, mode réseau Phase 2 — même rôle que sales.syncId.
-  syncId: text("sync_id"),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   customerId: integer("customer_id")
     .notNull()
     .references(() => customers.id),
@@ -29,6 +29,7 @@ export const customerCredits = sqliteTable("customer_credits", {
 
 export const creditRepayments = sqliteTable("credit_repayments", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   creditId: integer("credit_id")
     .notNull()
     .references(() => customerCredits.id),

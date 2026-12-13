@@ -9,7 +9,29 @@ import { computeTaxAmount, saleTaxTotal } from "../domain/tax";
 import { getStockExemptVariants } from "../services/saleExtensions";
 import { applyApprovalRequestCreated, applyApprovalRequestDecided } from "../services/ApprovalRequestsService";
 import { APPROVAL_GATED_EVENT_TYPES, assertWorkerEventApproved, isEventAlreadyApplied } from "./workerApproval";
+import { replayRefund } from "../services/RefundsService";
+import { replayCreditRepayment } from "../services/CreditsService";
+import { replayDebtPayment } from "../services/DebtsService";
+import { replayCashSessionClosed, replayCashSessionOpened } from "../services/CashSessionService";
+import { replayPurchaseCreated, replayPurchaseReceived } from "../services/PurchasesService";
+import { replayServiceOrderCreated, replayServiceOrderPayment, replayServiceOrderItemStatus, replayServiceOrderUpdated, replayServiceOrderItemUpdated, replayServiceOrderCancelled } from "../services/ServiceOrdersService";
+import { replayStockCountClosed } from "../services/InventoryService";
+import { COMMAND_EVENT_TYPES } from "./syncEvents";
 import type {
+  RefundCreatedEventPayload,
+  CreditRepaymentCreatedEventPayload,
+  DebtPaymentCreatedEventPayload,
+  CashSessionOpenedEventPayload,
+  CashSessionClosedEventPayload,
+  PurchaseCreatedEventPayload,
+  PurchaseReceivedEventPayload,
+  StockCountClosedEventPayload,
+  ServiceOrderCreatedEventPayload,
+  ServiceOrderPaymentEventPayload,
+  ServiceOrderItemStatusEventPayload,
+  ServiceOrderUpdatedEventPayload,
+  ServiceOrderItemUpdatedEventPayload,
+  ServiceOrderCancelledEventPayload,
   ApprovalRequestCreatedEventPayload,
   ApprovalRequestDecidedEventPayload,
   ExpenseCreatedEventPayload,
@@ -316,6 +338,8 @@ async function applySaleCreated(db: Database, payload: SaleCreatedEventPayload):
       method: payload.payment.method,
       amount: payload.payment.amount,
       storeId: payload.payment.storeId,
+      receivedBy: payload.sale.userId,
+      createdAt: payload.sale.createdAt,
     });
   }
 
@@ -548,6 +572,7 @@ async function applyExpenseCreated(db: Database, payload: ExpenseCreatedEventPay
       paymentMethod: payload.expense.paymentMethod,
       userId: payload.expense.userId,
       storeId: payload.expense.storeId,
+      ...(payload.expense.createdAt ? { createdAt: payload.expense.createdAt } : {}),
     })
     .returning()
     .get();
@@ -559,6 +584,7 @@ async function applyExpenseCreated(db: Database, payload: ExpenseCreatedEventPay
     method: payload.payment.method,
     amount: payload.payment.amount,
     storeId: payload.payment.storeId,
+    receivedBy: payload.expense.userId,
     createdAt: payload.payment.createdAt,
   });
 }
@@ -600,7 +626,37 @@ export async function applyRemoteSyncEvent(
   if (origin === "worker" && APPROVAL_GATED_EVENT_TYPES.has(event.type) && !(await isEventAlreadyApplied(db, event))) {
     await assertWorkerEventApproved(db, event, verifiedApproverId);
   }
+  // Une opération « à rejouer » n'est rejouée que par le Maître ; un appareil relié reçoit l'état des documents.
+  if (origin === "master" && COMMAND_EVENT_TYPES.has(event.type)) return;
   switch (event.type) {
+    case "refund.created":
+      return replayRefund(db, event.payload as RefundCreatedEventPayload, verifiedApproverId);
+    case "creditRepayment.created":
+      return replayCreditRepayment(db, event.payload as CreditRepaymentCreatedEventPayload);
+    case "debtPayment.created":
+      return replayDebtPayment(db, event.payload as DebtPaymentCreatedEventPayload, verifiedApproverId);
+    case "cashSession.opened":
+      return replayCashSessionOpened(db, event.payload as CashSessionOpenedEventPayload);
+    case "cashSession.closed":
+      return replayCashSessionClosed(db, event.payload as CashSessionClosedEventPayload);
+    case "purchase.created":
+      return replayPurchaseCreated(db, event.payload as PurchaseCreatedEventPayload, verifiedApproverId);
+    case "purchase.received":
+      return replayPurchaseReceived(db, event.payload as PurchaseReceivedEventPayload, verifiedApproverId);
+    case "serviceOrder.created":
+      return replayServiceOrderCreated(db, event.payload as ServiceOrderCreatedEventPayload, verifiedApproverId);
+    case "serviceOrder.payment":
+      return replayServiceOrderPayment(db, event.payload as ServiceOrderPaymentEventPayload);
+    case "serviceOrder.itemStatus":
+      return replayServiceOrderItemStatus(db, event.payload as ServiceOrderItemStatusEventPayload, verifiedApproverId);
+    case "serviceOrder.updated":
+      return replayServiceOrderUpdated(db, event.payload as ServiceOrderUpdatedEventPayload);
+    case "serviceOrder.itemUpdated":
+      return replayServiceOrderItemUpdated(db, event.payload as ServiceOrderItemUpdatedEventPayload, verifiedApproverId);
+    case "serviceOrder.cancelled":
+      return replayServiceOrderCancelled(db, event.payload as ServiceOrderCancelledEventPayload, verifiedApproverId);
+    case "stockCount.closed":
+      return replayStockCountClosed(db, event.payload as StockCountClosedEventPayload, verifiedApproverId);
     case "sale.created":
       return applySaleCreated(db, event.payload as SaleCreatedEventPayload);
     case "stockEntry.created":

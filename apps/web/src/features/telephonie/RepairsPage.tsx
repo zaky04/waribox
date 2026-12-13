@@ -2,6 +2,13 @@ import {
   addRepairDeposit,
   cancelRepair,
   createRepair,
+  getSettings,
+  getStockLevels,
+  listAllVariants,
+  listProducts,
+  listRepairParts,
+  setRepairParts,
+  splitDualSerial,
   deliverRepair,
   hasPermission,
   isRelayDevice,
@@ -15,19 +22,23 @@ import {
   type RepairList,
   type RepairPaymentMethod,
 } from "@gestion-boutique/core";
+import { buildRepairTicket, buildRepairTicketPdf, type RepairTicketData } from "@gestion-boutique/printer";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle, secondaryButtonStyle } from "../../components/sharedStyles";
 import { formatDateTime } from "../../lib/dateTime";
 import { formatMoney } from "../../lib/format";
+import { variantDisplayName } from "../../lib/variantLabel";
 import { useApproval } from "../approval/ApprovalProvider";
+import { saveGeneratedFile } from "../../lib/saveFile";
 import { useAuth } from "../auth/useAuth";
+import { usePrinter } from "../printer/usePrinter";
 
 const METHODS: RepairPaymentMethod[] = ["cash", "card", "mobile_money"];
 const rowStyle = { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" } as const;
 
-type Panel = { kind: "create" } | { kind: "edit" | "deposit" | "deliver" | "cancel"; repair: Repair } | null;
+type Panel = { kind: "create" } | { kind: "edit" | "parts" | "deposit" | "deliver" | "cancel"; repair: Repair } | null;
 
 const emptyForm = () => ({
   customerId: "",
@@ -47,6 +58,11 @@ export function RepairsPage() {
   const db = useDatabase();
   const { user, currentStoreId } = useAuth();
   const approval = useApproval();
+  const [parts, setParts] = useState<Awaited<ReturnType<typeof listRepairParts>>>([]);
+  const [choices, setChoices] = useState<{ variantId: number; label: string; stock: number }[]>([]);
+  const [draft, setDraft] = useState<{ variantId: number; quantity: string }[]>([]);
+  const printer = usePrinter();
+  const [settings, setSettings] = useState<Awaited<ReturnType<typeof getSettings>> | null>(null);
   const [list, setList] = useState<RepairList>({ open: [], closed: [] });
   const [customers, setCustomers] = useState<{ id: number; fullName: string }[]>([]);
   const [panel, setPanel] = useState<Panel>(null);
@@ -65,7 +81,24 @@ export function RepairsPage() {
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
-    const [repairs, rows] = await Promise.all([listRepairs(db, storeId), listCustomers(db)]);
+    const [repairs, rows, s] = await Promise.all([listRepairs(db, storeId), listCustomers(db), getSettings(db)]);
+    setSettings(s);
+    const [used, products, variants, levels] = await Promise.all([
+      listRepairParts(db, [...repairs.open, ...repairs.closed].map((r) => r.id)),
+      listProducts(db),
+      listAllVariants(db),
+      getStockLevels(db, storeId),
+    ]);
+    setParts(used);
+    const byId = new Map(products.map((p) => [p.id, p] as const));
+    setChoices(
+      variants.flatMap((v) => {
+        const product = byId.get(v.productId);
+        if (!product?.isActive || v.id === s.telephonieRepairVariantId) return [];
+        const stock = levels.filter((l) => l.variantId === v.id).reduce((n, l) => n + l.quantity, 0);
+        return [{ variantId: v.id, label: variantDisplayName(v, product.name), stock }];
+      }),
+    );
     setList(repairs);
     setCustomers(rows);
   }, [db, storeId]);
@@ -73,7 +106,10 @@ export function RepairsPage() {
     void refresh();
   }, [refresh]);
 
+  const partName = (variantId: number) => choices.find((c) => c.variantId === variantId)?.label ?? `#${variantId}`;
+
   const open = (next: Panel) => {
+    if (next?.kind === "parts") setDraft(parts.filter((x) => x.repairId === next.repair.id).map((x) => ({ variantId: x.variantId, quantity: String(x.quantity) })));
     setError(null);
     setOutcome("");
     setMethod("cash");
@@ -199,6 +235,52 @@ export function RepairsPage() {
   const actionPanel = (r: Repair) => {
     if (!panel || panel.kind === "create" || panel.repair.id !== r.id) return null;
     if (panel.kind === "edit") return repairForm(r);
+    if (panel.kind === "parts") {
+      return (
+        <form
+          style={cardStyle}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!user) return;
+            void run(() => setRepairParts(db, { repairId: r.id, parts: draft.map((d) => ({ variantId: d.variantId, quantity: Number(d.quantity) })), userId: user.id }, permissions));
+          }}
+        >
+          <small style={{ color: "var(--color-text-muted)" }}>{t("telephonie.repairs.partsHint")}</small>
+          {draft.map((d, index) => (
+            <div key={d.variantId} style={rowStyle}>
+              <span style={{ flex: "1 1 180px" }}>{partName(d.variantId)}</span>
+              <input
+                style={{ ...inputStyle, marginTop: 0, width: 90 }}
+                type="number"
+                min={0}
+                step="any"
+                aria-label={t("telephonie.repairs.quantity")}
+                value={d.quantity}
+                onChange={(e) => setDraft(draft.map((x, i) => (i === index ? { ...x, quantity: e.target.value } : x)))}
+                required
+              />
+              <button type="button" style={secondaryButtonStyle} onClick={() => setDraft(draft.filter((_, i) => i !== index))}>{t("telephonie.repairs.removePart")}</button>
+            </div>
+          ))}
+          <select
+            style={{ ...inputStyle, marginTop: 0 }}
+            aria-label={t("telephonie.repairs.addPart")}
+            value=""
+            onChange={(e) => {
+              const variantId = Number(e.target.value);
+              if (variantId && !draft.some((d) => d.variantId === variantId)) setDraft([...draft, { variantId, quantity: "1" }]);
+            }}
+          >
+            <option value="">{t("telephonie.repairs.addPart")}</option>
+            {choices.map((c) => (
+              <option key={c.variantId} value={c.variantId}>{`${c.label} — ${t("telephonie.repairs.inStock", { count: c.stock })}`}</option>
+            ))}
+          </select>
+          {errorLine}
+          {panelButtons(t("telephonie.common.save"))}
+        </form>
+      );
+    }
     if (panel.kind === "deposit") {
       return (
         <form
@@ -271,6 +353,36 @@ export function RepairsPage() {
     );
   };
 
+  const ticketData = (r: Repair): RepairTicketData => ({
+    businessName: settings?.businessName ?? undefined,
+    businessAddress: settings?.address ?? undefined,
+    businessPhone: settings?.phone ?? undefined,
+    columns: settings?.receiptColumns,
+    repairNumber: r.number,
+    date: formatDateTime(r.createdAt),
+    customerName: r.customerName,
+    customerPhone: r.customerPhone ?? undefined,
+    device: r.device,
+    serial: r.serial ? splitDualSerial(r.serial).join(" / ") : undefined,
+    problem: r.problem,
+    intakeNotes: r.intakeNotes ?? undefined,
+    quote: r.quote ?? undefined,
+    deposit: r.deposit,
+  });
+
+  const ticketButtons = (r: Repair) => (
+    <>
+      {printer.connected && (
+        <button type="button" style={secondaryButtonStyle} onClick={() => void printer.print(buildRepairTicket(ticketData(r))).catch((err) => setError(String(err.message ?? err)))}>
+          {t("telephonie.repairs.ticketPrint")}
+        </button>
+      )}
+      <button type="button" style={secondaryButtonStyle} onClick={() => void saveGeneratedFile(buildRepairTicketPdf(ticketData(r)), `depot-${r.number}.pdf`)}>
+        {t("telephonie.repairs.ticketPdf")}
+      </button>
+    </>
+  );
+
   const summary = (r: Repair) => (
     <>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
@@ -279,7 +391,12 @@ export function RepairsPage() {
           {t(`telephonie.repairs.status.${r.status}`)}
         </span>
       </div>
-      <div>{r.device}{r.serial ? ` · ${r.serial}` : ""} — {r.problem}</div>
+      <div>{r.device}{r.serial ? ` · ${splitDualSerial(r.serial).join(" / ")}` : ""} — {r.problem}</div>
+      {parts.some((x) => x.repairId === r.id) && (
+        <div style={{ fontSize: 13 }}>
+          {t("telephonie.repairs.parts")} : {parts.filter((x) => x.repairId === r.id).map((x) => `${partName(x.variantId)} × ${x.quantity}`).join(", ")}
+        </div>
+      )}
       {r.intakeNotes && <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>{r.intakeNotes}</div>}
       <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>
         {formatDateTime(r.createdAt)} · {r.quote == null ? t("telephonie.repairs.noQuote") : t("telephonie.repairs.quoteShort", { amount: formatMoney(r.quote) })}
@@ -302,6 +419,7 @@ export function RepairsPage() {
       {list.open.map((r) => (
         <div key={r.id} style={cardStyle}>
           {summary(r)}
+          <div style={rowStyle}>{ticketButtons(r)}</div>
           {!relay && (
             <div style={rowStyle}>
               {field(t("telephonie.repairs.state"), (
@@ -321,6 +439,7 @@ export function RepairsPage() {
               ))}
               <button type="button" style={secondaryButtonStyle} onClick={() => open({ kind: "edit", repair: r })}>{t("telephonie.repairs.edit")}</button>
               <button type="button" style={secondaryButtonStyle} onClick={() => open({ kind: "deposit", repair: r })}>{t("telephonie.repairs.addDeposit")}</button>
+              <button type="button" style={secondaryButtonStyle} onClick={() => open({ kind: "parts", repair: r })}>{t("telephonie.repairs.parts")}</button>
               {r.status === "ready" && (
                 <button type="button" style={primaryButtonStyle} onClick={() => open({ kind: "deliver", repair: r })}>{t("telephonie.repairs.deliver")}</button>
               )}

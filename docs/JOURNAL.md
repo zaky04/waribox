@@ -5210,3 +5210,156 @@ s'applique à chaque découpe : plusieurs petites découpes restent chacune sous
 
 **Preuves** : 827 tests core verts, sept mutations détectées. À l'écran : champ d'ajout sur Achats, statut « Remboursée »,
 affichage du réglage. La découpe, les commissions et le seuil des invendus n'ont été vérifiés que par les tests.
+
+## 2026-12-13 — Limites restaurant, boulangerie, boucherie
+
+- Restaurant : sous-fiches avec rendement (migration 53), développées jusqu'aux matières premières (coût et sorties).
+- Boulangerie : tailles par recette (migration 54) ; plan corrigé des fêtes et des invendus, stock périmé ignoré.
+- Boucherie : annulation d'une découpe (mouvements inverses, perte reprise) et perte habituelle par pièce (migration 55).
+- Pharmacie (tiers payant) : d'abord proposé au propriétaire, puis codé (entrée suivante).
+- Preuves : tests par mutation détectés sur les trois chantiers. Les tests du cœur passent avec un délai allongé (842) ;
+  avec le délai de 5 s, quelques-uns dépassaient sur la machine chargée.
+- Vu à l'écran : Recettes (tailles) et plan suggéré. Non vus : boucherie, restaurant, anglais, mobile.
+
+## 2026-12-13 — Pharmacie : tiers payant ; découpe annulée hors des Contrôles
+
+- Décision du propriétaire sur la proposition : un taux par organisme, part assureur sur le prix de vente, un seul
+  organisme par vente, nom du patient et matricule enregistrés, rejet tranché au cas par cas. Migration 56.
+- Vente entière en recette ; la part assureur est une créance d'actif. Elle couvre la vente comme un acompte : la
+  collecte (`SalePrepayment.collect`) reçoit désormais les lignes et la remise de la vente.
+- Remboursement : avant ce chantier il aurait rendu en espèces une part que le patient n'avait jamais payée.
+- Contrôles et résumé du jour : la perte d'une découpe annulée disparaît du jour où elle avait été saisie (le compte de
+  résultat, lui, la reprend à la date de l'annulation, comme avant).
+- Preuves : `Insurance.test.ts` (16 tests), 26 mutations toutes détectées ; `turbo run build test` vert (cœur 859).
+  Piège : une passe de mutations coupée par son délai laisse le fichier muté, vérifier avant de continuer.
+- Vu à l'écran : organisme, vente avec prise en charge, rejet, règlement, liste des règlements, bilan, liste en anglais et
+  en mobile. Non vus : bordereau PDF / Excel (téléchargements), produits pris en charge, annulation d'un règlement, ticket
+  réimprimé, remboursement d'une vente assurée.
+- Non fait, constaté en passant : au journal des ventes, l'avoir d'une vente à crédit crédite la trésorerie pour son
+  montant entier alors que la créance a été réduite (antérieur, hors périmètre).
+
+## 2026-12-13 — Limites des modules métier : salon
+
+- Encaissement d'un rendez-vous : promotions en cours (cochées d'avance, décochables) et points de fidélité, avec les
+  règles de la caisse (`priceCheckout`, partagé entre l'écran et `checkoutAppointment`). Demander plus de points que
+  possible est refusé, jamais réduit en silence. La commission porte sur le montant payé.
+- Ticket depuis Rendez-vous. Le constructeur de ticket de l'historique est devenu commun (`buildSaleReceiptData`), avec un
+  point d'extension neutre `registerReceiptExtras`. Au passage : une vente entièrement à crédit réimprimée depuis
+  l'historique n'affiche plus son total comme « payé ».
+- **Preuves** : 2 tests, quatre mutations détectées. Rien vu à l'écran.
+
+## 2026-12-13 — Limites des modules métier : habillement
+
+- Prix par taille saisi sur Tailles et couleurs (à la création et en complétant un article) ; la caisse, le choix de
+  case et les étiquettes l'affichent ; la tuile d'un article en grille montre le prix de l'article.
+- Ticket (PDF ou imprimante) depuis l'échange ; la reprise et la différence y figurent, aussi à la réimpression.
+- **Preuves** : 3 tests, cinq mutations détectées. Rien vu à l'écran.
+
+## 2026-12-13 — Limites des modules métier : gaz
+
+Le ticket gaz existait déjà. Seul manque constaté : la réimpression depuis l'historique des ventes perdait les frais de
+livraison et les mentions vides / consigne. `GasReceiptService` s'enregistre désormais par `registerReceiptExtras("gaz")` ;
+Vente gaz et Livraisons utilisent le même `buildSaleReceiptData` (`gasReceipt.ts` supprimé). Vérifié par test (mutation
+sur la ligne de frais attrapée) ; pas vérifié à l'écran.
+
+## 2026-12-13 — Limites des modules métier : boissons (ticket)
+
+Ticket commun depuis Vente boissons et l'historique des ventes : consigne encaissée à part et emballages rendus, relus
+dans les grands livres (`registerReceiptExtras("boissons")`). Testé (mutation attrapée), pas vérifié à l'écran. Restent
+ouverts, en attente d'une décision du propriétaire : emballages suivis depuis l'écran Ventes normal, consigne fournisseur.
+
+## 2026-12-13 — Limites des modules métier : garage
+
+Remise sur la facture (approbations de la caisse, jamais sous l'acompte) et pièces prises en réserve (migration 53,
+`SaleItemInput.locationId` neutre ; le remboursement rend chaque lot à son emplacement). Testé, pas vérifié à l'écran.
+
+## 2026-12-13 — Boissons : consigne depuis l'écran Ventes
+
+Décision du propriétaire : consigne encaissée par défaut et client obligatoire, sauf « bu sur place / rendu » coché. Le
+module passe d'une extension à un crochet de vente (toute vente de l'activité, sauf appareil relié) ; point d'extension
+web neutre `SalePanel`. Un devis converti sans client est donc refusé s'il contient une boisson consignée.
+
+## 2026-12-13 — Boissons : consigne fournisseur
+
+Décision du propriétaire : payée à part à la réception, suivie par fournisseur, hors facture et hors charges, récupérée
+quand on rend les vides. Migration 54 ; point d'extension neutre `registerBalanceAsset` (actif du bilan, écran et exports).
+Les consignes CLIENTS n'ont toujours pas d'écriture au journal de trésorerie SYSCOHADA (manque d'avant ce chantier).
+
+## 2026-12-13 — Téléphonie : double IMEI et ticket de dépôt
+
+Second IMEI en colonne `serial2` (migration 55), saisi « IMEI1 + IMEI2 » partout où un numéro s'entre. Ticket de dépôt
+d'atelier (ESC/POS et PDF) depuis l'écran Atelier.
+
+## 2026-12-13 — Téléphonie : pièces de l'atelier
+
+Décision du propriétaire : pièces comprises dans le devis, sorties du stock à la remise, seul leur coût compte.
+Migration 56. Choix fait ici : une réparation gratuite passe ses pièces en perte ; une pièce manquante refuse la remise.
+
+## 2026-12-13 — Quincaillerie : carton sur devis et bons de service
+
+Devis : on choisit un carton, la trace suit jusqu'à la vente (migration 57). Bons de service (décision du propriétaire) :
+choisir un article ou un carton préremplit libellé et prix, aucun mouvement de stock.
+
+## 2026-12-13 — Mode réseau : partage des remboursements, règlements, caisse, achats, tickets et inventaires
+
+**Fait**, un commit par étape : deux sens de réplication (l'appareil relié envoie une opération que le Maître rejoue avec
+le même code ; le Maître renvoie l'état des documents, fusionnés par `sync_id`). Règles, choix à confirmer et migrations
+(53 à 57) dans [REPLICATION.md](REPLICATION.md). Gardes `assertMasterOnly` retirées seulement après un test à deux
+appareils (`sync/*Replication.test.ts`, banc `test/twoDevices.ts`).
+
+**Au passage** : une dépense en espèces faite sur un appareil relié n'entrait pas dans le tiroir du Maître (paiement sans
+`receivedBy`) ; corrigé avec l'étape caisse.
+
+**Pièges** : ces services n'ouvrent pas de transaction au rejeu (`withTransaction` n'est pas réentrante) ; sur un appareil
+relié, pas de demande « à valider ensuite » locale (le Maître crée la sienne) ; dans le banc de test, couper le réseau
+n'empêche pas la diffusion d'une action faite via `on(master)` : utiliser `read` pour une action que le relié ne voit pas.
+
+**Pas fait** : devis et points ; remboursements gaz/boissons/téléphonie et pertes du pressing sur un relié ; aucun essai
+sur deux appareils physiques (journée hors connexion, horloges décalées, gestes simultanés) ; rien vu dans le navigateur.
+
+
+### 2026-12-13 — Avoir FNE au remboursement
+
+**Source** : « Procédure d'interfaçage des entreprises par API », DGI, mai 2025 (26 pages). Le site de la DGI ne répondait
+pas ; lecture de la copie `FNE-procedure-api.pdf` du dépôt tiers
+[PRODESTIC/fne-sdk-php](https://github.com/PRODESTIC/fne-sdk-php) — à comparer avec l'exemplaire officiel. Une
+communication DGI du 14/09/2026 (citée par des sites tiers, non lue) imposerait des mises à jour du format au
+29/10/2026 : à vérifier avant la production.
+
+**Fait** : migration **53** (`sales.fne_invoice_id`, `sale_items.fne_item_id`, `refunds.fne_*`) ; la certification d'une
+vente conserve `invoice.id` et les `invoice.items[].id` (rapprochés par désignation, quantité et prix) ; `createRefund` met
+l'avoir en attente si la vente est soumise à la FNE ; la file (déplacée dans `core/fne/fneProcessor.ts`, un seul passage à
+la fois) l'envoie après la facture. Pas d'idempotence côté DGI, donc : 4xx = réessayé ; réponse perdue / 5xx / 408 /
+fermeture pendant l'envoi = « incertain », jamais renvoyé seul. Écran : Paramètres → FNE liste les avoirs à traiter
+(renvoyer, ou saisir le numéro d'un avoir établi sur la plateforme) ; l'historique des ventes affiche leur état.
+Tests : `fneCreditNotes.test.ts`.
+
+**Prix hors taxe (commit suivant, défaut corrigé)** : `buildFneInvoicePayload` envoyait le prix TTC dans `amount`, que la
+DGI définit comme le « Prix unitaire HT » et auquel elle ajoute la TVA : chaque facture certifiée aurait été majorée de la
+taxe (18 %). L'exemple officiel le confirme (30×20 000 et 20×12 000, remises 10 % + 10 % = 680 400 HT ; + 172 260 de taxes
+= 852 660). Un taux autre que 18, 9 ou 0 % est désormais refusé. **Les factures déjà certifiées en production, s'il y en a,
+sont à vérifier.** À confirmer en bac à sable : l'arrondi de la DGI, et que le total certifié égale le total de la vente.
+
+**Limites** : les ventes certifiées avant cette version n'ont pas les identifiants (avoir à la main) ; la certification
+des VENTES réessaie encore après une réponse perdue (risque de doublon, non corrigé) ; pas d'impression du numéro
+d'avoir ; jamais essayé contre la DGI ni à l'écran avec une vraie clé.
+
+### 2026-12-13 — Chiffrement de la base au repos : étude seulement
+
+[ETUDE-CHIFFREMENT-BASE.md](ETUDE-CHIFFREMENT-BASE.md). Recommandation : d'abord le chiffrement du disque du système et un
+mot de passe de sauvegarde ; chiffrement dans l'application (SQLite3 Multiple Ciphers, clé de secours, conversion sur une
+copie vérifiée) seulement après un prototype prouvant la compatibilité avec le VFS OPFS SAH-pool, non documentée. Aucun
+code, aucune donnée convertie, rien téléchargé en dehors de la documentation. En attente du propriétaire.
+
+**Décision du propriétaire (même jour)** : chiffrement du disque (BitLocker, Android) et mot de passe de sauvegarde
+seulement ; pas de chiffrement dans l'application, pas de prototype, aucun téléchargement.
+
+## 2026-12-13 — Fusion des quatre chantiers (métiers, synchronisation, avoir FNE)
+
+- Migrations renumérotées à la fusion : 53-56 cuisine/boucherie/pharmacie, 57-61 commerces et ateliers, 62-66
+  synchronisation, 67 avoir FNE. Une base de test qui a tourné sur une branche seule peut avoir des ids décalés.
+- Ticket de réimpression : la part de l'assureur passe par `saleReceipt.ts`, comme les autres mentions.
+- **Croisement corrigé** : en pharmacie, un appareil relié ne connaît pas la part de l'assureur et aurait rendu au
+  client plus que ce qu'il avait payé. Les remboursements y sont désormais réservés au Maître (comme gaz, boissons,
+  téléphonie), même sans tiers payant configuré.
+- Les statuts FNE ne voyagent pas entre appareils : chaque avoir est certifié par l'appareil qui a certifié la facture.

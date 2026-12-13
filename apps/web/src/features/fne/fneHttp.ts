@@ -1,9 +1,13 @@
 import {
   FNE_SIGN_INVOICE_ENDPOINT,
   FNE_TEST_BASE_URL,
+  FneApiError,
+  fneRefundEndpoint,
   type FneApiErrorPayload,
   type FneCertificationResult,
   type FneInvoicePayload,
+  type FneRefundBody,
+  type FneSignResult,
 } from "@gestion-boutique/core";
 import { isTauriRuntime } from "../settings/tauriRuntime";
 
@@ -27,24 +31,18 @@ async function resolveFetch(): Promise<typeof fetch> {
   return fetch;
 }
 
-export class FneApiError extends Error {
-  constructor(
-    message: string,
-    public readonly statusCode: number | null,
-  ) {
-    super(message);
-  }
-}
+export { FneApiError };
 
 export interface FneConnectionConfig {
   apiKey: string;
   baseUrl: string; // FNE_TEST_BASE_URL en environnement 'test', fneApiBaseUrl saisi par l'utilisateur en 'prod'
 }
 
-/** Certifie une facture — lève `FneApiError` en cas d'échec (réseau, auth, validation). */
-export async function certifyInvoice(payload: FneInvoicePayload, config: FneConnectionConfig): Promise<FneCertificationResult> {
+type FneResponse = Record<string, unknown> & Partial<FneApiErrorPayload>;
+
+async function post(endpoint: string, body: unknown, config: FneConnectionConfig): Promise<{ data: FneResponse; status: number }> {
   const doFetch = await resolveFetch();
-  const url = `${config.baseUrl.replace(/\/$/, "")}${FNE_SIGN_INVOICE_ENDPOINT}`;
+  const url = `${config.baseUrl.replace(/\/$/, "")}${endpoint}`;
 
   let response: Response;
   try {
@@ -55,13 +53,13 @@ export async function certifyInvoice(payload: FneInvoicePayload, config: FneConn
         Accept: "application/json",
         Authorization: `Bearer ${config.apiKey}`,
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
     });
   } catch (err) {
     throw new FneApiError(err instanceof Error ? err.message : "Connexion au serveur FNE impossible", null);
   }
 
-  const data = (await response.json().catch(() => null)) as (Record<string, unknown> & Partial<FneApiErrorPayload>) | null;
+  const data = (await response.json().catch(() => null)) as FneResponse | null;
 
   if (!response.ok) {
     throw new FneApiError(data?.message ?? `Erreur FNE (HTTP ${response.status})`, response.status);
@@ -70,13 +68,45 @@ export async function certifyInvoice(payload: FneInvoicePayload, config: FneConn
     throw new FneApiError("Réponse FNE invalide (JSON attendu)", response.status);
   }
 
+  return { data, status: response.status };
+}
+
+const text = (value: unknown) => (typeof value === "string" ? value : "");
+
+function toResult(data: FneResponse): FneCertificationResult {
   return {
-    ncc: typeof data.ncc === "string" ? data.ncc : "",
-    reference: typeof data.reference === "string" ? data.reference : "",
-    token: typeof data.token === "string" ? data.token : "",
+    ncc: text(data.ncc),
+    reference: text(data.reference),
+    token: text(data.token),
     warning: data.warning === true,
     balanceSticker: typeof data.balance_sticker === "number" ? data.balance_sticker : 0,
   };
+}
+
+/** Certifie une facture — lève `FneApiError` en cas d'échec (réseau, auth, validation). */
+export async function certifyInvoice(payload: FneInvoicePayload, config: FneConnectionConfig): Promise<FneSignResult> {
+  const { data } = await post(FNE_SIGN_INVOICE_ENDPOINT, payload, config);
+  const invoice = (data.invoice ?? {}) as { id?: unknown; items?: unknown };
+  return {
+    ...toResult(data),
+    // Identifiants de la facture et de ses lignes : indispensables à un futur avoir.
+    invoiceId: text(invoice.id) || null,
+    items: (Array.isArray(invoice.items) ? (invoice.items as Array<Record<string, unknown>>) : []).map((i) => ({
+      id: text(i.id),
+      quantity: Number(i.quantity),
+      amount: Number(i.amount),
+      description: text(i.description),
+    })),
+  };
+}
+
+/** Certifie un avoir sur une facture déjà certifiée. */
+export async function certifyRefund(invoiceId: string, body: FneRefundBody, config: FneConnectionConfig): Promise<FneCertificationResult> {
+  const { data, status } = await post(fneRefundEndpoint(invoiceId), body, config);
+  const result = toResult(data);
+  // Succès sans numéro d'avoir : on ne sait pas ce que la DGI a enregistré.
+  if (!result.reference) throw new FneApiError("Réponse FNE sans numéro d'avoir", status);
+  return result;
 }
 
 /** URL effective selon l'environnement configuré — voir Paramètres. */

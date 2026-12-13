@@ -31,3 +31,20 @@ export async function getModuleLiabilities(ctx: BalanceContext): Promise<(Balanc
   }
   return liabilities;
 }
+
+// Et les créances que lui seul connaît (ex. ce que les assureurs doivent en pharmacie, les consignes versées aux
+// fournisseurs de boissons, qui reviendront).
+const assetProviders = new Map<string, BalanceLiabilityProvider>();
+
+export function registerBalanceAsset(moduleId: string, provider: BalanceLiabilityProvider): void {
+  assetProviders.set(moduleId, provider);
+}
+
+export async function getModuleAssets(ctx: BalanceContext): Promise<(BalanceLiability & { id: string })[]> {
+  const assets: (BalanceLiability & { id: string })[] = [];
+  for (const [id, provider] of assetProviders) {
+    const asset = await provider(ctx);
+    if (asset) assets.push({ id, ...asset });
+  }
+  return assets;
+}

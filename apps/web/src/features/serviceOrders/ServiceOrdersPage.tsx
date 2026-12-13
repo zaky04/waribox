@@ -16,6 +16,9 @@ import {
   listServiceOrderItemsForOrders,
   listServiceOrderReminders,
   listServiceTariffs,
+  listAllVariants,
+  listProducts,
+  listPurchaseUnits,
   listServiceOrders,
   recordCreditRepayment,
   recordServiceOrderPayment,
@@ -57,6 +60,7 @@ import {
   thStyle,
 } from "../../components/sharedStyles";
 import { IconX } from "../../components/icons";
+import { variantDisplayName } from "../../lib/variantLabel";
 import { useAuth } from "../auth/useAuth";
 import { PrinterPanel } from "../printer/PrinterPanel";
 import { usePrinter } from "../printer/usePrinter";
@@ -161,6 +165,8 @@ export function ServiceOrdersPage() {
 
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [tariffs, setTariffs] = useState<ServiceTariff[]>([]);
+  // Quincaillerie : articles et cartons du catalogue, pour préremplir une ligne (aucun mouvement de stock).
+  const [catalog, setCatalog] = useState<{ value: string; label: string; price: number; taxRate: number | null }[]>([]);
   const [businessSettings, setBusinessSettings] = useState<Awaited<ReturnType<typeof getSettings>> | null>(
     null,
   );
@@ -211,6 +217,19 @@ export function ServiceOrdersPage() {
     setCustomers(customersRows);
     setTariffs(tariffRows);
     setBusinessSettings(settings);
+    if (settings.sectorType !== "quincaillerie") return setCatalog([]);
+    const [products, variants, packs] = await Promise.all([listProducts(db), listAllVariants(db), listPurchaseUnits(db)]);
+    const articles = variants.flatMap((v) => {
+      const product = products.find((p) => p.id === v.productId);
+      if (!product?.isActive) return [];
+      const name = variantDisplayName(v, product.name);
+      const own = { value: `v:${v.id}`, label: name, price: v.priceOverride ?? product.salePrice, taxRate: product.taxRate };
+      const inPacks = packs
+        .filter((u) => u.variantId === v.id && u.price != null)
+        .map((u) => ({ value: `u:${u.id}`, label: `${name} — ${u.name} (${u.factor})`, price: u.price!, taxRate: product.taxRate }));
+      return [own, ...inPacks];
+    });
+    setCatalog(articles);
   }, [db]);
 
   useEffect(() => {
@@ -248,6 +267,22 @@ export function ServiceOrdersPage() {
         unit: "piece",
         conditionNotes: "",
         taxRate: businessSettings?.taxEnabled ? (businessSettings.defaultTaxRate ?? 0) : 0,
+      },
+    ]);
+    setNextLineKey((k) => k + 1);
+  };
+
+  const addCatalogLine = (item: (typeof catalog)[number]) => {
+    setLines((prev) => [
+      ...prev,
+      {
+        key: nextLineKey,
+        description: item.label,
+        unitPrice: item.price,
+        quantity: 1,
+        unit: "piece",
+        conditionNotes: "",
+        taxRate: businessSettings?.taxEnabled ? (item.taxRate ?? businessSettings.defaultTaxRate ?? 0) : 0,
       },
     ]);
     setNextLineKey((k) => k + 1);
@@ -772,6 +807,21 @@ export function ServiceOrdersPage() {
               <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: 0 }}>
                 {t("serviceOrders.freeEntryHint")}
               </p>
+              {catalog.length > 0 && (
+                <label>
+                  {t("serviceOrders.fromCatalog")}
+                  <SearchableSelect
+                    value=""
+                    onChange={(value) => {
+                      const item = catalog.find((c) => c.value === value);
+                      if (item) addCatalogLine(item);
+                    }}
+                    options={catalog}
+                    emptyLabel={t("serviceOrders.fromCatalogPlaceholder")}
+                    placeholder={t("serviceOrders.fromCatalogPlaceholder")}
+                  />
+                </label>
+              )}
               {tariffs.length > 0 && (
                 <label>
                   {t("serviceOrders.tariff.choose")}

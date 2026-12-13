@@ -1,25 +1,23 @@
 import { RefundModal } from "../journals/RefundModal";
-import { serialReceiptNotes } from "../telephonie/serialNotes";
+import { buildSaleReceiptData } from "./saleReceipt";
 import { useAuth } from "../auth/useAuth";
 import { formatAmount } from "../../lib/format";
 import {
   getSettings,
   listAllVariants,
   listCustomers,
+  listFneCreditNotesBySale,
+  type FneCreditNote,
   listProducts,
-  listSaleItems,
   listSalePayments,
-  getPrepaidAmountForSale,
-  listSaleSerials,
   listSales,
   listStores,
   listUsers,
-  packTrace,
   type PaymentMethod,
   hasPermission,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
-import { buildReceiptPdf, type ReceiptData } from "@gestion-boutique/printer";
+import { buildReceiptPdf } from "@gestion-boutique/printer";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
@@ -28,7 +26,6 @@ import { SearchableSelect } from "../../components/SearchableSelect";
 import { inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
 import { saveGeneratedFile } from "../../lib/saveFile";
 import { formatDateTime } from "../../lib/dateTime";
-import { variantDisplayName } from "../../lib/variantLabel";
 
 type Sale = typeof schema.sales.$inferSelect;
 type Payment = typeof schema.payments.$inferSelect;
@@ -79,13 +76,13 @@ export function SalesHistoryPage() {
   };
   const [sales, setSales] = useState<Sale[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [creditNotes, setCreditNotes] = useState<Map<number, FneCreditNote[]>>(new Map());
   const [products, setProducts] = useState<Product[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [stores, setStores] = useState<Awaited<ReturnType<typeof listStores>>>([]);
   const [multiStoreEnabled, setMultiStoreEnabled] = useState(false);
-  const [settings, setSettings] = useState<Awaited<ReturnType<typeof getSettings>> | null>(null);
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [reportError, setReportError] = useState<string | null>(null);
   const [generatingSaleId, setGeneratingSaleId] = useState<number | null>(null);
@@ -108,7 +105,6 @@ export function SalesHistoryPage() {
     setUsers(userRows);
     setCustomers(customerRows);
     setStores(storeRows);
-    setSettings(businessSettings);
     setMultiStoreEnabled(businessSettings.multiStoreEnabled);
   }, [db]);
 
@@ -136,6 +132,7 @@ export function SalesHistoryPage() {
     const rows = found.slice(0, pageLimit);
     setHasMore(found.length > pageLimit);
     setPayments(await listSalePayments(db, rows.map((r) => r.id)));
+    setCreditNotes(await listFneCreditNotesBySale(db, rows.map((r) => r.id)));
     setSales(rows);
   }, [db, filters, pageLimit]);
 
@@ -168,41 +165,8 @@ export function SalesHistoryPage() {
     setReportError(null);
     setGeneratingSaleId(sale.id);
     try {
-      const items = await listSaleItems(db, sale.id);
-      const payment = paymentForSale(sale.id);
-      // Acompte versé avant la vente (commande) : il fait partie de ce que le client a payé.
-      const prepaid = await getPrepaidAmountForSale(db, sale.id);
-      const serialNotes = serialReceiptNotes(t, await listSaleSerials(db, sale.id));
-      const receiptData: ReceiptData = {
-        businessName: settings?.businessName ?? undefined,
-        businessAddress: settings?.address ?? undefined,
-        businessPhone: settings?.phone ?? undefined,
-        businessEmail: settings?.email ?? undefined,
-        logoDataUrl: settings?.logoDataUrl ?? undefined,
-        columns: settings?.receiptColumns,
-        saleNumber: sale.number,
-        date: formatDateTime(sale.createdAt),
-        cashierName: userName(sale.userId),
-        customerName: customerName(sale.customerId) ?? undefined,
-        fneStatus: (sale.fneStatus as ReceiptData["fneStatus"]) ?? undefined,
-        fneReference: sale.fneReference ?? undefined,
-        prescriptionRef: sale.prescriptionRef ?? undefined,
-        notes: serialNotes.length > 0 ? serialNotes : undefined,
-        lines: items.map((item) => {
-          // Ligne vendue en conditionnement : « 1 × carton », comme sur le ticket de caisse.
-          const pack = packTrace(item, item.unitPrice);
-          if (!pack) return { label: variantLabel(item.variantId), quantity: item.quantity, unitPrice: item.unitPrice, total: item.total };
-          const variant = variants.find((v) => v.id === item.variantId);
-          const product = variant ? variantDisplayName(variant, variantLabel(item.variantId)) : variantLabel(item.variantId);
-          return { label: t("sales.packLineLabel", { product, pack: pack.name }), quantity: pack.count, unitPrice: pack.price, total: item.total };
-        }),
-        subtotal: sale.subtotal,
-        discount: sale.discount,
-        tax: sale.taxTotal,
-        total: sale.total,
-        paymentMethod: payment?.method ?? "cash",
-        amountPaid: prepaid > 0 ? prepaid + (payment?.amount ?? 0) : (payment?.amount ?? sale.total),
-      };
+      const receiptData = await buildSaleReceiptData(db, sale.id);
+      if (!receiptData) return;
       const blob = buildReceiptPdf(receiptData);
       await saveGeneratedFile(blob, `rapport-vente-${sale.number}-${timestampForFilename()}.pdf`);
     } catch (err) {
@@ -317,7 +281,15 @@ export function SalesHistoryPage() {
                   })()}
                 </td>
                 <td style={tdStyle}>{formatAmount(sale.total)}</td>
-                <td style={tdStyle}>{sale.status === "refunded" ? t("salesHistory.refunded") : (PAYMENT_STATUS_LABELS[sale.paymentStatus] ?? sale.paymentStatus)}</td>
+                <td style={tdStyle}>{sale.status === "refunded" ? t("salesHistory.refunded") : (PAYMENT_STATUS_LABELS[sale.paymentStatus] ?? sale.paymentStatus)}
+                  {creditNotes.get(sale.id)?.map((note) => (
+                    <div key={note.refundId} style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
+                      {note.status === "certified"
+                        ? t("salesHistory.creditNoteCertified", { reference: note.reference })
+                        : t(`salesHistory.creditNote.${note.status}`)}
+                    </div>
+                  ))}
+                </td>
                 <td style={tdStyle}>
                   <button
                     style={{ ...primaryButtonStyle, padding: "6px 12px" }}

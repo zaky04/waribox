@@ -1,7 +1,7 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt } from "drizzle-orm";
 import { daysUntilExpiry, todayISO } from "../../domain/expiry";
 import { utcToLocalDay } from "../../domain/localDay";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
@@ -14,6 +14,7 @@ import {
   consumeStockFefo,
   createBatch,
   ensureLocationsForStore,
+  getEffectiveBatchRemaining,
   getSellableQuantity,
   getStockLevels,
   listExpiringBatches,
@@ -32,6 +33,8 @@ import { getSettings } from "../../services/SettingsService";
 //   pertes existantes (LossesService) la passent en charge, à son coût de lot.
 // - La vente au poids utilise la balance du supermarché ; les invendus, `recordUnsold` (boulangerie) ; les périmés,
 //   `writeOffExpiredBatches`.
+// - Une découpe s'ANNULE (motif obligatoire) tant que ses morceaux sont intacts : mouvements inverses, rien n'est effacé.
+// - Chaque pièce peut avoir sa perte habituelle (`butcher_piece_yields`), qui remplace la tolérance générale.
 // - Ces écritures ne sont pas répliquées vers un appareil relié : réservées au Maître.
 
 export type CutLocation = "reserve" | "surface_vente";
@@ -56,6 +59,8 @@ export interface CutPieceInput {
 }
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+const CANCEL_REFERENCE = "butcher_cutting_cancel";
 
 /** Coût d'un lot sorti : coût du lot, à défaut le prix d'achat, puis le coût moyen des lots (comme LossesService). */
 async function costOfMovements(db: Database, variantId: number, movements: Array<typeof schema.stockMovements.$inferSelect>) {
@@ -127,7 +132,7 @@ export async function cutPiece(db: Database, input: CutPieceInput, actingPermiss
   if (lossWeight > 0) {
     requirePermission(actingPermissions, "record_stock_losses");
   }
-  const tolerated = (await getSettings(db)).butcherLossTolerancePercent;
+  const tolerated = (await getPieceLossPercent(db, input.sourceVariantId)) ?? (await getSettings(db)).butcherLossTolerancePercent;
   if (lossWeight > (inputWeight * tolerated) / 100 + 1e-9) {
     const sourceBatches = await db.select().from(schema.stockBatches).where(and(eq(schema.stockBatches.variantId, input.sourceVariantId), eq(schema.stockBatches.locationId, sourceLocation)));
     const lastCost = sourceBatches.filter((b) => b.unitCost != null).sort((a, b) => b.id - a.id)[0]?.unitCost;
@@ -235,7 +240,149 @@ export async function cutPiece(db: Database, input: CutPieceInput, actingPermiss
   });
 }
 
+async function getPieceLossPercent(db: Database, variantId: number): Promise<number | null> {
+  const row = await db.select().from(schema.butcherPieceYields).where(eq(schema.butcherPieceYields.variantId, variantId)).get();
+  return row?.lossPercent ?? null;
+}
+
+/** Perte habituelle d'une pièce (null = revenir à la tolérance générale). Même droit que la tolérance générale. */
+export async function setPieceLossPercent(db: Database, variantId: number, lossPercent: number | null, userId: number | undefined, actingPermissions: PermissionSet) {
+  assertMasterOnly("catalog");
+  requirePermission(actingPermissions, "manage_settings");
+  if (lossPercent != null && !(Number.isFinite(lossPercent) && lossPercent >= 0 && lossPercent <= 100)) throw new Error(t("boucherie.errors.percentInvalid"));
+  await withTransaction(async () => {
+    const before = await getPieceLossPercent(db, variantId);
+    await db.delete(schema.butcherPieceYields).where(eq(schema.butcherPieceYields.variantId, variantId));
+    if (lossPercent != null) await db.insert(schema.butcherPieceYields).values({ variantId, lossPercent });
+    await logAction(db, { userId, action: "set_butcher_piece_loss", entity: "product_variant", entityId: variantId, metadata: { before, after: lossPercent } });
+  });
+}
+
+export interface PieceYield {
+  /** Découpes non annulées de cette pièce. */
+  count: number;
+  /** Perte moyenne constatée, en % du poids découpé (null sans découpe). */
+  averageLossPercent: number | null;
+  /** Morceaux habituels : poids moyen obtenu pour 1 unité de pièce. */
+  outputs: Array<{ variantId: number; weightPerUnit: number }>;
+  /** Perte habituelle réglée pour cette pièce (null = tolérance générale). */
+  lossPercent: number | null;
+  /** Perte acceptée sans approbation au titre de la découpe, en %. */
+  toleratedPercent: number;
+}
+
+/** Ce que donne d'habitude une pièce, d'après les découpes enregistrées (toutes boutiques). */
+export async function getPieceYield(db: Database, variantId: number): Promise<PieceYield> {
+  const cuttings = await db
+    .select()
+    .from(schema.butcherCuttings)
+    .where(and(eq(schema.butcherCuttings.sourceVariantId, variantId), isNull(schema.butcherCuttings.cancelledAt)));
+  const input = cuttings.reduce((n, c) => n + c.inputWeight, 0);
+  const outputs = cuttings.length
+    ? await db.select().from(schema.butcherCuttingOutputs).where(inArray(schema.butcherCuttingOutputs.cuttingId, cuttings.map((c) => c.id))).orderBy(schema.butcherCuttingOutputs.id)
+    : [];
+  const weights = new Map<number, number>();
+  for (const o of outputs) weights.set(o.variantId, (weights.get(o.variantId) ?? 0) + o.weight);
+  const lossPercent = await getPieceLossPercent(db, variantId);
+  return {
+    count: cuttings.length,
+    averageLossPercent: input > 0 ? Math.round((cuttings.reduce((n, c) => n + c.lossWeight, 0) / input) * 1000) / 10 : null,
+    outputs: [...weights].map(([id, weight]) => ({ variantId: id, weightPerUnit: weight / input })),
+    lossPercent,
+    toleratedPercent: lossPercent ?? (await getSettings(db)).butcherLossTolerancePercent,
+  };
+}
+
+export interface CancelCuttingInput {
+  cuttingId: number;
+  reason: string;
+  userId?: number;
+  approval?: ApprovalInput;
+}
+
+/**
+ * Annule une découpe : les morceaux ressortent de leurs lots et la pièce (perte comprise) revient dans les siens, à son
+ * coût. Refusé dès qu'un morceau a bougé (vendu, jeté, transféré, redécoupé, compté en moins). Rien n'est effacé : les
+ * mouvements inverses sont datés du jour, et la perte est reprise (LossesService).
+ */
+export async function cancelCutting(db: Database, input: CancelCuttingInput, actingPermissions: PermissionSet) {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_stock");
+  const reason = input.reason.trim();
+  if (!reason) throw new Error(t("boucherie.errors.reasonRequired"));
+  const found = await db.select().from(schema.butcherCuttings).where(eq(schema.butcherCuttings.id, input.cuttingId)).get();
+  if (!found) throw new Error(t("boucherie.errors.cuttingNotFound"));
+  if (found.lossWeight > 0) requirePermission(actingPermissions, "record_stock_losses");
+  // Comme les autres corrections de stock : un responsable au-delà du seuil (code vérifié hors transaction).
+  const approvedBy = await requireApproval(db, { kind: "stock", amount: found.inputCost, userId: input.userId, actingPermissions, approval: input.approval });
+
+  return withTransaction(async () => {
+    const cutting = (await db.select().from(schema.butcherCuttings).where(eq(schema.butcherCuttings.id, input.cuttingId)).get())!;
+    if (cutting.cancelledAt) throw new Error(t("boucherie.errors.alreadyCancelled"));
+    const outputs = await db.select().from(schema.butcherCuttingOutputs).where(eq(schema.butcherCuttingOutputs.cuttingId, cutting.id));
+    const remaining = await getEffectiveBatchRemaining(db, outputs.map((o) => o.variantId));
+    const names = await variantNames(db);
+
+    const entries = await db
+      .select()
+      .from(schema.stockMovements)
+      .where(and(eq(schema.stockMovements.referenceType, "butcher_cutting"), eq(schema.stockMovements.referenceId, cutting.id)))
+      .orderBy(asc(schema.stockMovements.id));
+    const produced = entries.filter((m) => m.quantityDelta > 0);
+    const taken = entries.filter((m) => m.quantityDelta < 0);
+    for (const output of outputs) {
+      const entry = produced.find((m) => m.batchId === output.stockBatchId);
+      if (!entry || (remaining.get(output.stockBatchId!) ?? 0) + 1e-9 < output.weight) {
+        throw new Error(t("boucherie.errors.outputUsed", { name: names.get(output.variantId) ?? `#${output.variantId}` }));
+      }
+    }
+    // La perte a été écrite dans la même transaction, entre la sortie de la pièce et l'entrée des morceaux.
+    const lost = cutting.lossWeight > 0
+      ? await db
+          .select()
+          .from(schema.stockMovements)
+          .where(
+            and(
+              eq(schema.stockMovements.variantId, cutting.sourceVariantId),
+              eq(schema.stockMovements.movementType, "loss"),
+              eq(schema.stockMovements.referenceType, "cutting"),
+              gt(schema.stockMovements.id, Math.max(0, ...taken.map((m) => m.id))),
+              lt(schema.stockMovements.id, Math.min(...produced.map((m) => m.id))),
+            ),
+          )
+      : [];
+
+    for (const movement of [...produced, ...taken, ...lost]) {
+      await recordMovement(db, {
+        variantId: movement.variantId,
+        locationId: movement.locationId,
+        quantityDelta: -movement.quantityDelta,
+        movementType: "adjustment",
+        referenceType: CANCEL_REFERENCE,
+        referenceId: cutting.id,
+        batchId: movement.batchId ?? undefined,
+        userId: input.userId,
+        note: reason,
+        approvedBy: approvedBy ?? undefined,
+        // `:rev:<origine>` : LossesService reprend la perte annulée, comme pour une perte refusée.
+        syncId: `cut-${cutting.id}:rev:${movement.syncId ?? movement.id}`,
+      });
+    }
+    const done = await db
+      .update(schema.butcherCuttings)
+      .set({ cancelledAt: new Date().toISOString().replace("T", " ").slice(0, 19), cancelledBy: input.userId, cancelReason: reason })
+      .where(eq(schema.butcherCuttings.id, cutting.id))
+      .returning()
+      .get();
+    await logAction(db, { userId: input.userId, action: "cancel_butcher_cutting", entity: "butcher_cutting", entityId: cutting.id, metadata: { reason, inputWeight: cutting.inputWeight, lossCost: cutting.lossCost, approvedBy } });
+    return done;
+  });
+}
+
 export interface CuttingView {
+  /** Null = découpe valide. */
+  cancelledAt: string | null;
+  cancelReason: string | null;
   id: number;
   createdAt: string;
   sourceVariantId: number;
@@ -269,6 +416,8 @@ export async function listCuttings(db: Database, storeId: number, options: { lim
   const names = await variantNames(db);
   const name = (id: number) => names.get(id) ?? `#${id}`;
   return cuttings.map((c) => ({
+    cancelledAt: c.cancelledAt,
+    cancelReason: c.cancelReason,
     id: c.id,
     createdAt: c.createdAt,
     sourceVariantId: c.sourceVariantId,
@@ -340,7 +489,11 @@ export async function getFreshness(db: Database, storeId: number, day: string = 
     getDayMovementTotals(db, storeId, day, variantIds, ["sale", "return", "loss"]),
     listCuttings(db, storeId, { limit: 500 }),
   ]);
-  const todays = cutToday.filter((c) => utcToLocalDay(c.createdAt) === day).flatMap((c) => c.outputs);
+  const ofDay = cutToday.filter((c) => utcToLocalDay(c.createdAt) === day);
+  const todays = ofDay.filter((c) => !c.cancelledAt).flatMap((c) => c.outputs);
+  // Perte d'une découpe du jour annulée le jour même : reprise, elle ne compte plus comme jetée.
+  const takenBack = (variantId: number) =>
+    ofDay.filter((c) => c.sourceVariantId === variantId && c.cancelledAt && utcToLocalDay(c.cancelledAt) === day).reduce((n, c) => n + c.lossWeight, 0);
   const total = (variantId: number, types: string[]) => -movements.filter((m) => m.variantId === variantId && types.includes(m.type)).reduce((n, m) => n + m.total, 0);
   const rows = variantIds
     .map((variantId) => ({
@@ -348,7 +501,7 @@ export async function getFreshness(db: Database, storeId: number, day: string = 
       name: names.get(variantId) ?? `#${variantId}`,
       cut: round3(todays.filter((o) => o.variantId === variantId).reduce((n, o) => n + o.weight, 0)),
       sold: round3(total(variantId, ["sale", "return"])),
-      lost: round3(total(variantId, ["loss"])),
+      lost: round3(total(variantId, ["loss"]) - takenBack(variantId)),
       remaining: round3(levels.filter((l) => l.variantId === variantId).reduce((n, l) => n + l.quantity, 0)),
     }))
     .filter((r) => r.cut || r.sold || r.lost || r.remaining)

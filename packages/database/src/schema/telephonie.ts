@@ -28,6 +28,8 @@ export const telephonieUnits = sqliteTable("telephonie_units", {
     .references(() => productVariants.id),
   // Normalisé (majuscules, sans espaces ni tirets) : un appareil n'existe qu'une fois.
   serial: text("serial").notNull().unique(),
+  // Second IMEI d'un appareil double SIM (saisi « IMEI1 + IMEI2 ») ; NULL sinon.
+  serial2: text("serial2"),
   status: text("status").notNull().default("in_stock"), // 'in_stock' | 'sold' | 'removed'
   purchaseId: integer("purchase_id"),
   note: text("note"),
@@ -77,4 +79,16 @@ export const telephonieRepairs = sqliteTable("telephonie_repairs", {
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   closedBy: integer("closed_by").references(() => users.id),
   closedAt: text("closed_at"),
+});
+
+// Pièces détachées d'une réparation : comprises dans le devis, sorties du stock à la remise (seul leur coût compte).
+export const telephonieRepairParts = sqliteTable("telephonie_repair_parts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  repairId: integer("repair_id")
+    .notNull()
+    .references(() => telephonieRepairs.id),
+  variantId: integer("variant_id")
+    .notNull()
+    .references(() => productVariants.id),
+  quantity: real("quantity").notNull(),
 });

@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { convertQuoteToSale, createQuote, listQuoteItems } from "../../services/QuotesService";
 import { createCustomer } from "../../services/CustomersService";
 import { createProduct } from "../../services/ProductsService";
-import { computeUnauthorizedDiscountForItems } from "../../services/SalesService";
+import { listPurchaseUnits } from "../../services/purchaseUnits";
+import { computeUnauthorizedDiscountForItems, listSaleItems } from "../../services/SalesService";
 import { updateSettings } from "../../services/SettingsService";
 import { addManualStockEntry } from "../../services/StockService";
 import { seedBusiness, type SeededBusiness } from "../../test/seed";
@@ -87,5 +88,33 @@ describe("conversion du devis en vente", () => {
     expect(sale.total).toBe(27);
     const row = await master.db!.select().from(schema.quotes).where(eq(schema.quotes.id, q.id)).get();
     expect(row!.status).toBe("converted");
+  });
+});
+
+describe("devis au carton", () => {
+  it("garde la trace du carton jusqu'à la vente, au prix du carton et sans responsable", async () => {
+    const db = master.db!;
+    const unit = (await listPurchaseUnits(db)).find((u) => u.variantId === screws)!;
+    expect(unit).toMatchObject({ name: "Boîte", factor: 100, price: 950 });
+
+    const q = await createQuote(
+      db,
+      {
+        customerId: null,
+        items: [{ variantId: screws, quantity: 200, unitPrice: unit.price! / unit.factor, pack: { name: unit.name, factor: unit.factor } }],
+        createdBy: biz.admin.id,
+        storeId: biz.storeId,
+      },
+      biz.admin.permissions,
+    );
+    expect((await listQuoteItems(db, q.id))[0]).toMatchObject({ packName: "Boîte", packFactor: 100 });
+
+    const sale = await convertQuoteToSale(
+      db,
+      q.id,
+      { surfaceLocationId: biz.locations.surface, paymentMethod: "cash", userId: biz.cashier.id, storeId: biz.storeId },
+      biz.cashier.permissions,
+    );
+    expect((await listSaleItems(db, sale.id))[0]).toMatchObject({ quantity: 200, packName: "Boîte", packFactor: 100 });
   });
 });

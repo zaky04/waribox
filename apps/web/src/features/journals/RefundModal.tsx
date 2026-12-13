@@ -1,6 +1,6 @@
 import { useApproval } from "../approval/ApprovalProvider";
 import { formatAmount } from "../../lib/format";
-import { getStockExemptVariants, getNothingToRestockVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listRefundsForSale, listSaleItems, planRefundAmounts, listSaleSerials, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
+import { getStockExemptVariants, getNothingToRestockVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listRefundsForSale, listSaleItems, planRefundAmounts, listSaleSerials, joinSerials, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { getCurrency } from "@gestion-boutique/i18n";
 import { useEffect, useState } from "react";
@@ -229,7 +229,7 @@ export function RefundModal({
                       checked={returned.includes(s.serial)}
                       onChange={(e) => setReturned((prev) => (e.target.checked ? [...prev, s.serial] : prev.filter((x) => x !== s.serial)))}
                     />
-                    <span style={{ fontFamily: "var(--font-mono)" }}>{s.serial}</span>
+                    <span style={{ fontFamily: "var(--font-mono)" }}>{joinSerials(s.serial, s.serial2)}</span>
                     <span>{variantLabel(s.variantId)}</span>
                   </label>
                 ))}

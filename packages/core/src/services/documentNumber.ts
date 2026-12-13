@@ -34,9 +34,8 @@ export async function nextDocumentNumber(db: Database, table: NumberedTable, pre
 // ajoute un suffixe tiré de l'identité de la vente, pour qu'elle soit acceptée au
 // lieu d'être refusée à jamais. Le début du numéro reste celui imprimé sur le
 // ticket du client.
-export async function uniqueSaleNumber(db: Database, number: string, syncId: string): Promise<string> {
-  const taken = async (candidate: string) =>
-    !!(await db.select({ id: schema.sales.id }).from(schema.sales).where(eq(schema.sales.number, candidate)).get());
+export async function uniqueDocumentNumber(db: Database, table: NumberedTable, number: string, syncId: string): Promise<string> {
+  const taken = async (candidate: string) => !!(await db.select({ id: table.id }).from(table).where(eq(table.number, candidate)).get());
   if (!(await taken(number))) return number;
   const tag = syncId.replace(/-/g, "").toUpperCase();
   for (let length = 4; length <= tag.length; length += 2) {
@@ -45,3 +44,6 @@ export async function uniqueSaleNumber(db: Database, number: string, syncId: str
   }
   throw new Error(t("coreErrors.network.saleNumberTaken", { number }));
 }
+
+export const uniqueSaleNumber = (db: Database, number: string, syncId: string) => uniqueDocumentNumber(db, schema.sales, number, syncId);
+export const uniquePurchaseNumber = (db: Database, number: string, syncId: string) => uniqueDocumentNumber(db, schema.purchases, number, syncId);
