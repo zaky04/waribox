@@ -286,6 +286,7 @@
       "sectorSupermarche": "Supermarché / épicerie",
       "sectorHabillement": "Habillement et chaussures",
       "sectorBoissons": "Dépôt de boissons / buvette",
+      "sectorSalon": "Salon de coiffure / beauté",
       "sectorTelephonie": "Téléphonie / électronique"
     },
     "appearance": {
@@ -3588,6 +3589,37 @@
         }
       ]
     },
+    "salon": {
+      "categories": [
+        "Coiffure",
+        "Soins du cheveu",
+        "Onglerie",
+        "Soins du visage",
+        "Produits en vente"
+      ],
+      "products": [
+        {
+          "name": "Shampoing 500 ml",
+          "category": "Produits en vente",
+          "unit": "unité"
+        },
+        {
+          "name": "Après-shampoing 500 ml",
+          "category": "Produits en vente",
+          "unit": "unité"
+        },
+        {
+          "name": "Huile capillaire 100 ml",
+          "category": "Produits en vente",
+          "unit": "unité"
+        },
+        {
+          "name": "Vernis à ongles",
+          "category": "Produits en vente",
+          "unit": "unité"
+        }
+      ]
+    },
     "telephonie": {
       "categories": [
         "Téléphones",
@@ -4688,6 +4720,150 @@
     },
     "balance": {
       "deposits": "Consignes d'emballages à rendre"
+    }
+  },
+  "salon": {
+    "nav": {
+      "appointments": "Rendez-vous",
+      "services": "Prestations",
+      "commissions": "Commissions"
+    },
+    "errors": {
+      "name": "Indiquez un nom.",
+      "duration": "La durée doit être un nombre de minutes entre 1 et 1440.",
+      "notAService": "Ce n'est pas une prestation du salon.",
+      "rate": "Commission invalide : un pourcentage de 0 à 100, ou un montant positif.",
+      "staffExists": "Un employé porte déjà ce nom.",
+      "staffNotFound": "Employé introuvable dans cette boutique.",
+      "dateTime": "Indiquez une date et une heure valides.",
+      "noService": "Choisissez au moins une prestation.",
+      "quantity": "La quantité doit être un nombre entier positif.",
+      "appointmentNotFound": "Rendez-vous introuvable.",
+      "closed": "Ce rendez-vous ne peut plus être modifié.",
+      "changed": "Le rendez-vous a changé entre-temps : rouvrez-le avant d'encaisser.",
+      "alreadyAssigned": "Cette prestation est déjà attribuée.",
+      "payTooMuch": "Le versement dépasse le montant dû ({{due}}).",
+      "reason": "Indiquez le motif de l'annulation.",
+      "payoutNotFound": "Versement introuvable ou déjà annulé.",
+      "expenseLocked": "Cette dépense est une commission versée : annulez le versement depuis l'onglet Commissions."
+    },
+    "common": {
+      "cancel": "Annuler",
+      "save": "Enregistrer",
+      "edit": "Modifier",
+      "close": "Fermer"
+    },
+    "services": {
+      "title": "Prestations",
+      "hint": "Une prestation se vend sans stock, ici comme à l'écran Ventes. Les produits vendus au salon se créent dans Produits.",
+      "new": "Nouvelle prestation",
+      "name": "Nom",
+      "price": "Prix",
+      "duration": "Durée (minutes)",
+      "minutes": "{{count}} min",
+      "empty": "Aucune prestation pour le moment.",
+      "failed": "Impossible d'enregistrer la prestation."
+    },
+    "appointments": {
+      "title": "Rendez-vous",
+      "day": "Jour",
+      "new": "Nouveau rendez-vous",
+      "previousDay": "Jour précédent",
+      "nextDay": "Jour suivant",
+      "today": "Aujourd'hui",
+      "empty": "Aucun rendez-vous ce jour-là.",
+      "noStaff": "Ajoutez d'abord un employé dans l'onglet Commissions.",
+      "noService": "Ajoutez d'abord une prestation dans l'onglet Prestations.",
+      "staff": "Employé",
+      "time": "Heure",
+      "customer": "Client enregistré",
+      "noCustomer": "— Client de passage —",
+      "clientName": "Nom du client",
+      "clientPhone": "Téléphone",
+      "note": "Note",
+      "services": "Prestations",
+      "addService": "Ajouter une prestation…",
+      "quantityOf": "Quantité de {{name}}",
+      "remove": "Retirer {{name}}",
+      "walkIn": "Client de passage",
+      "overlap": "Chevauche un autre rendez-vous",
+      "checkout": "Encaisser",
+      "reprint": "Vente n° {{number}} enregistrée.",
+      "failed": "L'opération a échoué.",
+      "status": {
+        "booked": "Prévu",
+        "arrived": "Arrivé",
+        "done": "Encaissé",
+        "cancelled": "Annulé",
+        "noshow": "Absent"
+      },
+      "setStatus": {
+        "booked": "Remettre en attente",
+        "arrived": "Client arrivé",
+        "cancelled": "Annuler le rendez-vous",
+        "noshow": "Absent"
+      }
+    },
+    "checkout": {
+      "title": "Encaisser le rendez-vous",
+      "products": "Produits en plus",
+      "addProduct": "Ajouter un produit…",
+      "method": "Mode de paiement",
+      "discount": "Remise",
+      "amountPaid": "Montant payé",
+      "total": "Total : {{amount}}",
+      "credit": "Le reste est mis à crédit au nom du client.",
+      "needCustomer": "Un crédit exige un client : choisissez-en un ou saisissez son nom.",
+      "confirm": "Valider l'encaissement",
+      "sessionClosed": "Ouvrez d'abord la caisse (écran Ventes) pour encaisser.",
+      "cash": "Espèces",
+      "mobile_money": "Mobile money",
+      "card": "Carte",
+      "creditMethod": "Crédit"
+    },
+    "commissions": {
+      "title": "Commissions",
+      "from": "Du",
+      "to": "Au",
+      "staffTitle": "Employés",
+      "newStaff": "Nouvel employé",
+      "staffName": "Nom",
+      "kind": "Type de commission",
+      "percent": "Pourcentage du prix payé",
+      "amount": "Montant par prestation",
+      "value": "Valeur",
+      "active": "En activité",
+      "inactive": "Inactif",
+      "earned": "Acquis sur la période",
+      "due": "Reste dû",
+      "overpaid": "Trop versé",
+      "empty": "Aucun employé pour le moment.",
+      "statement": "Relevé de {{name}}",
+      "rules": "Exceptions par prestation",
+      "defaultRate": "Par défaut",
+      "rateOf": "Commission de {{name}} : {{rate}}",
+      "perService": "{{amount}} par prestation",
+      "noLines": "Aucune prestation sur cette période.",
+      "sale": "Vente",
+      "service": "Prestation",
+      "quantity": "Qté",
+      "base": "Payé",
+      "commission": "Commission",
+      "refund": "remboursement",
+      "pay": "Verser la commission",
+      "payAmount": "Montant à verser",
+      "method": "Mode de versement",
+      "confirmPay": "Confirmer le versement de {{amount}} à {{name}} ?",
+      "paid": "Versement enregistré (dépense « Salaires »).",
+      "payouts": "Versements",
+      "cancelPayout": "Annuler ce versement",
+      "cancelReason": "Motif de l'annulation",
+      "confirmCancel": "Confirmer l'annulation",
+      "cancelled": "Annulé : {{reason}}",
+      "unassigned": "Prestations vendues sans employé",
+      "assign": "Attribuer à…",
+      "expenseNote": "Commission {{name}} ({{from}} – {{to}})",
+      "failed": "L'opération a échoué."
     }
   },
   "telephonie": {
