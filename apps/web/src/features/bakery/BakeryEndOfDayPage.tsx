@@ -17,6 +17,8 @@ export function BakeryEndOfDayPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [qty, setQty] = useState<Record<number, string>>({});
+  // Une sortie à la fois : sans cela un double clic enregistrait la même perte deux fois.
+  const [busy, setBusy] = useState(false);
 
   const storeId = currentStoreId ?? undefined;
   const permissions = user?.permissions ?? {};
@@ -31,6 +33,7 @@ export function BakeryEndOfDayPage() {
     if (storeId === undefined || !(quantity > 0)) return;
     setError(null);
     setInfo(null);
+    setBusy(true);
     try {
       await recordUnsold(db, { variantId: row.variantId, storeId, quantity, userId: user?.id, note: t("bakery.endOfDay.note") }, permissions);
       setQty((m) => ({ ...m, [row.variantId]: "" }));
@@ -38,6 +41,8 @@ export function BakeryEndOfDayPage() {
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -75,8 +80,8 @@ export function BakeryEndOfDayPage() {
                   <td style={tdStyle}>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       <input style={{ ...inputStyle, width: 80, marginTop: 0 }} type="number" min="0" step="any" aria-label={t("bakery.endOfDay.removeQty")} value={qty[r.variantId] ?? ""} onChange={(e) => setQty((m) => ({ ...m, [r.variantId]: e.target.value }))} />
-                      <button type="button" style={primaryButtonStyle} disabled={!(Number(qty[r.variantId]) > 0)} onClick={() => void remove(r, Number(qty[r.variantId]))}>{t("bakery.endOfDay.remove")}</button>
-                      <button type="button" style={secondaryButton} disabled={!(r.remaining > 0)} onClick={() => void remove(r, r.remaining)}>{t("bakery.endOfDay.removeAll")}</button>
+                      <button type="button" style={primaryButtonStyle} disabled={busy || !(Number(qty[r.variantId]) > 0)} onClick={() => void remove(r, Number(qty[r.variantId]))}>{t("bakery.endOfDay.remove")}</button>
+                      <button type="button" style={secondaryButton} disabled={busy || !(r.remaining > 0)} onClick={() => void remove(r, r.remaining)}>{t("bakery.endOfDay.removeAll")}</button>
                     </div>
                   </td>
                 </tr>

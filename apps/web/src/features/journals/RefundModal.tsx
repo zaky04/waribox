@@ -1,6 +1,6 @@
 import { useApproval } from "../approval/ApprovalProvider";
 import { formatAmount } from "../../lib/format";
-import { getStockExemptVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listSaleItems, listSaleSerials, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
+import { getStockExemptVariants, getNothingToRestockVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listSaleItems, listSaleSerials, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -48,6 +48,8 @@ export function RefundModal({
   const [loading, setLoading] = useState(true);
   // Lignes vendues sans sortie de leur propre stock (ex. plats) : remise en stock décochée par défaut.
   const [madeToOrder, setMadeToOrder] = useState<Set<number>>(new Set());
+  // Parmi elles, celles où il n'y a rien à remettre (prestations, main-d'œuvre) : pas de case à cocher.
+  const [nothingToRestock, setNothingToRestock] = useState<Set<number>>(new Set());
   // Téléphonie : appareils de la vente encore chez le client, et ceux cochés comme rendus.
   const [soldSerials, setSoldSerials] = useState<SaleSerial[]>([]);
   const [returned, setReturned] = useState<string[]>([]);
@@ -57,6 +59,7 @@ export function RefundModal({
       const [saleItems, refundedQty] = await Promise.all([listSaleItems(db, sale.id), getRefundedQuantities(db, sale.id)]);
       const exempt = await getStockExemptVariants(db, saleItems.map((i) => i.variantId), sale.id);
       setMadeToOrder(exempt);
+      setNothingToRestock(await getNothingToRestockVariants(db, saleItems.map((i) => i.variantId), sale.id));
       setSoldSerials((await listSaleSerials(db, sale.id)).filter((s) => !s.refunded));
       setItems(saleItems);
       setRefunded(refundedQty);
@@ -187,7 +190,7 @@ export function RefundModal({
                         />
                       </td>
                       <td style={{ padding: 6, textAlign: "center" }}>
-                        <input
+                        {nothingToRestock.has(item.variantId) ? "—" : <input
                           type="checkbox"
                           disabled={max <= 0}
                           checked={lines[item.id]?.restock ?? true}
@@ -197,14 +200,14 @@ export function RefundModal({
                               [item.id]: { quantity: prev[item.id]?.quantity ?? "", restock: e.target.checked },
                             }))
                           }
-                        />
+                        />}
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-            {items.some((i) => madeToOrder.has(i.variantId)) && (
+            {items.some((i) => madeToOrder.has(i.variantId) && !nothingToRestock.has(i.variantId)) && (
               <p style={{ marginTop: 8, fontSize: 13, color: "var(--color-text-muted)" }}>{t("journals.refundModal.madeToOrderHint")}</p>
             )}
 

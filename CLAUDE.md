@@ -325,7 +325,8 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   ligne demande la remise en stock (`restock`, décochée par défaut pour un plat dans `RefundModal`) ; l'extension de
   remboursement rend alors les ingrédients dans les lots sortis (note de mouvement `dish:<variante>`), au prorata des
   portions, dans la transaction ; le plat ne reçoit jamais de stock (vente encaissée avant l'étiquetage : remise refusée).
-  **Stock bas** : un article sans stock propre n'est jamais « bas » (`getLowStockProducts`, pages Stock et Produits, via
+  Seul le restaurant se déclare `givesBack` : pour les autres articles sans stock (prestations, main-d'œuvre,
+  réparation), `RefundModal` ne propose pas « Remettre en stock » (`getNothingToRestockVariants`). **Stock bas** : un article sans stock propre n'est jamais « bas » (`getLowStockProducts`, pages Stock et Produits, via
   `getStockExemptVariants` ; avec un `saleId`, ce résolveur répond pour ce qui a été vendu sans sortie de stock). Dans les rapports, le coût d'un plat vendu = ses
   mouvements d'ingrédients au coût des lots sortis (`registerSaleCostSource`, saleExtensions.ts). Limites : le coût affiché
   sur la fiche reste une estimation au prix d'achat des ingrédients, pas de sous-fiches, écritures réservées au Maître.

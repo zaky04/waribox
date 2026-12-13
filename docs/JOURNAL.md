@@ -5138,3 +5138,41 @@ Non fait : aucun écran vu dans un navigateur.
 - Tests : `Garage.test.ts` (19), vérifiés par mutation. Suite core : 749/749 avec `--testTimeout=60000` ; au délai par défaut
   (5 s), des tests de bilan existants dépassent parfois le délai sur cette machine chargée.
 - Non vu : aucun écran essayé dans le navigateur, ni PDF ni ticket imprimés, ni deux appareils.
+
+## 2026-12-13 — Essai à l'écran des activités PR 36 à 39 (téléphonie, salon, boucherie, garage)
+
+Une installation neuve par activité (`http://<activité>.localhost:5202`, navigateur intégré), sur `main` à `d2ddb9d`.
+
+**Corrigé** :
+- Fenêtre de remboursement : « Remettre en stock » était proposé sur une réparation (atelier, main-d'œuvre, prestation),
+  avec l'indication du restaurant sur les ingrédients. Seul un module qui sait rendre quelque chose le propose
+  (`givesBack`, `getNothingToRestockVariants`). Tests `Repairs` et `RestaurantRefund`, vérifiés par mutation.
+- Boucherie, Fraîcheur : un double clic sur « Sortir » enregistrait deux pertes. Boutons désactivés pendant l'écriture.
+  Écran seulement (pas de test d'interface dans le projet) : revu à l'écran, une seule perte.
+
+**Vu, sans défaut** :
+- Migration d'une base créée à `5269602` avec des données (schéma 47 → 51) : bilan, résultat, trésorerie, journaux, ventes
+  et stock identiques ; écart du bilan nul. Comparé par les services, l'écran Bilan de cette base n'a pas été regardé.
+- Téléphonie (IMEI à la réception et à la vente, garantie, atelier), salon (prestations, rendez-vous, commissions),
+  boucherie (découpe, poids et étiquette de balance saisie au clavier, périmés), garage (véhicules, devis, acompte,
+  facturation, stock insuffisant, annulation avec acompte rendu ou conservé) ; remboursement des ventes de ces modules ;
+  écart du bilan nul.
+- 375 px et anglais : pages et panneaux des quatre activités, sans débordement ni texte français oublié (hors données
+  saisies ; « Prestation atelier » est enregistré dans la langue de sa création). Chaque panneau ouvert a sa sortie.
+
+**PAS vu** : impression de tickets et contenu des PDF / Excel, vraie balance et vraie caméra, deux appareils (mode réseau),
+Tauri / Android, panier au poids en 375 px.
+
+**Relevé, non corrigé** (hors de ces quatre modules ou choix du propriétaire) :
+- Boulangerie, fin de journée : « Retirer » / « Tout sortir » n'ont pas de garde contre le double clic (même défaut que
+  la boucherie, à vérifier).
+- Achats : le champ « Ajouter un article » garde le nom du produit après l'enregistrement.
+- Historique des ventes : une vente entièrement remboursée reste « Payée » (ou « Partielle » si elle était à crédit).
+- Remboursement d'une vente avec remise sur la facture : montants à centimes en francs CFA (ex. 4 642,85).
+
+## 2026-12-13 — Boulangerie : double clic à la fin de journée
+
+« Sortir les invendus » et « Tout sortir » restaient actifs pendant l'enregistrement : trois clics rapides sortaient trois
+fois les invendus (reproduit à l'écran : reste 10, puis -20). Les deux boutons sont désactivés le temps de l'écriture, comme
+à la boucherie. Vérifié à l'écran après correction (reste 10, trois clics, reste 0). Pas de test automatique : le projet n'a
+pas de test d'interface.
