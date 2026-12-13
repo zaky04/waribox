@@ -1,7 +1,7 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { eq } from "drizzle-orm";
-import type { FneCertificationResult } from "./fneTypes";
+import type { FneCertifiedItem, FneInvoiceItem, FneSignResult } from "./fneTypes";
 
 // Accès à la file d'attente de certification FNE (__fne_queue, voir
 // packages/database/src/schema/fne.ts) — centralisé ici, même principe que
@@ -25,11 +25,42 @@ export async function listPendingFneCertifications(db: Database): Promise<Pendin
   return rows.map((row) => ({ queueId: row.id, saleId: row.saleId, attemptCount: row.attemptCount }));
 }
 
-/** Certification réussie : écrit le résultat sur la vente, retire la ligne de la file. */
-export async function markFneCertified(db: Database, queueId: number, saleId: number, result: FneCertificationResult): Promise<void> {
+/**
+ * Retrouve l'identifiant DGI de chaque ligne envoyée : même désignation, quantité et prix (arrondi éventuel de la
+ * DGI toléré), la ligne de même rang d'abord. Deux lignes identiques sont interchangeables. `null` si une ligne manque :
+ * mieux vaut un avoir à la main qu'un avoir sur le mauvais article.
+ */
+export function matchFneItemIds(sent: FneInvoiceItem[], certified: FneCertifiedItem[]): string[] | null {
+  const used = new Set<number>();
+  const ids: string[] = [];
+  for (const [index, line] of sent.entries()) {
+    const matches = (c: FneCertifiedItem | undefined, i: number) =>
+      !!c && !used.has(i) && !!c.id && c.description === line.description && Math.abs(c.quantity - line.quantity) < 1e-6 && Math.abs(c.amount - line.amount) < 1;
+    const found = matches(certified[index], index) ? index : certified.findIndex((c, i) => matches(c, i));
+    if (found < 0) return null;
+    used.add(found);
+    ids.push(certified[found]!.id);
+  }
+  return ids;
+}
+
+/** Certification réussie : écrit le résultat sur la vente et ses lignes, retire la ligne de la file. */
+export async function markFneCertified(
+  db: Database,
+  queueId: number,
+  saleId: number,
+  result: FneSignResult,
+  items: Array<{ id: number }>,
+  sent: FneInvoiceItem[],
+): Promise<void> {
+  const itemIds = matchFneItemIds(sent, result.items);
+  for (const [index, item] of items.entries()) {
+    await db.update(schema.saleItems).set({ fneItemId: itemIds?.[index] ?? null }).where(eq(schema.saleItems.id, item.id)).run();
+  }
   await db
     .update(schema.sales)
     .set({
+      fneInvoiceId: result.invoiceId,
       fneStatus: "certified",
       fneReference: result.reference,
       fneNcc: result.ncc,

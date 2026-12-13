@@ -1143,6 +1143,21 @@ export const MIGRATIONS: Migration[] = [
   },
   // Boucherie : perte de découpe tolérée sans approbation (en % du poids de la pièce).
   { id: 52, statements: ["ALTER TABLE business_settings ADD COLUMN butcher_loss_tolerance_percent REAL NOT NULL DEFAULT 10"] },
+  {
+    // Avoir FNE au remboursement : la DGI désigne la facture et ses lignes par ses propres identifiants (réponse de
+    // certification), à conserver ; l'état de l'avoir vit sur le remboursement.
+    id: 53,
+    statements: [
+      "ALTER TABLE sales ADD COLUMN fne_invoice_id TEXT",
+      "ALTER TABLE sale_items ADD COLUMN fne_item_id TEXT",
+      "ALTER TABLE refunds ADD COLUMN fne_status TEXT",
+      "ALTER TABLE refunds ADD COLUMN fne_reference TEXT",
+      "ALTER TABLE refunds ADD COLUMN fne_qr_token TEXT",
+      "ALTER TABLE refunds ADD COLUMN fne_balance_sticker INTEGER",
+      "ALTER TABLE refunds ADD COLUMN fne_error TEXT",
+      "ALTER TABLE refunds ADD COLUMN fne_certified_at TEXT",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

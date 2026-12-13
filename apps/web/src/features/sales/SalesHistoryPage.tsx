@@ -6,6 +6,8 @@ import {
   getSettings,
   listAllVariants,
   listCustomers,
+  listFneCreditNotesBySale,
+  type FneCreditNote,
   listProducts,
   listSaleItems,
   listSalePayments,
@@ -79,6 +81,7 @@ export function SalesHistoryPage() {
   };
   const [sales, setSales] = useState<Sale[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [creditNotes, setCreditNotes] = useState<Map<number, FneCreditNote[]>>(new Map());
   const [products, setProducts] = useState<Product[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -136,6 +139,7 @@ export function SalesHistoryPage() {
     const rows = found.slice(0, pageLimit);
     setHasMore(found.length > pageLimit);
     setPayments(await listSalePayments(db, rows.map((r) => r.id)));
+    setCreditNotes(await listFneCreditNotesBySale(db, rows.map((r) => r.id)));
     setSales(rows);
   }, [db, filters, pageLimit]);
 
@@ -317,7 +321,15 @@ export function SalesHistoryPage() {
                   })()}
                 </td>
                 <td style={tdStyle}>{formatAmount(sale.total)}</td>
-                <td style={tdStyle}>{sale.status === "refunded" ? t("salesHistory.refunded") : (PAYMENT_STATUS_LABELS[sale.paymentStatus] ?? sale.paymentStatus)}</td>
+                <td style={tdStyle}>{sale.status === "refunded" ? t("salesHistory.refunded") : (PAYMENT_STATUS_LABELS[sale.paymentStatus] ?? sale.paymentStatus)}
+                  {creditNotes.get(sale.id)?.map((note) => (
+                    <div key={note.refundId} style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
+                      {note.status === "certified"
+                        ? t("salesHistory.creditNoteCertified", { reference: note.reference })
+                        : t(`salesHistory.creditNote.${note.status}`)}
+                    </div>
+                  ))}
+                </td>
                 <td style={tdStyle}>
                   <button
                     style={{ ...primaryButtonStyle, padding: "6px 12px" }}

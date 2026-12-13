@@ -5210,3 +5210,23 @@ s'applique à chaque découpe : plusieurs petites découpes restent chacune sous
 
 **Preuves** : 827 tests core verts, sept mutations détectées. À l'écran : champ d'ajout sur Achats, statut « Remboursée »,
 affichage du réglage. La découpe, les commissions et le seuil des invendus n'ont été vérifiés que par les tests.
+
+### 2026-12-13 — Avoir FNE au remboursement
+
+**Source** : « Procédure d'interfaçage des entreprises par API », DGI, mai 2025 (26 pages). Le site de la DGI ne répondait
+pas ; lecture de la copie `FNE-procedure-api.pdf` du dépôt tiers
+[PRODESTIC/fne-sdk-php](https://github.com/PRODESTIC/fne-sdk-php) — à comparer avec l'exemplaire officiel. Une
+communication DGI du 14/09/2026 (citée par des sites tiers, non lue) imposerait des mises à jour du format au
+29/10/2026 : à vérifier avant la production.
+
+**Fait** : migration **53** (`sales.fne_invoice_id`, `sale_items.fne_item_id`, `refunds.fne_*`) ; la certification d'une
+vente conserve `invoice.id` et les `invoice.items[].id` (rapprochés par désignation, quantité et prix) ; `createRefund` met
+l'avoir en attente si la vente est soumise à la FNE ; la file (déplacée dans `core/fne/fneProcessor.ts`, un seul passage à
+la fois) l'envoie après la facture. Pas d'idempotence côté DGI, donc : 4xx = réessayé ; réponse perdue / 5xx / 408 /
+fermeture pendant l'envoi = « incertain », jamais renvoyé seul. Écran : Paramètres → FNE liste les avoirs à traiter
+(renvoyer, ou saisir le numéro d'un avoir établi sur la plateforme) ; l'historique des ventes affiche leur état.
+Tests : `fneCreditNotes.test.ts`.
+
+**Limites** : les ventes certifiées avant cette version n'ont pas les identifiants (avoir à la main) ; la certification
+des VENTES réessaie encore après une réponse perdue (risque de doublon, non corrigé) ; pas d'impression du numéro
+d'avoir ; jamais essayé contre la DGI ni à l'écran avec une vraie clé.

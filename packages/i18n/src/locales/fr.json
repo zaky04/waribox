@@ -216,6 +216,14 @@
     "modeSimple": "Simple"
   },
   "salesHistory": {
+    "creditNoteCertified": "Avoir FNE {{reference}}",
+    "creditNote": {
+      "pending": "Avoir FNE en attente",
+      "sending": "Avoir FNE en cours d'envoi",
+      "failed": "Avoir FNE refusé",
+      "uncertain": "Avoir FNE à vérifier",
+      "manual": "Avoir FNE à faire à la main"
+    },
     "refunded": "Remboursée",
     "title": "Historique des ventes",
     "reportError": "Impossible de générer le rapport.",
@@ -460,6 +468,24 @@
       "defineCodeFirst": "Définis d'abord un code de maintenance"
     },
     "fne": {
+      "creditNotes": {
+        "heading": "Avoirs FNE à suivre",
+        "invoice": "Facture FNE d'origine : {{reference}}",
+        "status": {
+          "pending": "En attente d'envoi",
+          "sending": "Envoi en cours",
+          "failed": "Refusé par la DGI, nouvelle tentative automatique",
+          "uncertain": "Réponse perdue : vérifie sur la plateforme FNE si l'avoir existe avant de le renvoyer",
+          "manual": "À établir sur la plateforme FNE (la facture n'a pas les identifiants nécessaires à l'envoi automatique)"
+        },
+        "resend": "Renvoyer",
+        "resendChecked": "Vérifié, absent : renvoyer",
+        "alreadyDone": "Déjà établi sur la FNE",
+        "referencePlaceholder": "Numéro de l'avoir (A…)",
+        "validate": "Enregistrer le numéro",
+        "cancel": "Annuler",
+        "failure": "Action impossible."
+      },
       "heading": "Facturation électronique (FNE)",
       "hint": "Côte d'Ivoire — obligatoire depuis le 1er décembre 2025. Coquille activable : reste sans effet tant qu'aucune clé API DGI n'est saisie ci-dessous. Une vente se termine toujours immédiatement, même si la certification échoue ou est hors ligne.",
       "enable": "Activer la FNE",
@@ -1779,6 +1805,10 @@
     "gold": "Or"
   },
   "coreErrors": {
+    "fne": {
+      "creditNoteNotOpen": "Cet avoir n'est plus à traiter.",
+      "referenceRequired": "Saisis le numéro de l'avoir affiché sur la plateforme FNE."
+    },
     "common": {
       "invalidQuantity": "Quantité invalide : elle doit être un nombre supérieur à 0.",
       "invalidPrice": "Prix invalide : il doit être un nombre positif ou nul.",

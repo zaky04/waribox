@@ -40,6 +40,8 @@ export const sales = sqliteTable("sales", {
   fneBalanceSticker: integer("fne_balance_sticker"),
   fneError: text("fne_error"),
   fneCertifiedAt: text("fne_certified_at"),
+  // Identifiant DGI de la facture certifiée (`invoice.id`) : exigé par l'appel d'avoir.
+  fneInvoiceId: text("fne_invoice_id"),
   // Ordonnance (pack Pharmacie) : référence et prescripteur, enregistrés quand la
   // vente contient un produit délivré sur ordonnance.
   prescriptionRef: text("prescription_ref"),
@@ -66,6 +68,8 @@ export const saleItems = sqliteTable("sale_items", {
   // Ligne vendue en conditionnement (voir core domain/pack.ts) : `quantity` et `unitPrice` restent en unité de base.
   packName: text("pack_name"),
   packFactor: real("pack_factor"),
+  // Identifiant DGI de la ligne sur la facture certifiée (`invoice.items[].id`), exigé par l'appel d'avoir.
+  fneItemId: text("fne_item_id"),
 });
 
 export const payments = sqliteTable("payments", {

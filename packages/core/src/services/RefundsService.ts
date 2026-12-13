@@ -10,6 +10,7 @@ import { checkApproval, verifyApprovalInput, type ApprovalInput } from "./Approv
 import { recordMovement } from "./StockService";
 import { assertMasterOnly } from "../domain/relayGuard";
 import { getStockExemptVariants, runRefundExtensions } from "./saleExtensions";
+import { emitFneQueued } from "../fne/fneEvents";
 
 // Répartit `amount` unités sur une liste de lots ordonnée (même ordre FEFO
 // que consumeStockFefo, dérivé de l'ordre des mouvements de vente) en
@@ -113,7 +114,10 @@ export async function createRefund(db: Database, input: CreateRefundInput, actin
   // sinon deux remboursements concurrents sur la même ligne de vente
   // pourraient tous deux valider la même quantité restante avant qu'aucun
   // n'écrive, causant un double remboursement.
-  return withTransaction(() => createRefundInTransaction(db, input, actingPermissions, verifiedApproverId));
+  const refund = await withTransaction(() => createRefundInTransaction(db, input, actingPermissions, verifiedApproverId));
+  // Avoir FNE en attente : certification tentée en arrière-plan, jamais bloquante (voir fne/fneProcessor.ts).
+  if (refund.fneStatus === "pending") emitFneQueued();
+  return refund;
 }
 
 async function createRefundInTransaction(
@@ -228,6 +232,8 @@ async function createRefundInTransaction(
       taxTotal,
       total,
       approvedBy: approvedBy ?? undefined,
+      // Une vente soumise à la FNE (certifiée ou encore en file) doit recevoir un avoir.
+      fneStatus: sale.fneStatus ? "pending" : null,
     })
     .returning()
     .get();

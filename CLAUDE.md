@@ -172,6 +172,16 @@ promotions, etc.), miroir des services de `packages/core`.
   par la date en SQL, puis lire ce que les lignes référencent avec `inChunks` ; une lecture filtrée par un index ne
   revient pas dans l'ordre de saisie, la remettre avec `byId` quand l'ordre compte.
 
+- **FNE (Côte d'Ivoire)** ([core/fne](packages/core/src/fne)) : contrat = « Procédure d'interfaçage des entreprises par API »
+  (DGI, mai 2025 ; lue sur la copie jointe au SDK tiers PRODESTIC/fne-sdk-php, le site de la DGI étant injoignable ce
+  jour-là). **Avoir** au remboursement : `POST /external/invoices/{invoice.id}/refund` avec `{items:[{id, quantity}]}`, les
+  identifiants venant de la réponse de certification (`sales.fne_invoice_id`, `sale_items.fne_item_id`, migration 53).
+  État sur `refunds.fne_status` ; envoi en arrière-plan après la certification de la vente (`processFneQueue`, transport
+  injecté). **L'API n'a aucune clé d'idempotence** : seul un refus explicite (4xx) est réessayé ; réponse perdue, 5xx ou
+  application fermée = « incertain », jamais renvoyé seul (une personne vérifie sur la FNE). Vente certifiée avant la
+  migration 53 = avoir « à la main ». Suivi dans Paramètres → FNE et l'historique des ventes. Jamais testé avec une
+  vraie clé DGI.
+
 - **Pas d'écran sans sortie** : tout écran, étape, panneau ou modale doit offrir un retour visible (Annuler / Fermer /
   « Retour à l'accueil »). Pour un écran qui bloque la page (ouverture de caisse, porte du code avancé), utiliser
   [BackToHomeButton](apps/web/src/components/BackToHomeButton.tsx) (via `NavigationContext`) ; pour un panneau ou
@@ -575,7 +585,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
 - **Android** : `pnpm android:sync` après tout `tauri android init` (réapplique `MainActivity.kt` et le
   trafic non chiffré vers le Maître) ; `gen/` est ignoré par git.
 - **Limites connues, assumées** : le journal SYSCOHADA et les rapports comptables ne lisent que la période, mais le
-  bilan (cumul de trésorerie depuis l'origine, solde du stock) relit par nature tout l'historique ; pas d'avoir FNE sur remboursement ; achats,
+  bilan (cumul de trésorerie depuis l'origine, solde du stock) relit par nature tout l'historique ; achats,
   remboursements, règlements, caisse, tickets de service et inventaires ne sont pas répliqués entre appareils.
 - **Journal détaillé de chaque chantier** (décisions, preuves, pièges, ce qui n'a pas été fait) :
   [docs/JOURNAL.md](docs/JOURNAL.md) — à lire avant de toucher au réseau, aux approbations ou aux rapports.
