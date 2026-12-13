@@ -317,7 +317,7 @@ registerRefundExtension(BOISSONS_MODULE_ID, async (ctx) => {
       }
     }
   }
-});
+}, { masterOnlySector: "boissons" });
 
 // Ticket : la consigne encaissée à part (hors total) et les emballages rendus ou bus sur place, relus dans les grands
 // livres de CETTE vente.

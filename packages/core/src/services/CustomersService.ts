@@ -155,6 +155,8 @@ export async function findOrCreateCustomerByNameAndPhone(
   db: Database,
   fullName: string,
   phone?: string,
+  // Identité à reprendre si le client doit être créé (ticket venu d'un appareil relié).
+  syncId?: string,
 ) {
   const trimmedPhone = phone?.trim();
   if (trimmedPhone) {
@@ -173,5 +175,5 @@ export async function findOrCreateCustomerByNameAndPhone(
     .get();
   if (existing) return existing;
 
-  return insertCustomer(db, { fullName, phone: trimmedPhone });
+  return insertCustomer(db, { fullName, phone: trimmedPhone, ...(syncId ? { syncId } : {}) });
 }

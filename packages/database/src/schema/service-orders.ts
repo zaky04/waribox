@@ -12,6 +12,7 @@ import { users } from "./users";
 // un seul geste.
 export const serviceOrders = sqliteTable("service_orders", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   number: text("number").notNull().unique(), // ex: TCK-2026-000123
   customerId: integer("customer_id").references(() => customers.id),
   userId: integer("user_id")
@@ -37,6 +38,7 @@ export const serviceOrders = sqliteTable("service_orders", {
 
 export const serviceOrderItems = sqliteTable("service_order_items", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   serviceOrderId: integer("service_order_id")
     .notNull()
     .references(() => serviceOrders.id),

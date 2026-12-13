@@ -124,6 +124,11 @@ export interface Migration {
   statements: string[];
 }
 
+// Donne un identifiant universel (forme UUID v4) aux lignes qui n'en ont pas.
+function backfillSyncId(table: string): string {
+  return `UPDATE ${table} SET sync_id = lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))) WHERE sync_id IS NULL`;
+}
+
 export const MIGRATIONS: Migration[] = [
   {
     id: 1,
@@ -1299,6 +1304,59 @@ export const MIGRATIONS: Migration[] = [
   {
     id: 61,
     statements: ["ALTER TABLE quote_items ADD COLUMN pack_name TEXT", "ALTER TABLE quote_items ADD COLUMN pack_factor REAL"],
+  },
+  // Mode réseau : identité universelle des documents échangés entre Maître et appareils reliés (voir docs/REPLICATION.md),
+  // y compris pour les lignes écrites avant.
+  {
+    id: 62,
+    statements: [
+      ...["refunds", "refund_items", "credit_repayments", "supplier_debts", "supplier_debt_payments"].flatMap((table) => [
+        `ALTER TABLE ${table} ADD COLUMN sync_id TEXT`,
+        `CREATE UNIQUE INDEX idx_${table}_sync_id ON ${table}(sync_id) WHERE sync_id IS NOT NULL`,
+      ]),
+      ...["sales", "sale_items", "payments", "customer_credits", "refunds", "refund_items", "credit_repayments", "supplier_debts", "supplier_debt_payments"].map(backfillSyncId),
+    ],
+  },
+  {
+    id: 63,
+    statements: [
+      "ALTER TABLE cash_sessions ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_cash_sessions_sync_id ON cash_sessions(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("cash_sessions"),
+    ],
+  },
+  {
+    // Mode réseau : achats et réceptions partagés entre appareils.
+    id: 64,
+    statements: [
+      "ALTER TABLE purchases ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_purchases_sync_id ON purchases(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("purchases"),
+      "ALTER TABLE purchase_items ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_purchase_items_sync_id ON purchase_items(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("purchase_items"),
+    ],
+  },
+  {
+    // Mode réseau : tickets de service partagés entre appareils.
+    id: 65,
+    statements: [
+      "ALTER TABLE service_orders ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_service_orders_sync_id ON service_orders(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("service_orders"),
+      "ALTER TABLE service_order_items ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_service_order_items_sync_id ON service_order_items(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("service_order_items"),
+    ],
+  },
+  {
+    // Mode réseau : inventaires d'un appareil relié envoyés au Maître.
+    id: 66,
+    statements: [
+      "ALTER TABLE stock_counts ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_stock_counts_sync_id ON stock_counts(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("stock_counts"),
+    ],
   },
 ];
 

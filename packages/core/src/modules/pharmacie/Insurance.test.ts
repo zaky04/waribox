@@ -2,7 +2,7 @@ import { schema } from "@gestion-boutique/database";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { todayISO } from "../../domain/expiry";
-import { setRelayDevice } from "../../domain/relayGuard";
+import { MasterOnlyError, setRelayDevice } from "../../domain/relayGuard";
 import { getBalanceSheet, getIncomeStatement } from "../../services/AccountingService";
 import { getAccountantSections } from "../../services/accountantExtensions";
 import { getExpectedCashAmount, openSession } from "../../services/CashSessionService";
@@ -246,6 +246,15 @@ describe("remboursement d'une vente assurée", () => {
     await sell();
     await pay(1440); // 2 880 dus, moins 1 440 déjà versés
     expect((await claims()).map((c) => c.outstanding)).toEqual([0, 0, 0]);
+  });
+});
+
+describe("remboursement sur un appareil relié", () => {
+  it("est refusé : l'appareil ne connaît pas la part de l'assureur et rendrait trop au client", async () => {
+    const sale = await sell();
+    setRelayDevice(true);
+    await expect(refund(sale.id, ALL())).rejects.toThrow(MasterOnlyError);
+    expect(await cashRefunds()).toBe(0);
   });
 });
 

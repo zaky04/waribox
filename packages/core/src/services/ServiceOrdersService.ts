@@ -15,6 +15,21 @@ import { getSettings } from "./SettingsService";
 import { byId, inChunks } from "../domain/periodReads";
 import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../domain/localDay";
 import { listLostItemIds, hasLostIncident } from "./ServiceIncidentsService";
+import { uniqueDocumentNumber } from "./documentNumber";
+import { isRelayDevice } from "../domain/relayGuard";
+import { loadActorPermissions } from "../sync/workerApproval";
+import { assertReplayTime } from "../sync/replay";
+import {
+  buildSyncEvent,
+  emitSyncEvent,
+  type ServiceOrderCancelledEventPayload,
+  type ServiceOrderCreatedEventPayload,
+  type ServiceOrderCustomerRef,
+  type ServiceOrderItemStatusEventPayload,
+  type ServiceOrderItemUpdatedEventPayload,
+  type ServiceOrderPaymentEventPayload,
+  type ServiceOrderUpdatedEventPayload,
+} from "../sync/syncEvents";
 
 // Même algorithme que SalesService.nextSaleNumber/PurchasesService.nextPurchaseNumber
 // (COUNT(*)+1, pas MAX(id)) — compteur simple, cohérent avec le reste de l'app.
@@ -175,10 +190,68 @@ export interface RecordServiceOrderPaymentInput {
   userId: number;
 }
 
+const sqlNow = () => new Date().toISOString().replace("T", " ").slice(0, 19);
+
+// Heure d'un changement de statut (format ISO) reçu d'un appareil relié : même contrôle que les autres heures.
+function assertReplayIso(value: string): string {
+  assertReplayTime(String(value).replace("T", " ").slice(0, 19));
+  return value;
+}
+
+async function customerRef(db: Database, customerId: number | null | undefined): Promise<ServiceOrderCustomerRef | null> {
+  if (customerId == null) return null;
+  const c = await db.select().from(schema.customers).where(eq(schema.customers.id, customerId)).get();
+  return c ? { syncId: c.syncId!, fullName: c.fullName, phone: c.phone } : null;
+}
+
+/** Maître : le client d'un ticket venu d'un appareil relié — le même, un homonyme déjà connu, sinon il est créé. */
+async function resolveTicketCustomer(db: Database, ref: ServiceOrderCustomerRef): Promise<number> {
+  const bySync = await db.select({ id: schema.customers.id }).from(schema.customers).where(eq(schema.customers.syncId, ref.syncId)).get();
+  if (bySync) return bySync.id;
+  return (await findOrCreateCustomerByNameAndPhone(db, ref.fullName, ref.phone ?? undefined, ref.syncId)).id;
+}
+
+async function orderBySyncId(db: Database, syncId: string) {
+  const order = await db.select().from(schema.serviceOrders).where(eq(schema.serviceOrders.syncId, syncId)).get();
+  if (!order) throw new Error(t("coreErrors.serviceOrders.notFound"));
+  return order;
+}
+
+async function itemBySyncId(db: Database, syncId: string) {
+  const item = await db.select().from(schema.serviceOrderItems).where(eq(schema.serviceOrderItems.syncId, syncId)).get();
+  if (!item) throw new Error(t("coreErrors.serviceOrders.itemNotFound"));
+  return item;
+}
+
 // Encaisse tout ou partie du solde à payer d'un ticket (avant le retrait).
 export async function recordServiceOrderPayment(db: Database, input: RecordServiceOrderPaymentInput, actingPermissions: PermissionSet) {
   requirePermission(actingPermissions, "manage_service_orders");
-  return withTransaction(async () => {
+  const { remaining, event } = await withTransaction(async () => {
+    const done = await payTicketInTransaction(db, input);
+    const payload: ServiceOrderPaymentEventPayload = {
+      payment: { syncId: done.payment.syncId!, orderSyncId: done.order.syncId!, amount: done.payment.amount, method: input.method, userId: input.userId, createdAt: done.payment.createdAt },
+    };
+    return { remaining: done.remaining, event: buildSyncEvent("serviceOrder.payment", payload, { actorId: input.userId }) };
+  });
+  emitSyncEvent(event);
+  return remaining;
+}
+
+/** Maître : rejoue un encaissement fait sur un appareil relié. */
+export async function replayServiceOrderPayment(db: Database, payload: ServiceOrderPaymentEventPayload): Promise<void> {
+  const { payment } = payload;
+  if (await db.select({ id: schema.payments.id }).from(schema.payments).where(eq(schema.payments.syncId, payment.syncId)).get()) return;
+  requirePermission(await loadActorPermissions(db, payment.userId), "manage_service_orders");
+  const order = await orderBySyncId(db, payment.orderSyncId);
+  await payTicketInTransaction(
+    db,
+    { orderId: order.id, amount: payment.amount, method: payment.method as ServiceOrderPaymentMethod, userId: payment.userId },
+    { syncId: payment.syncId, createdAt: assertReplayTime(payment.createdAt) },
+  );
+}
+
+// Pas de transaction propre : l'appelant l'a ouverte.
+async function payTicketInTransaction(db: Database, input: RecordServiceOrderPaymentInput, replay?: { syncId: string; createdAt: string }) {
     const order = await db.select().from(schema.serviceOrders).where(eq(schema.serviceOrders.id, input.orderId)).get();
     if (!order) throw new Error(t("coreErrors.serviceOrders.itemNotFound"));
     if (order.cancelledAt) throw new Error(t("coreErrors.serviceOrders.cancelled"));
@@ -186,14 +259,19 @@ export async function recordServiceOrderPayment(db: Database, input: RecordServi
     if (amount <= 0) throw new Error(t("coreErrors.credits.amountPositive"));
     const due = await getServiceOrderBalanceDue(db, input.orderId);
     if (amount > due + 0.01) throw new Error(t("coreErrors.common.amountExceedsBalance", { balance: formatAmount(due) }));
-    await db.insert(schema.payments).values({
-      referenceType: "service_order",
-      referenceId: order.id,
-      method: input.method,
-      amount,
-      receivedBy: input.userId,
-      storeId: order.storeId,
-    });
+    const payment = await db
+      .insert(schema.payments)
+      .values({
+        ...(replay ?? {}),
+        referenceType: "service_order",
+        referenceId: order.id,
+        method: input.method,
+        amount,
+        receivedBy: input.userId,
+        storeId: order.storeId,
+      })
+      .returning()
+      .get();
     const remaining = roundMoney(due - amount);
     const paymentStatus = remaining <= 0.01 ? "paid" : "partial";
     if (order.paymentStatus !== "credit") await db.update(schema.serviceOrders).set({ paymentStatus }).where(eq(schema.serviceOrders.id, order.id));
@@ -204,8 +282,7 @@ export async function recordServiceOrderPayment(db: Database, input: RecordServi
       entityId: order.id,
       metadata: { number: order.number, amount, method: input.method, remaining },
     });
-    return remaining;
-  });
+    return { remaining, payment, order };
 }
 
 export async function createServiceOrder(
@@ -221,7 +298,31 @@ export async function createServiceOrder(
   if (input.amountPaid !== undefined) assertValidAmount(input.amountPaid, { allowZero: true });
   const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
 
-  return withTransaction(async () => {
+  const { order, event } = await withTransaction(async () => {
+    const created = await createTicketInTransaction(db, input, actingPermissions, verifiedApproverId);
+    return { order: created, event: await buildTicketEvent(db, input, created, verifiedApproverId) };
+  });
+  emitSyncEvent(event);
+  return order;
+}
+
+// Identités d'un ticket rejoué sur le Maître.
+interface TicketReplay {
+  syncId: string;
+  number: string;
+  createdAt: string;
+  itemSyncIds: string[];
+  tagCodes: (string | null)[];
+  paymentSyncId: string | null;
+}
+
+async function createTicketInTransaction(
+  db: Database,
+  input: CreateServiceOrderInput,
+  actingPermissions: PermissionSet,
+  verifiedApproverId: number | null,
+  replay?: TicketReplay,
+) {
   // Prix de référence des lignes issues d'un tarif (relu ici, jamais du client).
   const tariffRows = await db.select().from(schema.serviceTariffs);
   const tariffById = new Map(tariffRows.map((r) => [r.id, r] as const));
@@ -282,7 +383,11 @@ export async function createServiceOrder(
   const amountPaid = roundMoney(input.paymentMethod === "credit" ? (input.amountPaid ?? 0) : (input.amountPaid ?? total));
 
   const paymentStatus = amountPaid >= total ? "paid" : amountPaid > 0 ? "partial" : "unpaid";
-  const number = await nextServiceOrderNumber(db);
+  const syncId = replay?.syncId ?? crypto.randomUUID();
+  // Sur un appareil relié, le numéro porte un suffixe : il est imprimé sur les étiquettes et ne doit pas croiser
+  // celui d'un ticket fait au même moment sur le Maître.
+  let number = replay ? await uniqueDocumentNumber(db, schema.serviceOrders, replay.number, replay.syncId) : await nextServiceOrderNumber(db);
+  if (!replay && isRelayDevice()) number = `${number}-${syncId.slice(0, 3).toUpperCase()}`;
 
   const order = await db
     .insert(schema.serviceOrders)
@@ -299,6 +404,8 @@ export async function createServiceOrder(
       promisedDate: input.promisedDate,
       notes: input.notes,
       expressPercent,
+      syncId,
+      ...(replay ? { createdAt: replay.createdAt } : {}),
     })
     .returning()
     .get();
@@ -306,7 +413,9 @@ export async function createServiceOrder(
   for (const [index, item] of input.items.entries()) {
     await db.insert(schema.serviceOrderItems).values({
       serviceOrderId: order.id,
-      tagCode: buildTagCode(number, index + 1),
+      ...(replay ? { syncId: replay.itemSyncIds[index] } : {}),
+      // Le code imprimé sur la pièce fait foi, même si le Maître a dû renuméroter le ticket.
+      tagCode: replay ? (replay.tagCodes[index] ?? null) : buildTagCode(number, index + 1),
       conditionNotes: item.conditionNotes?.trim() || null,
       description: item.description,
       quantity: item.quantity,
@@ -320,6 +429,8 @@ export async function createServiceOrder(
 
   if (amountPaid > 0) {
     await db.insert(schema.payments).values({
+      ...(replay ? { createdAt: replay.createdAt } : {}),
+      ...(replay?.paymentSyncId ? { syncId: replay.paymentSyncId } : {}),
       referenceType: "service_order",
       referenceId: order.id,
       method: input.paymentMethod,
@@ -352,7 +463,63 @@ export async function createServiceOrder(
   });
 
   return order;
+}
+
+async function buildTicketEvent(db: Database, input: CreateServiceOrderInput, order: typeof schema.serviceOrders.$inferSelect, verifiedApproverId: number | null) {
+  const items = byId(await listServiceOrderItems(db, order.id));
+  const payment = await getServiceOrderPayment(db, order.id);
+  const payload: ServiceOrderCreatedEventPayload = {
+    order: {
+      syncId: order.syncId!,
+      number: order.number,
+      userId: input.userId,
+      storeId: order.storeId,
+      promisedDate: input.promisedDate,
+      notes: input.notes,
+      express: !!input.express,
+      createdAt: order.createdAt,
+      total: order.total,
+    },
+    customer: (await customerRef(db, order.customerId))!,
+    items: input.items.map((item, index) => ({ ...item, syncId: items[index]!.syncId!, tagCode: items[index]!.tagCode })),
+    paymentMethod: input.paymentMethod,
+    amountPaid: input.amountPaid,
+    paymentSyncId: payment?.syncId ?? null,
+  };
+  return buildSyncEvent("serviceOrder.created", payload, { actorId: input.userId, approverId: verifiedApproverId });
+}
+
+/** Maître : rejoue un dépôt enregistré sur un appareil relié. Refus si le total n'est pas celui du ticket remis. */
+export async function replayServiceOrderCreated(db: Database, payload: ServiceOrderCreatedEventPayload, verifiedApproverId: number | null): Promise<void> {
+  const { order } = payload;
+  if (await db.select({ id: schema.serviceOrders.id }).from(schema.serviceOrders).where(eq(schema.serviceOrders.syncId, order.syncId)).get()) return;
+  const actingPermissions = await loadActorPermissions(db, order.userId);
+  requirePermission(actingPermissions, "manage_service_orders");
+  if (payload.items.length === 0) throw new Error(t("coreErrors.serviceOrders.itemRequired"));
+  const input: CreateServiceOrderInput = {
+    userId: order.userId,
+    customerId: await resolveTicketCustomer(db, payload.customer),
+    storeId: order.storeId ?? undefined,
+    items: payload.items.map(({ syncId: _syncId, tagCode: _tagCode, ...item }) => item),
+    promisedDate: order.promisedDate,
+    notes: order.notes,
+    express: order.express,
+    paymentMethod: payload.paymentMethod as ServiceOrderPaymentMethod,
+    amountPaid: payload.amountPaid,
+  };
+  assertValidLines(input.items);
+  if (input.amountPaid !== undefined) assertValidAmount(input.amountPaid, { allowZero: true });
+  const created = await createTicketInTransaction(db, input, actingPermissions, verifiedApproverId, {
+    syncId: order.syncId,
+    number: order.number,
+    createdAt: assertReplayTime(order.createdAt),
+    itemSyncIds: payload.items.map((i) => i.syncId),
+    tagCodes: payload.items.map((i) => i.tagCode),
+    paymentSyncId: payload.paymentSyncId,
   });
+  if (Math.abs(created.total - order.total) > 0.005) {
+    throw new Error(t("coreErrors.network.ticketAmountDiffers", { master: created.total, device: order.total }));
+  }
 }
 
 export interface ServiceOrderFilters {
@@ -455,8 +622,43 @@ export async function updateServiceOrderItemStatus(
   // articles retirés en même temps, calculaient chacun le même solde et créaient
   // chacun une créance, donc le client était débité deux fois.
   const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
-  return withTransaction(async () => {
-  const now = new Date().toISOString();
+  const { item, event } = await withTransaction(async () => {
+    const done = await itemStatusInTransaction(db, input, actingPermissions, verifiedApproverId);
+    const payload: ServiceOrderItemStatusEventPayload = {
+      change: { itemSyncId: done.item.syncId!, status: input.status, userId: input.userId, changedAt: done.now, creditSyncId: done.creditSyncId },
+    };
+    return { item: done.item, event: buildSyncEvent("serviceOrder.itemStatus", payload, { actorId: input.userId, approverId: verifiedApproverId }) };
+  });
+  emitSyncEvent(event);
+  return item;
+}
+
+/** Maître : rejoue un changement de statut (dont un retrait, avec la créance qu'il crée). */
+export async function replayServiceOrderItemStatus(db: Database, payload: ServiceOrderItemStatusEventPayload, verifiedApproverId: number | null): Promise<void> {
+  const { change } = payload;
+  const current = await itemBySyncId(db, change.itemSyncId);
+  // Déjà dans cet état (renvoi, ou même geste fait ici) : rien à refaire.
+  if (current.status === change.status) return;
+  const actingPermissions = await loadActorPermissions(db, change.userId);
+  requirePermission(actingPermissions, "manage_service_orders");
+  await itemStatusInTransaction(
+    db,
+    { itemId: current.id, status: change.status as ServiceOrderItemStatus, userId: change.userId },
+    actingPermissions,
+    verifiedApproverId,
+    { changedAt: assertReplayIso(change.changedAt), creditSyncId: change.creditSyncId },
+  );
+}
+
+async function itemStatusInTransaction(
+  db: Database,
+  input: UpdateServiceOrderItemStatusInput,
+  actingPermissions: PermissionSet,
+  verifiedApproverId: number | null,
+  replay?: { changedAt: string; creditSyncId: string | null },
+) {
+  const now = replay?.changedAt ?? new Date().toISOString();
+  let creditSyncId: string | null = null;
 
   const current = await db.select().from(schema.serviceOrderItems).where(eq(schema.serviceOrderItems.id, input.itemId)).get();
   if (!current) throw new Error(t("coreErrors.serviceOrders.itemNotFound"));
@@ -491,7 +693,10 @@ export async function updateServiceOrderItemStatus(
   }
 
   if (uncovered > 0.01 && order?.customerId) {
+    creditSyncId = replay?.creditSyncId ?? crypto.randomUUID();
     await db.insert(schema.customerCredits).values({
+      syncId: creditSyncId,
+      ...(replay ? { createdAt: now.replace("T", " ").slice(0, 19) } : {}),
       customerId: order.customerId,
       serviceOrderId: order.id,
       storeId: order.storeId,
@@ -541,8 +746,7 @@ export async function updateServiceOrderItemStatus(
     metadata: { from: current.status, status: input.status, openBalance, approvedBy, ...(uncovered > 0.01 ? { convertedToCredit: uncovered } : {}) },
   });
 
-  return item;
-  });
+  return { item, now, creditSyncId };
 }
 
 // Correction d'un ticket déjà créé (client, date prévue, notes) — réservé à
@@ -562,6 +766,33 @@ export async function updateServiceOrder(
   actingPermissions: PermissionSet,
 ) {
   requirePermission(actingPermissions, "edit_service_orders");
+  const order = await updateTicket(db, orderId, input, userId);
+  const payload: ServiceOrderUpdatedEventPayload = {
+    update: {
+      orderSyncId: order.syncId!,
+      userId,
+      ...(input.customerId !== undefined ? { customer: await customerRef(db, input.customerId) } : {}),
+      ...(input.promisedDate !== undefined ? { promisedDate: input.promisedDate } : {}),
+      ...(input.notes !== undefined ? { notes: input.notes } : {}),
+    },
+  };
+  emitSyncEvent(buildSyncEvent("serviceOrder.updated", payload, { actorId: userId }));
+  return order;
+}
+
+export async function replayServiceOrderUpdated(db: Database, payload: ServiceOrderUpdatedEventPayload): Promise<void> {
+  const { orderSyncId, userId, customer, promisedDate, notes } = payload.update;
+  requirePermission(await loadActorPermissions(db, userId), "edit_service_orders");
+  const order = await orderBySyncId(db, orderSyncId);
+  const input: UpdateServiceOrderInput = {
+    ...(customer !== undefined ? { customerId: customer ? await resolveTicketCustomer(db, customer) : null } : {}),
+    ...(promisedDate !== undefined ? { promisedDate } : {}),
+    ...(notes !== undefined ? { notes } : {}),
+  };
+  await updateTicket(db, order.id, input, userId);
+}
+
+async function updateTicket(db: Database, orderId: number, input: UpdateServiceOrderInput, userId: number) {
   const before = await db.select().from(schema.serviceOrders).where(eq(schema.serviceOrders.id, orderId)).get();
   if (before?.cancelledAt) throw new Error(t("coreErrors.serviceOrders.cancelled"));
   const order = await db
@@ -609,6 +840,30 @@ export async function updateServiceOrderItem(
 ) {
   requirePermission(actingPermissions, "edit_service_orders");
   const verifiedApproverId = await verifyApprovalInput(db, userId, approval);
+  const event = await withTransaction(async () => {
+    const itemSyncId = await updateItemInTransaction(db, itemId, input, userId, actingPermissions, verifiedApproverId);
+    const payload: ServiceOrderItemUpdatedEventPayload = { update: { itemSyncId, userId, changes: input } };
+    return buildSyncEvent("serviceOrder.itemUpdated", payload, { actorId: userId, approverId: verifiedApproverId });
+  });
+  emitSyncEvent(event);
+}
+
+export async function replayServiceOrderItemUpdated(db: Database, payload: ServiceOrderItemUpdatedEventPayload, verifiedApproverId: number | null): Promise<void> {
+  const { itemSyncId, userId, changes } = payload.update;
+  const actingPermissions = await loadActorPermissions(db, userId);
+  requirePermission(actingPermissions, "edit_service_orders");
+  const item = await itemBySyncId(db, itemSyncId);
+  await updateItemInTransaction(db, item.id, changes, userId, actingPermissions, verifiedApproverId);
+}
+
+async function updateItemInTransaction(
+  db: Database,
+  itemId: number,
+  input: UpdateServiceOrderItemInput,
+  userId: number,
+  actingPermissions: PermissionSet,
+  verifiedApproverId: number | null,
+): Promise<string> {
   const current = await db
     .select()
     .from(schema.serviceOrderItems)
@@ -678,6 +933,7 @@ export async function updateServiceOrderItem(
       approvedBy,
     },
   });
+  return current.syncId!;
 }
 
 export interface CancelServiceOrderInput {
@@ -698,56 +954,83 @@ export async function cancelServiceOrder(db: Database, input: CancelServiceOrder
   const order = await db.select().from(schema.serviceOrders).where(eq(schema.serviceOrders.id, input.orderId)).get();
   if (!order) throw new Error(t("coreErrors.serviceOrders.notFound"));
   if (order.cancelledAt) throw new Error(t("coreErrors.serviceOrders.cancelled"));
-  const items = await listServiceOrderItems(db, order.id);
-  if (items.some((i) => i.status === "picked_up")) throw new Error(t("coreErrors.serviceOrders.cancelPickedUp"));
+  if ((await listServiceOrderItems(db, order.id)).some((i) => i.status === "picked_up")) throw new Error(t("coreErrors.serviceOrders.cancelPickedUp"));
   const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
 
-  const approvedBy = await withTransaction(async () => {
-    // État relu ici : deux annulations simultanées (double clic) remboursaient
-    // toutes deux l'encaissé, et un article retiré entre-temps passait inaperçu.
-    const fresh = await db.select({ cancelledAt: schema.serviceOrders.cancelledAt }).from(schema.serviceOrders).where(eq(schema.serviceOrders.id, order.id)).get();
-    if (fresh?.cancelledAt) throw new Error(t("coreErrors.serviceOrders.cancelled"));
-    if ((await listServiceOrderItems(db, order.id)).some((i) => i.status === "picked_up")) throw new Error(t("coreErrors.serviceOrders.cancelPickedUp"));
-    const approver = await checkApproval(db, { kind: "ticket", amount: order.total, userId: input.userId, actingPermissions, verifiedApproverId });
-    const paid = await getPaidTotal(db, order.id);
-    if (paid > 0.01) {
-      const firstPayment = await db
-        .select()
-        .from(schema.payments)
-        .where(and(eq(schema.payments.referenceType, "service_order"), eq(schema.payments.referenceId, order.id)))
-        .get();
-      await db.insert(schema.payments).values({
-        referenceType: "service_order",
-        referenceId: order.id,
-        method: firstPayment?.method ?? "cash",
-        amount: -paid,
-        receivedBy: input.userId,
-        storeId: order.storeId,
-      });
-    }
-    await db
-      .update(schema.customerCredits)
-      .set({ remainingBalance: 0, status: "settled" })
-      .where(eq(schema.customerCredits.serviceOrderId, order.id));
-    await db
-      .update(schema.serviceOrders)
-      .set({ cancelledAt: new Date().toISOString().replace("T", " ").slice(0, 19), cancelReason: reason, cancelledBy: input.userId })
-      .where(eq(schema.serviceOrders.id, order.id));
-    return { approver, paid };
+  const event = await withTransaction(async () => {
+    const done = await cancelTicketInTransaction(db, order.id, input.userId, reason, actingPermissions, verifiedApproverId);
+    const payload: ServiceOrderCancelledEventPayload = {
+      cancel: { orderSyncId: done.orderSyncId, userId: input.userId, reason, cancelledAt: done.cancelledAt, refundSyncId: done.refundSyncId },
+    };
+    return buildSyncEvent("serviceOrder.cancelled", payload, { actorId: input.userId, approverId: verifiedApproverId });
   });
+  emitSyncEvent(event);
+}
 
-  await logAction(db, {
-    userId: input.userId,
-    action: "cancel_service_order",
-    entity: "service_order",
-    entityId: order.id,
-    metadata: { number: order.number, total: order.total, refunded: approvedBy.paid, reason, approvedBy: approvedBy.approver },
+export async function replayServiceOrderCancelled(db: Database, payload: ServiceOrderCancelledEventPayload, verifiedApproverId: number | null): Promise<void> {
+  const { cancel } = payload;
+  const order = await orderBySyncId(db, cancel.orderSyncId);
+  if (order.cancelledAt === cancel.cancelledAt && order.cancelledBy === cancel.userId) return;
+  const actingPermissions = await loadActorPermissions(db, cancel.userId);
+  requirePermission(actingPermissions, "edit_service_orders");
+  const reason = cancel.reason?.trim();
+  if (!reason) throw new Error(t("coreErrors.serviceOrders.cancelReasonRequired"));
+  await cancelTicketInTransaction(db, order.id, cancel.userId, reason, actingPermissions, verifiedApproverId, {
+    cancelledAt: assertReplayTime(cancel.cancelledAt),
+    refundSyncId: cancel.refundSyncId,
   });
 }
 
-// ---------------------------------------------------------------------------
-// Pressing : retrouver une pièce par son code, et relancer les clients.
-// ---------------------------------------------------------------------------
+// Pas de transaction propre. L'état est relu ici : deux annulations simultanées (double clic) remboursaient toutes
+// deux l'encaissé, et un article retiré entre-temps passait inaperçu.
+async function cancelTicketInTransaction(
+  db: Database,
+  orderId: number,
+  userId: number,
+  reason: string,
+  actingPermissions: PermissionSet,
+  verifiedApproverId: number | null,
+  replay?: { cancelledAt: string; refundSyncId: string | null },
+) {
+  const order = (await db.select().from(schema.serviceOrders).where(eq(schema.serviceOrders.id, orderId)).get())!;
+  if (order.cancelledAt) throw new Error(t("coreErrors.serviceOrders.cancelled"));
+  if ((await listServiceOrderItems(db, order.id)).some((i) => i.status === "picked_up")) throw new Error(t("coreErrors.serviceOrders.cancelPickedUp"));
+  const approver = await checkApproval(db, { kind: "ticket", amount: order.total, userId, actingPermissions, verifiedApproverId });
+  const cancelledAt = replay?.cancelledAt ?? sqlNow();
+  let refundSyncId: string | null = null;
+  const paid = await getPaidTotal(db, order.id);
+  if (paid > 0.01) {
+    const firstPayment = await getServiceOrderPayment(db, order.id);
+    refundSyncId = replay?.refundSyncId ?? crypto.randomUUID();
+    await db.insert(schema.payments).values({
+      syncId: refundSyncId,
+      createdAt: cancelledAt,
+      referenceType: "service_order",
+      referenceId: order.id,
+      method: firstPayment?.method ?? "cash",
+      amount: -paid,
+      receivedBy: userId,
+      storeId: order.storeId,
+    });
+  }
+  await db
+    .update(schema.customerCredits)
+    .set({ remainingBalance: 0, status: "settled" })
+    .where(eq(schema.customerCredits.serviceOrderId, order.id));
+  await db
+    .update(schema.serviceOrders)
+    .set({ cancelledAt, cancelReason: reason, cancelledBy: userId })
+    .where(eq(schema.serviceOrders.id, order.id));
+  await logAction(db, {
+    userId,
+    action: "cancel_service_order",
+    entity: "service_order",
+    entityId: order.id,
+    metadata: { number: order.number, total: order.total, refunded: paid, reason, approvedBy: approver },
+  });
+  return { orderSyncId: order.syncId!, cancelledAt, refundSyncId };
+}
+
 
 /** Retrouve la pièce (et son ticket) à partir du code collé sur le vêtement ou du numéro de ticket. */
 export async function findServiceOrderByCode(

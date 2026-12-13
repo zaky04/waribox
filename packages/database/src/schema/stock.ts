@@ -68,6 +68,7 @@ export const stockMovements = sqliteTable("stock_movements", {
 // calcule l'écart et régularise le stock.
 export const stockCounts = sqliteTable("stock_counts", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   storeId: integer("store_id").references(() => stores.id),
   locationId: integer("location_id")
     .notNull()

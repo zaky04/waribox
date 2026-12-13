@@ -200,13 +200,12 @@ describe("l'appareil relié suit le Maître après l'appairage", () => {
     expect(await getLastAppliedSeq(worker.db!)).not.toBeNull();
   });
 
-  it("un achat fait sur le Maître (non répliqué) fait quand même monter le stock de l'appareil relié", async () => {
+  it("un achat fait sur le Maître fait monter le stock de l'appareil relié", async () => {
     const supplier = await act(master, () => createSupplier(master.db!, { name: "Fournisseur", createdBy: biz.admin.id }, biz.admin.permissions));
     await act(master, () =>
       createPurchase(master.db!, { userId: biz.admin.id, supplierId: supplier.id, items: [{ variantId: variantA, quantity: 20, unitCost: 450 }], paymentMethod: "cash", storeId: biz.storeId }, biz.admin.permissions),
     );
     expect(await stockOf(master, variantA)).toBe(4 + 7 + 20);
-    expect(await stockOf(worker, variantA)).toBe(4 + 7); // pas encore aligné
     await syncWorker();
     expect(await stockOf(worker, variantA)).toBe(4 + 7 + 20);
   });

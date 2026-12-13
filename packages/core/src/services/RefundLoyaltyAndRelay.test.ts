@@ -7,11 +7,11 @@ import { createDevice, releaseDevices, type TestDevice } from "../test/testDb";
 import { createCustomer } from "./CustomersService";
 import { createExpense } from "./ExpensesService";
 import { createProduct } from "./ProductsService";
-import { createPurchase } from "./PurchasesService";
 import { createRefund } from "./RefundsService";
 import { createSale } from "./SalesService";
 import { updateSettings } from "./SettingsService";
 import { addManualStockEntry } from "./StockService";
+import { adjustPoints } from "./LoyaltyService";
 import { createSupplier } from "./SuppliersService";
 
 let device: TestDevice;
@@ -136,13 +136,10 @@ describe("appareil relié : le Maître fait foi pour le catalogue et certaines o
     expect(products.map((p) => p.name)).not.toContain("Interdit");
   });
 
-  it("les opérations non partagées (achat, remboursement, correction de dépense) sont refusées", async () => {
-    const s = await createSale(device.db!, { userId: biz.admin.id, saleMode: "pos", items: [{ variantId, quantity: 1, unitPrice: 1000 }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId }, biz.admin.permissions);
-    const item = (await device.db!.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, s.id)))[0]!;
-    const supplier = await createSupplier(device.db!, { name: "Fournisseur", createdBy: biz.admin.id }, biz.admin.permissions);
+  it("les opérations non partagées (ajustement de points) sont refusées", async () => {
+    await createSale(device.db!, { userId: biz.admin.id, saleMode: "pos", items: [{ variantId, quantity: 1, unitPrice: 1000 }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId }, biz.admin.permissions);
     setRelayDevice(true);
-    await expect(createRefund(device.db!, { saleId: s.id, userId: biz.admin.id, reason: "x", method: "cash", items: [{ saleItemId: item.id, quantity: 1, restock: true }] }, biz.admin.permissions)).rejects.toBeInstanceOf(MasterOnlyError);
-    await expect(createPurchase(device.db!, { userId: biz.admin.id, supplierId: supplier.id, items: [{ variantId, quantity: 1, unitCost: 100 }], paymentMethod: "cash", storeId: biz.storeId }, biz.admin.permissions)).rejects.toBeInstanceOf(MasterOnlyError);
+    await expect(adjustPoints(device.db!, { customerId: 1, pointsDelta: 5, reason: "essai", userId: biz.admin.id }, biz.admin.permissions)).rejects.toBeInstanceOf(MasterOnlyError);
   });
 
   it("ce qui est partagé reste possible : vente, dépense, entrée de stock", async () => {

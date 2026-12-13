@@ -125,9 +125,20 @@ export interface RefundExtensionContext {
 }
 
 const refundHandlers = new Map<string, (ctx: RefundExtensionContext) => Promise<void>>();
+const masterOnlyRefundSectors = new Set<string>();
 
-export function registerRefundExtension(moduleId: string, handler: (ctx: RefundExtensionContext) => Promise<void>): void {
+export function registerRefundExtension(
+  moduleId: string,
+  handler: (ctx: RefundExtensionContext) => Promise<void>,
+  // Activité dont les ventes ont des registres que seul le Maître détient : remboursement chez lui.
+  options: { masterOnlySector?: string } = {},
+): void {
   refundHandlers.set(moduleId, handler);
+  if (options.masterOnlySector) masterOnlyRefundSectors.add(options.masterOnlySector);
+}
+
+export function isRefundMasterOnly(sectorType: string | null | undefined): boolean {
+  return !!sectorType && masterOnlyRefundSectors.has(sectorType);
 }
 
 export async function runRefundExtensions(
@@ -278,7 +289,13 @@ export interface RefundPayerContext {
 
 const refundPayers = new Map<string, (ctx: RefundPayerContext) => Promise<number>>();
 
-export function registerRefundPayer(moduleId: string, payer: (ctx: RefundPayerContext) => Promise<number>): void {
+export function registerRefundPayer(
+  moduleId: string,
+  payer: (ctx: RefundPayerContext) => Promise<number>,
+  options: { masterOnlySector?: string } = {},
+): void {
+  // Un appareil relié ne connaît pas la part du tiers : il rendrait trop d'argent au client. Remboursement chez le Maître.
+  if (options.masterOnlySector) masterOnlyRefundSectors.add(options.masterOnlySector);
   refundPayers.set(moduleId, payer);
 }
 

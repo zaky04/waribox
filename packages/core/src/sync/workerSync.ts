@@ -4,7 +4,8 @@ import { WsMessage, WsMessageTypes } from "@gestion-boutique/network";
 import { applyRemoteSyncEvent } from "./applyRemoteEvents";
 import { applyCatalogSnapshot, rebaseStock, resetBusinessData, type CatalogSnapshot, type StockBalance } from "./snapshot";
 import { clearOutbox, getCatalogHashes, getLastAppliedSeq, getPairedMasterId, listPendingOutbox, setCatalogHashes, setLastAppliedSeq, setPairedMasterId } from "./syncStore";
-import type { SyncEvent } from "./syncEvents";
+import { COMMAND_EVENT_TYPES, type SyncEvent } from "./syncEvents";
+import { applyDocuments } from "./documents";
 
 // Côté appareil relié : réception de ce que le Maître envoie (événements, état du catalogue et du stock).
 // Sans réseau ni interface — la couche réseau fournit `send` et passe chaque trame à `handleMessage`.
@@ -55,6 +56,15 @@ export function createWorkerSync(deps: WorkerSyncDeps) {
   let highestSeq: number | null = null;
   let refreshWanted = false;
   let lastRequestAt = 0;
+  // Une opération locale a touché des documents : ceux du Maître devront être repris, même s'il n'a rien changé
+  // (opération refusée).
+  let documentsDirty = false;
+
+  // Oublie l'empreinte des documents reçus : le prochain état les renverra.
+  async function forgetDocuments() {
+    const { documents: _documents, ...rest } = await getCatalogHashes(db);
+    await setCatalogHashes(db, rest);
+  }
 
   const errorOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -104,6 +114,11 @@ export function createWorkerSync(deps: WorkerSyncDeps) {
       await withTransaction(() => applyRemoteSyncEvent(db, event));
       deps.onApplyError?.(null);
       if (seq !== undefined) await advanceTo(seq);
+      // Une opération d'un autre appareil (ou du Maître) : son effet arrive par l'état des documents.
+      if (COMMAND_EVENT_TYPES.has(event.type)) {
+        refreshWanted = true;
+        await sendRequest();
+      }
     } catch (err) {
       failed.push({ event, seq });
       deps.onApplyError?.(errorOf(err));
@@ -141,10 +156,13 @@ export function createWorkerSync(deps: WorkerSyncDeps) {
     // Rafraîchissement : le catalogue d'abord (sans le stock), même si l'appareil n'est pas au calme —
     // c'est ce qui débloque un événement en attente.
     const stock: StockBalance[] | undefined = snapshot.stockBalances;
-    await withTransaction(() => applyCatalogSnapshot(db, { ...snapshot, stockBalances: undefined }));
+    const documents = snapshot.documents;
+    const { documents: documentsHash, salesHistory, ...catalogHashes } = snapshot.hashes;
+    await withTransaction(() => applyCatalogSnapshot(db, { ...snapshot, stockBalances: undefined, documents: undefined, hashes: catalogHashes }));
     if (failed.length > 0) await retryFailed();
 
-    // Le stock ensuite, seulement si l'état reçu est encore exact.
+    // Le stock et les documents ensuite, seulement si l'état reçu est encore exact : sinon il effacerait ce que cet
+    // appareil a fait et pas encore envoyé.
     if (!stock || failed.length > 0) return;
     const quiet = requestMark === localEvents && (await listPendingOutbox(db)).length === 0;
     const last = await getLastAppliedSeq(db);
@@ -153,20 +171,36 @@ export function createWorkerSync(deps: WorkerSyncDeps) {
       return;
     }
     await withTransaction(async () => {
+      if (documents) await applyDocuments(db, documents);
       await rebaseStock(db, stock);
-      await setCatalogHashes(db, { ...(await getCatalogHashes(db)), ...snapshot.hashes });
+      await setCatalogHashes(db, {
+        ...(await getCatalogHashes(db)),
+        ...(documentsHash ? { documents: documentsHash } : {}),
+        ...(salesHistory ? { salesHistory } : {}),
+      });
     });
+    documentsDirty = false;
   }
 
   const api = {
     /** À appeler à chaque événement créé localement (synchrone) : invalide l'état en cours de demande. */
-    noteLocalEvent(): void {
+    noteLocalEvent(event?: SyncEvent): void {
       localEvents++;
+      if (event && COMMAND_EVENT_TYPES.has(event.type)) {
+        documentsDirty = true;
+        void enqueue(forgetDocuments).catch(() => undefined);
+      }
+    },
+
+    /** Le Maître a refusé un de nos événements : reprendre son état sans attendre. */
+    noteRejected(): void {
+      refreshWanted = true;
     },
 
     /** Le Maître a numéroté notre événement (`syncAck`) : ce numéro fait partie de notre historique. */
     noteAck(seq: unknown): Promise<void> {
       if (typeof seq !== "number") return Promise.resolve();
+      if (documentsDirty) refreshWanted = true;
       return enqueue(() => advanceTo(seq));
     },
 

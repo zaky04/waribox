@@ -6,6 +6,9 @@ import { desc, eq } from "drizzle-orm";
 import { logAction } from "./AuditService";
 import { requireAnyPermission, requirePermission, type PermissionSet } from "../domain/permissions";
 import { assertValidAmount } from "../domain/validation";
+import { loadActorPermissions } from "../sync/workerApproval";
+import { assertReplayTime } from "../sync/replay";
+import { buildSyncEvent, emitSyncEvent, type CreditRepaymentCreatedEventPayload } from "../sync/syncEvents";
 
 export async function listCustomerCredits(db: Database, storeId?: number) {
   const query = db.select().from(schema.customerCredits).orderBy(desc(schema.customerCredits.id));
@@ -78,71 +81,105 @@ export async function recordCreditRepayment(
   input: RecordCreditRepaymentInput,
   actingPermissions: PermissionSet,
 ) {
-  requireAnyPermission(actingPermissions, ["manage_credits", "manage_service_orders"]);
-  if (!Number.isFinite(input.amount) || input.amount <= 0) {
-    throw new Error(t("coreErrors.credits.amountPositive"));
-  }
-  assertValidAmount(input.amount);
+  assertRepayment(input, actingPermissions);
 
   // Lecture du solde, contrôle et écritures dans UNE transaction : sinon deux
   // règlements simultanés lisaient le même solde, passaient tous deux le contrôle
   // « ne dépasse pas le solde », et encaissaient plus que la créance ; une
   // erreur au milieu laissait aussi un règlement sans mise à jour de la créance.
-  return withTransaction(async () => {
-    const credit = await db
-      .select()
-      .from(schema.customerCredits)
-      .where(eq(schema.customerCredits.id, input.creditId))
-      .get();
-
-    if (!credit) {
-      throw new Error(t("coreErrors.credits.notFound"));
-    }
-    if (input.amount > credit.remainingBalance + 0.005) {
-      throw new Error(t("coreErrors.common.amountExceedsBalance", { balance: formatAmount(credit.remainingBalance) }));
-    }
-
-    // Espèces par défaut, comme le tiroir-caisse et le journal comptent un règlement sans mode.
-    const method = input.method ?? "cash";
-    await db.insert(schema.creditRepayments).values({
-      creditId: input.creditId,
-      amount: input.amount,
-      method,
-      // Qui a encaissé, et où : permet de rapprocher le règlement du tiroir-caisse.
-      receivedBy: input.userId,
-      storeId: credit.storeId,
-    });
-
-    const remainingBalance = Math.max(0, roundMoney(credit.remainingBalance - input.amount));
-    const status = remainingBalance <= 0 ? "settled" : "partial";
-
-    const updated = await db
-      .update(schema.customerCredits)
-      .set({ remainingBalance, status })
-      .where(eq(schema.customerCredits.id, input.creditId))
-      .returning()
-      .get();
-
-    // La vente (ou le ticket de service) d'origine était « partielle »/« à crédit » :
-    // une fois la créance soldée elle est payée. Sans ça elle restait « impayée »
-    // dans l'historique et les filtres de Journaux/Historique des ventes.
-    if (status === "settled") {
-      if (credit.saleId != null) {
-        await db.update(schema.sales).set({ paymentStatus: "paid" }).where(eq(schema.sales.id, credit.saleId)).run();
-      }
-      if (credit.serviceOrderId != null) {
-        await db.update(schema.serviceOrders).set({ paymentStatus: "paid" }).where(eq(schema.serviceOrders.id, credit.serviceOrderId)).run();
-      }
-    }
-
-    await logAction(db, {
-      userId: input.userId,
-      action: "record_credit_repayment",
-      entity: "customer_credit",
-      entityId: credit.id,
-      metadata: { amount: input.amount, method, remainingBalance },
-    });
-
-    return updated;
+  const { updated, event } = await withTransaction(async () => {
+    const done = await repayInTransaction(db, input);
+    const { repayment } = done;
+    const payload: CreditRepaymentCreatedEventPayload = {
+      repayment: {
+        syncId: repayment.syncId!,
+        creditSyncId: done.updated.syncId!,
+        amount: repayment.amount,
+        method: repayment.method!,
+        userId: input.userId,
+        paidAt: repayment.paidAt,
+      },
+    };
+    return { updated: done.updated, event: buildSyncEvent("creditRepayment.created", payload, { actorId: input.userId }) };
   });
+  emitSyncEvent(event);
+  return updated;
+}
+
+function assertRepayment(input: { amount: number }, actingPermissions: PermissionSet) {
+  requireAnyPermission(actingPermissions, ["manage_credits", "manage_service_orders"]);
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    throw new Error(t("coreErrors.credits.amountPositive"));
+  }
+  assertValidAmount(input.amount);
+}
+
+/** Maître : rejoue un règlement de créance fait sur un appareil relié, dans la transaction de l'appelant. */
+export async function replayCreditRepayment(db: Database, payload: CreditRepaymentCreatedEventPayload): Promise<void> {
+  const { repayment } = payload;
+  if (await db.select({ id: schema.creditRepayments.id }).from(schema.creditRepayments).where(eq(schema.creditRepayments.syncId, repayment.syncId)).get()) return;
+  const credit = await db.select({ id: schema.customerCredits.id }).from(schema.customerCredits).where(eq(schema.customerCredits.syncId, repayment.creditSyncId)).get();
+  if (!credit) throw new Error(t("coreErrors.credits.notFound"));
+  const input = { creditId: credit.id, amount: repayment.amount, method: repayment.method, userId: repayment.userId };
+  assertRepayment(input, await loadActorPermissions(db, repayment.userId));
+  await repayInTransaction(db, input, { syncId: repayment.syncId, paidAt: assertReplayTime(repayment.paidAt) });
+}
+
+async function repayInTransaction(db: Database, input: RecordCreditRepaymentInput, replay?: { syncId: string; paidAt: string }) {
+  const credit = await db
+    .select()
+    .from(schema.customerCredits)
+    .where(eq(schema.customerCredits.id, input.creditId))
+    .get();
+
+  if (!credit) {
+    throw new Error(t("coreErrors.credits.notFound"));
+  }
+  if (input.amount > credit.remainingBalance + 0.005) {
+    throw new Error(t("coreErrors.common.amountExceedsBalance", { balance: formatAmount(credit.remainingBalance) }));
+  }
+
+  // Espèces par défaut, comme le tiroir-caisse et le journal comptent un règlement sans mode.
+  const method = input.method ?? "cash";
+  const repayment = await db.insert(schema.creditRepayments).values({
+    creditId: input.creditId,
+    amount: input.amount,
+    method,
+    // Qui a encaissé, et où : permet de rapprocher le règlement du tiroir-caisse.
+    receivedBy: input.userId,
+    storeId: credit.storeId,
+    ...(replay ?? {}),
+  }).returning().get();
+
+  const remainingBalance = Math.max(0, roundMoney(credit.remainingBalance - input.amount));
+  const status = remainingBalance <= 0 ? "settled" : "partial";
+
+  const updated = await db
+    .update(schema.customerCredits)
+    .set({ remainingBalance, status })
+    .where(eq(schema.customerCredits.id, input.creditId))
+    .returning()
+    .get();
+
+  // La vente (ou le ticket de service) d'origine était « partielle »/« à crédit » :
+  // une fois la créance soldée elle est payée. Sans ça elle restait « impayée »
+  // dans l'historique et les filtres de Journaux/Historique des ventes.
+  if (status === "settled") {
+    if (credit.saleId != null) {
+      await db.update(schema.sales).set({ paymentStatus: "paid" }).where(eq(schema.sales.id, credit.saleId)).run();
+    }
+    if (credit.serviceOrderId != null) {
+      await db.update(schema.serviceOrders).set({ paymentStatus: "paid" }).where(eq(schema.serviceOrders.id, credit.serviceOrderId)).run();
+    }
+  }
+
+  await logAction(db, {
+    userId: input.userId,
+    action: "record_credit_repayment",
+    entity: "customer_credit",
+    entityId: credit.id,
+    metadata: { amount: input.amount, method, remainingBalance },
+  });
+
+  return { updated, repayment };
 }

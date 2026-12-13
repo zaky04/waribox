@@ -535,7 +535,7 @@
   "network": {
     "heading": "Network mode",
     "description": "Share this database with other devices on the same local network (Master/Worker), or stay in Solo mode — a single device, as today.",
-    "intro": "Choose a role for this device: Master (hosts the network) or Linked device (joins a Master that is already running). Sales, stock movements, expenses and approval requests are shared between linked devices; a linked device keeps working offline and catches up afterwards. The Master is the reference for the catalog (products, prices, customers, users, settings) and the stock level: the linked device receives them automatically and does not edit them. Purchases, refunds, stock counts, write-offs, expense corrections and manual points adjustments are done on the Master.",
+    "intro": "Choose a role for this device: Main (hosts the network) or Linked device (joins a main device already running). Sales, refunds, credit and debt settlements, cash drawer sessions, purchases and receipts, service tickets, stock counts, stock movements, expenses and approval requests are shared between linked devices; a linked device keeps working offline and resyncs afterwards. The main device is the reference for the catalog (products, prices, customers, users, settings) and stock levels: a linked device receives them automatically and does not change them. Write-offs, expense corrections and point adjustments are done on the main device.",
     "deviceName": "This device's name",
     "deviceNamePlaceholder": "E.g.: Manager's phone",
     "defaultMasterName": "WariBox Master",
@@ -607,7 +607,7 @@
     "banner": {
       "connected": "Linked device — connected to Master “{{master}}”",
       "offline": "Linked device — offline: your sales are kept and will be sent when the network is back",
-      "rules": "The catalog and stock come from the Master. Purchases, refunds, stock counts and corrections are done on the Master. Credit and debt payments, service tickets, quotes and the cash drawer stay on this device (not shared yet).",
+      "rules": "Catalog and stock come from the main device. Sales, refunds, credit and debt settlements, the cash drawer, purchases, stock counts and service tickets are shared. Corrections are done on the main device. Quotes stay on this device (not shared yet).",
       "applyError": "A change from the Master could not be applied: {{reason}}"
     },
     "joinConfirm": "Joining a network replaces ALL the data on this device (products, customers, sales, stock...) with the Master's. A safety copy will be saved first. Continue?",
@@ -2090,6 +2090,11 @@
     },
     "network": {
       "masterOnlyCatalog": "This device is linked to a Master: the catalog (products, prices, customers, suppliers, users, settings) is edited on the Master and arrives here automatically.",
+      "invalidOperationTime": "invalid operation time (check the device clock)",
+      "stockCountOutdated": "Stock count refused: the stock changed on the main device while this device was counting. Count again after resyncing.",
+      "ticketAmountDiffers": "Ticket refused: the main device computes {{master}} instead of {{device}} (rate or surcharge changed). Enter it again.",
+      "purchaseModeDiffers": "The \"controlled purchase receipt\" setting changed on the Master: this purchase was not recorded, enter it again.",
+      "refundAmountDiffers": "Refund refused: the main device would give back {{master}}, not {{device}} (the sale changed in the meantime). Check on the main device.",
       "masterOnlyOperation": "This operation is not shared between devices yet: do it on the Master (otherwise its effect on stock would be undone at the next alignment).",
       "noReply": "The Master did not answer.",
       "notConnected": "Not connected to the Master.",

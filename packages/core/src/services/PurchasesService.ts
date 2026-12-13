@@ -1,6 +1,6 @@
 import { runPurchaseExtensions } from "./saleExtensions";
 import { assertValidAmount } from "../domain/validation";
-import { nextDocumentNumber } from "./documentNumber";
+import { nextDocumentNumber, uniqueDocumentNumber } from "./documentNumber";
 import { roundMoney } from "../domain/money";
 import { packColumns, type PackInput } from "../domain/pack";
 import { byId, inChunks } from "../domain/periodReads";
@@ -14,7 +14,10 @@ import { checkApprovalDeferrable, createApprovalRequest, verifyApprovalInput, ty
 import { getSettings } from "./SettingsService";
 import { isExpired, todayISO } from "../domain/expiry";
 import { createBatch, listLocations, recordMovement } from "./StockService";
-import { assertMasterOnly } from "../domain/relayGuard";
+import { isRelayDevice } from "../domain/relayGuard";
+import { loadActorPermissions } from "../sync/workerApproval";
+import { assertReplayTime } from "../sync/replay";
+import { buildSyncEvent, emitSyncEvent, type PurchaseCreatedEventPayload, type PurchaseReceivedEventPayload } from "../sync/syncEvents";
 
 const nextPurchaseNumber = (db: Database) => nextDocumentNumber(db, schema.purchases, "ACH");
 
@@ -119,8 +122,24 @@ export async function createPurchase(
   input: CreatePurchaseInput,
   actingPermissions: PermissionSet,
 ) {
-  assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_purchases");
+  assertPurchaseLines(input);
+  // Responsable vérifié hors transaction (le compteur d'essais doit survivre à un rollback).
+  const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
+
+  // Même raisonnement que SalesService.createSale/RefundsService.createRefund :
+  // toute la séquence lecture-validation-écriture doit être atomique, pas
+  // seulement les écritures — un achat enregistré sans que le stock ne bouge
+  // (ou l'inverse) laisserait la comptabilité et le stock désynchronisés.
+  const { purchase, event } = await withTransaction(async () => {
+    const done = await purchaseInTransaction(db, input, actingPermissions, verifiedApproverId);
+    return { purchase: done, event: await buildPurchaseEvent(db, input, done, verifiedApproverId) };
+  });
+  emitSyncEvent(event);
+  return purchase;
+}
+
+function assertPurchaseLines(input: CreatePurchaseInput): void {
   if (input.items.length === 0) {
     throw new Error(t("coreErrors.purchases.itemRequired"));
   }
@@ -130,33 +149,45 @@ export async function createPurchase(
     }
     assertValidAmount(item.unitCost, { allowZero: true });
   }
+}
 
-  const invoiceReference = input.invoiceReference?.trim() || undefined;
-  if (invoiceReference) {
-    const duplicate = await db
-      .select({ id: schema.purchases.id })
-      .from(schema.purchases)
-      .where(and(eq(schema.purchases.supplierId, input.supplierId), eq(schema.purchases.invoiceReference, invoiceReference)))
-      .get();
-    if (duplicate) throw new Error(t("coreErrors.purchases.duplicateInvoice", { reference: invoiceReference }));
-  }
-  const settings = await getSettings(db);
-  // Achats en deux temps : la facture est saisie ici, le stock n'entre qu'à la
-  // réception contrôlée (receivePurchase).
-  const twoStep = settings.requirePurchaseReceipt;
-  // En deux temps, lot et péremption se saisissent à la réception, pas ici.
-  if (!twoStep) {
-    assertExpiryProvided(await getTrackedVariants(db, input.items.map((i) => i.variantId)), input.items);
-  }
-  const priceRefs = await getPriceReferences(db, input.items.map((i) => i.variantId));
-  // Responsable vérifié hors transaction (le compteur d'essais doit survivre à un rollback).
-  const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
+// Identités et heure d'un achat rejoué sur le Maître.
+interface PurchaseReplay {
+  syncId: string;
+  number: string;
+  createdAt: string;
+  lineSyncIds: string[];
+  debtSyncId: string | null;
+  paymentSyncId: string | null;
+}
 
-  // Même raisonnement que SalesService.createSale/RefundsService.createRefund :
-  // toute la séquence lecture-validation-écriture doit être atomique, pas
-  // seulement les écritures — un achat enregistré sans que le stock ne bouge
-  // (ou l'inverse) laisserait la comptabilité et le stock désynchronisés.
-  return withTransaction(async () => {
+// Pas de transaction propre : l'appelant (ici, ou le Maître qui rejoue) l'a ouverte.
+async function purchaseInTransaction(
+  db: Database,
+  input: CreatePurchaseInput,
+  actingPermissions: PermissionSet,
+  verifiedApproverId: number | null,
+  replay?: PurchaseReplay,
+) {
+    const invoiceReference = input.invoiceReference?.trim() || undefined;
+    if (invoiceReference) {
+      const duplicate = await db
+        .select({ id: schema.purchases.id })
+        .from(schema.purchases)
+        .where(and(eq(schema.purchases.supplierId, input.supplierId), eq(schema.purchases.invoiceReference, invoiceReference)))
+        .get();
+      if (duplicate) throw new Error(t("coreErrors.purchases.duplicateInvoice", { reference: invoiceReference }));
+    }
+    const settings = await getSettings(db);
+    // Achats en deux temps : la facture est saisie ici, le stock n'entre qu'à la
+    // réception contrôlée (receivePurchase).
+    const twoStep = settings.requirePurchaseReceipt;
+    // En deux temps, lot et péremption se saisissent à la réception, pas ici.
+    if (!twoStep) {
+      assertExpiryProvided(await getTrackedVariants(db, input.items.map((i) => i.variantId)), input.items);
+    }
+    const priceRefs = await getPriceReferences(db, input.items.map((i) => i.variantId));
+    const at = replay ? { createdAt: replay.createdAt } : {};
     const locations = await listLocations(db, input.storeId);
     const reserve = locations.find((l) => l.type === "reserve" || l.type.startsWith("reserve#"));
     if (!reserve) {
@@ -174,26 +205,27 @@ export async function createPurchase(
     const approvedBy = approval.approvedBy;
     const movementIds: number[] = [];
 
-    const number = await nextPurchaseNumber(db);
+    const number = replay ? await uniqueDocumentNumber(db, schema.purchases, replay.number, replay.syncId) : await nextPurchaseNumber(db);
 
     const purchase = await db
       .insert(schema.purchases)
       .values({
         number,
+        ...(replay ? { syncId: replay.syncId, createdAt: replay.createdAt } : {}),
         supplierId: input.supplierId,
         userId: input.userId,
         storeId: input.storeId,
         total,
         status: twoStep ? "ordered" : "received",
         invoiceReference,
-        receivedAt: twoStep ? undefined : new Date().toISOString().replace("T", " ").slice(0, 19),
+        receivedAt: twoStep ? undefined : (replay?.createdAt ?? new Date().toISOString().replace("T", " ").slice(0, 19)),
         receivedBy: twoStep ? undefined : input.userId,
       })
       .returning()
       .get();
 
     const priceAlerts: { variantId: number; previousUnitCost: number; unitCost: number; increasePercent: number }[] = [];
-    for (const item of input.items) {
+    for (const [index, item] of input.items.entries()) {
       const previousUnitCost = priceRefs.get(item.variantId);
       const increasePercent = priceIncreasePercent(previousUnitCost, item.unitCost);
       const priceAlert = settings.priceAlertPercent > 0 && increasePercent > settings.priceAlertPercent;
@@ -201,6 +233,7 @@ export async function createPurchase(
         priceAlerts.push({ variantId: item.variantId, previousUnitCost: previousUnitCost!, unitCost: item.unitCost, increasePercent: Math.round(increasePercent * 10) / 10 });
       }
       await db.insert(schema.purchaseItems).values({
+        ...(replay ? { syncId: replay.lineSyncIds[index] } : {}),
         purchaseId: purchase.id,
         variantId: item.variantId,
         quantity: item.quantity,
@@ -243,7 +276,8 @@ export async function createPurchase(
     }
 
     // Mode « à valider ensuite » : le stock est déjà entré, la demande attend le propriétaire.
-    if (approval.deferred && movementIds.length > 0) {
+    // Sur un appareil relié, la demande est créée par le Maître quand il enregistre l'achat.
+    if (approval.deferred && movementIds.length > 0 && !isRelayDevice()) {
       await createApprovalRequest(db, {
         kind: "stock",
         amount: total,
@@ -256,6 +290,8 @@ export async function createPurchase(
 
     if (amountPaid > 0) {
       await db.insert(schema.payments).values({
+        ...at,
+        ...(replay?.paymentSyncId ? { syncId: replay.paymentSyncId } : {}),
         referenceType: "purchase",
         referenceId: purchase.id,
         method: input.paymentMethod,
@@ -267,6 +303,8 @@ export async function createPurchase(
 
     if (amountPaid < total) {
       await db.insert(schema.supplierDebts).values({
+        ...at,
+        ...(replay?.debtSyncId ? { syncId: replay.debtSyncId } : {}),
         supplierId: input.supplierId,
         purchaseId: purchase.id,
         storeId: input.storeId,
@@ -294,6 +332,66 @@ export async function createPurchase(
     });
 
     return purchase;
+}
+
+async function buildPurchaseEvent(db: Database, input: CreatePurchaseInput, purchase: typeof schema.purchases.$inferSelect, verifiedApproverId: number | null) {
+  const items = byId(await listPurchaseItems(db, purchase.id));
+  const debt = await db.select({ syncId: schema.supplierDebts.syncId }).from(schema.supplierDebts).where(eq(schema.supplierDebts.purchaseId, purchase.id)).get();
+  const payment = await db
+    .select({ syncId: schema.payments.syncId })
+    .from(schema.payments)
+    .where(and(eq(schema.payments.referenceType, "purchase"), eq(schema.payments.referenceId, purchase.id)))
+    .get();
+  const payload: PurchaseCreatedEventPayload = {
+    purchase: {
+      syncId: purchase.syncId!,
+      number: purchase.number,
+      userId: input.userId,
+      supplierId: input.supplierId,
+      storeId: input.storeId,
+      invoiceReference: purchase.invoiceReference,
+      createdAt: purchase.createdAt,
+      received: purchase.status === "received",
+    },
+    lines: input.items.map((item, index) => ({ ...item, syncId: items[index]!.syncId! })),
+    paymentMethod: input.paymentMethod,
+    amountPaid: input.amountPaid,
+    dueDate: input.dueDate,
+    debtSyncId: debt?.syncId ?? null,
+    paymentSyncId: payment?.syncId ?? null,
+    extensions: input.extensions,
+  };
+  return buildSyncEvent("purchase.created", payload, { actorId: input.userId, approverId: verifiedApproverId });
+}
+
+/** Maître : rejoue un achat saisi sur un appareil relié, dans la transaction ouverte par l'appelant. */
+export async function replayPurchaseCreated(db: Database, payload: PurchaseCreatedEventPayload, verifiedApproverId: number | null): Promise<void> {
+  const { purchase, lines } = payload;
+  if (await db.select({ id: schema.purchases.id }).from(schema.purchases).where(eq(schema.purchases.syncId, purchase.syncId)).get()) return;
+  const actingPermissions = await loadActorPermissions(db, purchase.userId);
+  requirePermission(actingPermissions, "manage_purchases");
+  // Le réglage « réception contrôlée » a changé entre-temps : on ne transforme pas en silence ce qui a été fait.
+  if (!!(await getSettings(db)).requirePurchaseReceipt === purchase.received) throw new Error(t("coreErrors.network.purchaseModeDiffers"));
+  const input: CreatePurchaseInput = {
+    userId: purchase.userId,
+    supplierId: purchase.supplierId,
+    storeId: purchase.storeId,
+    invoiceReference: purchase.invoiceReference ?? undefined,
+    items: lines.map(({ syncId: _syncId, ...line }) => line),
+    paymentMethod: payload.paymentMethod as PurchasePaymentMethod,
+    amountPaid: payload.amountPaid,
+    dueDate: payload.dueDate,
+    extensions: payload.extensions,
+  };
+  assertPurchaseLines(input);
+  if (input.amountPaid != null) assertValidAmount(input.amountPaid, { allowZero: true });
+  await purchaseInTransaction(db, input, actingPermissions, verifiedApproverId, {
+    syncId: purchase.syncId,
+    number: purchase.number,
+    createdAt: assertReplayTime(purchase.createdAt),
+    lineSyncIds: lines.map((l) => l.syncId),
+    debtSyncId: payload.debtSyncId,
+    paymentSyncId: payload.paymentSyncId,
   });
 }
 
@@ -313,8 +411,24 @@ export interface ReceivePurchaseInput {
 // les quantités RÉELLEMENT comptées. L'écart avec la facture (manquant à
 // réclamer au fournisseur) est valorisé et tracé, pas absorbé.
 export async function receivePurchase(db: Database, input: ReceivePurchaseInput, actingPermissions: PermissionSet) {
-  assertMasterOnly("operation");
   requirePermission(actingPermissions, "receive_purchases");
+  const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
+  const { result, event } = await withTransaction(async () => {
+    const done = await receiveInTransaction(db, input, actingPermissions, verifiedApproverId);
+    return { result: done, event: await buildReceiptEvent(db, input, done.purchase, verifiedApproverId) };
+  });
+  emitSyncEvent(event);
+  return result;
+}
+
+// Pas de transaction propre : l'appelant l'a ouverte (les contrôles de statut se relisent donc ici).
+async function receiveInTransaction(
+  db: Database,
+  input: ReceivePurchaseInput,
+  actingPermissions: PermissionSet,
+  verifiedApproverId: number | null,
+  receivedAt = new Date().toISOString().replace("T", " ").slice(0, 19),
+) {
   const purchase = await db.select().from(schema.purchases).where(eq(schema.purchases.id, input.purchaseId)).get();
   if (!purchase) throw new Error(t("coreErrors.purchases.notFound"));
   if (purchase.status !== "ordered") throw new Error(t("coreErrors.purchases.notAwaitingReceipt"));
@@ -332,14 +446,6 @@ export async function receivePurchase(db: Database, input: ReceivePurchaseInput,
     items.filter((i) => (receivedById.get(i.id) ?? 0) > 0).map((i) => ({ variantId: i.variantId, expiryDate: lineById.get(i.id)?.expiryDate })),
   );
 
-  const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
-  const result = await withTransaction(async () => {
-    // Le statut lu plus haut date d'avant la transaction : deux réceptions
-    // lancées en même temps (double clic, deux postes) le voyaient toutes deux
-    // « en attente » et faisaient entrer la marchandise deux fois. On le relit
-    // ici, à l'abri de toute autre écriture.
-    const current = await db.select({ status: schema.purchases.status }).from(schema.purchases).where(eq(schema.purchases.id, purchase.id)).get();
-    if (current?.status !== "ordered") throw new Error(t("coreErrors.purchases.notAwaitingReceipt"));
     // Valeur de ce qui entre réellement en stock (quantités comptées).
     const receivedValue = roundMoney(items.reduce((sum, item) => sum + (receivedById.get(item.id) ?? 0) * item.unitCost, 0));
     const approval = await checkApprovalDeferrable(db, { kind: "stock", amount: receivedValue, userId: input.userId, actingPermissions, verifiedApproverId });
@@ -385,7 +491,7 @@ export async function receivePurchase(db: Database, input: ReceivePurchaseInput,
       receiptMovementIds.push(receiptMovement.id);
     }
 
-    if (approval.deferred && receiptMovementIds.length > 0) {
+    if (approval.deferred && receiptMovementIds.length > 0 && !isRelayDevice()) {
       await createApprovalRequest(db, {
         kind: "stock",
         amount: receivedValue,
@@ -400,7 +506,7 @@ export async function receivePurchase(db: Database, input: ReceivePurchaseInput,
       .update(schema.purchases)
       .set({
         status: "received",
-        receivedAt: new Date().toISOString().replace("T", " ").slice(0, 19),
+        receivedAt,
         receivedBy: input.userId,
       })
       .where(eq(schema.purchases.id, purchase.id))
@@ -413,9 +519,7 @@ export async function receivePurchase(db: Database, input: ReceivePurchaseInput,
       userId: input.userId,
       items: items.map((i) => ({ variantId: i.variantId, quantity: receivedById.get(i.id)! })),
     });
-    return { purchase: updated, shortfallValue: roundMoney(shortfallValue), surplusValue: roundMoney(surplusValue), discrepancies, approvedBy };
-  });
-
+    const result = { purchase: updated, shortfallValue: roundMoney(shortfallValue), surplusValue: roundMoney(surplusValue), discrepancies, approvedBy };
   await logAction(db, {
     userId: input.userId,
     action: "receive_purchase",
@@ -433,6 +537,38 @@ export async function receivePurchase(db: Database, input: ReceivePurchaseInput,
     },
   });
   return result;
+}
+
+async function buildReceiptEvent(db: Database, input: ReceivePurchaseInput, purchase: typeof schema.purchases.$inferSelect, verifiedApproverId: number | null) {
+  const items = await listPurchaseItems(db, purchase.id);
+  const syncById = new Map(items.map((i) => [i.id, i.syncId!] as const));
+  const payload: PurchaseReceivedEventPayload = {
+    receipt: { purchaseSyncId: purchase.syncId!, userId: input.userId, receivedAt: purchase.receivedAt!, note: input.note },
+    lines: input.lines
+      .filter((l) => syncById.has(l.purchaseItemId))
+      .map(({ purchaseItemId, ...line }) => ({ ...line, itemSyncId: syncById.get(purchaseItemId)! })),
+    extensions: input.extensions,
+  };
+  return buildSyncEvent("purchase.received", payload, { actorId: input.userId, approverId: verifiedApproverId });
+}
+
+/** Maître : rejoue une réception faite sur un appareil relié. La première arrivée l'emporte. */
+export async function replayPurchaseReceived(db: Database, payload: PurchaseReceivedEventPayload, verifiedApproverId: number | null): Promise<void> {
+  const { receipt } = payload;
+  const purchase = await db.select().from(schema.purchases).where(eq(schema.purchases.syncId, receipt.purchaseSyncId)).get();
+  if (!purchase) throw new Error(t("coreErrors.purchases.notFound"));
+  // Renvoi après un accusé perdu : déjà enregistrée à l'identique.
+  if (purchase.status === "received" && purchase.receivedBy === receipt.userId && purchase.receivedAt === receipt.receivedAt) return;
+  const actingPermissions = await loadActorPermissions(db, receipt.userId);
+  requirePermission(actingPermissions, "receive_purchases");
+  const items = await listPurchaseItems(db, purchase.id);
+  const lines = payload.lines.map(({ itemSyncId, ...line }) => {
+    const item = items.find((i) => i.syncId === itemSyncId);
+    if (!item) throw new Error(t("coreErrors.purchases.notFound"));
+    return { ...line, purchaseItemId: item.id };
+  });
+  const input: ReceivePurchaseInput = { purchaseId: purchase.id, userId: receipt.userId, lines, note: receipt.note, extensions: payload.extensions };
+  await receiveInTransaction(db, input, actingPermissions, verifiedApproverId, assertReplayTime(receipt.receivedAt));
 }
 
 export async function listPurchases(db: Database, storeId?: number) {

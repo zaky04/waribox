@@ -28,7 +28,25 @@ export type SyncEventType =
   | "stockBreakdown.created"
   | "expense.created"
   | "approvalRequest.created"
-  | "approvalRequest.decided";
+  | "approvalRequest.decided"
+  | "refund.created"
+  | "creditRepayment.created"
+  | "debtPayment.created"
+  | "cashSession.opened"
+  | "purchase.created"
+  | "purchase.received"
+  | "serviceOrder.created"
+  | "serviceOrder.payment"
+  | "serviceOrder.itemStatus"
+  | "serviceOrder.updated"
+  | "serviceOrder.itemUpdated"
+  | "serviceOrder.cancelled"
+  | "stockCount.closed"
+  | "cashSession.closed";
+
+// Opérations qu'un appareil relié demande au Maître de REJOUER avec le même code que la sienne (voir docs/REPLICATION.md).
+// Reçues sur un appareil relié, elles ne sont pas rejouées : l'état des documents du Maître suffit (voir documents.ts).
+export const COMMAND_EVENT_TYPES: ReadonlySet<SyncEventType> = new Set<SyncEventType>(["refund.created", "creditRepayment.created", "debtPayment.created", "cashSession.opened", "cashSession.closed", "purchase.created", "purchase.received", "serviceOrder.created", "serviceOrder.payment", "serviceOrder.itemStatus", "serviceOrder.updated", "serviceOrder.itemUpdated", "serviceOrder.cancelled", "stockCount.closed"]);
 
 export interface SyncEvent<T = unknown> {
   eventId: string;
@@ -151,8 +169,35 @@ export interface ExpenseCreatedEventPayload {
     paymentMethod: string | null;
     userId: number | null;
     storeId: number | null;
+    // Heure de saisie — absente des événements émis avant son introduction.
+    createdAt?: string;
   };
   payment: { syncId: string; method: string; amount: number; storeId: number | null; createdAt: string };
+}
+
+export interface RefundCreatedEventPayload {
+  refund: { syncId: string; saleSyncId: string; userId: number; reason: string; method: string; createdAt: string };
+  lines: { syncId: string; saleItemSyncId: string; quantity: number; restock: boolean }[];
+  // Ce que l'appareil d'origine a réellement rendu : le Maître refuse s'il arrive à autre chose.
+  total: number;
+  cashRefund: number;
+  extensions?: Record<string, unknown>;
+}
+
+export interface CreditRepaymentCreatedEventPayload {
+  repayment: { syncId: string; creditSyncId: string; amount: number; method: string; userId: number; paidAt: string };
+}
+
+export interface DebtPaymentCreatedEventPayload {
+  payment: { syncId: string; debtSyncId: string; amount: number; method: string; userId: number; paidAt: string };
+}
+
+export interface CashSessionOpenedEventPayload {
+  session: { syncId: string; userId: number; storeId: number; openingAmount: number; openedAt: string };
+}
+
+export interface CashSessionClosedEventPayload {
+  close: { sessionSyncId: string; userId: number; storeId: number; closingAmount: number; closedAt: string };
 }
 
 // Demande d'approbation (dépense, stock manuel) : copie de la ligne, l'identité est le syncId.
@@ -192,6 +237,73 @@ const listeners = new Set<SyncEventListener>();
  */
 export function emitSyncEvent(event: SyncEvent): void {
   for (const listener of listeners) listener(event);
+}
+
+export interface ServiceOrderCustomerRef {
+  syncId: string;
+  fullName: string;
+  phone: string | null;
+}
+
+export interface ServiceOrderCreatedEventPayload {
+  order: { syncId: string; number: string; userId: number; storeId: number | null; promisedDate?: string; notes?: string; express: boolean; createdAt: string; total: number };
+  customer: ServiceOrderCustomerRef;
+  items: Array<{ syncId: string; tagCode: string | null; description: string; quantity: number; unitPrice: number; discount?: number; taxRate?: number; tariffId?: number; conditionNotes?: string }>;
+  paymentMethod: string;
+  amountPaid?: number;
+  paymentSyncId: string | null;
+}
+
+export interface ServiceOrderPaymentEventPayload {
+  payment: { syncId: string; orderSyncId: string; amount: number; method: string; userId: number; createdAt: string };
+}
+
+export interface ServiceOrderItemStatusEventPayload {
+  change: { itemSyncId: string; status: string; userId: number; changedAt: string; creditSyncId: string | null };
+}
+
+export interface ServiceOrderUpdatedEventPayload {
+  update: { orderSyncId: string; userId: number; customer?: ServiceOrderCustomerRef | null; promisedDate?: string | null; notes?: string | null };
+}
+
+export interface ServiceOrderItemUpdatedEventPayload {
+  update: { itemSyncId: string; userId: number; changes: { description?: string; quantity?: number; unitPrice?: number; discount?: number; taxRate?: number } };
+}
+
+export interface ServiceOrderCancelledEventPayload {
+  cancel: { orderSyncId: string; userId: number; reason: string; cancelledAt: string; refundSyncId: string | null };
+}
+
+export interface StockCountClosedEventPayload {
+  count: { syncId: string; locationId: number; storeId: number | null; startedBy: number; startedAt: string; closedBy: number; closedAt: string; note?: string };
+  lines: Array<{ variantId: number; systemQuantity: number; countedQuantity: number | null }>;
+}
+
+export interface PurchaseCreatedEventPayload {
+  purchase: {
+    syncId: string;
+    number: string;
+    userId: number;
+    supplierId: number;
+    storeId: number;
+    invoiceReference: string | null;
+    createdAt: string;
+    /** Marchandise entrée tout de suite (sinon : réception contrôlée à venir). */
+    received: boolean;
+  };
+  lines: Array<{ syncId: string; variantId: number; quantity: number; unitCost: number; lotNumber?: string; expiryDate?: string; pack?: { name: string; factor: number } }>;
+  paymentMethod: string;
+  amountPaid?: number;
+  dueDate?: string;
+  debtSyncId: string | null;
+  paymentSyncId: string | null;
+  extensions?: Record<string, unknown>;
+}
+
+export interface PurchaseReceivedEventPayload {
+  receipt: { purchaseSyncId: string; userId: number; receivedAt: string; note?: string };
+  lines: Array<{ itemSyncId: string; receivedQuantity: number; lotNumber?: string; expiryDate?: string }>;
+  extensions?: Record<string, unknown>;
 }
 
 /** S'abonne aux événements de synchronisation. Renvoie une fonction de désabonnement. */

@@ -150,6 +150,7 @@ export async function insertExpenseInTransaction(
         paymentMethod: expense.paymentMethod,
         userId: expense.userId,
         storeId: expense.storeId,
+        createdAt: expense.createdAt,
       },
       payment: {
         syncId: paymentSyncId,

@@ -497,7 +497,7 @@ registerRefundPayer("pharmacie", async ({ db, saleId, refundId, total, saleTotal
   if (plan.amount <= 0) return 0;
   await db.insert(schema.insuranceClaimRefunds).values({ claimId: claim.id, refundId, amount: plan.amount, lostAmount: plan.lost }).run();
   return plan.amount;
-});
+}, { masterOnlySector: "pharmacie" });
 
 // ---------- Bilan, résultat, journaux, dossier comptable ----------
 
