@@ -285,7 +285,8 @@
       "sectorGaz": "Dépôt de gaz",
       "sectorSupermarche": "Supermarché / épicerie",
       "sectorHabillement": "Habillement et chaussures",
-      "sectorBoissons": "Dépôt de boissons / buvette"
+      "sectorBoissons": "Dépôt de boissons / buvette",
+      "sectorTelephonie": "Téléphonie / électronique"
     },
     "appearance": {
       "heading": "Apparence",
@@ -3586,6 +3587,73 @@
           "unit": "bouteille"
         }
       ]
+    },
+    "telephonie": {
+      "categories": [
+        "Téléphones",
+        "Accessoires",
+        "Audio",
+        "Informatique",
+        "Énergie",
+        "Pièces détachées"
+      ],
+      "products": [
+        {
+          "name": "Smartphone",
+          "category": "Téléphones",
+          "unit": "unité"
+        },
+        {
+          "name": "Téléphone à touches",
+          "category": "Téléphones",
+          "unit": "unité"
+        },
+        {
+          "name": "Chargeur",
+          "category": "Accessoires",
+          "unit": "unité"
+        },
+        {
+          "name": "Câble USB",
+          "category": "Accessoires",
+          "unit": "unité"
+        },
+        {
+          "name": "Coque",
+          "category": "Accessoires",
+          "unit": "unité"
+        },
+        {
+          "name": "Écouteurs",
+          "category": "Audio",
+          "unit": "unité"
+        },
+        {
+          "name": "Haut-parleur Bluetooth",
+          "category": "Audio",
+          "unit": "unité"
+        },
+        {
+          "name": "Clé USB",
+          "category": "Informatique",
+          "unit": "unité"
+        },
+        {
+          "name": "Carte mémoire",
+          "category": "Informatique",
+          "unit": "unité"
+        },
+        {
+          "name": "Batterie externe",
+          "category": "Énergie",
+          "unit": "unité"
+        },
+        {
+          "name": "Écran de remplacement",
+          "category": "Pièces détachées",
+          "unit": "unité"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -4620,6 +4688,167 @@
     },
     "balance": {
       "deposits": "Consignes d'emballages à rendre"
+    }
+  },
+  "telephonie": {
+    "nav": {
+      "repairs": "Atelier",
+      "warranty": "Garantie",
+      "serials": "IMEI et séries"
+    },
+    "common": {
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "confirm": "Valider",
+      "close": "Fermer",
+      "masterOnly": "Sur un appareil relié, cet écran est en lecture seule : les opérations se font sur le Maître."
+    },
+    "errors": {
+      "warrantyInvalid": "La garantie est un nombre de mois entier, de 0 à 120.",
+      "notTracked": "Ce produit n'est pas suivi à l'IMEI.",
+      "serialTooShort": "Numéro trop court : {{serial}} (4 caractères au moins).",
+      "serialRepeated": "Le numéro {{serial}} est saisi deux fois.",
+      "serialAlready_in_stock": "Le numéro {{serial}} est déjà en stock.",
+      "serialAlready_sold": "L'appareil {{serial}} est déjà vendu.",
+      "serialAlready_removed": "L'appareil {{serial}} a été retiré du stock.",
+      "serialUnknown": "Numéro inconnu : {{serial}}. Enregistrez-le d'abord.",
+      "serialNotInSale": "L'appareil {{serial}} ne correspond à aucun article de l'opération.",
+      "serialsRequired": "Choisissez {{count}} numéro(s) de série / IMEI pour « {{product}} » (vente depuis l'écran Ventes).",
+      "returnedSerialsRequired": "Cochez les {{count}} appareil(s) rendu(s).",
+      "moreSerialsThanStock": "Plus de numéros que de stock pour « {{product}} » (stock : {{stock}}).",
+      "moreSerialsThanReceived": "{{entered}} numéros saisis pour {{received}} pièce(s) reçue(s).",
+      "serialsAtReceipt": "Les numéros se saisissent à la réception de la marchandise.",
+      "reasonRequired": "Indiquez le motif.",
+      "unitNotInStock": "Cet appareil n'est plus en stock.",
+      "deviceRequired": "Indiquez l'appareil.",
+      "problemRequired": "Indiquez la panne.",
+      "customerRequired": "Indiquez le client.",
+      "depositTooHigh": "L'acompte dépasse le devis.",
+      "quoteBelowDeposit": "Le devis ne peut pas être inférieur à l'acompte reçu.",
+      "quoteRequired": "Saisissez d'abord le devis.",
+      "statusInvalid": "État inconnu.",
+      "methodInvalid": "Mode de paiement non accepté.",
+      "repairClosed": "Cette réparation est déjà remise ou annulée.",
+      "repairNotReady": "L'appareil doit être « prêt » avant la remise.",
+      "repairSaleMismatch": "La réparation a changé entre-temps : rechargez et recommencez.",
+      "depositChoiceRequired": "Dites ce que devient l'acompte : le rendre ou le conserver."
+    },
+    "picker": {
+      "title": "IMEI / numéros de série vendus",
+      "none": "Aucun numéro enregistré pour ce produit : saisissez-le dans « IMEI et séries ».",
+      "filter": "Chercher un numéro"
+    },
+    "receipt": {
+      "serial": "IMEI/N° série : {{serial}}",
+      "serialWarranty": "IMEI/N° série : {{serial}} - garantie jusqu'au {{date}}"
+    },
+    "refund": {
+      "title": "Appareils rendus",
+      "hint": "Si tous les appareils d'un article reviennent, inutile de les cocher."
+    },
+    "units": {
+      "returnedNotRestocked": "Repris au remboursement, non remis en stock",
+      "status": {
+        "in_stock": "En stock",
+        "sold": "Vendu",
+        "removed": "Retiré"
+      }
+    },
+    "serials": {
+      "title": "IMEI et numéros de série",
+      "placeholder": "Un numéro par ligne (ou lecture au scanner)",
+      "count": "{{count}} numéro(s)",
+      "countOf": "{{entered}} / {{expected}}",
+      "mistyped": "IMEI à vérifier (clé de contrôle fausse) : {{serials}}",
+      "atReceipt": "IMEI / numéros de série reçus",
+      "profileTitle": "Suivi et garantie d'un produit",
+      "profileSaved": "Fiche enregistrée.",
+      "product": "Produit",
+      "chooseProduct": "Choisir un produit",
+      "track": "Suivre chaque pièce par son IMEI / numéro de série",
+      "warrantyMonths": "Garantie (mois, 0 = aucune)",
+      "warrantyNeedsTracking": "La garantie ne se retrouve que pour les produits suivis à l'IMEI / numéro de série.",
+      "stockTitle": "Produits suivis",
+      "empty": "Aucun produit suivi pour l'instant.",
+      "stockLine": "Stock : {{stock}} · numéros : {{registered}} · garantie : {{months}} mois",
+      "missing": "{{count}} sans numéro",
+      "excess": "{{count}} numéro(s) en trop",
+      "show": "Voir les numéros",
+      "register": "Ajouter les numéros manquants",
+      "registered": "Numéros enregistrés.",
+      "remove": "Retirer",
+      "removed": "Appareil retiré (la perte de stock se déclare dans Stock).",
+      "reason": "Motif (volé, défectueux…)"
+    },
+    "warranty": {
+      "title": "Recherche de garantie",
+      "search": "IMEI ou numéro de série",
+      "submit": "Chercher",
+      "hint": "4 caractères au moins ; les derniers chiffres suffisent.",
+      "none": "Aucun appareil trouvé.",
+      "notSoldHere": "Appareil non vendu ici (atelier)",
+      "soldOn": "Vente {{number}} du {{date}}",
+      "covered": "Sous garantie jusqu'au {{date}}",
+      "expired": "Garantie terminée le {{date}}",
+      "noWarranty": "Sans garantie",
+      "refunded": "Vente remboursée"
+    },
+    "repairs": {
+      "title": "Atelier de réparation",
+      "new": "Nouvelle réparation",
+      "productName": "Réparation",
+      "empty": "Aucune réparation en cours.",
+      "closed": "Terminées",
+      "customer": "Client",
+      "newCustomer": "Nouveau client",
+      "customerName": "Nom du client",
+      "phone": "Téléphone",
+      "device": "Appareil (marque, modèle)",
+      "serial": "IMEI / n° de série",
+      "problem": "Panne signalée",
+      "intakeNotes": "État et accessoires à la réception",
+      "quote": "Devis (prix TTC)",
+      "deposit": "Acompte",
+      "method": "Mode de paiement",
+      "noQuote": "Devis à établir",
+      "quoteShort": "Devis {{amount}}",
+      "depositShort": "acompte {{amount}}",
+      "state": "État",
+      "edit": "Modifier / devis",
+      "addDeposit": "Encaisser un acompte",
+      "deliver": "Remettre au client",
+      "balance": "Solde à encaisser : {{amount}}",
+      "cancel": "Annuler la réparation",
+      "cancelTitle": "Annuler la réparation {{number}}",
+      "cancelSubmit": "Confirmer l'annulation",
+      "refundDeposit": "Rendre l'acompte ({{amount}})",
+      "keepDeposit": "Conserver l'acompte ({{amount}}) : frais de diagnostic",
+      "status": {
+        "received": "Reçu",
+        "quoted": "Devis proposé",
+        "repairing": "En réparation",
+        "ready": "Prêt",
+        "delivered": "Remis",
+        "cancelled": "Annulé"
+      },
+      "outcome": {
+        "refunded": "acompte rendu",
+        "kept": "acompte conservé"
+      },
+      "balanceLiability": "Acomptes sur réparations",
+      "journal": {
+        "deposit": "Acompte réparation {{customer}}",
+        "refund": "Acompte rendu {{customer}}"
+      },
+      "export": {
+        "sheet": "Acomptes réparations",
+        "received": "Acompte reçu",
+        "refunded": "Acompte rendu",
+        "applied": "Imputé sur la vente",
+        "kept": "Acompte conservé",
+        "totalReceived": "Acomptes réparations reçus",
+        "totalRefunded": "Acomptes réparations rendus"
+      }
     }
   }
 }

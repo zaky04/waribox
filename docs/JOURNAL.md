@@ -5083,3 +5083,12 @@ impression sur une vraie imprimante, appareils Tauri/Android, mode réseau (Maî
 
 **Relevé, non corrigé** : dans Suivi (pressing), une pièce perdue n'est pas signalée ; les étiquettes de rayon n'affichent
 pas la devise ; les catégories de dépense de départ restent en français en anglais.
+
+## 2026-12-12 — Activité « Téléphonie / électronique » (migration 48)
+
+Numéros de série / IMEI (réception, vente, remboursement), garantie par produit avec recherche, atelier de réparation (voir
+CLAUDE.md). Changements neutres du cœur : les crochets de vente reçoivent `extensions[id]` ; `receivePurchase` accepte
+`extensions`. 33 tests Vitest, 35 mutations toutes détectées. Aucun écran vu dans le navigateur.
+
+Décisions prises seul, à confirmer : pas de second IMEI (double SIM) ; réception sans numéros tolérée (bloquée à la vente) ;
+acompte conservé = recette sans TVA ; réparation gratuite close sans vente.

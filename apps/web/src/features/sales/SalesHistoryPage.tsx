@@ -1,4 +1,5 @@
 import { RefundModal } from "../journals/RefundModal";
+import { serialReceiptNotes } from "../telephonie/serialNotes";
 import { useAuth } from "../auth/useAuth";
 import { formatAmount } from "../../lib/format";
 import {
@@ -9,6 +10,7 @@ import {
   listSaleItems,
   listSalePayments,
   getPrepaidAmountForSale,
+  listSaleSerials,
   listSales,
   listStores,
   listUsers,
@@ -170,6 +172,7 @@ export function SalesHistoryPage() {
       const payment = paymentForSale(sale.id);
       // Acompte versé avant la vente (commande) : il fait partie de ce que le client a payé.
       const prepaid = await getPrepaidAmountForSale(db, sale.id);
+      const serialNotes = serialReceiptNotes(t, await listSaleSerials(db, sale.id));
       const receiptData: ReceiptData = {
         businessName: settings?.businessName ?? undefined,
         businessAddress: settings?.address ?? undefined,
@@ -184,6 +187,7 @@ export function SalesHistoryPage() {
         fneStatus: (sale.fneStatus as ReceiptData["fneStatus"]) ?? undefined,
         fneReference: sale.fneReference ?? undefined,
         prescriptionRef: sale.prescriptionRef ?? undefined,
+        notes: serialNotes.length > 0 ? serialNotes : undefined,
         lines: items.map((item) => {
           // Ligne vendue en conditionnement : « 1 × carton », comme sur le ticket de caisse.
           const pack = packTrace(item, item.unitPrice);

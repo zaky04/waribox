@@ -408,6 +408,18 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   Limites : promotions « facture » et points non appliqués à la vente de remplacement, pas de ticket imprimé depuis
   l'échange (réimpression par l'historique), le code-barres et les étiquettes de la page Produits ne visent que la première
   case (les étiquettes par case sont sur la page Tailles et couleurs), pas de prix par taille dans l'écran.
+- **Téléphonie / électronique** ([modules/telephonie](packages/core/src/modules/telephonie), activité `telephonie`, onglets
+  Atelier / Garantie / IMEI et séries, migration 48) : le stock reste celui du cœur ; `telephonie_units` dit QUELS appareils le
+  composent (numéro normalisé, unique ; jamais plus d'appareils en stock que de stock à l'enregistrement),
+  `telephonie_unit_sales` garde chaque vente (garantie figée, reprise). Fiche par produit (suivi, garantie en mois). **Vente** :
+  `registerSaleHook` (les crochets reçoivent désormais `extensions[id]`) exige un numéro en stock par pièce suivie
+  (`extensions.telephonie.serials`) : devis et autres écrans sans saisie sont refusés, appareil relié aussi (seules les fiches
+  sont dans l'instantané). **Réception** : `extensions.telephonie.lines` sur `createPurchase` / `receivePurchase` (qui accepte
+  maintenant `extensions`) ; les numéros manquants se saisissent après coup. **Remboursement** : numéros rendus (devinés si
+  tous reviennent) ; non remis en stock = retiré. **Atelier** : `telephonie_repairs`, même principe que les commandes de
+  boulangerie (acompte `phone_repair_deposit` hors chiffre d'affaires et dette au bilan, remise par `createSale`, extension
+  `telephonie-repair`), états reçu → devis → réparation → prêt. Limites : pas de double IMEI, pièces détachées non sorties du
+  stock, pas de ticket de dépôt imprimé, pertes et inventaires ne retirent pas les numéros (l'écran signale l'excédent).
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un
