@@ -286,6 +286,7 @@
       "sectorSupermarche": "Supermarket / grocery",
       "sectorHabillement": "Clothing and shoes",
       "sectorBoissons": "Drinks depot / bar",
+      "sectorGarage": "Garage / car repair",
       "sectorBoucherie": "Butcher / fishmonger",
       "sectorSalon": "Hair and beauty salon",
       "sectorTelephonie": "Phones / electronics"
@@ -744,7 +745,14 @@
       "set_focus_code": "Focus mode code set",
       "change_focus_code": "Focus mode code changed",
       "record_vat_payment": "VAT payment recorded",
-      "cancel_vat_payment": "VAT payment cancelled"
+      "cancel_vat_payment": "VAT payment cancelled",
+      "create_vehicle": "Vehicle registered",
+      "update_vehicle": "Vehicle updated",
+      "create_repair_order": "Repair estimate created",
+      "update_repair_order": "Repair order updated",
+      "set_repair_status": "Repair status changed",
+      "add_repair_deposit": "Workshop deposit taken",
+      "cancel_repair_order": "Repair order cancelled"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -3591,6 +3599,58 @@
         }
       ]
     },
+    "garage": {
+      "categories": [
+        "Oils and fluids",
+        "Filters",
+        "Brakes",
+        "Tyres",
+        "Electrical",
+        "Engine parts"
+      ],
+      "products": [
+        {
+          "name": "Engine oil 5W40",
+          "category": "Oils and fluids",
+          "unit": "litre"
+        },
+        {
+          "name": "Coolant",
+          "category": "Oils and fluids",
+          "unit": "litre"
+        },
+        {
+          "name": "Oil filter",
+          "category": "Filters",
+          "unit": "unit"
+        },
+        {
+          "name": "Air filter",
+          "category": "Filters",
+          "unit": "unit"
+        },
+        {
+          "name": "Brake pads (set)",
+          "category": "Brakes",
+          "unit": "unit"
+        },
+        {
+          "name": "Tyre",
+          "category": "Tyres",
+          "unit": "unit"
+        },
+        {
+          "name": "Battery",
+          "category": "Electrical",
+          "unit": "unit"
+        },
+        {
+          "name": "Spark plug",
+          "category": "Engine parts",
+          "unit": "unit"
+        }
+      ]
+    },
     "boucherie": {
       "categories": [
         "Beef",
@@ -4801,6 +4861,127 @@
     },
     "balance": {
       "deposits": "Container deposits to give back"
+    }
+  },
+  "garage": {
+    "nav": {
+      "orders": "Repairs",
+      "vehicles": "Vehicles"
+    },
+    "errors": {
+      "orderClosed": "This repair order was not found, or is already invoiced or cancelled.",
+      "quoteNotAccepted": "This estimate is not accepted yet: mark it as accepted before invoicing.",
+      "saleMismatch": "The sale does not match the repair order (it may have been changed). Please try again.",
+      "methodInvalid": "Payment method not supported.",
+      "mileageInvalid": "Mileage must be a positive whole number.",
+      "plateRequired": "Enter the registration number.",
+      "modelRequired": "Enter the make and model.",
+      "plateTaken": "Registration {{plate}} already exists ({{customer}}).",
+      "customerRequired": "Choose or enter the customer.",
+      "vehicleMissing": "Vehicle not found.",
+      "laborLabelRequired": "Describe the labour.",
+      "partRequired": "Choose the part.",
+      "totalBelowDeposit": "The total cannot go below the deposit already received.",
+      "descriptionRequired": "Describe the fault or the work requested.",
+      "statusInvalid": "Status not supported.",
+      "depositTooHigh": "The deposit cannot exceed the order total: add the lines first.",
+      "noLines": "Add at least one part or labour line before invoicing.",
+      "depositChoiceRequired": "A deposit was paid: say whether it is returned or kept."
+    },
+    "laborProductName": "Workshop service",
+    "balanceLiability": "Deposits received (repairs in progress)",
+    "journal": {
+      "deposit": "Repair deposit — {{customer}}",
+      "refund": "Deposit returned — {{customer}}"
+    },
+    "export": {
+      "sheet": "Workshop deposits",
+      "totalReceived": "Workshop deposits received",
+      "totalRefunded": "Workshop deposits returned",
+      "received": "Received",
+      "refunded": "Returned",
+      "applied": "Applied to the invoice",
+      "kept": "Kept (cancellation)"
+    },
+    "status": {
+      "quote": "Estimate",
+      "accepted": "Accepted",
+      "in_progress": "In progress",
+      "done": "Done",
+      "invoiced": "Invoiced",
+      "cancelled": "Cancelled"
+    },
+    "common": {
+      "cancel": "Cancel",
+      "close": "Close",
+      "save": "Save"
+    },
+    "vehicles": {
+      "title": "Vehicles",
+      "new": "New vehicle",
+      "search": "Registration, model or customer...",
+      "empty": "No vehicle.",
+      "customer": "Customer",
+      "newCustomer": "— New customer —",
+      "customerName": "Customer name",
+      "phone": "Phone",
+      "plate": "Registration",
+      "model": "Make and model",
+      "mileage": "Mileage",
+      "notes": "Notes",
+      "edit": "Edit",
+      "history": "History",
+      "noHistory": "No work recorded.",
+      "km": "{{km}} km"
+    },
+    "orders": {
+      "title": "Repairs",
+      "hint": "Estimate first; parts leave the sales floor stock only when invoiced.",
+      "relay": "Paired device: read-only, repairs are managed on the main device.",
+      "new": "New estimate",
+      "noVehicle": "Register the vehicle first in the Vehicles tab.",
+      "empty": "No repair in progress.",
+      "vehicle": "Vehicle",
+      "choose": "— Choose —",
+      "description": "Fault or work requested",
+      "mileage": "Mileage on arrival",
+      "part": "Part",
+      "labor": "Labour",
+      "laborLabel": "Work",
+      "quantity": "Quantity",
+      "unitPrice": "Unit price (tax incl.)",
+      "addPart": "Add a part",
+      "addLabor": "Add labour",
+      "remove": "Remove",
+      "stock": "On the shelf: {{count}}",
+      "total": "Total: {{total}}",
+      "summary": "Total {{total}} · deposit {{deposit}} · balance {{balance}}",
+      "edit": "Edit",
+      "statusLabel": "Status",
+      "accept": "Accept the estimate",
+      "deposit": "Deposit",
+      "depositAmount": "Amount",
+      "depositConfirm": "Take the deposit",
+      "method": "Payment method",
+      "invoice": "Invoice",
+      "invoiceTitle": "Invoice: {{balance}} left to pay",
+      "invoiceConfirm": "Confirm the invoice",
+      "invoiced": "Order {{number}} invoiced.",
+      "cancelOrder": "Cancel order",
+      "cancelTitle": "Cancel {{number}}",
+      "cancelChoose": "What happens to the {{amount}} deposit?",
+      "cancelRefund": "Return it to the customer",
+      "cancelKeep": "Keep it",
+      "cancelNoDeposit": "No deposit paid.",
+      "cancelNoRefundRight": "Returning a deposit requires the refund permission.",
+      "cancelConfirm": "Confirm cancellation",
+      "back": "Back",
+      "history": "Invoiced and cancelled",
+      "quotePdf": "Estimate PDF",
+      "ticketPrint": "Print receipt",
+      "ticketPdf": "Receipt PDF",
+      "refunded": "Deposit returned",
+      "kept": "Deposit kept"
     }
   },
   "boucherie": {

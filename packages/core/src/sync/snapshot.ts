@@ -52,6 +52,9 @@ export interface CatalogSnapshot {
   telephonieProfiles?: Array<typeof schema.telephonieProfiles.$inferSelect>;
   // Prestations d'un salon : sans elles, un appareil relié croirait qu'elles ont un stock (vide) et ne les vendrait pas.
   salonServices?: Array<typeof schema.salonServices.$inferSelect>;
+  garageVehicles?: Array<typeof schema.garageVehicles.$inferSelect>;
+  garageOrders?: Array<typeof schema.garageOrders.$inferSelect>;
+  garageOrderLines?: Array<typeof schema.garageOrderLines.$inferSelect>;
   roles?: Array<typeof schema.roles.$inferSelect>;
   users?: Array<typeof schema.users.$inferSelect>;
   /** Fusionnés par syncId. */
@@ -71,7 +74,7 @@ export interface CatalogSnapshot {
 }
 
 /** Tables remplacées en bloc, dans l'ordre d'application. */
-const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale", "boissonContainers", "boissonProfiles", "bakeryOrders", "telephonieProfiles", "salonServices"] as const;
+const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale", "boissonContainers", "boissonProfiles", "bakeryOrders", "telephonieProfiles", "salonServices", "garageVehicles", "garageOrders", "garageOrderLines"] as const;
 const MERGED_TABLES = ["stockBatches", "customers"] as const;
 type ReplacedTable = (typeof REPLACED_TABLES)[number];
 
@@ -159,6 +162,9 @@ export async function buildCatalogSnapshot(db: Database, options: BuildSnapshotO
     bakeryOrders: byIdentity(await db.select().from(schema.bakeryOrders)),
     telephonieProfiles: byIdentity(await db.select().from(schema.telephonieProfiles)),
     salonServices: byIdentity(await db.select().from(schema.salonServices)),
+    garageVehicles: byIdentity(await db.select().from(schema.garageVehicles)),
+    garageOrders: byIdentity(await db.select().from(schema.garageOrders)),
+    garageOrderLines: byIdentity(await db.select().from(schema.garageOrderLines)),
     stockBatches: byIdentity(await db.select().from(schema.stockBatches)),
     customers: byIdentity(await db.select().from(schema.customers)),
     businessSettings: businessSettings ? [businessSettings] : [],
@@ -238,6 +244,9 @@ const TABLE_OBJECTS: Record<ReplacedTable, Parameters<Database["delete"]>[0]> = 
   bakeryOrders: schema.bakeryOrders,
   telephonieProfiles: schema.telephonieProfiles,
   salonServices: schema.salonServices,
+  garageVehicles: schema.garageVehicles,
+  garageOrders: schema.garageOrders,
+  garageOrderLines: schema.garageOrderLines,
 };
 
 /** Clients : fusion par syncId. Les identifiants locaux déjà utilisés par les ventes de l'appareil ne changent pas. */

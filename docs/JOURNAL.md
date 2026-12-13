@@ -5130,3 +5130,11 @@ Non fait : aucun écran vu dans un navigateur.
   jour), build et tests du monorepo. `integrity.test.ts` : 48 et 49 ajoutés TEMPORAIREMENT aux ids inutilisés (chantiers
   parallèles), à retirer après leur fusion.
 - **Pas vu** : aucun écran essayé dans le navigateur ; pas d'essai avec une vraie balance ni sur deux appareils.
+
+## 2026-12-12 — Module garage / mécanique
+
+- Activité `garage` : véhicules par client, ordres de réparation, acompte, facturation par la vente normale (voir CLAUDE.md).
+- Migration 51. `integrity.test.ts` accepte TEMPORAIREMENT le trou 48-50 (réservés à d'autres sessions) : à retirer à la fusion.
+- Tests : `Garage.test.ts` (19), vérifiés par mutation. Suite core : 749/749 avec `--testTimeout=60000` ; au délai par défaut
+  (5 s), des tests de bilan existants dépassent parfois le délai sur cette machine chargée.
+- Non vu : aucun écran essayé dans le navigateur, ni PDF ni ticket imprimés, ni deux appareils.

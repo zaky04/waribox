@@ -87,6 +87,7 @@ export * from "./modules/telephonie";
 export * from "./modules/salon";
 export * from "./services/expenseLocks";
 export * from "./modules/boucherie";
+export * from "./modules/garage";
 export type { ActivityModuleManifest, ActivityProfile, GenericModuleKey } from "./modules/types";
 export * from "./modules/activities";
 export * from "./domain/paymentKinds";
