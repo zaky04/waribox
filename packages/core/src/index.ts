@@ -83,6 +83,7 @@ export * from "./modules/quincaillerie";
 export * from "./modules/boissons";
 export * from "./modules/pharmacie";
 export * from "./modules/habillement";
+export * from "./modules/telephonie";
 export * from "./modules/salon";
 export * from "./services/expenseLocks";
 export type { ActivityModuleManifest, ActivityProfile, GenericModuleKey } from "./modules/types";

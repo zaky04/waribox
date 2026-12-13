@@ -305,6 +305,8 @@ export interface ReceivePurchaseInput {
   lines: { purchaseItemId: number; receivedQuantity: number; lotNumber?: string; expiryDate?: string }[];
   note?: string;
   approval?: ApprovalInput;
+  // Données propres à un module d'activité, exécutées dans la transaction de la réception avec les quantités comptées.
+  extensions?: Record<string, unknown>;
 }
 
 // Réception contrôlée d'un achat saisi en deux temps : le stock n'entre que pour
@@ -404,6 +406,13 @@ export async function receivePurchase(db: Database, input: ReceivePurchaseInput,
       .where(eq(schema.purchases.id, purchase.id))
       .returning()
       .get();
+    await runPurchaseExtensions(input.extensions, {
+      db,
+      purchaseId: purchase.id,
+      storeId: purchase.storeId ?? 1,
+      userId: input.userId,
+      items: items.map((i) => ({ variantId: i.variantId, quantity: receivedById.get(i.id)! })),
+    });
     return { purchase: updated, shortfallValue: roundMoney(shortfallValue), surplusValue: roundMoney(surplusValue), discrepancies, approvedBy };
   });
 

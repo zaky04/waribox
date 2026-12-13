@@ -920,6 +920,64 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE restaurant_orders ADD COLUMN shares_left INTEGER",
     ],
   },
+  // Téléphonie / électronique : fiches (suivi à l'IMEI, garantie), appareils à l'unité, ventes par appareil, atelier.
+  {
+    id: 48,
+    statements: [
+      `CREATE TABLE telephonie_profiles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_id INTEGER NOT NULL UNIQUE REFERENCES products(id),
+        track_serial INTEGER NOT NULL DEFAULT 0,
+        warranty_months INTEGER NOT NULL DEFAULT 0
+      )`,
+      `CREATE TABLE telephonie_units (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        serial TEXT NOT NULL UNIQUE,
+        status TEXT NOT NULL DEFAULT 'in_stock',
+        purchase_id INTEGER,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_telephonie_units_variant ON telephonie_units(variant_id, status)",
+      `CREATE TABLE telephonie_unit_sales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        unit_id INTEGER NOT NULL REFERENCES telephonie_units(id),
+        sale_id INTEGER NOT NULL,
+        warranty_months INTEGER NOT NULL DEFAULT 0,
+        warranty_end TEXT,
+        refund_id INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_telephonie_unit_sales_sale ON telephonie_unit_sales(sale_id)",
+      "CREATE INDEX idx_telephonie_unit_sales_unit ON telephonie_unit_sales(unit_id)",
+      `CREATE TABLE telephonie_repairs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        customer_id INTEGER NOT NULL REFERENCES customers(id),
+        customer_name TEXT NOT NULL,
+        customer_phone TEXT,
+        device TEXT NOT NULL,
+        serial TEXT,
+        problem TEXT NOT NULL,
+        intake_notes TEXT,
+        quote REAL,
+        deposit REAL NOT NULL DEFAULT 0,
+        deposit_method TEXT,
+        status TEXT NOT NULL DEFAULT 'received',
+        deposit_outcome TEXT,
+        sale_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER REFERENCES users(id),
+        closed_at TEXT
+      )`,
+      "CREATE INDEX idx_telephonie_repairs_store ON telephonie_repairs(store_id, status)",
+      "ALTER TABLE business_settings ADD COLUMN telephonie_repair_variant_id INTEGER",
+    ],
+  },
   // Salon de coiffure / beauté : prestations, employés, rendez-vous et commissions.
   {
     id: 49,

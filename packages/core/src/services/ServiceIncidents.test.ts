@@ -168,6 +168,10 @@ describe("dédommagement : sortie d'argent, en charge, pas du chiffre d'affaires
     const statementAfter = await getIncomeStatement(device.db!, range);
     expect(statementAfter.revenue).toBe(statementBefore.revenue);
     expect(statementBefore.netIncome - statementAfter.netIncome).toBe(3000);
+    // Et elle se voit : listée parmi les charges, pour que le résultat net se retrouve à l'écran.
+    expect(statementAfter.expensesTotal - statementBefore.expensesTotal).toBe(3000);
+    expect(statementAfter.expensesByCategory.reduce((n, e) => n + e.amount, 0)).toBe(statementAfter.expensesTotal);
+    expect(statementAfter.revenue - statementAfter.cogs - statementAfter.lossesTotal - statementAfter.expensesTotal).toBe(statementAfter.netIncome);
   });
 
   it("par carte : ne touche pas le tiroir, reste une charge", async () => {

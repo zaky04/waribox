@@ -5,6 +5,7 @@ import { seedBusiness, type SeededBusiness } from "../../test/seed";
 import { createDevice, releaseDevices, type TestDevice } from "../../test/testDb";
 import { createCustomer } from "../../services/CustomersService";
 import { createSale } from "../../services/SalesService";
+import { getBalanceSheet, getIncomeStatement } from "../../services/AccountingService";
 import { updateSettings } from "../../services/SettingsService";
 import { createProduct } from "../../services/ProductsService";
 import { createPurchase } from "../../services/PurchasesService";
@@ -137,6 +138,21 @@ describe("createSale avec frais de livraison", () => {
     expect(sale.total).toBe(7300);
     expect(sale.subtotal).toBe(6500);
     expect((await row()).surface).toBe(before.surface - 1);
+  });
+
+  it("les frais sont une recette du compte de résultat, remise comprise, et ne créent aucun écart au bilan", async () => {
+    const db = device.db!;
+    const today = new Date().toISOString().slice(0, 10);
+    const range = { from: "2000-01-01", to: "2100-01-01" };
+    const revenueBefore = (await getIncomeStatement(db, range)).revenue;
+    const gapBefore = (await getBalanceSheet(db, today)).equityGap;
+    await createSale(
+      db,
+      { userId: biz.admin.id, customerId, saleMode: "pos", items: [{ variantId, quantity: 1, unitPrice: 6500 }], discount: 500, paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId, deliveryFee: 800 },
+      biz.admin.permissions,
+    );
+    expect((await getIncomeStatement(db, range)).revenue - revenueBefore).toBe(6800);
+    expect((await getBalanceSheet(db, today)).equityGap).toBeCloseTo(gapBefore, 6);
   });
 
   it("les points de fidélité se gagnent sur les articles, pas sur les frais", async () => {

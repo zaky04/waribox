@@ -115,6 +115,13 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["promotions", "multi_store", "quotes"],
   },
   {
+    // Téléphonie / électronique : chaque appareil sort du stock avec son IMEI ; atelier de réparation.
+    id: "telephonie",
+    required: [...RETAIL_CORE, "stock"],
+    suggested: ["suppliers", "purchases", "promotions", ...EVERYDAY],
+    optional: ["multi_store", "quotes"],
+  },
+  {
     // Le gaz suit des bouteilles (pleines = stock, vides = grand livre) et se réapprovisionne chez un fournisseur.
     id: "gaz",
     // Les consignes appartiennent à un client : le module Clients est obligatoire.

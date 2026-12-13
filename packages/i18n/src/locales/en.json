@@ -286,7 +286,8 @@
       "sectorSupermarche": "Supermarket / grocery",
       "sectorHabillement": "Clothing and shoes",
       "sectorBoissons": "Drinks depot / bar",
-      "sectorSalon": "Hair and beauty salon"
+      "sectorSalon": "Hair and beauty salon",
+      "sectorTelephonie": "Phones / electronics"
     },
     "appearance": {
       "heading": "Appearance",
@@ -1368,6 +1369,7 @@
     }
   },
   "accounting": {
+    "compensationsCategory": "Customer compensation",
     "title": "Accounting",
     "tabs": {
       "income": "Income statement",
@@ -3617,6 +3619,73 @@
           "unit": "unit"
         }
       ]
+    },
+    "telephonie": {
+      "categories": [
+        "Phones",
+        "Accessories",
+        "Audio",
+        "Computing",
+        "Power",
+        "Spare parts"
+      ],
+      "products": [
+        {
+          "name": "Smartphone",
+          "category": "Phones",
+          "unit": "unit"
+        },
+        {
+          "name": "Feature phone",
+          "category": "Phones",
+          "unit": "unit"
+        },
+        {
+          "name": "Charger",
+          "category": "Accessories",
+          "unit": "unit"
+        },
+        {
+          "name": "USB cable",
+          "category": "Accessories",
+          "unit": "unit"
+        },
+        {
+          "name": "Phone case",
+          "category": "Accessories",
+          "unit": "unit"
+        },
+        {
+          "name": "Earphones",
+          "category": "Audio",
+          "unit": "unit"
+        },
+        {
+          "name": "Bluetooth speaker",
+          "category": "Audio",
+          "unit": "unit"
+        },
+        {
+          "name": "USB stick",
+          "category": "Computing",
+          "unit": "unit"
+        },
+        {
+          "name": "Memory card",
+          "category": "Computing",
+          "unit": "unit"
+        },
+        {
+          "name": "Power bank",
+          "category": "Power",
+          "unit": "unit"
+        },
+        {
+          "name": "Replacement screen",
+          "category": "Spare parts",
+          "unit": "unit"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -4795,6 +4864,167 @@
       "assign": "Assign to…",
       "expenseNote": "Commission {{name}} ({{from}} – {{to}})",
       "failed": "The operation failed."
+    }
+  },
+  "telephonie": {
+    "nav": {
+      "repairs": "Repair shop",
+      "warranty": "Warranty",
+      "serials": "IMEI and serials"
+    },
+    "common": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "confirm": "Confirm",
+      "close": "Close",
+      "masterOnly": "On a linked device this screen is read-only: operations are done on the Master."
+    },
+    "errors": {
+      "warrantyInvalid": "Warranty is a whole number of months, from 0 to 120.",
+      "notTracked": "This product is not tracked by serial number.",
+      "serialTooShort": "Serial too short: {{serial}} (at least 4 characters).",
+      "serialRepeated": "Serial {{serial}} is entered twice.",
+      "serialAlready_in_stock": "Serial {{serial}} is already in stock.",
+      "serialAlready_sold": "Device {{serial}} has already been sold.",
+      "serialAlready_removed": "Device {{serial}} was removed from stock.",
+      "serialUnknown": "Unknown serial: {{serial}}. Register it first.",
+      "serialNotInSale": "Device {{serial}} does not match any item of this operation.",
+      "serialsRequired": "Choose {{count}} serial number(s) / IMEI for “{{product}}” (sell from the Sales screen).",
+      "returnedSerialsRequired": "Tick the {{count}} returned device(s).",
+      "moreSerialsThanStock": "More serials than stock for “{{product}}” (stock: {{stock}}).",
+      "moreSerialsThanReceived": "{{entered}} serials entered for {{received}} item(s) received.",
+      "serialsAtReceipt": "Serials are entered when the goods are received.",
+      "reasonRequired": "Give the reason.",
+      "unitNotInStock": "This device is no longer in stock.",
+      "deviceRequired": "Enter the device.",
+      "problemRequired": "Enter the fault.",
+      "customerRequired": "Enter the customer.",
+      "depositTooHigh": "The deposit exceeds the quote.",
+      "quoteBelowDeposit": "The quote cannot be lower than the deposit received.",
+      "quoteRequired": "Enter the quote first.",
+      "statusInvalid": "Unknown status.",
+      "methodInvalid": "Payment method not accepted.",
+      "repairClosed": "This repair has already been delivered or cancelled.",
+      "repairNotReady": "The device must be “ready” before delivery.",
+      "repairSaleMismatch": "The repair changed meanwhile: reload and try again.",
+      "depositChoiceRequired": "Say what happens to the deposit: refund it or keep it."
+    },
+    "picker": {
+      "title": "IMEI / serial numbers sold",
+      "none": "No serial registered for this product: enter it under “IMEI and serials”.",
+      "filter": "Search a number"
+    },
+    "receipt": {
+      "serial": "IMEI/Serial: {{serial}}",
+      "serialWarranty": "IMEI/Serial: {{serial}} - warranty until {{date}}"
+    },
+    "refund": {
+      "title": "Returned devices",
+      "hint": "If every device of an item comes back, no need to tick them."
+    },
+    "units": {
+      "returnedNotRestocked": "Returned on refund, not restocked",
+      "status": {
+        "in_stock": "In stock",
+        "sold": "Sold",
+        "removed": "Removed"
+      }
+    },
+    "serials": {
+      "title": "IMEI and serial numbers",
+      "placeholder": "One number per line (or scan)",
+      "count": "{{count}} number(s)",
+      "countOf": "{{entered}} / {{expected}}",
+      "mistyped": "Check these IMEI (wrong check digit): {{serials}}",
+      "atReceipt": "IMEI / serial numbers received",
+      "profileTitle": "Product tracking and warranty",
+      "profileSaved": "Product settings saved.",
+      "product": "Product",
+      "chooseProduct": "Choose a product",
+      "track": "Track each item by IMEI / serial number",
+      "warrantyMonths": "Warranty (months, 0 = none)",
+      "warrantyNeedsTracking": "Warranty can only be looked up for products tracked by IMEI / serial number.",
+      "stockTitle": "Tracked products",
+      "empty": "No tracked product yet.",
+      "stockLine": "Stock: {{stock}} · serials: {{registered}} · warranty: {{months}} months",
+      "missing": "{{count}} without a serial",
+      "excess": "{{count}} serial(s) too many",
+      "show": "Show serials",
+      "register": "Add the missing serials",
+      "registered": "Serials saved.",
+      "remove": "Remove",
+      "removed": "Device removed (declare the stock loss under Stock).",
+      "reason": "Reason (stolen, faulty…)"
+    },
+    "warranty": {
+      "title": "Warranty lookup",
+      "search": "IMEI or serial number",
+      "submit": "Search",
+      "hint": "At least 4 characters; the last digits are enough.",
+      "none": "No device found.",
+      "notSoldHere": "Device not sold here (repair shop)",
+      "soldOn": "Sale {{number}} on {{date}}",
+      "covered": "Under warranty until {{date}}",
+      "expired": "Warranty ended on {{date}}",
+      "noWarranty": "No warranty",
+      "refunded": "Sale refunded"
+    },
+    "repairs": {
+      "title": "Repair shop",
+      "new": "New repair",
+      "productName": "Repair",
+      "empty": "No repair in progress.",
+      "closed": "Closed",
+      "customer": "Customer",
+      "newCustomer": "New customer",
+      "customerName": "Customer name",
+      "phone": "Phone",
+      "device": "Device (brand, model)",
+      "serial": "IMEI / serial number",
+      "problem": "Reported fault",
+      "intakeNotes": "Condition and accessories at intake",
+      "quote": "Quote (tax included)",
+      "deposit": "Deposit",
+      "method": "Payment method",
+      "noQuote": "Quote pending",
+      "quoteShort": "Quote {{amount}}",
+      "depositShort": "deposit {{amount}}",
+      "state": "Status",
+      "edit": "Edit / quote",
+      "addDeposit": "Take a deposit",
+      "deliver": "Hand back to customer",
+      "balance": "Balance due: {{amount}}",
+      "cancel": "Cancel repair",
+      "cancelTitle": "Cancel repair {{number}}",
+      "cancelSubmit": "Confirm cancellation",
+      "refundDeposit": "Refund the deposit ({{amount}})",
+      "keepDeposit": "Keep the deposit ({{amount}}): diagnostic fee",
+      "status": {
+        "received": "Received",
+        "quoted": "Quoted",
+        "repairing": "Repairing",
+        "ready": "Ready",
+        "delivered": "Delivered",
+        "cancelled": "Cancelled"
+      },
+      "outcome": {
+        "refunded": "deposit refunded",
+        "kept": "deposit kept"
+      },
+      "balanceLiability": "Repair deposits",
+      "journal": {
+        "deposit": "Repair deposit {{customer}}",
+        "refund": "Deposit refunded {{customer}}"
+      },
+      "export": {
+        "sheet": "Repair deposits",
+        "received": "Deposit received",
+        "refunded": "Deposit refunded",
+        "applied": "Applied to the sale",
+        "kept": "Deposit kept",
+        "totalReceived": "Repair deposits received",
+        "totalRefunded": "Repair deposits refunded"
+      }
     }
   }
 }
