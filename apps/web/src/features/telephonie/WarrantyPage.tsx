@@ -1,4 +1,4 @@
-import { searchSerial, type SerialSearchResult } from "@gestion-boutique/core";
+import { joinSerials, searchSerial, type SerialSearchResult } from "@gestion-boutique/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
@@ -34,7 +34,7 @@ export function WarrantyPage() {
       {results?.map((r) => (
         <div key={r.serial} style={cardStyle}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <strong style={{ fontFamily: "var(--font-mono)" }}>{r.serial}</strong>
+            <strong style={{ fontFamily: "var(--font-mono)" }}>{joinSerials(r.serial, r.serial2)}</strong>
             <span>{r.productName ?? t("telephonie.warranty.notSoldHere")}</span>
             {r.status && <span style={badgeStyle(r.status === "removed" ? "danger" : "info")}>{t(`telephonie.units.status.${r.status}`)}</span>}
           </div>

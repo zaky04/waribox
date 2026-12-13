@@ -28,6 +28,8 @@ export const telephonieUnits = sqliteTable("telephonie_units", {
     .references(() => productVariants.id),
   // Normalisé (majuscules, sans espaces ni tirets) : un appareil n'existe qu'une fois.
   serial: text("serial").notNull().unique(),
+  // Second IMEI d'un appareil double SIM (saisi « IMEI1 + IMEI2 ») ; NULL sinon.
+  serial2: text("serial2"),
   status: text("status").notNull().default("in_stock"), // 'in_stock' | 'sold' | 'removed'
   purchaseId: integer("purchase_id"),
   note: text("note"),

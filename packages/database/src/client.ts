@@ -1164,6 +1164,14 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_boisson_supplier_deposit ON boisson_supplier_deposit_movements(supplier_id, container_id)",
     ],
   },
+  // Téléphonie : second IMEI d'un appareil à deux cartes SIM.
+  {
+    id: 55,
+    statements: [
+      "ALTER TABLE telephonie_units ADD COLUMN serial2 TEXT",
+      "CREATE UNIQUE INDEX idx_telephonie_units_serial2 ON telephonie_units(serial2)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

@@ -2,6 +2,7 @@ import {
   addRepairDeposit,
   cancelRepair,
   createRepair,
+  getSettings,
   deliverRepair,
   hasPermission,
   isRelayDevice,
@@ -15,6 +16,7 @@ import {
   type RepairList,
   type RepairPaymentMethod,
 } from "@gestion-boutique/core";
+import { buildRepairTicket, buildRepairTicketPdf, type RepairTicketData } from "@gestion-boutique/printer";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
@@ -22,7 +24,9 @@ import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle, secon
 import { formatDateTime } from "../../lib/dateTime";
 import { formatMoney } from "../../lib/format";
 import { useApproval } from "../approval/ApprovalProvider";
+import { saveGeneratedFile } from "../../lib/saveFile";
 import { useAuth } from "../auth/useAuth";
+import { usePrinter } from "../printer/usePrinter";
 
 const METHODS: RepairPaymentMethod[] = ["cash", "card", "mobile_money"];
 const rowStyle = { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" } as const;
@@ -47,6 +51,8 @@ export function RepairsPage() {
   const db = useDatabase();
   const { user, currentStoreId } = useAuth();
   const approval = useApproval();
+  const printer = usePrinter();
+  const [settings, setSettings] = useState<Awaited<ReturnType<typeof getSettings>> | null>(null);
   const [list, setList] = useState<RepairList>({ open: [], closed: [] });
   const [customers, setCustomers] = useState<{ id: number; fullName: string }[]>([]);
   const [panel, setPanel] = useState<Panel>(null);
@@ -65,7 +71,8 @@ export function RepairsPage() {
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
-    const [repairs, rows] = await Promise.all([listRepairs(db, storeId), listCustomers(db)]);
+    const [repairs, rows, s] = await Promise.all([listRepairs(db, storeId), listCustomers(db), getSettings(db)]);
+    setSettings(s);
     setList(repairs);
     setCustomers(rows);
   }, [db, storeId]);
@@ -271,6 +278,36 @@ export function RepairsPage() {
     );
   };
 
+  const ticketData = (r: Repair): RepairTicketData => ({
+    businessName: settings?.businessName ?? undefined,
+    businessAddress: settings?.address ?? undefined,
+    businessPhone: settings?.phone ?? undefined,
+    columns: settings?.receiptColumns,
+    repairNumber: r.number,
+    date: formatDateTime(r.createdAt),
+    customerName: r.customerName,
+    customerPhone: r.customerPhone ?? undefined,
+    device: r.device,
+    serial: r.serial ?? undefined,
+    problem: r.problem,
+    intakeNotes: r.intakeNotes ?? undefined,
+    quote: r.quote ?? undefined,
+    deposit: r.deposit,
+  });
+
+  const ticketButtons = (r: Repair) => (
+    <>
+      {printer.connected && (
+        <button type="button" style={secondaryButtonStyle} onClick={() => void printer.print(buildRepairTicket(ticketData(r))).catch((err) => setError(String(err.message ?? err)))}>
+          {t("telephonie.repairs.ticketPrint")}
+        </button>
+      )}
+      <button type="button" style={secondaryButtonStyle} onClick={() => void saveGeneratedFile(buildRepairTicketPdf(ticketData(r)), `depot-${r.number}.pdf`)}>
+        {t("telephonie.repairs.ticketPdf")}
+      </button>
+    </>
+  );
+
   const summary = (r: Repair) => (
     <>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
@@ -302,6 +339,7 @@ export function RepairsPage() {
       {list.open.map((r) => (
         <div key={r.id} style={cardStyle}>
           {summary(r)}
+          <div style={rowStyle}>{ticketButtons(r)}</div>
           {!relay && (
             <div style={rowStyle}>
               {field(t("telephonie.repairs.state"), (

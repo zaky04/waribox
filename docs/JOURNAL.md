@@ -5257,3 +5257,8 @@ web neutre `SalePanel`. Un devis converti sans client est donc refusé s'il cont
 Décision du propriétaire : payée à part à la réception, suivie par fournisseur, hors facture et hors charges, récupérée
 quand on rend les vides. Migration 54 ; point d'extension neutre `registerBalanceAsset` (actif du bilan, écran et exports).
 Les consignes CLIENTS n'ont toujours pas d'écriture au journal de trésorerie SYSCOHADA (manque d'avant ce chantier).
+
+## 2026-12-13 — Téléphonie : double IMEI et ticket de dépôt
+
+Second IMEI en colonne `serial2` (migration 55), saisi « IMEI1 + IMEI2 » partout où un numéro s'entre. Ticket de dépôt
+d'atelier (ESC/POS et PDF) depuis l'écran Atelier.

@@ -1,4 +1,4 @@
-import { looksLikeMistypedImei, parseSerialList } from "@gestion-boutique/core";
+import { looksLikeMistypedImei, parseSerialList, splitDualSerial } from "@gestion-boutique/core";
 import { useTranslation } from "react-i18next";
 import { inputStyle } from "../../components/sharedStyles";
 
@@ -16,7 +16,7 @@ export function SerialTextInput({
 }) {
   const { t } = useTranslation();
   const serials = parseSerialList(value);
-  const mistyped = serials.filter(looksLikeMistypedImei);
+  const mistyped = serials.flatMap(splitDualSerial).filter(looksLikeMistypedImei);
   return (
     <label style={{ display: "block", fontSize: 13 }}>
       {label}

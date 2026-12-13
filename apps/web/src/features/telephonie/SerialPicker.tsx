@@ -1,4 +1,4 @@
-import { listUnitsInStock, normalizeSerial, type TelephonieUnit } from "@gestion-boutique/core";
+import { joinSerials, listUnitsInStock, normalizeSerial, type TelephonieUnit } from "@gestion-boutique/core";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
@@ -55,7 +55,7 @@ export function SerialPicker({
         const term = normalizeSerial(filter[line.variantId] ?? "");
         const all = units[line.variantId] ?? [];
         // Les cochés restent visibles quel que soit le filtre ; les autres sont limités pour ne pas noyer l'écran.
-        const others = all.filter((u) => !picked.some((s) => s.serial === u.serial) && u.serial.includes(term)).slice(0, 8);
+        const others = all.filter((u) => !picked.some((s) => s.serial === u.serial) && (u.serial.includes(term) || (u.serial2 ?? "").includes(term))).slice(0, 8);
         const shown = [...all.filter((u) => picked.some((s) => s.serial === u.serial)), ...others];
         return (
           <div key={line.variantId} style={{ fontSize: 14 }}>
@@ -80,7 +80,7 @@ export function SerialPicker({
                 {shown.map((unit) => (
                   <label key={unit.id} style={{ display: "flex", gap: 8, alignItems: "center", padding: "4px 0", fontFamily: "var(--font-mono)" }}>
                     <input type="checkbox" checked={picked.some((s) => s.serial === unit.serial)} onChange={() => toggle(line.variantId, unit.serial)} />
-                    {unit.serial}
+                    {joinSerials(unit.serial, unit.serial2)}
                   </label>
                 ))}
               </>

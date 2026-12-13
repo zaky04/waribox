@@ -2022,6 +2022,18 @@
     "countryRequired": "This number can't be completed: first choose the business country in Settings → Company, or save the number with its dialling code (+225…)."
   },
   "documents": {
+    "repairTicket": {
+      "keep": "Bring this ticket at pick-up.",
+      "balance": "Balance due: {{amount}}",
+      "deposit": "Deposit paid: {{amount}}",
+      "quote": "Quote: {{amount}}",
+      "noQuote": "Quote: to be prepared",
+      "intake": "Condition and accessories: {{notes}}",
+      "problem": "Fault: {{problem}}",
+      "serial": "IMEI / serial no.: {{serial}}",
+      "device": "Device: {{device}}",
+      "title": "REPAIR DROP-OFF"
+    },
     "common": {
       "phone": "Phone: {{phone}}",
       "customer": "Customer: {{name}}",
@@ -5276,6 +5288,8 @@
       "masterOnly": "On a linked device this screen is read-only: operations are done on the Master."
     },
     "errors": {
+      "serialsTwoDevices": "These numbers belong to two different devices: “{{serial}}”.",
+      "twoSerialsMax": "At most two numbers per device: “{{serial}}”.",
       "warrantyInvalid": "Warranty is a whole number of months, from 0 to 120.",
       "notTracked": "This product is not tracked by serial number.",
       "serialTooShort": "Serial too short: {{serial}} (at least 4 characters).",
@@ -5366,6 +5380,8 @@
       "refunded": "Sale refunded"
     },
     "repairs": {
+      "ticketPdf": "Drop-off ticket (PDF)",
+      "ticketPrint": "Print drop-off ticket",
       "title": "Repair shop",
       "new": "New repair",
       "productName": "Repair",

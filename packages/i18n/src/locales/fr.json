@@ -2022,6 +2022,18 @@
     "countryRequired": "Impossible de compléter ce numéro : choisis d'abord le pays du commerce dans Configuration → Entreprise, ou enregistre le numéro avec son indicatif (+225…)."
   },
   "documents": {
+    "repairTicket": {
+      "keep": "Ticket à présenter au retrait.",
+      "balance": "Reste à payer : {{amount}}",
+      "deposit": "Acompte versé : {{amount}}",
+      "quote": "Devis : {{amount}}",
+      "noQuote": "Devis : à établir",
+      "intake": "État et accessoires : {{notes}}",
+      "problem": "Panne : {{problem}}",
+      "serial": "IMEI / n° de série : {{serial}}",
+      "device": "Appareil : {{device}}",
+      "title": "DÉPÔT À L'ATELIER"
+    },
     "common": {
       "phone": "Tél : {{phone}}",
       "customer": "Client : {{name}}",
@@ -5276,6 +5288,8 @@
       "masterOnly": "Sur un appareil relié, cet écran est en lecture seule : les opérations se font sur le Maître."
     },
     "errors": {
+      "serialsTwoDevices": "Ces numéros appartiennent à deux appareils différents : « {{serial}} ».",
+      "twoSerialsMax": "Deux numéros au plus par appareil : « {{serial}} ».",
       "warrantyInvalid": "La garantie est un nombre de mois entier, de 0 à 120.",
       "notTracked": "Ce produit n'est pas suivi à l'IMEI.",
       "serialTooShort": "Numéro trop court : {{serial}} (4 caractères au moins).",
@@ -5366,6 +5380,8 @@
       "refunded": "Vente remboursée"
     },
     "repairs": {
+      "ticketPdf": "Ticket de dépôt (PDF)",
+      "ticketPrint": "Imprimer le ticket de dépôt",
       "title": "Atelier de réparation",
       "new": "Nouvelle réparation",
       "productName": "Réparation",

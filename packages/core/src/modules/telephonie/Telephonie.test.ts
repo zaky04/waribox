@@ -230,8 +230,8 @@ describe("vente", () => {
     saleId = sale.id;
     expect(await unitStatus("IMEI0001")).toBe("sold");
     expect(await listSaleSerials(db(), sale.id)).toEqual([
-      { variantId: phone, serial: "IMEI0001", warrantyEnd: warrantyEndDate(todayISO(), 12), refunded: false },
-      { variantId: phone, serial: "IMEI0002", warrantyEnd: warrantyEndDate(todayISO(), 12), refunded: false },
+      { variantId: phone, serial: "IMEI0001", serial2: null, warrantyEnd: warrantyEndDate(todayISO(), 12), refunded: false },
+      { variantId: phone, serial: "IMEI0002", serial2: null, warrantyEnd: warrantyEndDate(todayISO(), 12), refunded: false },
     ]);
     expect(await findUnitInStock(db(), "IMEI0001")).toBeNull();
     expect((await findUnitInStock(db(), "imei 0003"))?.serial).toBe("IMEI0003");
@@ -315,5 +315,29 @@ describe("vente", () => {
       expect(await searchSerial(db(), "IME")).toEqual([]);
       expect(await searchSerial(db(), "%%%%")).toEqual([]);
     });
+  });
+});
+
+describe("appareil à deux IMEI", () => {
+  const one = "356938035643809";
+  const two = "356938035643817";
+
+  it("un seul appareil, retrouvé, vendu et repris par l'un ou l'autre numéro", async () => {
+    await buy(phone, 2);
+    await toShelf(phone, 2);
+    await registerSerials(db(), { variantId: phone, serials: [`${one} + ${two}`], userId: biz.admin.id }, admin());
+    // Le second numéro est pris : il ne peut pas désigner un autre appareil.
+    await expect(registerSerials(db(), { variantId: phone, serials: [two], userId: biz.admin.id }, admin())).rejects.toThrow(two);
+    await expect(registerSerials(db(), { variantId: phone, serials: ["AAAA1+BBBB2+CCCC3"], userId: biz.admin.id }, admin())).rejects.toThrow("Deux numéros");
+    expect((await findUnitInStock(db(), two))?.serial).toBe(one);
+
+    // Les deux numéros d'un même appareil ne font pas deux appareils.
+    await expect(sell([{ variantId: phone, quantity: 2 }], [one, two])).rejects.toThrow(two);
+    const sale = await sell([{ variantId: phone, quantity: 1 }], [two]);
+    expect(await listSaleSerials(db(), sale.id)).toMatchObject([{ serial: one, serial2: two }]);
+    expect((await searchSerial(db(), two))[0]).toMatchObject({ serial: one, serial2: two, status: "sold" });
+
+    await refund(sale.id, phone, 1, true, [two]);
+    expect(await unitStatus(one)).toBe("in_stock");
   });
 });

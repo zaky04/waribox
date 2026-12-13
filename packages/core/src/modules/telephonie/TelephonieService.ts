@@ -1,13 +1,13 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, asc, desc, eq, inArray, like, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { todayISO } from "../../domain/expiry";
 import { requireAnyPermission, requirePermission, type PermissionSet } from "../../domain/permissions";
 import { inChunks } from "../../domain/periodReads";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { logAction } from "../../services/AuditService";
-import { MIN_SERIAL_LENGTH, normalizeSerial } from "./serials";
+import { MIN_SERIAL_LENGTH, normalizeSerial, splitDualSerial } from "./serials";
 
 // Appareils à l'unité (numéro de série / IMEI) et garantie. Le stock reste celui du cœur : ici on dit seulement quels
 // appareils le composent. Invariant tenu à l'enregistrement : jamais plus d'appareils « en stock » que de stock.
@@ -92,6 +92,12 @@ async function countInStock(db: Database, variantId: number): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
+/** Appareil portant ce numéro (déjà normalisé), qu'il soit le premier ou le second. */
+export async function findUnit(db: Database, serial: string): Promise<TelephonieUnit | undefined> {
+  const table = schema.telephonieUnits;
+  return db.select().from(table).where(or(eq(table.serial, serial), eq(table.serial2, serial))).get();
+}
+
 /**
  * Enregistre des appareils entrés en stock. À appeler DANS une transaction (réception fournisseur, saisie à part).
  * Un appareil retiré auparavant revient en stock ; un appareil déjà en stock ou vendu est refusé.
@@ -100,8 +106,12 @@ export async function registerUnitsInTx(
   db: Database,
   input: { variantId: number; serials: string[]; userId: number; purchaseId?: number },
 ): Promise<void> {
-  const serials = input.serials.map(normalizeSerial).filter(Boolean);
-  if (serials.length === 0) return;
+  // Un jeton par appareil, « IMEI1+IMEI2 » pour un double SIM.
+  const devices = input.serials.map((s) => splitDualSerial(normalizeSerial(s))).filter((d) => d.length > 0);
+  if (devices.length === 0) return;
+  const tooMany = devices.find((d) => d.length > 2);
+  if (tooMany) throw new Error(t("telephonie.errors.twoSerialsMax", { serial: tooMany.join("+") }));
+  const serials = devices.flat();
   const profile = (await getVariantProfiles(db, [input.variantId])).get(input.variantId);
   if (!profile?.trackSerial) throw new Error(t("telephonie.errors.notTracked"));
   const short = serials.find((s) => s.length < MIN_SERIAL_LENGTH);
@@ -109,12 +119,21 @@ export async function registerUnitsInTx(
   const repeated = serials.find((s, i) => serials.indexOf(s) !== i);
   if (repeated) throw new Error(t("telephonie.errors.serialRepeated", { serial: repeated }));
 
-  for (const serial of serials) {
-    const existing = await db.select().from(schema.telephonieUnits).where(eq(schema.telephonieUnits.serial, serial)).get();
-    if (existing && existing.status !== "removed") throw new Error(t(`telephonie.errors.serialAlready_${existing.status}`, { serial }));
-    const values = { variantId: input.variantId, status: "in_stock", purchaseId: input.purchaseId ?? null, note: null, createdBy: input.userId };
+  for (const device of devices) {
+    const [serial, serial2 = null] = device as [string, string?];
+    // Aucun des deux numéros ne doit déjà désigner un autre appareil, en premier comme en second.
+    const owners = new Map<number, TelephonieUnit>();
+    for (const number of device) {
+      const owner = await findUnit(db, number);
+      if (!owner) continue;
+      if (owner.status !== "removed") throw new Error(t(`telephonie.errors.serialAlready_${owner.status}`, { serial: number }));
+      owners.set(owner.id, owner);
+    }
+    const [existing, other] = [...owners.values()];
+    if (other) throw new Error(t("telephonie.errors.serialsTwoDevices", { serial: device.join("+") }));
+    const values = { serial, serial2, variantId: input.variantId, status: "in_stock", purchaseId: input.purchaseId ?? null, note: null, createdBy: input.userId };
     if (existing) await db.update(schema.telephonieUnits).set(values).where(eq(schema.telephonieUnits.id, existing.id)).run();
-    else await db.insert(schema.telephonieUnits).values({ ...values, serial }).run();
+    else await db.insert(schema.telephonieUnits).values(values).run();
   }
   const stock = await stockOf(db, input.variantId);
   if ((await countInStock(db, input.variantId)) > stock + 1e-9) {
@@ -160,7 +179,7 @@ export async function listUnitsInStock(db: Database, variantId: number): Promise
 
 /** Appareil en stock portant exactement ce numéro (lecture d'un code-barres à la caisse). */
 export async function findUnitInStock(db: Database, serial: string): Promise<TelephonieUnit | null> {
-  const unit = await db.select().from(schema.telephonieUnits).where(eq(schema.telephonieUnits.serial, normalizeSerial(serial))).get();
+  const unit = await findUnit(db, normalizeSerial(serial));
   return unit?.status === "in_stock" ? unit : null;
 }
 
@@ -186,6 +205,7 @@ export async function listSerialStock(db: Database): Promise<SerialStockRow[]> {
 export interface SaleSerial {
   variantId: number;
   serial: string;
+  serial2: string | null;
   warrantyEnd: string | null;
   refunded: boolean;
 }
@@ -196,6 +216,7 @@ export async function listSaleSerials(db: Database, saleId: number): Promise<Sal
     .select({
       variantId: schema.telephonieUnits.variantId,
       serial: schema.telephonieUnits.serial,
+      serial2: schema.telephonieUnits.serial2,
       warrantyEnd: schema.telephonieUnitSales.warrantyEnd,
       refundId: schema.telephonieUnitSales.refundId,
     })
@@ -220,6 +241,7 @@ export interface SerialSaleHistory {
 
 export interface SerialSearchResult {
   serial: string;
+  serial2: string | null;
   productName: string | null;
   status: UnitStatus | null;
   sales: SerialSaleHistory[];
@@ -233,16 +255,19 @@ export async function searchSerial(db: Database, query: string, today: string = 
   const units = await db
     .select()
     .from(schema.telephonieUnits)
-    .where(like(schema.telephonieUnits.serial, `%${q}%`))
+    .where(or(like(schema.telephonieUnits.serial, `%${q}%`), like(schema.telephonieUnits.serial2, `%${q}%`)))
     .orderBy(asc(schema.telephonieUnits.serial))
     .limit(20);
+  // Une réparation peut avoir été saisie avec l'autre numéro d'un appareil trouvé.
+  const numbers = units.flatMap((u) => (u.serial2 ? [u.serial, u.serial2] : [u.serial]));
   const repairs = await db
     .select()
     .from(schema.telephonieRepairs)
-    .where(like(schema.telephonieRepairs.serial, `%${q}%`))
+    .where(or(like(schema.telephonieRepairs.serial, `%${q}%`), inArray(schema.telephonieRepairs.serial, numbers)))
     .orderBy(desc(schema.telephonieRepairs.id))
     .limit(50);
-  const serials = [...new Set([...units.map((u) => u.serial), ...repairs.map((r) => r.serial!)])];
+  const otherNumbers = new Set(units.map((u) => u.serial2).filter(Boolean));
+  const serials = [...new Set([...units.map((u) => u.serial), ...repairs.map((r) => r.serial!).filter((s) => !otherNumbers.has(s))])];
 
   const results: SerialSearchResult[] = [];
   for (const serial of serials) {
@@ -277,11 +302,12 @@ export async function searchSerial(db: Database, query: string, today: string = 
     }
     results.push({
       serial,
+      serial2: unit?.serial2 ?? null,
       productName,
       status: (unit?.status as UnitStatus) ?? null,
       sales,
       repairs: repairs
-        .filter((r) => r.serial === serial)
+        .filter((r) => r.serial === serial || (unit?.serial2 != null && r.serial === unit.serial2))
         .map((r) => ({ number: r.number, device: r.device, problem: r.problem, status: r.status, createdAt: r.createdAt })),
     });
   }

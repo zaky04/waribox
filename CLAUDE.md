@@ -431,8 +431,9 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   maintenant `extensions`) ; les numéros manquants se saisissent après coup. **Remboursement** : numéros rendus (devinés si
   tous reviennent) ; non remis en stock = retiré. **Atelier** : `telephonie_repairs`, même principe que les commandes de
   boulangerie (acompte `phone_repair_deposit` hors chiffre d'affaires et dette au bilan, remise par `createSale`, extension
-  `telephonie-repair`), états reçu → devis → réparation → prêt. Limites : pas de double IMEI, pièces détachées non sorties du
-  stock, pas de ticket de dépôt imprimé, pertes et inventaires ne retirent pas les numéros (l'écran signale l'excédent).
+  `telephonie-repair`), états reçu → devis → réparation → prêt. **Double IMEI** (migration 55, `serial2`) : saisi « IMEI1 + IMEI2 », un seul appareil retrouvé par l'un ou l'autre. **Ticket de
+  dépôt** ([repairTicket.ts](packages/printer/src/repairTicket.ts), imprimante ou PDF depuis Atelier). Limites : pièces détachées non sorties du
+  stock, pertes et inventaires ne retirent pas les numéros (l'écran signale l'excédent).
 - **Salon de coiffure / beauté** ([modules/salon](packages/core/src/modules/salon), activité `salon`, onglets Rendez-vous /
   Prestations / Commissions, migration 49) : une **prestation** = un produit ordinaire + `salon_services` (durée), **sans
   stock** (`registerStockExemption`) ; les produits vendus gardent leur stock. **Employés** (`salon_staff`, pas forcément
