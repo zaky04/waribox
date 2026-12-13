@@ -561,8 +561,14 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   l'erreur et l'employé qui utilise l'interface, pas contre quelqu'un qui ouvre la console du navigateur
   ou lit le disque. La base n'est pas chiffrée sur l'appareil ; les sauvegardes peuvent l'être (mot de passe).
 - **Mode réseau Maître / Appareil relié** : le Maître fait foi pour le catalogue et le stock ; l'appareil
-  relié les reçoit (empreintes, alignement du stock) et ne les modifie pas. Seuls ventes, dépenses,
-  mouvements de stock et demandes d'approbation sont répliqués ; le reste est bloqué ou reste local sur
+  relié les reçoit (empreintes, alignement du stock) et ne les modifie pas. Répliqués : ventes, dépenses, mouvements de
+  stock, demandes d'approbation, remboursements, règlements de créances et de dettes, sessions de caisse, achats et
+  réceptions, tickets de service, inventaires (règles de conflit : [docs/REPLICATION.md](docs/REPLICATION.md)). Le relié
+  envoie une **opération** (`COMMAND_EVENT_TYPES`) que le Maître rejoue avec le même service ; le Maître renvoie l'**état
+  des documents** (`sync/documents.ts`, fusion par `sync_id`). Une nouvelle table de document = `sync_id` + une entrée dans
+  `SPECS` ; une nouvelle opération = un événement, sa fonction `replay…` (sans transaction propre) et un test à deux
+  appareils (`test/twoDevices.ts`). Devis, points, pertes du pressing et registres gaz/boissons/téléphonie ne sont pas
+  partagés ; le reste est bloqué ou reste local sur
   l'appareil relié (bandeau). Se relier REMPLACE les données de l'appareil (`resetBusinessData`, copie de
   sécurité d'abord) ; la progression de synchro est liée à l'identité du Maître (`getHelloSeq`).
   Échanges **chiffrés** (protocole 2 : défi + preuve HMAC du jeton, AES-256-GCM, voir `frameCrypto.ts`) ; un
@@ -575,7 +581,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
 - **Android** : `pnpm android:sync` après tout `tauri android init` (réapplique `MainActivity.kt` et le
   trafic non chiffré vers le Maître) ; `gen/` est ignoré par git.
 - **Limites connues, assumées** : le journal SYSCOHADA et les rapports comptables ne lisent que la période, mais le
-  bilan (cumul de trésorerie depuis l'origine, solde du stock) relit par nature tout l'historique ; pas d'avoir FNE sur remboursement ; achats,
-  remboursements, règlements, caisse, tickets de service et inventaires ne sont pas répliqués entre appareils.
+  bilan (cumul de trésorerie depuis l'origine, solde du stock) relit par nature tout l'historique ; pas d'avoir FNE sur remboursement ; devis et
+  ajustements de points ne sont pas répliqués entre appareils.
 - **Journal détaillé de chaque chantier** (décisions, preuves, pièges, ce qui n'a pas été fait) :
   [docs/JOURNAL.md](docs/JOURNAL.md) — à lire avant de toucher au réseau, aux approbations ou aux rapports.

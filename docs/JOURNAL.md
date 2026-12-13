@@ -5210,3 +5210,21 @@ s'applique à chaque découpe : plusieurs petites découpes restent chacune sous
 
 **Preuves** : 827 tests core verts, sept mutations détectées. À l'écran : champ d'ajout sur Achats, statut « Remboursée »,
 affichage du réglage. La découpe, les commissions et le seuil des invendus n'ont été vérifiés que par les tests.
+
+## 2026-12-13 — Mode réseau : partage des remboursements, règlements, caisse, achats, tickets et inventaires
+
+**Fait**, un commit par étape : deux sens de réplication (l'appareil relié envoie une opération que le Maître rejoue avec
+le même code ; le Maître renvoie l'état des documents, fusionnés par `sync_id`). Règles, choix à confirmer et migrations
+(53 à 57) dans [REPLICATION.md](REPLICATION.md). Gardes `assertMasterOnly` retirées seulement après un test à deux
+appareils (`sync/*Replication.test.ts`, banc `test/twoDevices.ts`).
+
+**Au passage** : une dépense en espèces faite sur un appareil relié n'entrait pas dans le tiroir du Maître (paiement sans
+`receivedBy`) ; corrigé avec l'étape caisse.
+
+**Pièges** : ces services n'ouvrent pas de transaction au rejeu (`withTransaction` n'est pas réentrante) ; sur un appareil
+relié, pas de demande « à valider ensuite » locale (le Maître crée la sienne) ; dans le banc de test, couper le réseau
+n'empêche pas la diffusion d'une action faite via `on(master)` : utiliser `read` pour une action que le relié ne voit pas.
+
+**Pas fait** : devis et points ; remboursements gaz/boissons/téléphonie et pertes du pressing sur un relié ; aucun essai
+sur deux appareils physiques (journée hors connexion, horloges décalées, gestes simultanés) ; rien vu dans le navigateur.
+
