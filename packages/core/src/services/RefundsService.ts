@@ -15,6 +15,7 @@ import { buildSyncEvent, emitSyncEvent, type RefundCreatedEventPayload } from ".
 import { getRefundThirdPartyShare, getStockExemptVariants, isRefundMasterOnly, runRefundExtensions } from "./saleExtensions";
 import { getSettings } from "./SettingsService";
 import { ensureLocationsForStore } from "./StockService";
+import { emitFneQueued } from "../fne/fneEvents";
 
 // Répartit `amount` unités sur une liste de lots ordonnée (même ordre FEFO
 // que consumeStockFefo, dérivé de l'ordre des mouvements de vente) en
@@ -124,6 +125,8 @@ export async function createRefund(db: Database, input: CreateRefundInput, actin
     return { refund: done.refund, event: await buildRefundEvent(db, input, done, verifiedApproverId) };
   });
   emitSyncEvent(event);
+  // Avoir FNE en attente : certification tentée en arrière-plan, jamais bloquante (voir fne/fneProcessor.ts).
+  if (refund.fneStatus === "pending") emitFneQueued();
   return refund;
 }
 
@@ -314,6 +317,8 @@ async function createRefundInTransaction(
       taxTotal,
       total,
       approvedBy: approvedBy ?? undefined,
+      // Une vente soumise à la FNE (certifiée ou encore en file) doit recevoir un avoir.
+      fneStatus: sale.fneStatus ? "pending" : null,
       ...(replay ? { syncId: replay.syncId, createdAt: replay.createdAt } : {}),
     })
     .returning()

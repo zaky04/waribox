@@ -56,6 +56,7 @@ import { saveGeneratedFile } from "../../lib/saveFile";
 import { useAuth } from "../auth/useAuth";
 import { useThemeStore } from "../../stores/theme";
 import { certifyInvoice, FneApiError, resolveFneBaseUrl } from "../fne/fneHttp";
+import { FneCreditNotes } from "../fne/FneCreditNotes";
 import { NetworkSection } from "../network/NetworkSection";
 import type { AppearanceOptions } from "../../lib/appearance";
 import { StoresSection } from "../stores/StoresSection";
@@ -1558,6 +1559,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
                 {fneTestResult.message}
               </p>
             )}
+            <FneCreditNotes />
           </>
         )}
       </div>

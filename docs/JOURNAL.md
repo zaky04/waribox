@@ -5317,3 +5317,49 @@ n'empêche pas la diffusion d'une action faite via `on(master)` : utiliser `read
 **Pas fait** : devis et points ; remboursements gaz/boissons/téléphonie et pertes du pressing sur un relié ; aucun essai
 sur deux appareils physiques (journée hors connexion, horloges décalées, gestes simultanés) ; rien vu dans le navigateur.
 
+
+### 2026-12-13 — Avoir FNE au remboursement
+
+**Source** : « Procédure d'interfaçage des entreprises par API », DGI, mai 2025 (26 pages). Le site de la DGI ne répondait
+pas ; lecture de la copie `FNE-procedure-api.pdf` du dépôt tiers
+[PRODESTIC/fne-sdk-php](https://github.com/PRODESTIC/fne-sdk-php) — à comparer avec l'exemplaire officiel. Une
+communication DGI du 14/09/2026 (citée par des sites tiers, non lue) imposerait des mises à jour du format au
+29/10/2026 : à vérifier avant la production.
+
+**Fait** : migration **53** (`sales.fne_invoice_id`, `sale_items.fne_item_id`, `refunds.fne_*`) ; la certification d'une
+vente conserve `invoice.id` et les `invoice.items[].id` (rapprochés par désignation, quantité et prix) ; `createRefund` met
+l'avoir en attente si la vente est soumise à la FNE ; la file (déplacée dans `core/fne/fneProcessor.ts`, un seul passage à
+la fois) l'envoie après la facture. Pas d'idempotence côté DGI, donc : 4xx = réessayé ; réponse perdue / 5xx / 408 /
+fermeture pendant l'envoi = « incertain », jamais renvoyé seul. Écran : Paramètres → FNE liste les avoirs à traiter
+(renvoyer, ou saisir le numéro d'un avoir établi sur la plateforme) ; l'historique des ventes affiche leur état.
+Tests : `fneCreditNotes.test.ts`.
+
+**Prix hors taxe (commit suivant, défaut corrigé)** : `buildFneInvoicePayload` envoyait le prix TTC dans `amount`, que la
+DGI définit comme le « Prix unitaire HT » et auquel elle ajoute la TVA : chaque facture certifiée aurait été majorée de la
+taxe (18 %). L'exemple officiel le confirme (30×20 000 et 20×12 000, remises 10 % + 10 % = 680 400 HT ; + 172 260 de taxes
+= 852 660). Un taux autre que 18, 9 ou 0 % est désormais refusé. **Les factures déjà certifiées en production, s'il y en a,
+sont à vérifier.** À confirmer en bac à sable : l'arrondi de la DGI, et que le total certifié égale le total de la vente.
+
+**Limites** : les ventes certifiées avant cette version n'ont pas les identifiants (avoir à la main) ; la certification
+des VENTES réessaie encore après une réponse perdue (risque de doublon, non corrigé) ; pas d'impression du numéro
+d'avoir ; jamais essayé contre la DGI ni à l'écran avec une vraie clé.
+
+### 2026-12-13 — Chiffrement de la base au repos : étude seulement
+
+[ETUDE-CHIFFREMENT-BASE.md](ETUDE-CHIFFREMENT-BASE.md). Recommandation : d'abord le chiffrement du disque du système et un
+mot de passe de sauvegarde ; chiffrement dans l'application (SQLite3 Multiple Ciphers, clé de secours, conversion sur une
+copie vérifiée) seulement après un prototype prouvant la compatibilité avec le VFS OPFS SAH-pool, non documentée. Aucun
+code, aucune donnée convertie, rien téléchargé en dehors de la documentation. En attente du propriétaire.
+
+**Décision du propriétaire (même jour)** : chiffrement du disque (BitLocker, Android) et mot de passe de sauvegarde
+seulement ; pas de chiffrement dans l'application, pas de prototype, aucun téléchargement.
+
+## 2026-12-13 — Fusion des quatre chantiers (métiers, synchronisation, avoir FNE)
+
+- Migrations renumérotées à la fusion : 53-56 cuisine/boucherie/pharmacie, 57-61 commerces et ateliers, 62-66
+  synchronisation, 67 avoir FNE. Une base de test qui a tourné sur une branche seule peut avoir des ids décalés.
+- Ticket de réimpression : la part de l'assureur passe par `saleReceipt.ts`, comme les autres mentions.
+- **Croisement corrigé** : en pharmacie, un appareil relié ne connaît pas la part de l'assureur et aurait rendu au
+  client plus que ce qu'il avait payé. Les remboursements y sont désormais réservés au Maître (comme gaz, boissons,
+  téléphonie), même sans tiers payant configuré.
+- Les statuts FNE ne voyagent pas entre appareils : chaque avoir est certifié par l'appareil qui a certifié la facture.

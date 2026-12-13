@@ -55,3 +55,40 @@ export interface FneCertificationResult {
 export interface FneApiErrorPayload {
   message: string;
 }
+
+/** Échec d'un appel FNE. `statusCode` null = aucune réponse reçue (le serveur a peut-être traité la demande). */
+export class FneApiError extends Error {
+  constructor(
+    message: string,
+    public readonly statusCode: number | null,
+  ) {
+    super(message);
+  }
+}
+
+/** Ligne de la facture telle que la DGI l'a enregistrée (`invoice.items[]` de la réponse de certification). */
+export interface FneCertifiedItem {
+  id: string;
+  quantity: number;
+  amount: number;
+  description: string;
+}
+
+export interface FneSignResult extends FneCertificationResult {
+  invoiceId: string | null; // `invoice.id`
+  items: FneCertifiedItem[];
+}
+
+export interface FneRefundBody {
+  items: Array<{ id: string; quantity: number }>;
+}
+
+/** L'I/O réelle (apps/web/src/features/fne/fneHttp.ts) ; injectée pour que la file soit testable sans réseau. */
+export interface FneTransport {
+  sign(payload: FneInvoicePayload): Promise<FneSignResult>;
+  refund(invoiceId: string, body: FneRefundBody): Promise<FneCertificationResult>;
+}
+
+// Contrat de l'avoir : « Procédure d'interfaçage des entreprises par API », DGI, mai 2025, API #2
+// (copie jointe au dépôt PRODESTIC/fne-sdk-php, lue le 13 décembre 2026).
+export const fneRefundEndpoint = (invoiceId: string) => `/external/invoices/${encodeURIComponent(invoiceId)}/refund`;

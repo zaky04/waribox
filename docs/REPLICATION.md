@@ -36,7 +36,7 @@ Chaque document porte un `sync_id` créé par l'appareil d'origine. Une opérati
 
 - Un appareil relié voit les **60 derniers jours** et tout ce qui est encore ouvert (créances, dettes, caisses, tickets,
   commandes fournisseur).
-- Activités à registres propres liés à la vente (gaz, dépôt de boissons, téléphonie) : **remboursement sur le Maître**,
+- Activités à registres propres liés à la vente (gaz, dépôt de boissons, téléphonie, et pharmacie à cause de la part de l'assureur) : **remboursement sur le Maître**,
   et pas d'emballages ni de numéros de série saisis à l'achat sur un appareil relié.
 - **Caisse** : une seule caisse ouverte par personne et par boutique sur tout le réseau (une seconde ouverture est
   ignorée, sa clôture ferme celle du Maître) ; le montant attendu est recalculé par le Maître jusqu'à l'heure de clôture.

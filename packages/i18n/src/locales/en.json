@@ -217,6 +217,14 @@
     "modeSimple": "Simple"
   },
   "salesHistory": {
+    "creditNoteCertified": "FNE credit note {{reference}}",
+    "creditNote": {
+      "pending": "FNE credit note pending",
+      "sending": "Sending FNE credit note",
+      "failed": "FNE credit note rejected",
+      "uncertain": "Check FNE credit note",
+      "manual": "Issue FNE credit note by hand"
+    },
     "refunded": "Refunded",
     "title": "Sales History",
     "reportError": "Could not generate the report.",
@@ -461,6 +469,24 @@
       "defineCodeFirst": "Set a maintenance code first"
     },
     "fne": {
+      "creditNotes": {
+        "heading": "FNE credit notes to follow up",
+        "invoice": "Original FNE invoice: {{reference}}",
+        "status": {
+          "pending": "Waiting to be sent",
+          "sending": "Being sent",
+          "failed": "Rejected by the tax office, retried automatically",
+          "uncertain": "Response lost: check on the FNE platform whether the credit note exists before resending",
+          "manual": "To be issued on the FNE platform (the invoice lacks the identifiers needed to send it automatically)"
+        },
+        "resend": "Resend",
+        "resendChecked": "Checked, missing: resend",
+        "alreadyDone": "Already issued on FNE",
+        "referencePlaceholder": "Credit note number (A…)",
+        "validate": "Save number",
+        "cancel": "Cancel",
+        "failure": "Action failed."
+      },
       "heading": "Electronic invoicing (FNE)",
       "hint": "Côte d'Ivoire — mandatory since December 1, 2025. Activatable shell: has no effect until a real DGI API key is entered below. A sale always completes immediately, even if certification fails or is offline.",
       "enable": "Enable FNE",
@@ -1892,6 +1918,11 @@
     "gold": "Gold"
   },
   "coreErrors": {
+    "fne": {
+      "unknownTaxRate": "VAT rate {{rate}}% is unknown to FNE (18, 9 or 0% only): issue the invoice on the platform.",
+      "creditNoteNotOpen": "This credit note no longer needs handling.",
+      "referenceRequired": "Enter the credit note number shown on the FNE platform."
+    },
     "common": {
       "invalidQuantity": "Invalid quantity: it must be a number greater than 0.",
       "invalidPrice": "Invalid price: it must be zero or a positive number.",
