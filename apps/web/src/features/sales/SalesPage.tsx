@@ -32,6 +32,7 @@ import {
   type MoleculeProduct,
   type PaymentMethod,
   findUnitInStock,
+  getReceiptExtras,
   listSaleSerials,
   listSerialProfiles,
 } from "@gestion-boutique/core";
@@ -39,7 +40,8 @@ import { schema } from "@gestion-boutique/database";
 import { buildReceipt, buildReceiptPdf, type ReceiptData } from "@gestion-boutique/printer";
 import { SerialPicker, type PickedSerial, type SerialLine } from "../telephonie/SerialPicker";
 import { serialReceiptNotes } from "../telephonie/serialNotes";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getActivityModule } from "../../modules/registry";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { SearchableSelect } from "../../components/SearchableSelect";
@@ -180,6 +182,8 @@ export function SalesPage() {
   // Téléphonie : produits suivis à l'IMEI (vide pour les autres activités) et numéros choisis pour le panier.
   const [trackedProducts, setTrackedProducts] = useState<Set<number>>(new Set());
   const [pickedSerials, setPickedSerials] = useState<PickedSerial[]>([]);
+  // Saisie du panneau de l'activité (voir modules/salePanel.ts), jointe à la vente sous l'identifiant du module.
+  const [panelData, setPanelData] = useState<unknown>(undefined);
   // Copie à jour pour la lecture de code-barres (deux lectures peuvent précéder le rendu suivant).
   const pickedRef = useRef<PickedSerial[]>([]);
   pickedRef.current = pickedSerials;
@@ -524,6 +528,19 @@ export function SalesPage() {
   const serialPicker = serialLines.length > 0 && (
     <SerialPicker lines={serialLines} selected={serialsToSell} onChange={setPickedSerials} />
   );
+  const activity = getActivityModule(businessSettings?.sectorType);
+  const salePanel = (withPicker: boolean) =>
+    activity?.SalePanel && currentStoreId != null && cart.length > 0 ? (
+      <Suspense fallback={null}>
+        <activity.SalePanel
+          storeId={currentStoreId}
+          lines={cart.map((l) => ({ variantId: l.variantId, quantity: l.quantity }))}
+          clientPicker={withPicker ? { options: customers.map((c) => ({ value: String(c.id), label: c.fullName })), value: customerId, onChange: setCustomerId } : undefined}
+          onChange={setPanelData}
+        />
+      </Suspense>
+    ) : null;
+
   const handleCheckout = async () => {
     if (checkingOutRef.current) return;
     setCheckoutError(null);
@@ -575,7 +592,10 @@ export function SalesPage() {
         amountPaid: paidValue,
         surfaceLocationId,
         storeId: currentStoreId,
-        ...(serialsToSell.length > 0 ? { extensions: { telephonie: { serials: serialsToSell.map((s) => s.serial) } } } : {}),
+        extensions: {
+          ...(serialsToSell.length > 0 ? { telephonie: { serials: serialsToSell.map((s) => s.serial) } } : {}),
+          ...(activity?.SalePanel && panelData !== undefined ? { [activity.id]: panelData } : {}),
+        },
       }, user.permissions));
 
       // Un lot périmé ne se vend pas : si la vente en a besoin, on propose la
@@ -596,9 +616,14 @@ export function SalesPage() {
 
       const serialNotes = serialsToSell.length > 0 ? serialReceiptNotes(t, await listSaleSerials(db, sale.id)) : [];
 
+      // Mentions des modules (consigne…), relues dans la base comme à la réimpression.
+      const extraNotes = (await getReceiptExtras(db, sale.id)).notes;
+      const notes = [...serialNotes, ...extraNotes];
+
       setLastSaleNumber(sale.number);
+      setPanelData(undefined);
       setLastReceipt({
-        notes: serialNotes.length > 0 ? serialNotes : undefined,
+        notes: notes.length > 0 ? notes : undefined,
         businessName: businessSettings?.businessName ?? undefined,
         businessAddress: businessSettings?.address ?? undefined,
         businessPhone: businessSettings?.phone ?? undefined,
@@ -909,7 +934,14 @@ export function SalesPage() {
             cashReceived={cashReceived}
             onCashReceived={setCashReceived}
             needsPrescription={cartNeedsPrescription}
-            extra={serialPicker || undefined}
+            extra={
+              serialPicker || activity?.SalePanel ? (
+                <>
+                  {serialPicker}
+                  {salePanel(true)}
+                </>
+              ) : undefined
+            }
             error={checkoutError}
             checkingOut={checkingOut}
             onCheckout={handleCheckout}
@@ -1293,6 +1325,7 @@ export function SalesPage() {
             <div style={{ ...cardStyle, marginTop: 0 }}>
               {cartNeedsPrescription && <PrescriptionFields value={prescription} onChange={setPrescription} />}
               {serialPicker}
+              {salePanel(false)}
 
               <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: 0 }}>{t("sales.customerOptionalHint")}</p>
 

@@ -4750,6 +4750,13 @@
     }
   },
   "boissons": {
+    "panel": {
+      "customerNeeded": "La consigne est au nom d'un client : choisissez-le, ou cochez « Bu sur place / rendu ».",
+      "toCollect": "Consigne à encaisser en plus : {{amount}}",
+      "returned": "Bu sur place / rendu",
+      "crates": "Casiers emportés",
+      "title": "Emballages consignés"
+    },
     "receipt": {
       "deposit": "Consigne {{count}} × {{name}} : {{amount}} (hors total)",
       "returned": "Emballages rendus : {{count}} × {{name}}"

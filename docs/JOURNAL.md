@@ -5245,3 +5245,9 @@ ouverts, en attente d'une décision du propriétaire : emballages suivis depuis 
 
 Remise sur la facture (approbations de la caisse, jamais sous l'acompte) et pièces prises en réserve (migration 53,
 `SaleItemInput.locationId` neutre ; le remboursement rend chaque lot à son emplacement). Testé, pas vérifié à l'écran.
+
+## 2026-12-13 — Boissons : consigne depuis l'écran Ventes
+
+Décision du propriétaire : consigne encaissée par défaut et client obligatoire, sauf « bu sur place / rendu » coché. Le
+module passe d'une extension à un crochet de vente (toute vente de l'activité, sauf appareil relié) ; point d'extension
+web neutre `SalePanel`. Un devis converti sans client est donc refusé s'il contient une boisson consignée.

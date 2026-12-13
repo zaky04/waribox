@@ -1,4 +1,5 @@
 import { schema } from "@gestion-boutique/database";
+import { t } from "@gestion-boutique/i18n";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setRelayDevice } from "../../domain/relayGuard";
 import { getBalanceSheet } from "../../services/AccountingService";
@@ -172,7 +173,7 @@ describe("vente avec emballages", () => {
     const attempt = (unitPrice: number) =>
       createSale(
         device.db!,
-        { userId: biz.cashier.id, saleMode: "pos", items: [{ variantId, quantity: 12, unitPrice }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId },
+        { userId: biz.cashier.id, saleMode: "pos", items: [{ variantId, quantity: 12, unitPrice }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId, customerId },
         biz.cashier.permissions,
       );
     await updateSettings(device.db!, { approvalDiscountThreshold: 0 }, perms());
@@ -182,7 +183,7 @@ describe("vente avec emballages", () => {
     await expect(
       createSale(
         device.db!,
-        { userId: biz.cashier.id, saleMode: "pos", items: [{ variantId, quantity: 5, unitPrice: 275 }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId },
+        { userId: biz.cashier.id, saleMode: "pos", items: [{ variantId, quantity: 5, unitPrice: 275 }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId, customerId },
         biz.cashier.permissions,
       ),
     ).rejects.toThrow();
@@ -192,6 +193,35 @@ describe("vente avec emballages", () => {
     expect(await listPurchaseUnits(device.db!)).toEqual([]);
     await updateSettings(device.db!, { sectorType: "boissons" }, perms());
     expect(await listPurchaseUnits(device.db!)).toMatchObject([{ variantId, factor: 12 }]);
+  });
+});
+
+describe("vente depuis un autre écran (sans saisie d'emballages)", () => {
+  const plain = (quantity: number, customer: number | null) =>
+    createSale(
+      device.db!,
+      { userId: biz.admin.id, saleMode: "pos", items: [{ variantId, quantity, unitPrice: 300 }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId, customerId: customer },
+      perms(),
+    );
+
+  it("consigne les bouteilles par défaut et exige un client ; hors activité ou sur un appareil relié, rien", async () => {
+    await expect(plain(2, null)).rejects.toThrow(t("boissons.errors.customerRequired"));
+    const before = await holding(bottleId);
+    const sale = await plain(2, customerId);
+    expect((await holding(bottleId)).quantity).toBe(before.quantity + 2);
+    expect((await holding(bottleId)).deposit).toBe(before.deposit + 200);
+    expect(sale.total).toBe(600);
+
+    await updateSettings(device.db!, { sectorType: "boutique" }, perms());
+    await plain(1, null);
+    await updateSettings(device.db!, { sectorType: "boissons" }, perms());
+    setRelayDevice(true);
+    try {
+      await plain(1, null);
+    } finally {
+      setRelayDevice(false);
+    }
+    expect((await holding(bottleId)).quantity).toBe(before.quantity + 2);
   });
 });
 

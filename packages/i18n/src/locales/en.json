@@ -4750,6 +4750,13 @@
     }
   },
   "boissons": {
+    "panel": {
+      "customerNeeded": "The deposit is recorded against a customer: pick one, or tick “Drunk on site / handed back”.",
+      "toCollect": "Deposit to collect on top: {{amount}}",
+      "returned": "Drunk on site / handed back",
+      "crates": "Crates taken away",
+      "title": "Returnable containers"
+    },
     "receipt": {
       "deposit": "Deposit {{count}} × {{name}}: {{amount}} (not in total)",
       "returned": "Containers handed back: {{count}} × {{name}}"
