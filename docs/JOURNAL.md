@@ -5236,3 +5236,10 @@ sont à vérifier.** À confirmer en bac à sable : l'arrondi de la DGI, et que 
 **Limites** : les ventes certifiées avant cette version n'ont pas les identifiants (avoir à la main) ; la certification
 des VENTES réessaie encore après une réponse perdue (risque de doublon, non corrigé) ; pas d'impression du numéro
 d'avoir ; jamais essayé contre la DGI ni à l'écran avec une vraie clé.
+
+### 2026-12-13 — Chiffrement de la base au repos : étude seulement
+
+[ETUDE-CHIFFREMENT-BASE.md](ETUDE-CHIFFREMENT-BASE.md). Recommandation : d'abord le chiffrement du disque du système et un
+mot de passe de sauvegarde ; chiffrement dans l'application (SQLite3 Multiple Ciphers, clé de secours, conversion sur une
+copie vérifiée) seulement après un prototype prouvant la compatibilité avec le VFS OPFS SAH-pool, non documentée. Aucun
+code, aucune donnée convertie, rien téléchargé en dehors de la documentation. En attente du propriétaire.

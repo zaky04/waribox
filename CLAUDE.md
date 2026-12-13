@@ -569,7 +569,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `pnpm audit --prod`. Node ≥ 22.13 requis (les tests utilisent `node:sqlite`).
 - **Tout le contrôle d'accès est côté client** (droits, seuils d'approbation, PIN) : il protège contre
   l'erreur et l'employé qui utilise l'interface, pas contre quelqu'un qui ouvre la console du navigateur
-  ou lit le disque. La base n'est pas chiffrée sur l'appareil ; les sauvegardes peuvent l'être (mot de passe).
+  ou lit le disque. La base n'est pas chiffrée sur l'appareil ; les sauvegardes peuvent l'être (mot de passe). Chiffrement au repos étudié, en attente de décision : [docs/ETUDE-CHIFFREMENT-BASE.md](docs/ETUDE-CHIFFREMENT-BASE.md).
 - **Mode réseau Maître / Appareil relié** : le Maître fait foi pour le catalogue et le stock ; l'appareil
   relié les reçoit (empreintes, alignement du stock) et ne les modifie pas. Seuls ventes, dépenses,
   mouvements de stock et demandes d'approbation sont répliqués ; le reste est bloqué ou reste local sur
