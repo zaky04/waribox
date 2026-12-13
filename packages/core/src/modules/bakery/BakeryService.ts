@@ -957,7 +957,9 @@ export async function getSuggestedPlan(db: Database, storeId: number, day: strin
         if (available + 1e-9 < needed) shortages.push({ name: nameOf.get(variantId) ?? `#${variantId}`, needed: roundQuantity(needed), available });
       }
     }
-    rows.push({ recipeId: o.recipeId, recipeName: o.recipeName, variantId: o.variantId, name: o.variantId === o.mainVariantId ? o.recipeName : o.name, yieldQuantity: o.yieldQuantity, expectedSales: roundQuantity(expected), basis, daysUsed, inStock, alreadyPlanned, toMake, suggestedBatches, roundedDown, unsoldAverage, seasonFactor: season.factor, seasonEvents: season.events, shortages });
+    // Une recette à plusieurs tailles nomme aussi le produit principal.
+    rows.push({ recipeId: o.recipeId, recipeName: o.recipeName, variantId: o.variantId,
+      name: o.variantId !== o.mainVariantId ? o.name : outputs.some((x) => x.recipeId === o.recipeId && x.variantId !== o.variantId) ? `${o.recipeName} — ${o.name}` : o.recipeName, yieldQuantity: o.yieldQuantity, expectedSales: roundQuantity(expected), basis, daysUsed, inStock, alreadyPlanned, toMake, suggestedBatches, roundedDown, unsoldAverage, seasonFactor: season.factor, seasonEvents: season.events, shortages });
   }
   return rows;
 }

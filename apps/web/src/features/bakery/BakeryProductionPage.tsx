@@ -123,7 +123,7 @@ export function BakeryProductionPage() {
                   {s.suggestedBatches === 0 && <small>{t("bakery.production.suggestEnough")}</small>}
                   {s.unsoldAverage > 0 && (
                     <small style={{ color: "var(--color-text-muted)" }}>
-                      {t(s.roundedDown ? "bakery.production.suggestUnsoldDown" : "bakery.production.suggestUnsold", { quantity: s.unsoldAverage })}
+                      {t(s.roundedDown ? "bakery.production.suggestUnsoldDown" : "bakery.production.suggestUnsold", { quantity: Math.round(s.unsoldAverage * 10) / 10 })}
                     </small>
                   )}
                 </>

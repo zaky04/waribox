@@ -5210,3 +5210,13 @@ s'applique à chaque découpe : plusieurs petites découpes restent chacune sous
 
 **Preuves** : 827 tests core verts, sept mutations détectées. À l'écran : champ d'ajout sur Achats, statut « Remboursée »,
 affichage du réglage. La découpe, les commissions et le seuil des invendus n'ont été vérifiés que par les tests.
+
+## 2026-12-13 — Limites restaurant, boulangerie, boucherie
+
+- Restaurant : sous-fiches avec rendement (migration 53), développées jusqu'aux matières premières (coût et sorties).
+- Boulangerie : tailles par recette (migration 54) ; plan corrigé des fêtes et des invendus, stock périmé ignoré.
+- Boucherie : annulation d'une découpe (mouvements inverses, perte reprise) et perte habituelle par pièce (migration 55).
+- Pharmacie (tiers payant) : rien codé, proposition dans les notes partagées, en attente du propriétaire.
+- Preuves : tests par mutation détectés sur les trois chantiers. Les tests du cœur passent avec un délai allongé (842) ;
+  avec le délai de 5 s, quelques-uns dépassaient sur la machine chargée.
+- Vu à l'écran : Recettes (tailles) et plan suggéré. Non vus : boucherie, restaurant, anglais, mobile.

@@ -289,8 +289,10 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   se consomme comme un ingrédient ; si une fournée en manque, `completeInTx` fabrique d'abord l'intermédiaire (par demi-fournée,
   récursif, même transaction, ligne d'historique rattachée par `parent_production_id`), et son coût de revient se cumule dans
   le produit fini ; boucles refusées à la saisie ; intermédiaires exclus de la fin de journée et du plan suggéré (dont les
-  manques sont calculés en matières premières, `explodeRawNeeds`). Limites : pas de rendement par
-  taille, le plan ignore jours fériés/météo et les invendus passés, invendus non répliqués.
+  manques sont calculés en matières premières, `explodeRawNeeds`). **Tailles** (migration 54, `bakery_recipe_sizes`) : la même
+  pâte, un rendement par taille, une fournée fabrique une taille. Le plan corrige des fêtes (`seasonality.ts`, désactivable),
+  descend d'une demi-fournée quand les invendus habituels couvrent le manque et ignore le stock périmé. Limites : ni météo
+  ni jours fériés civils, invendus non répliqués.
 - **Supermarché** ([SupermarcheService.ts](packages/core/src/modules/supermarche/SupermarcheService.ts), onglets Balance / Réassort /
   Démarque) : trois outils sur le stock du cœur. **Balance** : PLU par variante (`supermarket_plu`) + lecture de l'étiquette EAN-13
   « 2 PPPPP VVVVVV C » (poids en g ou montant) ; `SalesPage` ne tente `resolveScaleBarcode` qu'en activité supermarché et après la
@@ -330,7 +332,9 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   réparation), `RefundModal` ne propose pas « Remettre en stock » (`getNothingToRestockVariants`). **Stock bas** : un article sans stock propre n'est jamais « bas » (`getLowStockProducts`, pages Stock et Produits, via
   `getStockExemptVariants` ; avec un `saleId`, ce résolveur répond pour ce qui a été vendu sans sortie de stock). Dans les rapports, le coût d'un plat vendu = ses
   mouvements d'ingrédients au coût des lots sortis (`registerSaleCostSource`, saleExtensions.ts). Limites : le coût affiché
-  sur la fiche reste une estimation au prix d'achat des ingrédients, pas de sous-fiches, écritures réservées au Maître.
+  sur la fiche reste une estimation au prix d'achat des ingrédients, écritures réservées au Maître.
+  **Sous-fiches** (migration 53, `restaurant_preparations`) : une préparation a un rendement, entre dans d'autres fiches, n'a
+  pas de stock ; coût et sorties se développent jusqu'aux matières premières.
   **Plan de salle** (migration 47, `restaurant_tables` : nom + zone par boutique ; `RestaurantFloorService`, `floor.ts`) :
   grille par zone (libre / occupée / en cuisine = tout est parti), la saisie libre reste (commandes « hors plan »), le nom
   d'une table définie l'emporte sans tenir compte de la casse ; une table occupée ne se renomme ni ne se supprime.
@@ -451,8 +455,10 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   réels) et bilan du jour (découpé / vendu / jeté / reste) ; périmés par `writeOffExpiredBatches`, invendus par
   `recordUnsold` (boulangerie). **Balance** : l'écran et les tables du supermarché ; la page Ventes lit les étiquettes et
   accepte la saisie d'un poids dans le panier. `getDayMovementTotals` ([dayMovements.ts](packages/core/src/services/dayMovements.ts))
-  est partagé avec la fin de journée de la boulangerie. Réservé au Maître. Limites : une découpe enregistrée ne s'annule pas
-  (corriger par inventaire), PLU hors instantané, pas de rendement type par pièce (la tolérance est unique pour toutes les pièces).
+  est partagé avec la fin de journée de la boulangerie. Réservé au Maître. **Annulation** (`cancelCutting`, migration 55) : motif obligatoire, refusée dès qu'un morceau a bougé ;
+  mouvements inverses `butcher_cutting_cancel` (la perte est reprise par `LossesService`). **Perte habituelle par pièce**
+  (`butcher_piece_yields`) : remplace la tolérance générale. Limites : contrôles et résumé du jour comptent encore la perte
+  d'une découpe annulée, PLU hors instantané.
 - **Garage / mécanique** ([modules/garage](packages/core/src/modules/garage), onglets Réparations / Véhicules, migration 51) :
   `garage_vehicles` (immatriculation unique, comparée sans espaces ni tirets), `garage_orders` + `garage_order_lines` (pièces =
   variantes du catalogue, main-d'œuvre = libellé libre). États devis → accepté → en cours → terminé → facturé / annulé.
