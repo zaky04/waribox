@@ -15,6 +15,7 @@ import { replayDebtPayment } from "../services/DebtsService";
 import { replayCashSessionClosed, replayCashSessionOpened } from "../services/CashSessionService";
 import { replayPurchaseCreated, replayPurchaseReceived } from "../services/PurchasesService";
 import { replayServiceOrderCreated, replayServiceOrderPayment, replayServiceOrderItemStatus, replayServiceOrderUpdated, replayServiceOrderItemUpdated, replayServiceOrderCancelled } from "../services/ServiceOrdersService";
+import { replayStockCountClosed } from "../services/InventoryService";
 import { COMMAND_EVENT_TYPES } from "./syncEvents";
 import type {
   RefundCreatedEventPayload,
@@ -24,6 +25,7 @@ import type {
   CashSessionClosedEventPayload,
   PurchaseCreatedEventPayload,
   PurchaseReceivedEventPayload,
+  StockCountClosedEventPayload,
   ServiceOrderCreatedEventPayload,
   ServiceOrderPaymentEventPayload,
   ServiceOrderItemStatusEventPayload,
@@ -653,6 +655,8 @@ export async function applyRemoteSyncEvent(
       return replayServiceOrderItemUpdated(db, event.payload as ServiceOrderItemUpdatedEventPayload, verifiedApproverId);
     case "serviceOrder.cancelled":
       return replayServiceOrderCancelled(db, event.payload as ServiceOrderCancelledEventPayload, verifiedApproverId);
+    case "stockCount.closed":
+      return replayStockCountClosed(db, event.payload as StockCountClosedEventPayload, verifiedApproverId);
     case "sale.created":
       return applySaleCreated(db, event.payload as SaleCreatedEventPayload);
     case "stockEntry.created":

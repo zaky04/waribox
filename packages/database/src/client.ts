@@ -1192,6 +1192,15 @@ export const MIGRATIONS: Migration[] = [
       backfillSyncId("service_order_items"),
     ],
   },
+  {
+    // Mode réseau : inventaires d'un appareil relié envoyés au Maître.
+    id: 57,
+    statements: [
+      "ALTER TABLE stock_counts ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_stock_counts_sync_id ON stock_counts(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("stock_counts"),
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

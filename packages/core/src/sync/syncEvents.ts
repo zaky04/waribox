@@ -41,11 +41,12 @@ export type SyncEventType =
   | "serviceOrder.updated"
   | "serviceOrder.itemUpdated"
   | "serviceOrder.cancelled"
+  | "stockCount.closed"
   | "cashSession.closed";
 
 // Opérations qu'un appareil relié demande au Maître de REJOUER avec le même code que la sienne (voir docs/REPLICATION.md).
 // Reçues sur un appareil relié, elles ne sont pas rejouées : l'état des documents du Maître suffit (voir documents.ts).
-export const COMMAND_EVENT_TYPES: ReadonlySet<SyncEventType> = new Set<SyncEventType>(["refund.created", "creditRepayment.created", "debtPayment.created", "cashSession.opened", "cashSession.closed", "purchase.created", "purchase.received", "serviceOrder.created", "serviceOrder.payment", "serviceOrder.itemStatus", "serviceOrder.updated", "serviceOrder.itemUpdated", "serviceOrder.cancelled"]);
+export const COMMAND_EVENT_TYPES: ReadonlySet<SyncEventType> = new Set<SyncEventType>(["refund.created", "creditRepayment.created", "debtPayment.created", "cashSession.opened", "cashSession.closed", "purchase.created", "purchase.received", "serviceOrder.created", "serviceOrder.payment", "serviceOrder.itemStatus", "serviceOrder.updated", "serviceOrder.itemUpdated", "serviceOrder.cancelled", "stockCount.closed"]);
 
 export interface SyncEvent<T = unknown> {
   eventId: string;
@@ -271,6 +272,11 @@ export interface ServiceOrderItemUpdatedEventPayload {
 
 export interface ServiceOrderCancelledEventPayload {
   cancel: { orderSyncId: string; userId: number; reason: string; cancelledAt: string; refundSyncId: string | null };
+}
+
+export interface StockCountClosedEventPayload {
+  count: { syncId: string; locationId: number; storeId: number | null; startedBy: number; startedAt: string; closedBy: number; closedAt: string; note?: string };
+  lines: Array<{ variantId: number; systemQuantity: number; countedQuantity: number | null }>;
 }
 
 export interface PurchaseCreatedEventPayload {
