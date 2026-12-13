@@ -102,8 +102,7 @@ export async function recordCreditRepayment(
     };
     return { updated: done.updated, event: buildSyncEvent("creditRepayment.created", payload, { actorId: input.userId }) };
   });
-  // Créance d'un ticket de service : les tickets ne sont pas encore partagés, le Maître ne la connaît pas.
-  if (updated.serviceOrderId == null) emitSyncEvent(event);
+  emitSyncEvent(event);
   return updated;
 }
 

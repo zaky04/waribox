@@ -2,7 +2,7 @@ import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { and, eq, gte, inArray, isNull, ne } from "drizzle-orm";
 import { inChunks } from "../domain/periodReads";
-import { uniquePurchaseNumber, uniqueSaleNumber } from "../services/documentNumber";
+import { uniqueDocumentNumber, uniquePurchaseNumber, uniqueSaleNumber } from "../services/documentNumber";
 
 // Documents que le Maître transmet aux appareils reliés (voir docs/REPLICATION.md). Le Maître fait foi : ce qu'il envoie
 // remplace ce que l'appareil a pour le même `sync_id`. Les références entre lignes (vente d'une créance…) voyagent par
@@ -37,7 +37,11 @@ const SPECS: DocumentSpec[] = [
   { key: "saleItems", table: schema.saleItems, refs: { saleId: schema.sales } },
   { key: "refunds", table: schema.refunds, refs: { saleId: schema.sales } },
   { key: "refundItems", table: schema.refundItems, refs: { refundId: schema.refunds, saleItemId: schema.saleItems } },
-  { key: "customerCredits", table: schema.customerCredits, refs: { customerId: schema.customers, saleId: schema.sales }, omit: ["serviceOrderId"] },
+  { key: "serviceOrders", table: schema.serviceOrders, refs: { customerId: schema.customers }, uniqueNumber: (db, number, syncId) => uniqueDocumentNumber(db, schema.serviceOrders, number, syncId) },
+  { key: "serviceOrderItems", table: schema.serviceOrderItems, refs: { serviceOrderId: schema.serviceOrders } },
+  // Seulement les paiements de tickets : sans eux le solde à payer serait faux sur l'appareil relié.
+  { key: "servicePayments", table: schema.payments, refs: { referenceId: schema.serviceOrders } },
+  { key: "customerCredits", table: schema.customerCredits, refs: { customerId: schema.customers, saleId: schema.sales, serviceOrderId: schema.serviceOrders } },
   { key: "creditRepayments", table: schema.creditRepayments, refs: { creditId: schema.customerCredits } },
   { key: "purchases", table: schema.purchases, refs: {}, uniqueNumber: uniquePurchaseNumber },
   { key: "purchaseItems", table: schema.purchaseItems, refs: { purchaseId: schema.purchases } },
@@ -73,6 +77,14 @@ async function selectRows(db: Database, options: { history: boolean; now: Date }
     // Une créance ancienne effacée par un retour récent (soldée sans règlement).
     ...(await rowsWhere(db, schema.customerCredits, schema.customerCredits.saleId, ids(refunds, "saleId"))),
   ]);
+  // Tickets en cours, récents, ou liés à une créance transmise.
+  const serviceOrders = byId([
+    ...((await db.select().from(schema.serviceOrders).where(and(isNull(schema.serviceOrders.closedAt), isNull(schema.serviceOrders.cancelledAt)))) as Record<string, unknown>[]),
+    ...((await db.select().from(schema.serviceOrders).where(gte(schema.serviceOrders.createdAt, since))) as Record<string, unknown>[]),
+    ...((await db.select().from(schema.serviceOrders).where(gte(schema.serviceOrders.closedAt, since))) as Record<string, unknown>[]),
+    ...(await rowsWhere(db, schema.serviceOrders, schema.serviceOrders.id, ids(credits, "serviceOrderId"))),
+  ]);
+  const servicePayments = byId(await rowsWhere(db, schema.payments, schema.payments.referenceId, ids(serviceOrders, "id"))).filter((p) => p.referenceType === "service_order");
   const recentDebtPayments = await db.select({ debtId: schema.supplierDebtPayments.debtId }).from(schema.supplierDebtPayments).where(gte(schema.supplierDebtPayments.paidAt, since));
   const debts = byId([
     ...((await db.select().from(schema.supplierDebts).where(ne(schema.supplierDebts.status, "settled"))) as Record<string, unknown>[]),
@@ -99,6 +111,9 @@ async function selectRows(db: Database, options: { history: boolean; now: Date }
 
   return {
     cashSessions,
+    serviceOrders,
+    serviceOrderItems: byId(await rowsWhere(db, schema.serviceOrderItems, schema.serviceOrderItems.serviceOrderId, ids(serviceOrders, "id"))),
+    servicePayments,
     purchases,
     purchaseItems: byId(await rowsWhere(db, schema.purchaseItems, schema.purchaseItems.purchaseId, ids(purchases, "id"))),
     sales,

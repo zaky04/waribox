@@ -14,6 +14,7 @@ import { replayCreditRepayment } from "../services/CreditsService";
 import { replayDebtPayment } from "../services/DebtsService";
 import { replayCashSessionClosed, replayCashSessionOpened } from "../services/CashSessionService";
 import { replayPurchaseCreated, replayPurchaseReceived } from "../services/PurchasesService";
+import { replayServiceOrderCreated, replayServiceOrderPayment, replayServiceOrderItemStatus, replayServiceOrderUpdated, replayServiceOrderItemUpdated, replayServiceOrderCancelled } from "../services/ServiceOrdersService";
 import { COMMAND_EVENT_TYPES } from "./syncEvents";
 import type {
   RefundCreatedEventPayload,
@@ -23,6 +24,12 @@ import type {
   CashSessionClosedEventPayload,
   PurchaseCreatedEventPayload,
   PurchaseReceivedEventPayload,
+  ServiceOrderCreatedEventPayload,
+  ServiceOrderPaymentEventPayload,
+  ServiceOrderItemStatusEventPayload,
+  ServiceOrderUpdatedEventPayload,
+  ServiceOrderItemUpdatedEventPayload,
+  ServiceOrderCancelledEventPayload,
   ApprovalRequestCreatedEventPayload,
   ApprovalRequestDecidedEventPayload,
   ExpenseCreatedEventPayload,
@@ -634,6 +641,18 @@ export async function applyRemoteSyncEvent(
       return replayPurchaseCreated(db, event.payload as PurchaseCreatedEventPayload, verifiedApproverId);
     case "purchase.received":
       return replayPurchaseReceived(db, event.payload as PurchaseReceivedEventPayload, verifiedApproverId);
+    case "serviceOrder.created":
+      return replayServiceOrderCreated(db, event.payload as ServiceOrderCreatedEventPayload, verifiedApproverId);
+    case "serviceOrder.payment":
+      return replayServiceOrderPayment(db, event.payload as ServiceOrderPaymentEventPayload);
+    case "serviceOrder.itemStatus":
+      return replayServiceOrderItemStatus(db, event.payload as ServiceOrderItemStatusEventPayload, verifiedApproverId);
+    case "serviceOrder.updated":
+      return replayServiceOrderUpdated(db, event.payload as ServiceOrderUpdatedEventPayload);
+    case "serviceOrder.itemUpdated":
+      return replayServiceOrderItemUpdated(db, event.payload as ServiceOrderItemUpdatedEventPayload, verifiedApproverId);
+    case "serviceOrder.cancelled":
+      return replayServiceOrderCancelled(db, event.payload as ServiceOrderCancelledEventPayload, verifiedApproverId);
     case "sale.created":
       return applySaleCreated(db, event.payload as SaleCreatedEventPayload);
     case "stockEntry.created":

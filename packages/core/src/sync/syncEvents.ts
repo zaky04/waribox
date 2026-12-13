@@ -35,11 +35,17 @@ export type SyncEventType =
   | "cashSession.opened"
   | "purchase.created"
   | "purchase.received"
+  | "serviceOrder.created"
+  | "serviceOrder.payment"
+  | "serviceOrder.itemStatus"
+  | "serviceOrder.updated"
+  | "serviceOrder.itemUpdated"
+  | "serviceOrder.cancelled"
   | "cashSession.closed";
 
 // Opérations qu'un appareil relié demande au Maître de REJOUER avec le même code que la sienne (voir docs/REPLICATION.md).
 // Reçues sur un appareil relié, elles ne sont pas rejouées : l'état des documents du Maître suffit (voir documents.ts).
-export const COMMAND_EVENT_TYPES: ReadonlySet<SyncEventType> = new Set<SyncEventType>(["refund.created", "creditRepayment.created", "debtPayment.created", "cashSession.opened", "cashSession.closed", "purchase.created", "purchase.received"]);
+export const COMMAND_EVENT_TYPES: ReadonlySet<SyncEventType> = new Set<SyncEventType>(["refund.created", "creditRepayment.created", "debtPayment.created", "cashSession.opened", "cashSession.closed", "purchase.created", "purchase.received", "serviceOrder.created", "serviceOrder.payment", "serviceOrder.itemStatus", "serviceOrder.updated", "serviceOrder.itemUpdated", "serviceOrder.cancelled"]);
 
 export interface SyncEvent<T = unknown> {
   eventId: string;
@@ -230,6 +236,41 @@ const listeners = new Set<SyncEventListener>();
  */
 export function emitSyncEvent(event: SyncEvent): void {
   for (const listener of listeners) listener(event);
+}
+
+export interface ServiceOrderCustomerRef {
+  syncId: string;
+  fullName: string;
+  phone: string | null;
+}
+
+export interface ServiceOrderCreatedEventPayload {
+  order: { syncId: string; number: string; userId: number; storeId: number | null; promisedDate?: string; notes?: string; express: boolean; createdAt: string; total: number };
+  customer: ServiceOrderCustomerRef;
+  items: Array<{ syncId: string; tagCode: string | null; description: string; quantity: number; unitPrice: number; discount?: number; taxRate?: number; tariffId?: number; conditionNotes?: string }>;
+  paymentMethod: string;
+  amountPaid?: number;
+  paymentSyncId: string | null;
+}
+
+export interface ServiceOrderPaymentEventPayload {
+  payment: { syncId: string; orderSyncId: string; amount: number; method: string; userId: number; createdAt: string };
+}
+
+export interface ServiceOrderItemStatusEventPayload {
+  change: { itemSyncId: string; status: string; userId: number; changedAt: string; creditSyncId: string | null };
+}
+
+export interface ServiceOrderUpdatedEventPayload {
+  update: { orderSyncId: string; userId: number; customer?: ServiceOrderCustomerRef | null; promisedDate?: string | null; notes?: string | null };
+}
+
+export interface ServiceOrderItemUpdatedEventPayload {
+  update: { itemSyncId: string; userId: number; changes: { description?: string; quantity?: number; unitPrice?: number; discount?: number; taxRate?: number } };
+}
+
+export interface ServiceOrderCancelledEventPayload {
+  cancel: { orderSyncId: string; userId: number; reason: string; cancelledAt: string; refundSyncId: string | null };
 }
 
 export interface PurchaseCreatedEventPayload {

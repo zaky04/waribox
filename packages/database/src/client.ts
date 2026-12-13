@@ -1180,6 +1180,18 @@ export const MIGRATIONS: Migration[] = [
       backfillSyncId("purchase_items"),
     ],
   },
+  {
+    // Mode réseau : tickets de service partagés entre appareils.
+    id: 56,
+    statements: [
+      "ALTER TABLE service_orders ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_service_orders_sync_id ON service_orders(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("service_orders"),
+      "ALTER TABLE service_order_items ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_service_order_items_sync_id ON service_order_items(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("service_order_items"),
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

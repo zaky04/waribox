@@ -59,6 +59,7 @@ export interface CatalogSnapshot {
   roles?: Array<typeof schema.roles.$inferSelect>;
   users?: Array<typeof schema.users.$inferSelect>;
   /** Fusionnés par syncId. */
+  serviceTariffs?: Array<typeof schema.serviceTariffs.$inferSelect>;
   customers?: Array<typeof schema.customers.$inferSelect>;
   stockBatches?: Array<typeof schema.stockBatches.$inferSelect>;
   // Demandes d'approbation encore en attente au moment du premier appairage : un téléphone
@@ -77,7 +78,7 @@ export interface CatalogSnapshot {
 }
 
 /** Tables remplacées en bloc, dans l'ordre d'application. */
-const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale", "boissonContainers", "boissonProfiles", "bakeryOrders", "telephonieProfiles", "salonServices", "garageVehicles", "garageOrders", "garageOrderLines"] as const;
+const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale", "boissonContainers", "boissonProfiles", "bakeryOrders", "telephonieProfiles", "salonServices", "garageVehicles", "garageOrders", "garageOrderLines", "serviceTariffs"] as const;
 const MERGED_TABLES = ["stockBatches", "customers"] as const;
 type ReplacedTable = (typeof REPLACED_TABLES)[number];
 
@@ -158,6 +159,7 @@ export async function buildCatalogSnapshot(db: Database, options: BuildSnapshotO
     productVariants: byIdentity(await db.select().from(schema.productVariants)),
     stockLocations: byIdentity(await db.select().from(schema.stockLocations)),
     suppliers: byIdentity(await db.select().from(schema.suppliers)),
+    serviceTariffs: byIdentity(await db.select().from(schema.serviceTariffs)),
     quincailleriePackagings: byIdentity(await db.select().from(schema.quincailleriePackagings)),
     quincaillerieWholesale: byIdentity(await db.select().from(schema.quincaillerieWholesale)),
     boissonContainers: byIdentity(await db.select().from(schema.boissonContainers)),
@@ -246,6 +248,7 @@ const TABLE_OBJECTS: Record<ReplacedTable, Parameters<Database["delete"]>[0]> = 
   productVariants: schema.productVariants,
   stockLocations: schema.stockLocations,
   suppliers: schema.suppliers,
+  serviceTariffs: schema.serviceTariffs,
   quincailleriePackagings: schema.quincailleriePackagings,
   quincaillerieWholesale: schema.quincaillerieWholesale,
   boissonContainers: schema.boissonContainers,
