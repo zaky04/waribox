@@ -6,6 +6,8 @@ import { createDevice, releaseDevices, type TestDevice } from "../../test/testDb
 import { setRelayDevice } from "../../domain/relayGuard";
 import { todayISO } from "../../domain/expiry";
 import { ApprovalRequiredError } from "../../services/ApprovalService";
+import { getControlsReport } from "../../services/ControlsService";
+import { getDailySummary } from "../../services/DailySummaryService";
 import { getStockLosses } from "../../services/LossesService";
 import { createProduct } from "../../services/ProductsService";
 import { createPurchase } from "../../services/PurchasesService";
@@ -143,5 +145,32 @@ describe("boucherie — rendement habituel par pièce", () => {
     await expect(cutAs(0.8)).rejects.toThrow(ApprovalRequiredError); // 8 % : sous le général, au-dessus de la pièce
     await expect(setPieceLossPercent(db(), quarter, 101, biz.admin.id, perms())).rejects.toThrow();
     await expect(setPieceLossPercent(db(), quarter, 5, biz.admin.id, { manage_stock: true })).rejects.toThrow();
+  });
+});
+
+describe("boucherie — découpe annulée dans les contrôles et le résumé du jour", () => {
+  it("ne compte plus sa perte, et garde celle des autres", async () => {
+    await buy(100, 2000);
+    await db().update(schema.products).set({ purchasePrice: 1000 }).run();
+    const counted = async () => {
+      const day = await getDailySummary(db(), todayISO(), biz.storeId);
+      const report = await getControlsReport(db(), { from: todayISO(), to: todayISO() }, biz.storeId);
+      return {
+        day: [day.lossCount, day.lossValue],
+        controls: [report.employees.reduce((n, e) => n + e.lossCount, 0), report.employees.reduce((n, e) => n + e.lossValue, 0)],
+        events: report.events.filter((e) => e.kind === "loss").length,
+      };
+    };
+    const before = await counted();
+    const kept = await cut(10, 3, 6);
+    const withOne = await counted();
+    expect(withOne.day).toEqual([before.day[0]! + 1, before.day[1]! + 1000]);
+    expect(withOne.controls).toEqual([before.controls[0]! + 1, before.controls[1]! + 1000]);
+    const wrong = await cut(10, 3, 5);
+    expect((await counted()).day).toEqual([before.day[0]! + 2, before.day[1]! + 3000]);
+    await cancel(wrong.id);
+    expect(await counted()).toEqual(withOne);
+    await cancel(kept.id);
+    expect(await counted()).toEqual(before);
   });
 });

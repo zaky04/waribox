@@ -46,6 +46,21 @@ function reversedKey(m: Movement): string | null {
   return at >= 0 ? m.syncId!.slice(at + 5) : null;
 }
 
+/**
+ * Retire les pertes d'une découpe annulée (saisie erronée) des listes qui comptent des pertes, comme les Contrôles et le
+ * résumé du jour : la perte disparaît du jour où elle avait été saisie, même si l'annulation est plus tardive. Le compte
+ * de résultat, lui, la reprend à la date de l'annulation (getStockLosses).
+ */
+export async function withoutCancelledCuttingLosses(db: Database, movements: Movement[]): Promise<Movement[]> {
+  if (!movements.some((m) => m.movementType === "loss" && m.referenceType === "cutting")) return movements;
+  const reversals = await db
+    .select()
+    .from(schema.stockMovements)
+    .where(and(eq(schema.stockMovements.movementType, "adjustment"), eq(schema.stockMovements.referenceType, "butcher_cutting_cancel")));
+  const cancelled = new Set(reversals.map(reversedKey));
+  return movements.filter((m) => !(m.movementType === "loss" && cancelled.has(m.syncId ?? String(m.id))));
+}
+
 export async function getStockLosses(db: Database, range: { from: string; to: string }, storeId?: number): Promise<StockLosses> {
   const from = range.from.length === 10 ? localDayStartUtc(range.from) : range.from;
   const to = range.to.length === 10 ? localDayEndUtc(range.to) : range.to;
