@@ -9,7 +9,7 @@ import { byId, inChunks } from "../domain/periodReads";
 // ventes ; une vente remboursée sans remise en stock reste dans le coût des ventes) :
 //  - les mouvements « perte » (casse, invendus, vol, périmés rebutés…) ;
 //  - les écarts d'inventaire (un manque est une charge, un surplus la diminue) ;
-//  - l'annulation d'une perte refusée par un responsable (la diminue d'autant).
+//  - l'annulation d'une perte refusée par un responsable, ou d'une découpe de boucherie (la diminue d'autant).
 // Coût : celui du lot sorti, à défaut le prix d'achat du produit ; pour une perte ancienne sans lot d'un article sans
 // prix d'achat (produit fabriqué), la moyenne des coûts de ses lots.
 
@@ -34,6 +34,10 @@ export interface StockLosses {
 
 type Movement = typeof schema.stockMovements.$inferSelect;
 
+// Annulations reliées à leur mouvement d'origine par `syncId` « …:rev:<origine> ».
+const REVERSALS = ["approval_rejected", "butcher_cutting_cancel"];
+const isReversal = (m: Movement) => m.movementType === "adjustment" && m.referenceType != null && REVERSALS.includes(m.referenceType);
+
 const isLossSource = (m: Movement) => m.movementType === "loss" || (m.movementType === "adjustment" && m.referenceType === "inventory");
 
 // Mouvement annulé par un refus : son identifiant de synchro, ou son id, est à la fin de l'identifiant de l'annulation.
@@ -54,7 +58,7 @@ export async function getStockLosses(db: Database, range: { from: string; to: st
         lte(schema.stockMovements.createdAt, to),
         or(
           eq(schema.stockMovements.movementType, "loss"),
-          and(eq(schema.stockMovements.movementType, "adjustment"), inArray(schema.stockMovements.referenceType, ["inventory", "approval_rejected"])),
+          and(eq(schema.stockMovements.movementType, "adjustment"), inArray(schema.stockMovements.referenceType, ["inventory", ...REVERSALS])),
         ),
       ),
     )
@@ -72,7 +76,7 @@ export async function getStockLosses(db: Database, range: { from: string; to: st
 
   const counted: { movement: Movement; source: Movement }[] = [];
   for (const movement of movements) {
-    if (movement.referenceType === "approval_rejected" && movement.movementType === "adjustment") {
+    if (isReversal(movement)) {
       const key = reversedKey(movement);
       const source = key ? originals.get(key) : undefined;
       // Le refus d'une entrée manuelle n'est pas une perte annulée.

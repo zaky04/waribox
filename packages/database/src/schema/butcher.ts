@@ -23,6 +23,18 @@ export const butcherCuttings = sqliteTable("butcher_cuttings", {
   note: text("note"),
   createdBy: integer("created_by").references(() => users.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  // Découpe annulée : la ligne reste, les mouvements sont inversés.
+  cancelledAt: text("cancelled_at"),
+  cancelledBy: integer("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+});
+
+// Perte de découpe habituelle d'une pièce (% de son poids) : remplace la tolérance générale pour cette pièce.
+export const butcherPieceYields = sqliteTable("butcher_piece_yields", {
+  variantId: integer("variant_id")
+    .primaryKey()
+    .references(() => productVariants.id),
+  lossPercent: real("loss_percent").notNull(),
 });
 
 export const butcherCuttingOutputs = sqliteTable("butcher_cutting_outputs", {

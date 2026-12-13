@@ -5025,7 +5025,12 @@
       "tooHeavy": "The cuts ({{outputs}}) weigh more than the piece ({{input}}).",
       "productNotFound": "Product not found.",
       "unitMismatch": "Cuts must use the same unit as the piece ({{unit}}).",
-      "notEnough": "Not enough \"{{name}}\" at this location: {{available}} available, {{expired}} expired that cannot be cut."
+      "notEnough": "Not enough \"{{name}}\" at this location: {{available}} available, {{expired}} expired that cannot be cut.",
+      "percentInvalid": "The percentage must be between 0 and 100.",
+      "reasonRequired": "Give a reason for cancelling.",
+      "cuttingNotFound": "Cutting not found.",
+      "alreadyCancelled": "This cutting is already cancelled.",
+      "outputUsed": "Cannot cancel: part of \"{{name}}\" has already been sold, thrown away or moved."
     },
     "cutting": {
       "title": "Cutting",
@@ -5056,7 +5061,21 @@
       "pieces": "Cuts (weight × cost per kg)",
       "cost": "Cost",
       "lossCost": "Loss",
-      "noKg": "First create your per-kg products (Products page)."
+      "noKg": "First create your per-kg products (Products page).",
+      "usual": "Usually: {{yield}}% in cuts, {{loss}}% lost (over {{count}} cuttings). Loss accepted without a manager: {{percent}}%.",
+      "usualNone": "No cutting of this piece yet. Loss accepted without a manager: {{percent}}%.",
+      "usualWeight": "usually ≈ {{weight}} kg",
+      "tolerance": "Usual loss for this piece (%)",
+      "toleranceGeneral": "Empty = general setting",
+      "toleranceSave": "Save this yield",
+      "toleranceSaved": "Usual loss saved.",
+      "overTolerance": "The loss is above the usual {{percent}}% for this piece: a manager may be required.",
+      "cancel": "Cancel cutting",
+      "reason": "Reason for cancelling",
+      "confirmCancel": "Confirm",
+      "back": "Back",
+      "cancelled": "Cutting cancelled: the piece is back in stock.",
+      "cancelledBadge": "Cancelled on {{date}}: {{reason}}"
     },
     "freshness": {
       "title": "Freshness",

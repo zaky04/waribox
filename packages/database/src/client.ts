@@ -1166,6 +1166,19 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE bakery_productions ADD COLUMN output_variant_id INTEGER",
     ],
   },
+  // Boucherie : annulation d'une découpe et perte habituelle propre à chaque pièce.
+  {
+    id: 55,
+    statements: [
+      "ALTER TABLE butcher_cuttings ADD COLUMN cancelled_at TEXT",
+      "ALTER TABLE butcher_cuttings ADD COLUMN cancelled_by INTEGER REFERENCES users(id)",
+      "ALTER TABLE butcher_cuttings ADD COLUMN cancel_reason TEXT",
+      `CREATE TABLE butcher_piece_yields (
+        variant_id INTEGER PRIMARY KEY REFERENCES product_variants(id),
+        loss_percent REAL NOT NULL
+      )`,
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

@@ -5025,7 +5025,12 @@
       "tooHeavy": "Les morceaux ({{outputs}}) pèsent plus que la pièce ({{input}}).",
       "productNotFound": "Produit introuvable.",
       "unitMismatch": "Les morceaux doivent être dans la même unité que la pièce ({{unit}}).",
-      "notEnough": "Pas assez de « {{name}} » à cet emplacement : {{available}} disponible(s), {{expired}} périmé(s) qui ne se découpent pas."
+      "notEnough": "Pas assez de « {{name}} » à cet emplacement : {{available}} disponible(s), {{expired}} périmé(s) qui ne se découpent pas.",
+      "percentInvalid": "Le pourcentage doit être entre 0 et 100.",
+      "reasonRequired": "Indiquez le motif de l'annulation.",
+      "cuttingNotFound": "Découpe introuvable.",
+      "alreadyCancelled": "Cette découpe est déjà annulée.",
+      "outputUsed": "Impossible d'annuler : une partie de « {{name}} » a déjà été vendue, jetée ou déplacée."
     },
     "cutting": {
       "title": "Découpe",
@@ -5056,7 +5061,21 @@
       "pieces": "Morceaux (poids × coût au kg)",
       "cost": "Coût",
       "lossCost": "Perte",
-      "noKg": "Créez d'abord vos produits au kg (page Produits)."
+      "noKg": "Créez d'abord vos produits au kg (page Produits).",
+      "usual": "D'habitude : {{yield}} % en morceaux, {{loss}} % de perte (sur {{count}} découpes). Perte acceptée sans responsable : {{percent}} %.",
+      "usualNone": "Pas encore de découpe de cette pièce. Perte acceptée sans responsable : {{percent}} %.",
+      "usualWeight": "habituel ≈ {{weight}} kg",
+      "tolerance": "Perte habituelle de cette pièce (%)",
+      "toleranceGeneral": "Vide = réglage général",
+      "toleranceSave": "Enregistrer ce rendement",
+      "toleranceSaved": "Perte habituelle enregistrée.",
+      "overTolerance": "La perte dépasse les {{percent}} % habituels de cette pièce : un responsable peut être demandé.",
+      "cancel": "Annuler la découpe",
+      "reason": "Motif de l'annulation",
+      "confirmCancel": "Confirmer",
+      "back": "Retour",
+      "cancelled": "Découpe annulée : la pièce est revenue en stock.",
+      "cancelledBadge": "Annulée le {{date}} : {{reason}}"
     },
     "freshness": {
       "title": "Fraîcheur",
