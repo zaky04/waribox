@@ -1367,6 +1367,7 @@
     }
   },
   "accounting": {
+    "compensationsCategory": "Dédommagements clients",
     "title": "Comptabilité",
     "tabs": {
       "income": "Compte de résultat",

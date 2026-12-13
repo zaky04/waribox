@@ -1367,6 +1367,7 @@
     }
   },
   "accounting": {
+    "compensationsCategory": "Customer compensation",
     "title": "Accounting",
     "tabs": {
       "income": "Income statement",

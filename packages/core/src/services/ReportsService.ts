@@ -7,7 +7,7 @@ import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../domain/local
 import { getPaymentKind } from "../domain/paymentKinds";
 import { byId, inChunks } from "../domain/periodReads";
 import { getExtraSaleCosts } from "./saleExtensions";
-import { invoiceDiscountFactor } from "../domain/money";
+import { invoiceDiscountFactor, roundMoney } from "../domain/money";
 import { apportionTax } from "../domain/tax";
 
 export interface DateRange {
@@ -350,7 +350,8 @@ export async function getMarginsSummary(db: Database, range: DateRange, storeId?
   return (await computeMargins(db, range, storeId)).summary;
 }
 
-// `revenueTtc` (mêmes lignes, taxe comprise) sert au compte de résultat, qui retire la TVA déclarée de la période.
+// `revenueTtc` (mêmes lignes, taxe comprise, plus les frais de livraison) sert au compte de résultat, qui retire la TVA
+// déclarée de la période. Les frais ne sont pas dans les marges : ils ne portent sur aucun produit.
 export async function computeMargins(
   db: Database,
   range: DateRange,
@@ -385,6 +386,14 @@ export async function computeMargins(
 
     const dayKeyValue = dayKey(sale.createdAt);
     byDayMap.set(dayKeyValue, (byDayMap.get(dayKeyValue) ?? 0) + itemMargin);
+  }
+
+  // Ce qu'une vente encaisse en plus de ses lignes (frais de livraison) : total - (lignes - remise).
+  const linesTotal = new Map<number, number>();
+  for (const item of data.items) linesTotal.set(item.saleId, (linesTotal.get(item.saleId) ?? 0) + item.total);
+  for (const sale of data.salesInRange.values()) {
+    const merchandise = roundMoney(Math.max(0, (linesTotal.get(sale.id) ?? 0) - sale.discount));
+    revenueTtc += Math.max(0, roundMoney(sale.total - merchandise));
   }
 
   // Net des remboursements de la période : revenu et coût des articles remis en stock.
