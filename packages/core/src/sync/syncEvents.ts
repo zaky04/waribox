@@ -31,11 +31,13 @@ export type SyncEventType =
   | "approvalRequest.decided"
   | "refund.created"
   | "creditRepayment.created"
-  | "debtPayment.created";
+  | "debtPayment.created"
+  | "cashSession.opened"
+  | "cashSession.closed";
 
 // Opérations qu'un appareil relié demande au Maître de REJOUER avec le même code que la sienne (voir docs/REPLICATION.md).
 // Reçues sur un appareil relié, elles ne sont pas rejouées : l'état des documents du Maître suffit (voir documents.ts).
-export const COMMAND_EVENT_TYPES: ReadonlySet<SyncEventType> = new Set<SyncEventType>(["refund.created", "creditRepayment.created", "debtPayment.created"]);
+export const COMMAND_EVENT_TYPES: ReadonlySet<SyncEventType> = new Set<SyncEventType>(["refund.created", "creditRepayment.created", "debtPayment.created", "cashSession.opened", "cashSession.closed"]);
 
 export interface SyncEvent<T = unknown> {
   eventId: string;
@@ -158,6 +160,8 @@ export interface ExpenseCreatedEventPayload {
     paymentMethod: string | null;
     userId: number | null;
     storeId: number | null;
+    // Heure de saisie — absente des événements émis avant son introduction.
+    createdAt?: string;
   };
   payment: { syncId: string; method: string; amount: number; storeId: number | null; createdAt: string };
 }
@@ -177,6 +181,14 @@ export interface CreditRepaymentCreatedEventPayload {
 
 export interface DebtPaymentCreatedEventPayload {
   payment: { syncId: string; debtSyncId: string; amount: number; method: string; userId: number; paidAt: string };
+}
+
+export interface CashSessionOpenedEventPayload {
+  session: { syncId: string; userId: number; storeId: number; openingAmount: number; openedAt: string };
+}
+
+export interface CashSessionClosedEventPayload {
+  close: { sessionSyncId: string; userId: number; storeId: number; closingAmount: number; closedAt: string };
 }
 
 // Demande d'approbation (dépense, stock manuel) : copie de la ligne, l'identité est le syncId.

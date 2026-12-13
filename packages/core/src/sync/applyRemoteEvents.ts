@@ -12,11 +12,14 @@ import { APPROVAL_GATED_EVENT_TYPES, assertWorkerEventApproved, isEventAlreadyAp
 import { replayRefund } from "../services/RefundsService";
 import { replayCreditRepayment } from "../services/CreditsService";
 import { replayDebtPayment } from "../services/DebtsService";
+import { replayCashSessionClosed, replayCashSessionOpened } from "../services/CashSessionService";
 import { COMMAND_EVENT_TYPES } from "./syncEvents";
 import type {
   RefundCreatedEventPayload,
   CreditRepaymentCreatedEventPayload,
   DebtPaymentCreatedEventPayload,
+  CashSessionOpenedEventPayload,
+  CashSessionClosedEventPayload,
   ApprovalRequestCreatedEventPayload,
   ApprovalRequestDecidedEventPayload,
   ExpenseCreatedEventPayload,
@@ -557,6 +560,7 @@ async function applyExpenseCreated(db: Database, payload: ExpenseCreatedEventPay
       paymentMethod: payload.expense.paymentMethod,
       userId: payload.expense.userId,
       storeId: payload.expense.storeId,
+      ...(payload.expense.createdAt ? { createdAt: payload.expense.createdAt } : {}),
     })
     .returning()
     .get();
@@ -568,6 +572,7 @@ async function applyExpenseCreated(db: Database, payload: ExpenseCreatedEventPay
     method: payload.payment.method,
     amount: payload.payment.amount,
     storeId: payload.payment.storeId,
+    receivedBy: payload.expense.userId,
     createdAt: payload.payment.createdAt,
   });
 }
@@ -618,6 +623,10 @@ export async function applyRemoteSyncEvent(
       return replayCreditRepayment(db, event.payload as CreditRepaymentCreatedEventPayload);
     case "debtPayment.created":
       return replayDebtPayment(db, event.payload as DebtPaymentCreatedEventPayload, verifiedApproverId);
+    case "cashSession.opened":
+      return replayCashSessionOpened(db, event.payload as CashSessionOpenedEventPayload);
+    case "cashSession.closed":
+      return replayCashSessionClosed(db, event.payload as CashSessionClosedEventPayload);
     case "sale.created":
       return applySaleCreated(db, event.payload as SaleCreatedEventPayload);
     case "stockEntry.created":

@@ -9,6 +9,9 @@ import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { assertValidAmount } from "../domain/validation";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 import { getPaymentKind } from "../domain/paymentKinds";
+import { loadActorPermissions } from "../sync/workerApproval";
+import { assertReplayTime } from "../sync/replay";
+import { buildSyncEvent, emitSyncEvent, type CashSessionClosedEventPayload, type CashSessionOpenedEventPayload } from "../sync/syncEvents";
 
 // Une session est scopée par (utilisateur, boutique) — un même caissier peut
 // avoir une session ouverte par boutique s'il opère sur plusieurs.
@@ -41,26 +44,69 @@ export async function openSession(
   assertValidAmount(input.openingAmount, { allowZero: true });
   // Vérification et création dans une seule transaction : deux ouvertures
   // simultanées (double clic) créaient deux sessions ouvertes pour la même personne.
-  return withTransaction(async () => {
+  const { session, created } = await withTransaction(async () => {
     const existing = await getActiveSession(db, input.userId, input.storeId);
-    if (existing) return existing;
-
-    const session = await db
-      .insert(schema.cashSessions)
-      .values({ userId: input.userId, storeId: input.storeId, openingAmount: input.openingAmount })
-      .returning()
-      .get();
-
-    await logAction(db, {
-      userId: input.userId,
-      action: "open_cash_session",
-      entity: "cash_session",
-      entityId: session.id,
-      metadata: { openingAmount: input.openingAmount },
-    });
-
-    return session;
+    if (existing) return { session: existing, created: false };
+    return { session: await insertSession(db, input), created: true };
   });
+  if (created) {
+    emitSyncEvent(
+      buildSyncEvent<CashSessionOpenedEventPayload>(
+        "cashSession.opened",
+        { session: { syncId: session.syncId!, userId: input.userId, storeId: input.storeId, openingAmount: session.openingAmount, openedAt: session.openedAt } },
+        { actorId: input.userId },
+      ),
+    );
+  }
+  return session;
+}
+
+async function insertSession(db: Database, input: OpenSessionInput, replay?: { syncId: string; openedAt: string }) {
+  const session = await db
+    .insert(schema.cashSessions)
+    .values({ userId: input.userId, storeId: input.storeId, openingAmount: input.openingAmount, ...(replay ?? {}) })
+    .returning()
+    .get();
+
+  await logAction(db, {
+    userId: input.userId,
+    action: "open_cash_session",
+    entity: "cash_session",
+    entityId: session.id,
+    metadata: { openingAmount: input.openingAmount },
+  });
+
+  return session;
+}
+
+/**
+ * Maître : rejoue une ouverture de caisse faite sur un appareil relié. Une seule caisse ouverte par personne et par
+ * boutique sur tout le réseau : s'il y en a déjà une, elle reste la seule (comme une seconde ouverture sur un poste).
+ */
+export async function replayCashSessionOpened(db: Database, payload: CashSessionOpenedEventPayload): Promise<void> {
+  const { session } = payload;
+  if (await db.select({ id: schema.cashSessions.id }).from(schema.cashSessions).where(eq(schema.cashSessions.syncId, session.syncId)).get()) return;
+  requirePermission(await loadActorPermissions(db, session.userId), "open_close_cash");
+  assertValidAmount(session.openingAmount, { allowZero: true });
+  if (await getActiveSession(db, session.userId, session.storeId)) return;
+  await insertSession(db, session, { syncId: session.syncId, openedAt: assertReplayTime(session.openedAt) });
+}
+
+/** Maître : rejoue une clôture. Le montant attendu est recalculé ici, sur ses propres encaissements. */
+export async function replayCashSessionClosed(db: Database, payload: CashSessionClosedEventPayload): Promise<void> {
+  const { close } = payload;
+  let current = await db.select().from(schema.cashSessions).where(eq(schema.cashSessions.syncId, close.sessionSyncId)).get();
+  // Ouverture ignorée (une caisse était déjà ouverte) : la clôture porte sur celle-là.
+  if (!current) current = await getActiveSession(db, close.userId, close.storeId);
+  if (!current) throw new Error(t("coreErrors.cashSession.notFound"));
+  if (current.closedAt) {
+    // Renvoi après un accusé perdu : déjà enregistrée à l'identique.
+    if (current.closedAt === close.closedAt && current.closingAmount === roundMoney(close.closingAmount)) return;
+    throw new Error(t("coreErrors.cashSession.alreadyClosed"));
+  }
+  requirePermission(await loadActorPermissions(db, close.userId), "open_close_cash");
+  assertValidAmount(close.closingAmount, { allowZero: true });
+  await closeInTransaction(db, current, close.closingAmount, assertReplayTime(close.closedAt));
 }
 
 // Montant théoriquement présent dans le tiroir : le fond de caisse d'ouverture
@@ -71,8 +117,11 @@ export async function openSession(
 export async function getExpectedCashAmount(
   db: Database,
   session: typeof schema.cashSessions.$inferSelect,
+  // Clôture faite sur un appareil relié et reçue plus tard : ce qui a été encaissé après son heure ne compte pas.
+  until = "9999-12-31 23:59:59",
 ): Promise<number> {
   const conditions = [
+    lte(schema.payments.createdAt, until),
     eq(schema.payments.method, "cash"),
     eq(schema.payments.receivedBy, session.userId),
     gte(schema.payments.createdAt, session.openedAt),
@@ -89,7 +138,7 @@ export async function getExpectedCashAmount(
   const repayments = await db
     .select()
     .from(schema.creditRepayments)
-    .where(and(eq(schema.creditRepayments.receivedBy, session.userId), gte(schema.creditRepayments.paidAt, session.openedAt)));
+    .where(and(eq(schema.creditRepayments.receivedBy, session.userId), gte(schema.creditRepayments.paidAt, session.openedAt), lte(schema.creditRepayments.paidAt, until)));
   const cashRepayments = repayments.filter(
     (r) => (r.method == null || r.method === "cash") && (session.storeId == null || r.storeId == null || r.storeId === session.storeId),
   );
@@ -122,6 +171,7 @@ export async function getExpectedCashAmount(
         eq(schema.payments.method, "cash"),
         eq(schema.payments.receivedBy, session.userId),
         gte(schema.expenses.createdAt, session.openedAt),
+        lte(schema.expenses.createdAt, until),
         ...(session.storeId != null ? [eq(schema.payments.storeId, session.storeId)] : []),
       ),
     );
@@ -139,6 +189,7 @@ export async function getExpectedCashAmount(
         eq(schema.supplierDebtPayments.method, "cash"),
         eq(schema.supplierDebtPayments.paidBy, session.userId),
         gte(schema.supplierDebtPayments.paidAt, session.openedAt),
+        lte(schema.supplierDebtPayments.paidAt, until),
         ...(session.storeId != null ? [eq(schema.supplierDebts.storeId, session.storeId)] : []),
       ),
     );
@@ -155,6 +206,7 @@ export async function getExpectedCashAmount(
         eq(schema.vatPayments.createdBy, session.userId),
         isNull(schema.vatPayments.cancelledAt),
         gte(schema.vatPayments.createdAt, session.openedAt),
+        lte(schema.vatPayments.createdAt, until),
         ...(session.storeId != null ? [eq(schema.vatPayments.storeId, session.storeId)] : []),
       ),
     );
@@ -194,8 +246,22 @@ export async function closeSession(
   if (current.closedAt) throw new Error(t("coreErrors.cashSession.alreadyClosed"));
   assertValidAmount(input.closingAmount, { allowZero: true });
 
-  const expectedAmount = roundMoney(await getExpectedCashAmount(db, current));
-  const closingAmount = roundMoney(input.closingAmount);
+  const result = await closeInTransaction(db, current, input.closingAmount, new Date().toISOString().replace("T", " ").slice(0, 19));
+  const { session } = result;
+  emitSyncEvent(
+    buildSyncEvent<CashSessionClosedEventPayload>(
+      "cashSession.closed",
+      { close: { sessionSyncId: session.syncId!, userId: session.userId, storeId: session.storeId ?? 1, closingAmount: session.closingAmount!, closedAt: session.closedAt! } },
+      { actorId: session.userId },
+    ),
+  );
+  return result;
+}
+
+// Pas de transaction propre : l'écriture est gardée par sa condition « encore ouverte ».
+async function closeInTransaction(db: Database, current: typeof schema.cashSessions.$inferSelect, counted: number, closedAt: string) {
+  const expectedAmount = roundMoney(await getExpectedCashAmount(db, current, closedAt));
+  const closingAmount = roundMoney(counted);
   const difference = roundMoney(closingAmount - expectedAmount);
   const settings = await getSettings(db);
   const alert = Math.abs(difference) > (settings.cashVarianceThreshold ?? 0);
@@ -209,10 +275,10 @@ export async function closeSession(
       // HH:MM:SS", UTC, sans millisecondes) — un .toISOString() brut produit
       // un format différent ("...T...Z" + ms) qui s'affichait de façon
       // incohérente à côté d'openedAt dans le rapport Caisse.
-      closedAt: new Date().toISOString().replace("T", " ").slice(0, 19),
+      closedAt,
     })
     // Garde atomique : deux clôtures simultanées ne passent pas toutes les deux.
-    .where(and(eq(schema.cashSessions.id, input.sessionId), isNull(schema.cashSessions.closedAt)))
+    .where(and(eq(schema.cashSessions.id, current.id), isNull(schema.cashSessions.closedAt)))
     .returning()
     .get();
   if (!session) throw new Error(t("coreErrors.cashSession.alreadyClosed"));

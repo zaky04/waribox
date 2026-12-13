@@ -1160,6 +1160,14 @@ export const MIGRATIONS: Migration[] = [
       ...["sales", "sale_items", "payments", "customer_credits", "refunds", "refund_items", "credit_repayments", "supplier_debts", "supplier_debt_payments"].map(backfillSyncId),
     ],
   },
+  {
+    id: 54,
+    statements: [
+      "ALTER TABLE cash_sessions ADD COLUMN sync_id TEXT",
+      "CREATE UNIQUE INDEX idx_cash_sessions_sync_id ON cash_sessions(sync_id) WHERE sync_id IS NOT NULL",
+      backfillSyncId("cash_sessions"),
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

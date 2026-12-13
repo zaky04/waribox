@@ -5,6 +5,7 @@ import { users } from "./users";
 
 export const cashSessions = sqliteTable("cash_sessions", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  syncId: text("sync_id").$defaultFn(() => crypto.randomUUID()),
   userId: integer("user_id")
     .notNull()
     .references(() => users.id),

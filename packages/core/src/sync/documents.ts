@@ -1,6 +1,6 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
-import { eq, gte, inArray, ne } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, ne } from "drizzle-orm";
 import { inChunks } from "../domain/periodReads";
 import { uniqueSaleNumber } from "../services/documentNumber";
 
@@ -41,6 +41,7 @@ const SPECS: DocumentSpec[] = [
   { key: "creditRepayments", table: schema.creditRepayments, refs: { creditId: schema.customerCredits } },
   { key: "supplierDebts", table: schema.supplierDebts, refs: {}, omit: ["purchaseId"] },
   { key: "supplierDebtPayments", table: schema.supplierDebtPayments, refs: { debtId: schema.supplierDebts } },
+  { key: "cashSessions", table: schema.cashSessions, refs: {} },
 ];
 
 const sqlTime = (date: Date) => date.toISOString().replace("T", " ").slice(0, 19);
@@ -81,7 +82,14 @@ async function selectRows(db: Database, options: { history: boolean; now: Date }
     ...(await rowsWhere(db, schema.sales, schema.sales.id, [...ids(refunds, "saleId"), ...ids(credits, "saleId")])),
   ]);
 
+  const cashSessions = byId([
+    ...((await db.select().from(schema.cashSessions).where(isNull(schema.cashSessions.closedAt))) as Record<string, unknown>[]),
+    ...((await db.select().from(schema.cashSessions).where(gte(schema.cashSessions.openedAt, since))) as Record<string, unknown>[]),
+    ...((await db.select().from(schema.cashSessions).where(gte(schema.cashSessions.closedAt, since))) as Record<string, unknown>[]),
+  ]);
+
   return {
+    cashSessions,
     sales,
     saleItems: byId(await rowsWhere(db, schema.saleItems, schema.saleItems.saleId, ids(sales, "id"))),
     refunds: byId(refunds),
@@ -150,6 +158,24 @@ export async function applyDocuments(db: Database, documents: Documents): Promis
         if (spec.uniqueNumber) row.number = await spec.uniqueNumber(db, row.number as string, source.syncId);
         await db.insert(spec.table).values(row).run();
       }
+    }
+    if (spec.key === "cashSessions") await dropShadowSessions(db, rows);
+  }
+}
+
+/**
+ * Une seule caisse ouverte par personne et par boutique : celle du Maître. Une ouverture faite ici qu'il n'a pas gardée
+ * (il y en avait déjà une) est retirée. Appelé seulement quand plus rien n'attend d'être envoyé.
+ */
+async function dropShadowSessions(db: Database, rows: DocumentRow[]): Promise<void> {
+  const known = new Set(rows.map((r) => r.syncId));
+  for (const open of rows.filter((r) => r.closedAt == null)) {
+    const local = await db
+      .select({ id: schema.cashSessions.id, syncId: schema.cashSessions.syncId })
+      .from(schema.cashSessions)
+      .where(and(eq(schema.cashSessions.userId, open.userId as number), eq(schema.cashSessions.storeId, open.storeId as number), isNull(schema.cashSessions.closedAt)));
+    for (const session of local) {
+      if (!known.has(session.syncId)) await db.delete(schema.cashSessions).where(eq(schema.cashSessions.id, session.id)).run();
     }
   }
 }

@@ -534,7 +534,7 @@
   "network": {
     "heading": "Network mode",
     "description": "Share this database with other devices on the same local network (Master/Worker), or stay in Solo mode — a single device, as today.",
-    "intro": "Choose a role for this device: Main (hosts the network) or Linked device (joins a main device already running). Sales, refunds, credit and debt settlements, stock movements, expenses and approval requests are shared between linked devices; a linked device keeps working offline and resyncs afterwards. The main device is the reference for the catalog (products, prices, customers, users, settings) and stock levels: a linked device receives them automatically and does not change them. Purchases, stock counts, write-offs, expense corrections and point adjustments are done on the main device.",
+    "intro": "Choose a role for this device: Main (hosts the network) or Linked device (joins a main device already running). Sales, refunds, credit and debt settlements, cash drawer sessions, stock movements, expenses and approval requests are shared between linked devices; a linked device keeps working offline and resyncs afterwards. The main device is the reference for the catalog (products, prices, customers, users, settings) and stock levels: a linked device receives them automatically and does not change them. Purchases, stock counts, write-offs, expense corrections and point adjustments are done on the main device.",
     "deviceName": "This device's name",
     "deviceNamePlaceholder": "E.g.: Manager's phone",
     "defaultMasterName": "WariBox Master",
@@ -606,7 +606,7 @@
     "banner": {
       "connected": "Linked device — connected to Master “{{master}}”",
       "offline": "Linked device — offline: your sales are kept and will be sent when the network is back",
-      "rules": "Catalog and stock come from the main device. Sales, refunds and credit and debt settlements are shared. Purchases, stock counts and corrections are done on the main device. Service tickets, quotes and the cash drawer stay on this device (not shared yet).",
+      "rules": "Catalog and stock come from the main device. Sales, refunds, credit and debt settlements and the cash drawer are shared. Purchases, stock counts and corrections are done on the main device. Service tickets and quotes stay on this device (not shared yet).",
       "applyError": "A change from the Master could not be applied: {{reason}}"
     },
     "joinConfirm": "Joining a network replaces ALL the data on this device (products, customers, sales, stock...) with the Master's. A safety copy will be saved first. Continue?",
