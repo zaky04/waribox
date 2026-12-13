@@ -1179,6 +1179,80 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  // Pharmacie : assurance / tiers payant (organismes, produits pris en charge, créances, règlements, rejets).
+  {
+    id: 56,
+    statements: [
+      `CREATE TABLE pharmacy_insurers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        contact TEXT,
+        coverage_rate REAL NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE TABLE pharmacy_insurable_products (
+        product_id INTEGER PRIMARY KEY REFERENCES products(id),
+        insurable INTEGER NOT NULL
+      )`,
+      `CREATE TABLE insurance_claims (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sale_id INTEGER NOT NULL UNIQUE REFERENCES sales(id),
+        insurer_id INTEGER NOT NULL REFERENCES pharmacy_insurers(id),
+        store_id INTEGER,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        member_number TEXT NOT NULL,
+        patient_name TEXT NOT NULL,
+        rate REAL NOT NULL,
+        base_amount REAL NOT NULL,
+        amount REAL NOT NULL,
+        invoiced_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      "CREATE INDEX idx_insurance_claims_insurer ON insurance_claims(insurer_id)",
+      "CREATE INDEX idx_insurance_claims_created ON insurance_claims(created_at)",
+      `CREATE TABLE insurance_claim_refunds (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        claim_id INTEGER NOT NULL REFERENCES insurance_claims(id),
+        refund_id INTEGER NOT NULL REFERENCES refunds(id),
+        amount REAL NOT NULL,
+        lost_amount REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE TABLE insurance_rejections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        claim_id INTEGER NOT NULL REFERENCES insurance_claims(id),
+        amount REAL NOT NULL,
+        mode TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        credit_id INTEGER REFERENCES customer_credits(id),
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE TABLE insurance_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        insurer_id INTEGER NOT NULL REFERENCES pharmacy_insurers(id),
+        store_id INTEGER,
+        method TEXT NOT NULL,
+        amount REAL NOT NULL,
+        paid_at TEXT NOT NULL,
+        note TEXT,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        cancelled_at TEXT,
+        cancelled_by INTEGER REFERENCES users(id),
+        cancel_reason TEXT
+      )`,
+      `CREATE TABLE insurance_payment_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        payment_id INTEGER NOT NULL REFERENCES insurance_payments(id),
+        claim_id INTEGER NOT NULL REFERENCES insurance_claims(id),
+        amount REAL NOT NULL
+      )`,
+      "ALTER TABLE business_settings ADD COLUMN syscohada_account_assureurs TEXT NOT NULL DEFAULT '4112'",
+      "ALTER TABLE business_settings ADD COLUMN syscohada_account_pertes_creances TEXT NOT NULL DEFAULT '651'",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

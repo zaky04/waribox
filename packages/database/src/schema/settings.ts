@@ -113,6 +113,9 @@ export const businessSettings = sqliteTable("business_settings", {
   syscohadaAccountVariationStocks: text("syscohada_account_variation_stocks").notNull().default("6031"),
   // Compte débité par les versements de TVA à l'État.
   syscohadaAccountTvaDue: text("syscohada_account_tva_due").notNull().default("4441"),
+  // Pharmacie, tiers payant : créance sur les organismes, et perte d'un rejet non réclamé au patient.
+  syscohadaAccountAssureurs: text("syscohada_account_assureurs").notNull().default("4112"),
+  syscohadaAccountPertesCreances: text("syscohada_account_pertes_creances").notNull().default("651"),
   // Repli utilisé par SyscohadaService.resolveExpenseAccount quand une
   // catégorie de dépense (texte libre, voir expenses.ts) n'a pas de
   // correspondance dans syscohadaExpenseAccounts.

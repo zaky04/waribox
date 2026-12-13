@@ -648,7 +648,9 @@
       "services": "Services vendus",
       "pertes": "Pertes de stock",
       "variationStocks": "Variation de stocks (contrepartie des pertes)",
-      "tvaDue": "TVA due (versements à l'État)"
+      "tvaDue": "TVA due (versements à l'État)",
+      "assureurs": "Organismes d'assurance (tiers payant)",
+      "pertesCreances": "Pertes sur créances (rejets d'assurance)"
     },
     "heading": "Numéros de compte",
     "hint": "Modifiables à tout moment — le référentiel SYSCOHADA est parfois révisé par l'OHADA, sans que le rôle de chaque compte (Clients, Ventes, Caisse...) ne change.",
@@ -954,6 +956,113 @@
       "seller": "Vendu par",
       "returned": "dont {{count}} remboursé(s)",
       "failed": "La lecture du registre a échoué."
+    },
+    "insurance": {
+      "tab": "Tiers payant",
+      "balanceAsset": "Créances sur les organismes d'assurance",
+      "lossCategory": "Rejets d'assurance",
+      "summaryShare": "Tiers payant : parts assureurs de la période",
+      "summaryDue": "Tiers payant : reste dû sur ces ventes",
+      "sheet": "Tiers payant",
+      "journal": {
+        "loss": "Rejet d'assurance non réclamé ({{piece}})",
+        "toPatient": "Rejet d'assurance réclamé au patient ({{piece}})",
+        "payment": "Règlement de l'assureur {{insurer}}",
+        "paymentCancel": "Annulation d'un règlement de {{insurer}}"
+      },
+      "columns": {
+        "date": "Date",
+        "sale": "Vente",
+        "insurer": "Organisme",
+        "patient": "Patient",
+        "member": "Matricule",
+        "rate": "Taux (%)",
+        "share": "Part assureur",
+        "paid": "Réglé",
+        "rejected": "Rejeté",
+        "due": "Reste dû"
+      },
+      "title": "Tiers payant",
+      "masterOnly": "Le tiers payant se gère sur l'appareil principal.",
+      "failed": "L'opération a échoué.",
+      "tabs": {
+        "claims": "Créances et bordereaux",
+        "payments": "Règlements",
+        "insurers": "Organismes",
+        "products": "Produits pris en charge"
+      },
+      "allInsurers": "Tous les organismes",
+      "openOnly": "Seulement ce qui reste à régler",
+      "selectedDue": "{{count}} prise(s) en charge — reste dû : {{amount}}",
+      "exportPdf": "Bordereau PDF",
+      "exportExcel": "Bordereau Excel",
+      "markInvoiced": "Marquer comme envoyées",
+      "recordPayment": "Enregistrer un règlement",
+      "pickInsurer": "Choisissez un organisme pour préparer un bordereau ou enregistrer son règlement.",
+      "paymentFrom": "Règlement de {{insurer}}",
+      "amountReceived": "Montant reçu",
+      "method": "Mode de règlement",
+      "methods": {
+        "cash": "Espèces",
+        "card": "Carte ou chèque",
+        "mobile_money": "Mobile Money",
+        "bank_transfer": "Virement"
+      },
+      "note": "Référence ou note",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "reason": "Motif",
+      "reject": "Rejet",
+      "rejectTitle": "Rejet sur la vente {{sale}} ({{patient}})",
+      "rejectedAmount": "Montant rejeté",
+      "bearer": "Qui supporte ce montant ?",
+      "bearerPatient": "Le patient (créance client)",
+      "bearerLoss": "La pharmacie (perte)",
+      "confirmRejection": "Enregistrer le rejet",
+      "noClaims": "Aucune prise en charge à afficher.",
+      "noPayments": "Aucun règlement enregistré.",
+      "noInsurers": "Aucun organisme. Ajoutez-en un pour proposer la prise en charge à la caisse.",
+      "select": "Sélectionner la vente {{sale}}",
+      "cancelPayment": "Annuler",
+      "cancelPaymentTitle": "Annuler le règlement de {{insurer}} ({{amount}})",
+      "confirmCancelPayment": "Annuler ce règlement",
+      "cancelled": "Annulé : {{reason}}",
+      "newInsurer": "Ajouter un organisme",
+      "insurerName": "Nom de l'organisme",
+      "contact": "Contact",
+      "active": "Proposé à la caisse",
+      "inactive": "Désactivé",
+      "edit": "Modifier",
+      "productsHint": "Cochez les produits pris en charge. Par défaut : ceux sur ordonnance.",
+      "refineSearch": "Seuls les 100 premiers sont affichés : précisez la recherche.",
+      "statement": "Bordereau",
+      "statementTitle": "Bordereau — {{insurer}}",
+      "statementSubtitle": "Établi le {{date}}",
+      "statementTotal": "Total dû",
+      "status": {
+        "toInvoice": "À envoyer",
+        "invoiced": "Envoyée",
+        "partial": "Réglée en partie",
+        "settled": "Soldée",
+        "rejected": "Rejetée",
+        "overpaid": "Trop perçu à déduire"
+      },
+      "sale": {
+        "insurer": "Prise en charge (assurance)",
+        "none": "Aucune",
+        "memberNumber": "Matricule de l'assuré",
+        "rate": "Taux de prise en charge (%)",
+        "insurerShare": "Part assureur",
+        "patientShare": "À payer par le patient",
+        "nothingCovered": "Aucun article de ce panier n'est pris en charge.",
+        "noInsurer": "Aucun organisme enregistré (onglet Tiers payant).",
+        "missing": "Saisissez le matricule et le nom du patient."
+      },
+      "receipt": {
+        "share": "Prise en charge {{insurer}} ({{rate}} %) : {{amount}}",
+        "patient": "Part patient : {{amount}}"
+      }
     }
   },
   "stock": {
@@ -1923,7 +2032,25 @@
       "breakQuantityPositive": "Indique le nombre de boîtes à détailler (supérieur à zéro).",
       "noPackLink": "Ce produit n'a pas de présentation détaillée (ex. plaquette) : ajoute-la d'abord dans Produits.",
       "notEnoughToBreak": "Pas assez de boîtes sellables à détailler ({{available}} disponible).",
-      "prescriptionDateInvalid": "Date d'ordonnance invalide (elle ne peut pas être dans le futur)."
+      "prescriptionDateInvalid": "Date d'ordonnance invalide (elle ne peut pas être dans le futur).",
+      "insurance": {
+        "rateInvalid": "Le taux de prise en charge doit être compris entre 0 et 100 %.",
+        "nameRequired": "Saisissez le nom de l'organisme.",
+        "nameTaken": "Un organisme porte déjà ce nom.",
+        "notPharmacy": "Le tiers payant n'est disponible qu'en activité pharmacie.",
+        "insurerInactive": "Cet organisme n'existe plus ou est désactivé.",
+        "patientRequired": "La prise en charge exige le nom du patient et son matricule.",
+        "nothingCovered": "Aucun article de cette vente n'est pris en charge.",
+        "paidTooMuch": "Le montant encaissé dépasse la part du patient.",
+        "methodInvalid": "Choisissez un mode de règlement.",
+        "dateInvalid": "La date du règlement ne peut pas être dans le futur.",
+        "cashToday": "Des espèces sont enregistrées le jour où elles sont reçues.",
+        "tooMuch": "Le montant dépasse ce qui reste dû ({{due}}).",
+        "reasonRequired": "Le motif est obligatoire.",
+        "alreadyCancelled": "Ce règlement est introuvable ou déjà annulé.",
+        "modeInvalid": "Choisissez qui supporte le rejet.",
+        "claimNotFound": "Créance introuvable."
+      }
     },
     "cashSession": {
       "notFound": "Session de caisse introuvable.",
@@ -2332,7 +2459,9 @@
     "services": "Services vendus",
     "pertes": "Charges diverses — pertes de stock",
     "variationStocks": "Variations des stocks de marchandises",
-    "tvaDue": "État, TVA due"
+    "tvaDue": "État, TVA due",
+    "assureurs": "Organismes d'assurance (tiers payant)",
+    "pertesCreances": "Pertes sur créances"
   },
   "syscohadaLabels": {
     "walkInCustomer": "Client comptant",
@@ -2702,7 +2831,8 @@
     "approve_prices": "Approuver les changements de prix",
     "approve_payments": "Approuver les paiements fournisseurs",
     "manage_vat_payments": "Saisir les versements de TVA",
-    "manage_service_incidents": "Déclarer les pièces perdues ou abîmées"
+    "manage_service_incidents": "Déclarer les pièces perdues ou abîmées",
+    "manage_insurance": "Gérer le tiers payant (organismes, bordereaux, règlements, rejets)"
   },
   "purchasesControls": {
     "invoiceReference": "N° de facture du fournisseur",

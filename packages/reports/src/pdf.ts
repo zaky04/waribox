@@ -366,6 +366,7 @@ export interface BalanceSheetReportData {
   actifTotal: number;
   payables: number;
   vatDue: number;
+  moduleAssets?: { label: string; amount: number }[];
   moduleLiabilities: { label: string; amount: number }[];
   passifTotal: number;
   equity: number;
@@ -380,6 +381,7 @@ export function buildBalanceSheetReportPdf(data: BalanceSheetReportData): Blob {
     [t("documents.reports.balanceSheet.rowReceivables"), formatAmountPlain(data.receivables)],
     ...(data.ticketReceivables > 0 ? [[t("documents.reports.balanceSheet.rowTicketReceivables"), formatAmountPlain(data.ticketReceivables)]] : []),
     ...(data.supplierAdvances > 0 ? [[t("documents.reports.balanceSheet.rowSupplierAdvances"), formatAmountPlain(data.supplierAdvances)]] : []),
+    ...(data.moduleAssets ?? []).map((a) => [a.label, formatAmountPlain(a.amount)]),
     [t("documents.reports.balanceSheet.rowTotalAssets"), formatAmountPlain(data.actifTotal)],
     [t("documents.reports.balanceSheet.rowPayables"), formatAmountPlain(data.payables)],
     [t("documents.reports.balanceSheet.rowVatDue"), formatAmountPlain(data.vatDue)],
@@ -535,5 +537,26 @@ export function buildCashSessionsReportPdf(data: CashSessionsReportData): Blob {
       t("documents.reports.cashSessions.columnDifference"),
     ],
     rows,
+  );
+}
+
+export interface InsuranceStatementData {
+  insurerName: string;
+  date: string;
+  rows: { date: string; sale: string; patient: string; member: string; rate: number; share: number; due: number }[];
+  total: number;
+}
+
+/** Bordereau adressé à un organisme d'assurance : les prises en charge à régler. */
+export function buildInsuranceStatementPdf(data: InsuranceStatementData): Blob {
+  const column = (key: string) => t(`pharmacy.insurance.columns.${key}`);
+  return buildReportPdf(
+    t("pharmacy.insurance.statementTitle", { insurer: data.insurerName }),
+    t("pharmacy.insurance.statementSubtitle", { date: data.date }),
+    ["date", "sale", "patient", "member", "rate", "share", "due"].map(column),
+    [
+      ...data.rows.map((r) => [r.date, r.sale, r.patient, r.member, r.rate, formatAmountPlain(r.share), formatAmountPlain(r.due)]),
+      ["", "", "", "", "", t("pharmacy.insurance.statementTotal"), formatAmountPlain(data.total)],
+    ],
   );
 }

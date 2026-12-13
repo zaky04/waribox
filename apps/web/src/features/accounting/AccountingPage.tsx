@@ -340,6 +340,12 @@ export function AccountingPage() {
                 <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.supplierAdvances)}</strong>
               </div>
             )}
+            {balanceSheet.moduleAssets?.map((a) => (
+              <div key={a.id} style={cardStyle}>
+                <span style={{ color: "var(--color-text-muted)" }}>{a.label}</span>
+                <strong style={{ fontSize: 22 }}>{formatAmount(a.amount)}</strong>
+              </div>
+            ))}
             <div style={cardStyle}>
               <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.totalAssets")}</span>
               <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.actifTotal)}</strong>

@@ -34,6 +34,8 @@ import {
   findUnitInStock,
   listSaleSerials,
   listSerialProfiles,
+  getSaleInsurance,
+  isRelayDevice,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { buildReceipt, buildReceiptPdf, type ReceiptData } from "@gestion-boutique/printer";
@@ -67,6 +69,8 @@ import { getScaleMode } from "../supermarche/scaleMode";
 import { CloseCashSessionPanel } from "./CloseCashSessionPanel";
 import { OpenCashSessionScreen } from "./OpenCashSessionScreen";
 import { SimpleCashScreen } from "./SimpleCashScreen";
+import { EMPTY_INSURANCE, InsuranceSaleFields, useInsurance } from "../pharmacie/InsuranceSaleFields";
+import { insuranceReceiptNotes } from "../pharmacie/insuranceReceipt";
 import { MoleculeList } from "../pharmacie/MoleculeList";
 import { EMPTY_PRESCRIPTION, PrescriptionFields } from "../pharmacie/PrescriptionFields";
 import { useBarcodeScanner } from "./useBarcodeScanner";
@@ -177,6 +181,7 @@ export function SalesPage() {
   // Pack Pharmacie : ordonnance (si le panier contient un produit sur ordonnance)
   // et équivalents proposés pour un produit du panier.
   const [prescription, setPrescription] = useState(EMPTY_PRESCRIPTION);
+  const [insurance, setInsurance] = useState(EMPTY_INSURANCE);
   // Téléphonie : produits suivis à l'IMEI (vide pour les autres activités) et numéros choisis pour le panier.
   const [trackedProducts, setTrackedProducts] = useState<Set<number>>(new Set());
   const [pickedSerials, setPickedSerials] = useState<PickedSerial[]>([]);
@@ -470,13 +475,23 @@ export function SalesPage() {
     roundMoney(invoicePromoDiscount + redemptionDiscount),
   );
 
-  const paidValuePreview = amountPaid === "" ? total : Number(amountPaid);
-  const needsCustomerIdentification = paymentMethod === "credit" || paidValuePreview < total;
+  // Tiers payant (pharmacie, appareil principal, hors caisse simplifiée) : le patient ne doit que sa part.
+  const insuranceEnabled = businessSettings?.sectorType === "pharmacie" && !isRelayDevice() && mode !== "simple";
+  const insuranceLines = cart.map((line) => {
+    const percent = lineDiscount(line.productId).percent;
+    const gross = line.quantity * line.unitPrice;
+    return { variantId: line.variantId, total: roundMoney(gross - (percent > 0 ? gross * (percent / 100) : 0)) };
+  });
+  const cover = useInsurance(insuranceEnabled, insurance, insuranceLines, invoicePromoDiscount + redemptionDiscount);
+  const amountDue = cover.active ? Math.max(0, roundMoney(total - cover.share)) : total;
+
+  const paidValuePreview = amountPaid === "" ? amountDue : Number(amountPaid);
+  const needsCustomerIdentification = paymentMethod === "credit" || paidValuePreview < amountDue;
 
   // Aide-mémoire purement local pour le caissier — jamais envoyé à createSale
   // ni stocké : "Montant payé" reste la seule valeur qui pilote le
   // crédit/partiel.
-  const changeDue = Math.max(0, (Number(cashReceived) || 0) - total);
+  const changeDue = Math.max(0, (Number(cashReceived) || 0) - amountDue);
 
   const cartNeedsPrescription = cart.some((l) => products.find((p) => p.id === l.productId)?.requiresPrescription);
 
@@ -538,10 +553,22 @@ export function SalesPage() {
       return;
     }
 
+    const patientName = insurance.patientName.trim() || (cartNeedsPrescription ? prescription.patientName.trim() : "");
+    if (cover.active && (!insurance.memberNumber.trim() || !patientName)) {
+      setCheckoutError(t("pharmacy.insurance.sale.missing"));
+      return;
+    }
+
     checkingOutRef.current = true;
     setCheckingOut(true);
     try {
-      const paidValue = amountPaid === "" ? total : Number(amountPaid);
+      const paidValue = amountPaid === "" ? amountDue : Number(amountPaid);
+      const extensions = {
+        ...(serialsToSell.length > 0 ? { telephonie: { serials: serialsToSell.map((s) => s.serial) } } : {}),
+        ...(cover.active
+          ? { pharmacie: { insurerId: Number(insurance.insurerId), memberNumber: insurance.memberNumber, patientName, rate: cover.rate } }
+          : {}),
+      };
 
       const submitSale = (expiredOverride: boolean) => approval.run((a) => createSale(db, {
         approval: a,
@@ -575,7 +602,7 @@ export function SalesPage() {
         amountPaid: paidValue,
         surfaceLocationId,
         storeId: currentStoreId,
-        ...(serialsToSell.length > 0 ? { extensions: { telephonie: { serials: serialsToSell.map((s) => s.serial) } } } : {}),
+        ...(Object.keys(extensions).length > 0 ? { extensions } : {}),
       }, user.permissions));
 
       // Un lot périmé ne se vend pas : si la vente en a besoin, on propose la
@@ -595,10 +622,12 @@ export function SalesPage() {
         customers.find((c) => c.id === Number(customerId))?.fullName || newCustomerName.trim() || undefined;
 
       const serialNotes = serialsToSell.length > 0 ? serialReceiptNotes(t, await listSaleSerials(db, sale.id)) : [];
+      const covered = cover.active ? await getSaleInsurance(db, sale.id) : null;
+      const notes = [...serialNotes, ...(covered ? insuranceReceiptNotes(t, covered, sale.total) : [])];
 
       setLastSaleNumber(sale.number);
       setLastReceipt({
-        notes: serialNotes.length > 0 ? serialNotes : undefined,
+        notes: notes.length > 0 ? notes : undefined,
         businessName: businessSettings?.businessName ?? undefined,
         businessAddress: businessSettings?.address ?? undefined,
         businessPhone: businessSettings?.phone ?? undefined,
@@ -635,6 +664,7 @@ export function SalesPage() {
       setCart([]);
       setPickedSerials([]);
       setPrescription(EMPTY_PRESCRIPTION);
+      setInsurance(EMPTY_INSURANCE);
       setEquivalents(null);
       setCustomerId("");
       setNewCustomerName("");
@@ -1292,6 +1322,16 @@ export function SalesPage() {
             <div style={{ ...cardStyle, marginTop: 0 }}>
               {cartNeedsPrescription && <PrescriptionFields value={prescription} onChange={setPrescription} />}
               {serialPicker}
+              {insuranceEnabled && cart.length > 0 && (
+                <InsuranceSaleFields
+                  insurers={cover.insurers}
+                  value={insurance}
+                  onChange={setInsurance}
+                  share={cover.share}
+                  total={total}
+                  defaultPatientName={cartNeedsPrescription ? prescription.patientName : ""}
+                />
+              )}
 
               <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: 0 }}>{t("sales.customerOptionalHint")}</p>
 
@@ -1384,7 +1424,7 @@ export function SalesPage() {
                   type="number" step="any"
                   value={amountPaid}
                   onChange={(e) => setAmountPaid(e.target.value)}
-                  placeholder={total.toFixed(0)}
+                  placeholder={amountDue.toFixed(0)}
                 />
               </label>
 
@@ -1397,13 +1437,13 @@ export function SalesPage() {
                       type="number" step="any"
                       value={cashReceived}
                       onChange={(e) => setCashReceived(e.target.value)}
-                      placeholder={total.toFixed(0)}
+                      placeholder={amountDue.toFixed(0)}
                     />
                   </label>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     {[null, ...getCurrency().cashQuickAmounts].map((bill) => {
-                      const value = bill === null ? total : bill;
-                      const selected = total > 0 && Number(cashReceived) === value;
+                      const value = bill === null ? amountDue : bill;
+                      const selected = amountDue > 0 && Number(cashReceived) === value;
                       return (
                         <button
                           key={bill ?? "exact"}

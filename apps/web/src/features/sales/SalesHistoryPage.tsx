@@ -1,5 +1,6 @@
 import { RefundModal } from "../journals/RefundModal";
 import { serialReceiptNotes } from "../telephonie/serialNotes";
+import { insuranceReceiptNotes } from "../pharmacie/insuranceReceipt";
 import { useAuth } from "../auth/useAuth";
 import { formatAmount } from "../../lib/format";
 import {
@@ -10,6 +11,7 @@ import {
   listSaleItems,
   listSalePayments,
   getPrepaidAmountForSale,
+  getSaleInsurance,
   listSaleSerials,
   listSales,
   listStores,
@@ -173,6 +175,9 @@ export function SalesHistoryPage() {
       // Acompte versé avant la vente (commande) : il fait partie de ce que le client a payé.
       const prepaid = await getPrepaidAmountForSale(db, sale.id);
       const serialNotes = serialReceiptNotes(t, await listSaleSerials(db, sale.id));
+      // Tiers payant : le patient n'a payé que sa part (aucun paiement si la prise en charge est totale).
+      const covered = await getSaleInsurance(db, sale.id);
+      const notes = [...serialNotes, ...(covered ? insuranceReceiptNotes(t, covered, sale.total) : [])];
       const receiptData: ReceiptData = {
         businessName: settings?.businessName ?? undefined,
         businessAddress: settings?.address ?? undefined,
@@ -187,7 +192,7 @@ export function SalesHistoryPage() {
         fneStatus: (sale.fneStatus as ReceiptData["fneStatus"]) ?? undefined,
         fneReference: sale.fneReference ?? undefined,
         prescriptionRef: sale.prescriptionRef ?? undefined,
-        notes: serialNotes.length > 0 ? serialNotes : undefined,
+        notes: notes.length > 0 ? notes : undefined,
         lines: items.map((item) => {
           // Ligne vendue en conditionnement : « 1 × carton », comme sur le ticket de caisse.
           const pack = packTrace(item, item.unitPrice);
@@ -201,7 +206,7 @@ export function SalesHistoryPage() {
         tax: sale.taxTotal,
         total: sale.total,
         paymentMethod: payment?.method ?? "cash",
-        amountPaid: prepaid > 0 ? prepaid + (payment?.amount ?? 0) : (payment?.amount ?? sale.total),
+        amountPaid: prepaid > 0 ? prepaid + (payment?.amount ?? 0) : (payment?.amount ?? (covered ? 0 : sale.total)),
       };
       const blob = buildReceiptPdf(receiptData);
       await saveGeneratedFile(blob, `rapport-vente-${sale.number}-${timestampForFilename()}.pdf`);

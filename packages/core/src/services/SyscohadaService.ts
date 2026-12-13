@@ -4,7 +4,7 @@ import { t } from "@gestion-boutique/i18n";
 import { and, eq, gte, inArray, isNull, lte, notInArray, or } from "drizzle-orm";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { listExpenses } from "./ExpensesService";
-import { getTreasuryEntries } from "./journalExtensions";
+import { getMiscEntries, getThirdPartyShares, getTreasuryEntries } from "./journalExtensions";
 import { getAccruedCharges, getSettlingExpenses } from "./accruedChargeExtensions";
 import { getStockLosses } from "./LossesService";
 import type { DateRange } from "./ReportsService";
@@ -39,7 +39,9 @@ type AccountRole =
   | "services"
   | "pertes"
   | "variationStocks"
-  | "tvaDue";
+  | "tvaDue"
+  | "assureurs"
+  | "pertesCreances";
 
 export interface SyscohadaAccount {
   code: string;
@@ -71,6 +73,8 @@ async function loadAccountSettings(db: Database): Promise<SyscohadaAccountSettin
     pertes: account("pertes", s.syscohadaAccountPertes),
     variationStocks: account("variationStocks", s.syscohadaAccountVariationStocks),
     tvaDue: account("tvaDue", s.syscohadaAccountTvaDue),
+    assureurs: account("assureurs", s.syscohadaAccountAssureurs),
+    pertesCreances: account("pertesCreances", s.syscohadaAccountPertesCreances),
     defaultExpenseAccount: { code: s.syscohadaDefaultExpenseAccountCode, label: s.syscohadaDefaultExpenseAccountLabel },
   };
 }
@@ -94,6 +98,8 @@ export interface UpdateSyscohadaAccountsInput {
   syscohadaAccountPertes?: string;
   syscohadaAccountVariationStocks?: string;
   syscohadaAccountTvaDue?: string;
+  syscohadaAccountAssureurs?: string;
+  syscohadaAccountPertesCreances?: string;
   syscohadaDefaultExpenseAccountCode?: string;
   syscohadaDefaultExpenseAccountLabel?: string;
 }
@@ -273,6 +279,7 @@ export async function getJournalVentes(
   const refundedSales = await inChunks([...new Set(refunds.map((r) => r.saleId))], (ids) =>
     db.select().from(schema.sales).where(inArray(schema.sales.id, ids)),
   );
+  const thirdParties = await getThirdPartyShares(db, sales.map((s) => s.id), refunds.map((r) => r.id));
   const [salePaymentsById, orderPaymentsById, customersById] = await Promise.all([
     paymentsOf(db, "sale", sales.map((s) => s.id)),
     paymentsOf(db, "service_order", serviceOrders.map((so) => so.id)),
@@ -299,7 +306,13 @@ export async function getJournalVentes(
     for (const p of salePayments) {
       lines.push(line(utcToLocalDay(p.createdAt), sale.number, treasuryAccount(accounts, p.method), libelle, p.amount, 0));
     }
-    const creditPortion = round2(sale.total - paidTotal);
+    let creditPortion = round2(sale.total - paidTotal);
+    for (const third of thirdParties) {
+      const share = third.sales.get(sale.id) ?? 0;
+      if (share <= 0) continue;
+      lines.push(line(date, sale.number, third.account, libelle, share, 0));
+      creditPortion = round2(creditPortion - share);
+    }
     if (creditPortion > 0.01) lines.push(line(date, sale.number, accounts.clients, libelle, creditPortion, 0));
 
     if (ht > 0) lines.push(line(date, sale.number, accounts.ventes, libelle, 0, ht));
@@ -340,7 +353,14 @@ export async function getJournalVentes(
     const ht = round2(refund.total - tax);
     if (ht > 0) lines.push(line(date, piece, accounts.ventes, libelle, ht, 0));
     if (tax > 0) lines.push(line(date, piece, accounts.tvaVentes, libelle, tax, 0));
-    if (refund.total > 0) lines.push(line(date, piece, treasuryAccount(accounts, refund.method), libelle, 0, refund.total));
+    let returned = refund.total;
+    for (const third of thirdParties) {
+      const share = third.refunds.get(refund.id) ?? 0;
+      if (share <= 0) continue;
+      lines.push(line(date, piece, third.account, libelle, 0, share));
+      returned = round2(returned - share);
+    }
+    if (returned > 0) lines.push(line(date, piece, treasuryAccount(accounts, refund.method), libelle, 0, returned));
   }
 
   return sortLines(lines);
@@ -526,7 +546,8 @@ export async function getJournalTresorerie(
   for (const e of await getTreasuryEntries({ db, utcFrom: normalized.from, utcTo: normalized.to, storeId })) {
     const date = utcToLocalDay(e.at);
     const treasury = treasuryAccount(accounts, e.method);
-    const [debit, credit] = e.amount > 0 ? [treasury, accounts.clients] : [accounts.clients, treasury];
+    const counterpart = e.counterpart ?? accounts.clients;
+    const [debit, credit] = e.amount > 0 ? [treasury, counterpart] : [counterpart, treasury];
     lines.push(line(date, e.piece, debit, e.label, Math.abs(e.amount), 0));
     lines.push(line(date, e.piece, credit, e.label, 0, Math.abs(e.amount)));
   }
@@ -589,10 +610,16 @@ export async function getJournalOperationsDiverses(
     const value = round2(Math.abs(c.amount));
     if (value <= 0) continue;
     const mapping = mappings.find((m) => m.category === c.category);
-    const charge = mapping ? { code: mapping.accountCode, label: mapping.accountLabel } : accounts.defaultExpenseAccount;
+    const charge = c.chargeAccount ?? (mapping ? { code: mapping.accountCode, label: mapping.accountLabel } : accounts.defaultExpenseAccount);
     const [debit, credit] = c.amount > 0 ? [charge, c.account] : [c.account, charge];
     lines.push(line(utcToLocalDay(c.at), c.piece, debit, c.label, value, 0));
     lines.push(line(utcToLocalDay(c.at), c.piece, credit, c.label, 0, value));
+  }
+  for (const m of await getMiscEntries({ db, utcFrom: normalized.from, utcTo: normalized.to, storeId })) {
+    const value = round2(m.amount);
+    if (value <= 0) continue;
+    lines.push(line(utcToLocalDay(m.at), m.piece, m.debit, m.label, value, 0));
+    lines.push(line(utcToLocalDay(m.at), m.piece, m.credit, m.label, 0, value));
   }
   return sortLines(lines);
 }

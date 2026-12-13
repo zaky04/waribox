@@ -279,7 +279,12 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     }
 
     // Acompte déjà encaissé (voir registerSalePrepayment) : couvre la vente sans créer un second paiement.
-    const prepaid = roundMoney(await getSalePrepayment(db, input.extensions));
+    const prepaid = roundMoney(
+      await getSalePrepayment(db, input.extensions, {
+        lines: input.items.map((item) => ({ variantId: item.variantId, total: computeItemTotal(item) })),
+        discount,
+      }),
+    );
     const amountPaid = roundMoney(input.amountPaid ?? Math.max(0, total - prepaid));
     const covered = roundMoney(amountPaid + prepaid);
     if (covered < total && !customerId) {

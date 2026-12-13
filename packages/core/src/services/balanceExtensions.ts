@@ -31,3 +31,19 @@ export async function getModuleLiabilities(ctx: BalanceContext): Promise<(Balanc
   }
   return liabilities;
 }
+
+// Même principe à l'actif : une créance propre à un métier (ex. pharmacie : ce que les assureurs doivent).
+const assetProviders = new Map<string, BalanceLiabilityProvider>();
+
+export function registerBalanceAsset(moduleId: string, provider: BalanceLiabilityProvider): void {
+  assetProviders.set(moduleId, provider);
+}
+
+export async function getModuleAssets(ctx: BalanceContext): Promise<(BalanceLiability & { id: string })[]> {
+  const assets: (BalanceLiability & { id: string })[] = [];
+  for (const [id, provider] of assetProviders) {
+    const asset = await provider(ctx);
+    if (asset) assets.push({ id, ...asset });
+  }
+  return assets;
+}

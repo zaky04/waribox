@@ -398,8 +398,22 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (≥ 3 lettres, `matchesMolecule`) à la vente. **Ordonnance** : un `registerSaleHook` exige prescripteur, patient et date non
   future pour tout produit sur ordonnance (référence facultative), dans la transaction de la vente ; les champs sont des
   colonnes de `sales` (patient et date : migration 46), répliqués avec la vente. **Registre** (`listPrescriptionRegister`,
-  droit `manage_sales`) : ventes portant une ordonnance, lues dans `sales`. Nom du patient : ni audit, ni ticket. Pas
-  d'assurance ni de tiers payant.
+  droit `manage_sales`) : ventes portant une ordonnance, lues dans `sales`. Nom du patient : ni audit, ni ticket.
+  **Tiers payant** (onglet « Tiers payant », droit `manage_insurance`, migration 56, `InsuranceService.ts` + calculs purs
+  `insurance.ts`) : l'organisme est un PAYEUR, pas un client ; l'application ne décide aucun droit. La vente entière est la
+  recette du jour ; à la caisse (`extensions.pharmacie` : organisme, matricule, patient, taux corrigeable) le patient ne doit
+  que sa part (crédit compris), la part assureur étant comptée comme une avance (`registerSalePrepayment`, recalculée, jamais
+  reçue de l'écran). Base = prix de vente des seuls produits pris en charge (par défaut ceux sur ordonnance, exceptions dans
+  `pharmacy_insurable_products`), après la remise sur la facture. Un organisme par vente. **Créance** = part − rejets −
+  retours − règlements, toujours recalculée ; à l'actif du bilan (`registerBalanceAsset`), compte 4112 (modifiable).
+  **Règlement** : alloué aux plus anciennes créances (ou aux cochées), lignes miroir `insurance_payment` dans `payments`
+  (espèces : tiroir, datées du jour) ; annulé avec motif sans rien supprimer. **Rejet** au cas par cas : réclamé au patient
+  (créance client, journal 411/4112) ou perte de la pharmacie (charge, 651/4112). **Remboursement** d'une vente assurée : la
+  part de l'organisme lui revient (`registerRefundPayer`), seul ce que le patient a porté lui est rendu ; si l'organisme avait
+  déjà payé, la créance devient négative et se déduit du règlement suivant. Vente assurée réservée au Maître, hors caisse
+  simplifiée ; tables hors instantané. Points d'extension neutres ajoutés : `registerRefundPayer`, `registerBalanceAsset`,
+  `registerThirdPartyShares` / `registerMiscEntries` (journaux). Limites : pas de taux par produit ni de plafond, pas de
+  saisie de prise en charge depuis un devis, les Créances clients ne listent pas les assureurs.
 - **Habillement / chaussures** ([modules/habillement](packages/core/src/modules/habillement), onglets « Tailles et couleurs »
   et « Échanges ») : aucune table propre. Un article en grille = un produit dont chaque case est une **variante ordinaire**
   (`attributes` = `{"taille","couleur"}`, lecture neutre dans [variantGrid.ts](packages/core/src/domain/variantGrid.ts)) ;
@@ -457,8 +471,8 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   accepte la saisie d'un poids dans le panier. `getDayMovementTotals` ([dayMovements.ts](packages/core/src/services/dayMovements.ts))
   est partagé avec la fin de journée de la boulangerie. Réservé au Maître. **Annulation** (`cancelCutting`, migration 55) : motif obligatoire, refusée dès qu'un morceau a bougé ;
   mouvements inverses `butcher_cutting_cancel` (la perte est reprise par `LossesService`). **Perte habituelle par pièce**
-  (`butcher_piece_yields`) : remplace la tolérance générale. Limites : contrôles et résumé du jour comptent encore la perte
-  d'une découpe annulée, PLU hors instantané.
+  (`butcher_piece_yields`) : remplace la tolérance générale. La perte d'une découpe annulée ne compte plus dans les Contrôles ni le résumé du jour
+  (`withoutCancelledCuttingLosses`, `LossesService.ts`). Limite : PLU hors instantané.
 - **Garage / mécanique** ([modules/garage](packages/core/src/modules/garage), onglets Réparations / Véhicules, migration 51) :
   `garage_vehicles` (immatriculation unique, comparée sans espaces ni tirets), `garage_orders` + `garage_order_lines` (pièces =
   variantes du catalogue, main-d'œuvre = libellé libre). États devis → accepté → en cours → terminé → facturé / annulé.

@@ -9,7 +9,7 @@ import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { checkApproval, verifyApprovalInput, type ApprovalInput } from "./ApprovalService";
 import { recordMovement } from "./StockService";
 import { assertMasterOnly } from "../domain/relayGuard";
-import { getStockExemptVariants, runRefundExtensions } from "./saleExtensions";
+import { getRefundThirdPartyShare, getStockExemptVariants, runRefundExtensions } from "./saleExtensions";
 
 // Répartit `amount` unités sur une liste de lots ordonnée (même ordre FEFO
 // que consumeStockFefo, dérivé de l'ordre des mouvements de vente) en
@@ -305,14 +305,19 @@ async function createRefundInTransaction(
   // client DEVAIT encore, on ne rembourse en argent que le surplus. Avant, le
   // remboursement sortait la totalité en espèces alors que le client n'en avait
   // payé qu'une partie, et la créance restait due pour des articles rendus.
+  // Part portée par un tiers (assurance) : elle lui revient, on ne la rend pas au client.
+  const thirdParty = roundMoney(
+    Math.min(total, await getRefundThirdPartyShare({ db, saleId: sale.id, refundId: refund.id, total, saleTotal: sale.total, everythingReturned })),
+  );
+  const owedToClient = roundMoney(total - thirdParty);
   let creditReduced = 0;
-  if (total > 0) {
+  if (owedToClient > 0) {
     const openCredits = await db
       .select()
       .from(schema.customerCredits)
       .where(eq(schema.customerCredits.saleId, input.saleId))
       .orderBy(asc(schema.customerCredits.id));
-    let toCancel = total;
+    let toCancel = owedToClient;
     for (const credit of openCredits) {
       if (toCancel <= 0.005) break;
       if (credit.remainingBalance <= 0) continue;
@@ -367,7 +372,7 @@ async function createRefundInTransaction(
     }
   }
 
-  const cashRefund = roundMoney(total - creditReduced);
+  const cashRefund = roundMoney(owedToClient - creditReduced);
   if (cashRefund > 0) {
     await db.insert(schema.payments).values({
       referenceType: "refund",

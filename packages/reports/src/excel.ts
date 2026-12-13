@@ -194,6 +194,7 @@ export function buildBalanceSheetReportExcel(data: BalanceSheetReportData): Blob
         ...(data.supplierAdvances > 0
           ? [{ [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowSupplierAdvances"), [t("documents.reports.balanceSheet.columnAmount")]: data.supplierAdvances }]
           : []),
+        ...(data.moduleAssets ?? []).map((a) => ({ [t("documents.reports.balanceSheet.columnItem")]: a.label, [t("documents.reports.balanceSheet.columnAmount")]: a.amount })),
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowTotalAssets"), [t("documents.reports.balanceSheet.columnAmount")]: data.actifTotal },
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowPayables"), [t("documents.reports.balanceSheet.columnAmount")]: data.payables },
         { [t("documents.reports.balanceSheet.columnItem")]: t("documents.reports.balanceSheet.rowVatDue"), [t("documents.reports.balanceSheet.columnAmount")]: data.vatDue },

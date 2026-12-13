@@ -48,6 +48,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         permission: "manage_sales",
         Page: lazy(() => import("../features/pharmacie/PrescriptionRegisterPage").then((m) => ({ default: m.PrescriptionRegisterPage }))),
       },
+      {
+        key: "module:pharmacie:insurance",
+        labelKey: "pharmacy.insurance.tab",
+        icon: IconLayers,
+        permission: "manage_insurance",
+        Page: lazy(() => import("../features/pharmacie/InsurancePage").then((m) => ({ default: m.InsurancePage }))),
+      },
     ],
     productsTab: { icon: IconPill, labelKey: "nav.productsPharmacie" },
     starterPack: "pharmacy",

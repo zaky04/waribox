@@ -5216,7 +5216,24 @@ affichage du réglage. La découpe, les commissions et le seuil des invendus n'o
 - Restaurant : sous-fiches avec rendement (migration 53), développées jusqu'aux matières premières (coût et sorties).
 - Boulangerie : tailles par recette (migration 54) ; plan corrigé des fêtes et des invendus, stock périmé ignoré.
 - Boucherie : annulation d'une découpe (mouvements inverses, perte reprise) et perte habituelle par pièce (migration 55).
-- Pharmacie (tiers payant) : rien codé, proposition dans les notes partagées, en attente du propriétaire.
+- Pharmacie (tiers payant) : d'abord proposé au propriétaire, puis codé (entrée suivante).
 - Preuves : tests par mutation détectés sur les trois chantiers. Les tests du cœur passent avec un délai allongé (842) ;
   avec le délai de 5 s, quelques-uns dépassaient sur la machine chargée.
 - Vu à l'écran : Recettes (tailles) et plan suggéré. Non vus : boucherie, restaurant, anglais, mobile.
+
+## 2026-12-13 — Pharmacie : tiers payant ; découpe annulée hors des Contrôles
+
+- Décision du propriétaire sur la proposition : un taux par organisme, part assureur sur le prix de vente, un seul
+  organisme par vente, nom du patient et matricule enregistrés, rejet tranché au cas par cas. Migration 56.
+- Vente entière en recette ; la part assureur est une créance d'actif. Elle couvre la vente comme un acompte : la
+  collecte (`SalePrepayment.collect`) reçoit désormais les lignes et la remise de la vente.
+- Remboursement : avant ce chantier il aurait rendu en espèces une part que le patient n'avait jamais payée.
+- Contrôles et résumé du jour : la perte d'une découpe annulée disparaît du jour où elle avait été saisie (le compte de
+  résultat, lui, la reprend à la date de l'annulation, comme avant).
+- Preuves : `Insurance.test.ts` (16 tests), 26 mutations toutes détectées ; `turbo run build test` vert (cœur 859).
+  Piège : une passe de mutations coupée par son délai laisse le fichier muté, vérifier avant de continuer.
+- Vu à l'écran : organisme, vente avec prise en charge, rejet, règlement, liste des règlements, bilan, liste en anglais et
+  en mobile. Non vus : bordereau PDF / Excel (téléchargements), produits pris en charge, annulation d'un règlement, ticket
+  réimprimé, remboursement d'une vente assurée.
+- Non fait, constaté en passant : au journal des ventes, l'avoir d'une vente à crédit crédite la trésorerie pour son
+  montant entier alors que la créance a été réduite (antérieur, hors périmètre).

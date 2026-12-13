@@ -648,7 +648,9 @@
       "services": "Services sold",
       "pertes": "Stock losses",
       "variationStocks": "Inventory change (offset of losses)",
-      "tvaDue": "VAT payable (payments to the State)"
+      "tvaDue": "VAT payable (payments to the State)",
+      "assureurs": "Insurance companies (third-party payer)",
+      "pertesCreances": "Losses on receivables (insurance rejections)"
     },
     "heading": "Account numbers",
     "hint": "Editable at any time — the SYSCOHADA chart of accounts is occasionally revised by OHADA, without the role of each account (Customers, Sales, Cash...) changing.",
@@ -954,6 +956,113 @@
       "seller": "Sold by",
       "returned": "{{count}} refunded",
       "failed": "Could not read the register."
+    },
+    "insurance": {
+      "tab": "Insurance",
+      "balanceAsset": "Due from insurers",
+      "lossCategory": "Insurance rejections",
+      "summaryShare": "Insurance: insurers' shares for the period",
+      "summaryDue": "Insurance: still due on these sales",
+      "sheet": "Insurance",
+      "journal": {
+        "loss": "Insurance rejection written off ({{piece}})",
+        "toPatient": "Insurance rejection charged to patient ({{piece}})",
+        "payment": "Payment from insurer {{insurer}}",
+        "paymentCancel": "Cancelled payment from {{insurer}}"
+      },
+      "columns": {
+        "date": "Date",
+        "sale": "Sale",
+        "insurer": "Insurer",
+        "patient": "Patient",
+        "member": "Member number",
+        "rate": "Rate (%)",
+        "share": "Insurer's share",
+        "paid": "Paid",
+        "rejected": "Rejected",
+        "due": "Still due"
+      },
+      "title": "Insurance billing",
+      "masterOnly": "Insurance billing is managed on the main device.",
+      "failed": "The operation failed.",
+      "tabs": {
+        "claims": "Claims and statements",
+        "payments": "Payments",
+        "insurers": "Insurers",
+        "products": "Covered products"
+      },
+      "allInsurers": "All insurers",
+      "openOnly": "Only what is still open",
+      "selectedDue": "{{count}} claim(s) — still due: {{amount}}",
+      "exportPdf": "Statement PDF",
+      "exportExcel": "Statement Excel",
+      "markInvoiced": "Mark as sent",
+      "recordPayment": "Record a payment",
+      "pickInsurer": "Choose an insurer to prepare a statement or record its payment.",
+      "paymentFrom": "Payment from {{insurer}}",
+      "amountReceived": "Amount received",
+      "method": "Payment method",
+      "methods": {
+        "cash": "Cash",
+        "card": "Card or cheque",
+        "mobile_money": "Mobile Money",
+        "bank_transfer": "Bank transfer"
+      },
+      "note": "Reference or note",
+      "save": "Save",
+      "cancel": "Cancel",
+      "close": "Close",
+      "reason": "Reason",
+      "reject": "Rejection",
+      "rejectTitle": "Rejection on sale {{sale}} ({{patient}})",
+      "rejectedAmount": "Rejected amount",
+      "bearer": "Who bears this amount?",
+      "bearerPatient": "The patient (customer debt)",
+      "bearerLoss": "The pharmacy (write-off)",
+      "confirmRejection": "Record the rejection",
+      "noClaims": "No claim to show.",
+      "noPayments": "No payment recorded.",
+      "noInsurers": "No insurer yet. Add one to offer insurance cover at checkout.",
+      "select": "Select sale {{sale}}",
+      "cancelPayment": "Cancel",
+      "cancelPaymentTitle": "Cancel the payment from {{insurer}} ({{amount}})",
+      "confirmCancelPayment": "Cancel this payment",
+      "cancelled": "Cancelled: {{reason}}",
+      "newInsurer": "Add an insurer",
+      "insurerName": "Insurer name",
+      "contact": "Contact",
+      "active": "Offered at checkout",
+      "inactive": "Disabled",
+      "edit": "Edit",
+      "productsHint": "Tick the covered products. By default: prescription products.",
+      "refineSearch": "Only the first 100 are shown: refine your search.",
+      "statement": "Statement",
+      "statementTitle": "Statement — {{insurer}}",
+      "statementSubtitle": "Prepared on {{date}}",
+      "statementTotal": "Total due",
+      "status": {
+        "toInvoice": "To send",
+        "invoiced": "Sent",
+        "partial": "Partly settled",
+        "settled": "Settled",
+        "rejected": "Rejected",
+        "overpaid": "Overpaid, to deduct"
+      },
+      "sale": {
+        "insurer": "Insurance cover",
+        "none": "None",
+        "memberNumber": "Member number",
+        "rate": "Coverage rate (%)",
+        "insurerShare": "Insurer pays",
+        "patientShare": "Patient pays",
+        "nothingCovered": "No item in this cart is covered.",
+        "noInsurer": "No insurer recorded yet (Insurance tab).",
+        "missing": "Enter the member number and the patient's name."
+      },
+      "receipt": {
+        "share": "Covered by {{insurer}} ({{rate}}%): {{amount}}",
+        "patient": "Patient share: {{amount}}"
+      }
     }
   },
   "stock": {
@@ -1923,7 +2032,25 @@
       "breakQuantityPositive": "Enter the number of boxes to break down (above zero).",
       "noPackLink": "This product has no broken-down presentation (e.g. blister): add it in Products first.",
       "notEnoughToBreak": "Not enough sellable boxes to break down ({{available}} available).",
-      "prescriptionDateInvalid": "Invalid prescription date (it cannot be in the future)."
+      "prescriptionDateInvalid": "Invalid prescription date (it cannot be in the future).",
+      "insurance": {
+        "rateInvalid": "The coverage rate must be between 0 and 100%.",
+        "nameRequired": "Enter the insurer's name.",
+        "nameTaken": "An insurer already has this name.",
+        "notPharmacy": "Insurance billing is only available for a pharmacy business.",
+        "insurerInactive": "This insurer no longer exists or is disabled.",
+        "patientRequired": "Insurance cover requires the patient's name and member number.",
+        "nothingCovered": "No item in this sale is covered.",
+        "paidTooMuch": "The amount received exceeds the patient's share.",
+        "methodInvalid": "Choose a payment method.",
+        "dateInvalid": "The payment date cannot be in the future.",
+        "cashToday": "Cash is recorded on the day it is received.",
+        "tooMuch": "The amount exceeds what is still due ({{due}}).",
+        "reasonRequired": "A reason is required.",
+        "alreadyCancelled": "This payment cannot be found or is already cancelled.",
+        "modeInvalid": "Choose who bears the rejection.",
+        "claimNotFound": "Claim not found."
+      }
     },
     "cashSession": {
       "notFound": "Cash session not found.",
@@ -2332,7 +2459,9 @@
     "services": "Services sold",
     "pertes": "Sundry expenses — stock losses",
     "variationStocks": "Change in goods inventory",
-    "tvaDue": "State, VAT payable"
+    "tvaDue": "State, VAT payable",
+    "assureurs": "Insurance companies (third-party payer)",
+    "pertesCreances": "Losses on receivables"
   },
   "syscohadaLabels": {
     "walkInCustomer": "Walk-in customer",
@@ -2702,7 +2831,8 @@
     "approve_prices": "Approve price changes",
     "approve_payments": "Approve supplier payments",
     "manage_vat_payments": "Record VAT payments",
-    "manage_service_incidents": "Report lost or damaged pieces"
+    "manage_service_incidents": "Report lost or damaged pieces",
+    "manage_insurance": "Manage insurance billing (insurers, statements, payments, rejections)"
   },
   "purchasesControls": {
     "invoiceReference": "Supplier invoice number",
