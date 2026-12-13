@@ -1,4 +1,4 @@
-import { createRecipe, listAllVariants, listProducts, listRecipes, setRecipeActive, updateRecipe, type RecipeView } from "@gestion-boutique/core";
+import { createRecipe, gridLabel, listAllVariants, listProducts, listRecipes, setRecipeActive, updateRecipe, type RecipeView } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,6 +31,7 @@ export function BakeryRecipesPage() {
   const [shelfLife, setShelfLife] = useState("");
   const [notes, setNotes] = useState("");
   const [isIntermediate, setIsIntermediate] = useState(false);
+  const [sizes, setSizes] = useState<Line[]>([]);
   const [lines, setLines] = useState<Line[]>([{ variantId: "", quantity: "" }]);
 
   const permissions = user?.permissions ?? {};
@@ -45,7 +46,11 @@ export function BakeryRecipesPage() {
 
   const productName = new Map(products.map((p) => [p.id, p.name] as const));
   const unitOf = new Map(products.map((p) => [p.id, p.unit] as const));
-  const variantLabel = (v: Variant) => productName.get(v.productId) ?? `#${v.id}`;
+  const variantLabel = (v: Variant) => {
+    const name = productName.get(v.productId) ?? `#${v.id}`;
+    const grid = gridLabel(v.attributes);
+    return grid ? `${name} (${grid})` : name;
+  };
   const activeVariants = variants.filter((v) => v.isActive);
 
   const open = (recipe?: RecipeView) => {
@@ -58,10 +63,11 @@ export function BakeryRecipesPage() {
       setShelfLife(recipe.shelfLifeDays == null ? "" : String(recipe.shelfLifeDays));
       setNotes(recipe.notes ?? "");
       setIsIntermediate(recipe.isIntermediate);
+      setSizes(recipe.sizes.map((z) => ({ variantId: String(z.outputVariantId), quantity: String(z.yieldQuantity) })));
       setLines(recipe.ingredients.map((i) => ({ variantId: String(i.ingredientVariantId), quantity: String(i.quantity) })));
     } else {
       setEditing("new");
-      setName(""); setOutputId(""); setYieldQty("1"); setShelfLife(""); setNotes(""); setIsIntermediate(false);
+      setName(""); setOutputId(""); setYieldQty("1"); setShelfLife(""); setNotes(""); setIsIntermediate(false); setSizes([]);
       setLines([{ variantId: "", quantity: "" }]);
     }
   };
@@ -76,6 +82,7 @@ export function BakeryRecipesPage() {
         shelfLifeDays: shelfLife.trim() === "" ? null : Number(shelfLife),
         notes,
         isIntermediate,
+        sizes: isIntermediate ? [] : sizes.filter((z) => z.variantId).map((z) => ({ outputVariantId: Number(z.variantId), yieldQuantity: Number(z.quantity) })),
         items: lines.filter((l) => l.variantId).map((l) => ({ ingredientVariantId: Number(l.variantId), quantity: Number(l.quantity) })),
         userId: user?.id,
       };
@@ -126,6 +133,23 @@ export function BakeryRecipesPage() {
             {t("bakery.recipes.intermediate")}
           </label>
           <small style={{ color: "var(--color-text-muted)" }}>{t("bakery.recipes.intermediateHint")}</small>
+          {!isIntermediate && (
+            <>
+              <strong>{t("bakery.recipes.sizes")}</strong>
+              <small style={{ color: "var(--color-text-muted)" }}>{t("bakery.recipes.sizesHint")}</small>
+              {sizes.map((z, i) => (
+                <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <select style={{ ...inputStyle, flex: "2 1 160px", marginTop: 0 }} value={z.variantId} onChange={(e) => setSizes((all) => all.map((x, k) => (k === i ? { ...x, variantId: e.target.value } : x)))} aria-label={t("bakery.recipes.pickProduct")}>
+                    <option value="">{t("bakery.recipes.pickProduct")}</option>
+                    {activeVariants.filter((x) => String(x.id) !== outputId).map((x) => <option key={x.id} value={x.id}>{variantLabel(x)}</option>)}
+                  </select>
+                  <input style={{ ...inputStyle, flex: "1 1 90px", marginTop: 0 }} type="number" min="0" step="any" placeholder={t("bakery.recipes.yield")} aria-label={t("bakery.recipes.yield")} value={z.quantity} onChange={(e) => setSizes((all) => all.map((x, k) => (k === i ? { ...x, quantity: e.target.value } : x)))} />
+                  <button type="button" style={secondaryButton} onClick={() => setSizes((all) => all.filter((_, k) => k !== i))}>{t("bakery.recipes.remove")}</button>
+                </div>
+              ))}
+              <div><button type="button" style={secondaryButton} onClick={() => setSizes((all) => [...all, { variantId: "", quantity: "" }])}>{t("bakery.recipes.addSize")}</button></div>
+            </>
+          )}
           <strong>{t("bakery.recipes.ingredients")}</strong>
           {lines.map((l, i) => {
             const v = variants.find((x) => String(x.id) === l.variantId);
@@ -169,6 +193,11 @@ export function BakeryRecipesPage() {
             <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>
               {r.ingredients.map((i) => `${i.name} ${i.quantity} ${unitLabel(i.unit)}${i.isSubRecipe ? ` (${t("bakery.recipes.subRecipeBadge")})` : ""}`).join(" · ")}
             </div>
+            {r.sizes.map((z) => (
+              <div key={z.outputVariantId} style={{ fontSize: 13 }}>
+                {t("bakery.recipes.sizeLine", { name: z.outputName, quantity: z.yieldQuantity, cost: formatMoney(z.costPerUnit), margin: formatMoney(z.marginPerUnit) })}
+              </div>
+            ))}
             <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 14 }}>
               <span>{t("bakery.recipes.costBatch")} : <strong>{formatMoney(r.costPerBatch)}</strong></span>
               <span>{t("bakery.recipes.costUnit")} : <strong>{formatMoney(r.costPerUnit)}</strong></span>

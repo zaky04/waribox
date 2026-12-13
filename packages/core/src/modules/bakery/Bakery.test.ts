@@ -240,7 +240,7 @@ describe("module boulangerie — plan suggéré (base réelle)", () => {
         createdAt: `${d} 12:00:00`,
       });
     }
-    const row = (await getSuggestedPlan(db, biz.storeId, target)).find((r) => r.recipeId === recipeId)!;
+    const row = (await getSuggestedPlan(db, biz.storeId, target, { useSeasons: false })).find((r) => r.recipeId === recipeId)!;
     expect(row.basis).toBe("weekday");
     expect(row.expectedSales).toBe(100);
     // les 3 ventes injectées (−300) ont vidé le stock (78 − 8 − 300 < 0, ramené à 0) : tout est à fabriquer
@@ -250,7 +250,7 @@ describe("module boulangerie — plan suggéré (base réelle)", () => {
     // 2,5 fournées × 12 kg = 30 kg ; il reste exactement 30 kg en réserve : pas de rupture (cas limite)
     expect(row.shortages).toHaveLength(0);
     await planProduction(db, { recipeId, storeId: biz.storeId, batches: 3, plannedFor: target }, biz.admin.permissions);
-    const short = (await getSuggestedPlan(db, biz.storeId, target)).find((r) => r.recipeId === recipeId)!;
+    const short = (await getSuggestedPlan(db, biz.storeId, target, { useSeasons: false })).find((r) => r.recipeId === recipeId)!;
     expect(short.alreadyPlanned).toBe(120);
     expect(short.toMake).toBe(0);
   });
@@ -268,7 +268,7 @@ describe("module boulangerie — plan suggéré (base réelle)", () => {
         syncId: crypto.randomUUID(), variantId: bread, locationId: biz.locations.surface, quantityDelta: 200, movementType: "adjustment", createdAt: `${d} 13:01:00`,
       });
     }
-    const row = (await getSuggestedPlan(db, biz.storeId, target)).find((r) => r.recipeId === recipeId)!;
+    const row = (await getSuggestedPlan(db, biz.storeId, target, { useSeasons: false })).find((r) => r.recipeId === recipeId)!;
     expect(row.expectedSales).toBe(200);
     expect(row.suggestedBatches).toBe(5);
     expect(row.shortages).toEqual([{ name: "Farine", needed: 60, available: 30 }]);

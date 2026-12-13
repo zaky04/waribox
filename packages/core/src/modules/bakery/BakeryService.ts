@@ -3,6 +3,8 @@ import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { todayISO } from "../../domain/expiry";
+import { seasonalOutlook, type SeasonalOutlook } from "../../domain/seasonality";
+import { gridLabel } from "../../domain/variantGrid";
 import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../../domain/localDay";
 import { roundMoney } from "../../domain/money";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
@@ -15,7 +17,7 @@ import {
   consumeStockFefo,
   createBatch,
   ensureLocationsForStore,
-  getBatchRemainingMap,
+  getSellableQuantity,
   getStockLevels,
   recordMovement,
   recordStockLoss,
@@ -26,6 +28,7 @@ import {
 // - Le stock est celui de WariBox : une fournée SORT les ingrédients (FEFO, depuis la réserve) et ENTRE le produit
 //   fini (à la surface de vente) en un lot qui porte son COÛT DE REVIENT réel — la marge des rapports en profite.
 // - Une recette = un produit fini (une variante) + des ingrédients PAR FOURNÉE + le nombre de pièces par fournée.
+//   Elle peut avoir d'autres TAILLES (autres variantes) avec leur propre rendement : une fournée en fabrique UNE.
 // - Aucune quantité n'est stockée en dehors du grand livre : produit, vendu et restant se recalculent.
 // - Ces écritures ne sont pas répliquées vers un appareil relié : réservées au Maître (assertMasterOnly).
 // - `completeProduction` ouvre sa propre transaction (non réentrante) : ne pas l'appeler depuis une autre.
@@ -34,6 +37,12 @@ export interface RecipeItemInput {
   ingredientVariantId: number;
   /** Quantité pour UNE fournée, dans l'unité du produit ingrédient. */
   quantity: number;
+}
+
+export interface RecipeSizeInput {
+  outputVariantId: number;
+  /** Pièces de cette taille obtenues pour une fournée. */
+  yieldQuantity: number;
 }
 
 export interface RecipeInput {
@@ -47,6 +56,8 @@ export interface RecipeInput {
   isIntermediate?: boolean;
   notes?: string;
   items: RecipeItemInput[];
+  /** Autres tailles (absent = aucune). Pas pour un intermédiaire. */
+  sizes?: RecipeSizeInput[];
   userId?: number;
 }
 
@@ -92,28 +103,52 @@ async function validateRecipe(db: Database, input: RecipeInput, ignoreRecipeId?:
     if (seen.has(item.ingredientVariantId)) throw new Error(t("bakery.errors.duplicateIngredient"));
     seen.add(item.ingredientVariantId);
   }
-  const variantIds = [input.outputVariantId, ...seen];
+  const sizes = input.sizes ?? [];
+  if (sizes.length > 0 && input.isIntermediate) throw new Error(t("bakery.errors.sizeIntermediate"));
+  const outputs = [input.outputVariantId, ...sizes.map((z) => z.outputVariantId)];
+  if (new Set(outputs).size !== outputs.length) throw new Error(t("bakery.errors.duplicateSize"));
+  for (const size of sizes) {
+    if (!(Number.isFinite(size.yieldQuantity) && size.yieldQuantity > 0)) throw new Error(t("bakery.errors.yieldInvalid"));
+    if (seen.has(size.outputVariantId)) throw new Error(t("bakery.errors.selfIngredient"));
+  }
+  const variantIds = [...new Set([...outputs, ...seen])];
   const found = await db.select({ id: schema.productVariants.id }).from(schema.productVariants).where(inArray(schema.productVariants.id, variantIds));
   if (found.length !== variantIds.length) throw new Error(t("bakery.errors.productNotFound"));
-  const taken = await db.select().from(schema.bakeryRecipes).where(eq(schema.bakeryRecipes.outputVariantId, input.outputVariantId)).get();
-  if (taken && taken.id !== ignoreRecipeId) throw new Error(t("bakery.errors.recipeExists"));
 
-  // Pas de boucle : une recette ne peut pas dépendre, directement ou par ses sous-recettes, de son propre produit.
   const recipes = await db.select().from(schema.bakeryRecipes);
+  const allSizes = await db.select().from(schema.bakeryRecipeSizes);
   const allItems = await db.select().from(schema.bakeryRecipeItems);
+  // Une variante n'est fabriquée que par une recette ou une taille.
+  const taken = new Set([
+    ...recipes.filter((r) => r.id !== ignoreRecipeId).map((r) => r.outputVariantId),
+    ...allSizes.filter((z) => z.recipeId !== ignoreRecipeId).map((z) => z.outputVariantId),
+  ]);
+  if (outputs.some((id) => taken.has(id))) throw new Error(t("bakery.errors.recipeExists"));
+
+  // Pas de boucle : une recette ne peut pas dépendre, directement ou par ses sous-recettes, d'un de ses produits.
   const ingredientsOf = new Map<number, number[]>(); // variante produite → variantes ingrédients
   for (const r of recipes) {
     if (r.id === ignoreRecipeId) continue;
-    ingredientsOf.set(r.outputVariantId, allItems.filter((i) => i.recipeId === r.id).map((i) => i.ingredientVariantId));
+    const ingredients = allItems.filter((i) => i.recipeId === r.id).map((i) => i.ingredientVariantId);
+    for (const output of [r.outputVariantId, ...allSizes.filter((z) => z.recipeId === r.id).map((z) => z.outputVariantId)]) {
+      ingredientsOf.set(output, ingredients);
+    }
   }
   const visited = new Set<number>();
   const reaches = (variantId: number): boolean => {
-    if (variantId === input.outputVariantId) return true;
+    if (outputs.includes(variantId)) return true;
     if (visited.has(variantId)) return false;
     visited.add(variantId);
     return (ingredientsOf.get(variantId) ?? []).some(reaches);
   };
   if ([...seen].some(reaches)) throw new Error(t("bakery.errors.cycle"));
+}
+
+async function writeSizes(db: Database, recipeId: number, sizes: RecipeSizeInput[]): Promise<void> {
+  await db.delete(schema.bakeryRecipeSizes).where(eq(schema.bakeryRecipeSizes.recipeId, recipeId));
+  for (const size of sizes) {
+    await db.insert(schema.bakeryRecipeSizes).values({ recipeId, outputVariantId: size.outputVariantId, yieldQuantity: size.yieldQuantity });
+  }
 }
 
 export async function createRecipe(db: Database, input: RecipeInput, actingPermissions: PermissionSet) {
@@ -136,6 +171,7 @@ export async function createRecipe(db: Database, input: RecipeInput, actingPermi
     for (const item of input.items) {
       await db.insert(schema.bakeryRecipeItems).values({ recipeId: recipe.id, ingredientVariantId: item.ingredientVariantId, quantity: item.quantity });
     }
+    await writeSizes(db, recipe.id, input.sizes ?? []);
     await logAction(db, { userId: input.userId, action: "create_bakery_recipe", entity: "bakery_recipe", entityId: recipe.id, metadata: { name: recipe.name, items: input.items.length } });
     return recipe;
   });
@@ -165,6 +201,7 @@ export async function updateRecipe(db: Database, recipeId: number, input: Recipe
     for (const item of input.items) {
       await db.insert(schema.bakeryRecipeItems).values({ recipeId, ingredientVariantId: item.ingredientVariantId, quantity: item.quantity });
     }
+    await writeSizes(db, recipeId, input.sizes ?? []);
     // Une fournée déjà faite garde SON coût réel : modifier la recette n'y touche pas.
     await logAction(db, {
       userId: input.userId,
@@ -197,6 +234,16 @@ export interface RecipeIngredientView {
   isSubRecipe: boolean;
 }
 
+export interface RecipeSizeView {
+  outputVariantId: number;
+  outputName: string;
+  yieldQuantity: number;
+  salePrice: number;
+  costPerUnit: number;
+  marginPerUnit: number;
+  marginPercent: number;
+}
+
 export interface RecipeView {
   id: number;
   name: string;
@@ -209,6 +256,8 @@ export interface RecipeView {
   isIntermediate: boolean;
   salePrice: number;
   ingredients: RecipeIngredientView[];
+  /** Autres tailles de la même pâte. */
+  sizes: RecipeSizeView[];
   costPerBatch: number;
   costPerUnit: number;
   marginPerUnit: number;
@@ -226,11 +275,23 @@ export async function listRecipes(db: Database, options: { activeOnly?: boolean 
       purchasePrice: schema.products.purchasePrice,
       salePrice: schema.products.salePrice,
       priceOverride: schema.productVariants.priceOverride,
+      attributes: schema.productVariants.attributes,
     })
     .from(schema.productVariants)
     .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId));
   const variantById = new Map(variantRows.map((v) => [v.variantId, v] as const));
-  const recipeByOutput = new Map(recipes.map((r) => [r.outputVariantId, r] as const));
+  const sizeRows = await db.select().from(schema.bakeryRecipeSizes).orderBy(schema.bakeryRecipeSizes.id);
+  // Variante fabriquée (principale ou taille) → sa recette et son rendement.
+  const recipeByOutput = new Map([
+    ...recipes.map((r) => [r.outputVariantId, { id: r.id, yieldQuantity: r.yieldQuantity }] as const),
+    ...sizeRows.map((z) => [z.outputVariantId, { id: z.recipeId, yieldQuantity: z.yieldQuantity }] as const),
+  ]);
+  const nameOfVariant = (id: number) => {
+    const v = variantById.get(id);
+    if (!v) return `#${id}`;
+    const grid = gridLabel(v.attributes);
+    return grid ? `${v.name} (${grid})` : v.name;
+  };
 
   // Coût estimé d'une pièce : prix d'achat de la fiche, ou — pour un intermédiaire — coût de revient de SA recette
   // (récursif ; la validation interdit les boucles, la profondeur est bornée par prudence).
@@ -263,11 +324,20 @@ export async function listRecipes(db: Database, options: { activeOnly?: boolean 
           };
         });
       const salePrice = r.isIntermediate ? 0 : out ? (out.priceOverride ?? out.salePrice) : 0;
+      const sizes = sizeRows
+        .filter((z) => z.recipeId === r.id)
+        .map((z) => {
+          const v = variantById.get(z.outputVariantId);
+          const price = v ? (v.priceOverride ?? v.salePrice) : 0;
+          const { costPerUnit, marginPerUnit, marginPercent } = computeRecipeCost(ingredients, z.yieldQuantity, price);
+          return { outputVariantId: z.outputVariantId, outputName: nameOfVariant(z.outputVariantId), yieldQuantity: z.yieldQuantity, salePrice: price, costPerUnit, marginPerUnit, marginPercent };
+        });
       return {
+        sizes,
         id: r.id,
         name: r.name,
         outputVariantId: r.outputVariantId,
-        outputName: out?.name ?? `#${r.outputVariantId}`,
+        outputName: nameOfVariant(r.outputVariantId),
         yieldQuantity: r.yieldQuantity,
         shelfLifeDays: r.shelfLifeDays,
         notes: r.notes,
@@ -289,6 +359,8 @@ export interface PlanProductionInput {
   storeId: number;
   /** Nombre de fournées (fractionnaire accepté : une demi-fournée). */
   batches: number;
+  /** Taille à fabriquer (absent = le produit principal). */
+  outputVariantId?: number;
   plannedFor?: string;
   note?: string;
   userId?: number;
@@ -301,13 +373,21 @@ export async function planProduction(db: Database, input: PlanProductionInput, a
   const recipe = await db.select().from(schema.bakeryRecipes).where(eq(schema.bakeryRecipes.id, input.recipeId)).get();
   if (!recipe) throw new Error(t("bakery.errors.recipeNotFound"));
   if (!recipe.isActive) throw new Error(t("bakery.errors.recipeInactive"));
+  const outputVariantId = input.outputVariantId ?? recipe.outputVariantId;
+  let yieldQuantity = recipe.yieldQuantity;
+  if (outputVariantId !== recipe.outputVariantId) {
+    const size = await db.select().from(schema.bakeryRecipeSizes).where(and(eq(schema.bakeryRecipeSizes.recipeId, recipe.id), eq(schema.bakeryRecipeSizes.outputVariantId, outputVariantId))).get();
+    if (!size) throw new Error(t("bakery.errors.sizeNotFound"));
+    yieldQuantity = size.yieldQuantity;
+  }
   const production = await db
     .insert(schema.bakeryProductions)
     .values({
       storeId: input.storeId,
       recipeId: recipe.id,
+      outputVariantId,
       batches: input.batches,
-      plannedQuantity: roundQuantity(recipe.yieldQuantity * input.batches),
+      plannedQuantity: roundQuantity(yieldQuantity * input.batches),
       plannedFor: input.plannedFor ?? todayISO(),
       note: input.note?.trim() || null,
       createdBy: input.userId,
@@ -346,6 +426,22 @@ export async function completeProduction(db: Database, input: CompleteProduction
 }
 
 const MAX_SUBRECIPE_DEPTH = 6;
+
+/** Recette active qui fabrique cette variante (produit principal ou taille), avec le rendement correspondant. */
+async function producerOf(db: Database, variantId: number): Promise<{ id: number; yieldQuantity: number } | undefined> {
+  const main = await db
+    .select()
+    .from(schema.bakeryRecipes)
+    .where(and(eq(schema.bakeryRecipes.outputVariantId, variantId), eq(schema.bakeryRecipes.isActive, true)))
+    .get();
+  if (main) return main;
+  return db
+    .select({ id: schema.bakeryRecipes.id, yieldQuantity: schema.bakeryRecipeSizes.yieldQuantity })
+    .from(schema.bakeryRecipeSizes)
+    .innerJoin(schema.bakeryRecipes, eq(schema.bakeryRecipes.id, schema.bakeryRecipeSizes.recipeId))
+    .where(and(eq(schema.bakeryRecipeSizes.outputVariantId, variantId), eq(schema.bakeryRecipes.isActive, true)))
+    .get();
+}
 
 /**
  * Réalise une fournée DANS la transaction en cours (n'en ouvre pas). Si un ingrédient est lui-même le produit d'une
@@ -386,11 +482,7 @@ async function completeInTx(
   for (const need of needs) {
     const available = await reserveBalance(need.ingredientVariantId);
     if (available + 1e-9 >= need.needed) continue;
-    const sub = await db
-      .select()
-      .from(schema.bakeryRecipes)
-      .where(and(eq(schema.bakeryRecipes.outputVariantId, need.ingredientVariantId), eq(schema.bakeryRecipes.isActive, true)))
-      .get();
+    const sub = await producerOf(db, need.ingredientVariantId);
     if (!sub) continue; // matière première : le contrôle de manque ci-dessous le signalera
     const subBatches = batchesFor(need.needed - available, sub.yieldQuantity);
     const subProduction = await db
@@ -398,6 +490,7 @@ async function completeInTx(
       .values({
         storeId: production.storeId,
         recipeId: sub.id,
+        outputVariantId: need.ingredientVariantId,
         batches: subBatches,
         plannedQuantity: roundQuantity(sub.yieldQuantity * subBatches),
         plannedFor: production.plannedFor,
@@ -447,9 +540,10 @@ async function completeInTx(
   const unitCost = roundMoney(ingredientCost / produced);
 
   // 4) Entrée du produit : un lot au coût de revient, avec sa date limite éventuelle.
+  const outputVariantId = production.outputVariantId ?? recipe.outputVariantId;
   const outputLocation = recipe.isIntermediate ? locations.reserve : locations.surface_vente;
   const batch = await createBatch(db, {
-    variantId: recipe.outputVariantId,
+    variantId: outputVariantId,
     locationId: outputLocation,
     lotNumber: `BK-${production.id}`,
     expiryDate: recipe.shelfLifeDays != null ? addDaysISO(todayISO(), recipe.shelfLifeDays) : undefined,
@@ -457,7 +551,7 @@ async function completeInTx(
     unitCost,
   });
   await recordMovement(db, {
-    variantId: recipe.outputVariantId,
+    variantId: outputVariantId,
     locationId: outputLocation,
     quantityDelta: produced,
     movementType: "adjustment",
@@ -509,6 +603,8 @@ export interface ProductionView {
   id: number;
   recipeId: number;
   recipeName: string;
+  /** Produit fabriqué, quand ce n'est pas le principal de la recette (autre taille). */
+  sizeName: string | null;
   batches: number;
   plannedQuantity: number;
   producedQuantity: number | null;
@@ -529,16 +625,27 @@ export async function listProductions(
   if (filters.storeId != null) conditions.push(eq(schema.bakeryProductions.storeId, filters.storeId));
   if (filters.status) conditions.push(eq(schema.bakeryProductions.status, filters.status));
   const rows = await db
-    .select({ p: schema.bakeryProductions, recipeName: schema.bakeryRecipes.name })
+    .select({ p: schema.bakeryProductions, recipeName: schema.bakeryRecipes.name, main: schema.bakeryRecipes.outputVariantId })
     .from(schema.bakeryProductions)
     .innerJoin(schema.bakeryRecipes, eq(schema.bakeryRecipes.id, schema.bakeryProductions.recipeId))
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(schema.bakeryProductions.id))
     .limit(filters.limit ?? 100);
-  return rows.map(({ p, recipeName }) => ({
+  const isSize = (p: { outputVariantId: number | null }, main: number) => p.outputVariantId != null && p.outputVariantId !== main;
+  const sized = [...new Set(rows.filter(({ p, main }) => isSize(p, main)).map(({ p }) => p.outputVariantId!))];
+  const variants = sized.length
+    ? await db
+        .select({ id: schema.productVariants.id, name: schema.products.name, attributes: schema.productVariants.attributes })
+        .from(schema.productVariants)
+        .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+        .where(inArray(schema.productVariants.id, sized))
+    : [];
+  const sizeNames = new Map(variants.map((v) => [v.id, gridLabel(v.attributes) ? `${v.name} (${gridLabel(v.attributes)})` : v.name] as const));
+  return rows.map(({ p, recipeName, main }) => ({
     id: p.id,
     recipeId: p.recipeId,
     recipeName,
+    sizeName: isSize(p, main) ? (sizeNames.get(p.outputVariantId!) ?? `#${p.outputVariantId}`) : null,
     batches: p.batches,
     plannedQuantity: p.plannedQuantity,
     producedQuantity: p.producedQuantity,
@@ -567,13 +674,42 @@ export interface EndOfDayRow {
   salePrice: number;
 }
 
+interface Output {
+  recipeId: number;
+  recipeName: string;
+  variantId: number;
+  name: string;
+  yieldQuantity: number;
+  costPerUnit: number;
+  salePrice: number;
+  mainVariantId: number;
+  ingredients: RecipeIngredientView[];
+}
+
+/** Produits finis vendus des recettes : le principal et chaque taille (les intermédiaires ne se vendent pas). */
+function finishedOutputs(recipes: RecipeView[]): Output[] {
+  return recipes
+    .filter((r) => !r.isIntermediate)
+    .flatMap((r) => {
+      const base = { recipeId: r.id, recipeName: r.name, mainVariantId: r.outputVariantId, ingredients: r.ingredients };
+      return [
+        { ...base, variantId: r.outputVariantId, name: r.outputName, yieldQuantity: r.yieldQuantity, costPerUnit: r.costPerUnit, salePrice: r.salePrice },
+        ...r.sizes.map((z) => ({ ...base, variantId: z.outputVariantId, name: z.outputName, yieldQuantity: z.yieldQuantity, costPerUnit: z.costPerUnit, salePrice: z.salePrice })),
+      ];
+    });
+}
+
+/** La fournée a fabriqué ce produit (les fournées d'avant les tailles : le principal). */
+const produces = (p: { recipeId: number; outputVariantId: number | null }, output: Output) =>
+  p.recipeId === output.recipeId && (p.outputVariantId ?? output.mainVariantId) === output.variantId;
+
 /** Pour chaque produit fini d'une recette active : produit ce jour (local), vendu ce jour (net des retours), restant. */
 export async function getEndOfDay(db: Database, storeId: number, day: string = todayISO()): Promise<EndOfDayRow[]> {
-  const recipes = (await listRecipes(db, { activeOnly: true })).filter((r) => !r.isIntermediate);
-  if (recipes.length === 0) return [];
+  const outputs = finishedOutputs(await listRecipes(db, { activeOnly: true }));
+  if (outputs.length === 0) return [];
   const from = localDayStartUtc(day);
   const to = localDayEndUtc(day);
-  const variantIds = recipes.map((r) => r.outputVariantId);
+  const variantIds = outputs.map((o) => o.variantId);
 
   const productions = await db
     .select()
@@ -583,17 +719,17 @@ export async function getEndOfDay(db: Database, storeId: number, day: string = t
   const movements = await getDayMovementTotals(db, storeId, day, variantIds, ["sale", "return"]);
   const levels = await getStockLevels(db, storeId);
 
-  return recipes.map((r) => {
-    const sold = movements.filter((m) => m.variantId === r.outputVariantId).reduce((n, m) => n - Number(m.total), 0);
+  return outputs.map((o) => {
+    const sold = movements.filter((m) => m.variantId === o.variantId).reduce((n, m) => n - Number(m.total), 0);
     return {
-      recipeId: r.id,
-      variantId: r.outputVariantId,
-      name: r.outputName,
-      produced: productions.filter((p) => p.recipeId === r.id).reduce((n, p) => n + (p.producedQuantity ?? 0), 0),
+      recipeId: o.recipeId,
+      variantId: o.variantId,
+      name: o.name,
+      produced: productions.filter((p) => produces(p, o)).reduce((n, p) => n + (p.producedQuantity ?? 0), 0),
       sold: roundQuantity(sold),
-      remaining: roundQuantity(levels.filter((l) => l.variantId === r.outputVariantId).reduce((n, l) => n + l.quantity, 0)),
-      unitCost: r.costPerUnit,
-      salePrice: r.salePrice,
+      remaining: roundQuantity(levels.filter((l) => l.variantId === o.variantId).reduce((n, l) => n + l.quantity, 0)),
+      unitCost: o.costPerUnit,
+      salePrice: o.salePrice,
     };
   });
 }
@@ -623,6 +759,16 @@ export async function recordUnsold(db: Database, input: RecordUnsoldInput, actin
 // ---------------------------------------------------------------------------
 
 export interface SuggestedPlanRow {
+  /** Produit à fabriquer (principal ou taille) ; `name` l'affiche. */
+  variantId: number;
+  name: string;
+  /** Coefficient de fête du jour visé (1 = aucun) et fêtes concernées. */
+  seasonFactor: number;
+  seasonEvents: SeasonalOutlook["events"];
+  /** Invendus moyens par jour (retirés ou périmés) sur la période. */
+  unsoldAverage: number;
+  /** Arrondi à la demi-fournée INFÉRIEURE parce que les invendus habituels couvrent ce qui manquerait. */
+  roundedDown: boolean;
   recipeId: number;
   recipeName: string;
   yieldQuantity: number;
@@ -647,6 +793,8 @@ export function expectedSalesFor(
   targetDay: string,
   firstDay: string | null,
   windowDays = 28,
+  /** Coefficient de fête d'un jour : l'historique est ramené à un jour ordinaire, puis porté au jour visé. */
+  factorOf: (day: string) => number = () => 1,
 ): { expected: number; basis: "weekday" | "all" | "none"; daysUsed: number } {
   if (!firstDay) return { expected: 0, basis: "none", daysUsed: 0 };
   const weekday = (d: string) => {
@@ -662,7 +810,7 @@ export function expectedSalesFor(
     everyDay.push(d);
     if (weekday(d) === target) sameWeekday.push(d);
   }
-  const avg = (days: string[]) => days.reduce((n, d) => n + (soldByDay.get(d) ?? 0), 0) / days.length;
+  const avg = (days: string[]) => (days.reduce((n, d) => n + (soldByDay.get(d) ?? 0) / factorOf(d), 0) / days.length) * factorOf(targetDay);
   if (sameWeekday.length > 0) return { expected: roundQuantity(avg(sameWeekday)), basis: "weekday", daysUsed: sameWeekday.length };
   if (everyDay.length > 0) return { expected: roundQuantity(avg(everyDay)), basis: "all", daysUsed: everyDay.length };
   return { expected: 0, basis: "none", daysUsed: 0 };
@@ -672,6 +820,17 @@ export function expectedSalesFor(
 export function batchesFor(pieces: number, yieldQuantity: number): number {
   if (!(pieces > 0) || !(yieldQuantity > 0)) return 0;
   return Math.ceil((pieces / yieldQuantity) * 2 - 1e-9) / 2;
+}
+
+/**
+ * Fournées à proposer pour `toMake` pièces : la demi-fournée supérieure ; mais si les invendus habituels (`unsold` par
+ * jour) sont au moins égaux à ce que manquerait la demi-fournée inférieure, on propose celle-ci (jamais zéro).
+ */
+export function suggestBatches(toMake: number, yieldQuantity: number, unsold: number): { batches: number; roundedDown: boolean } {
+  const up = batchesFor(toMake, yieldQuantity);
+  const down = up - 0.5;
+  if (down > 0 && unsold > 0 && toMake - down * yieldQuantity <= unsold + 1e-9) return { batches: down, roundedDown: true };
+  return { batches: up, roundedDown: false };
 }
 
 /**
@@ -705,27 +864,32 @@ export function explodeRawNeeds(
 
 /**
  * Suggère quoi fabriquer pour `day` (défaut : aujourd'hui) : ventes attendues d'après l'historique des 4 dernières semaines,
- * moins ce qui est déjà en stock et ce qui est déjà planifié ce jour-là. C'est une aide : rien n'est planifié sans action.
+ * corrigées des fêtes (`useSeasons`, voir seasonality.ts), moins ce qui est encore vendable en stock et ce qui est déjà
+ * planifié ce jour-là ; les invendus habituels évitent d'arrondir au-dessus. C'est une aide : rien n'est planifié sans
+ * action. La météo et les jours fériés civils ne sont pas pris en compte.
  */
-export async function getSuggestedPlan(db: Database, storeId: number, day: string = todayISO()): Promise<SuggestedPlanRow[]> {
+export async function getSuggestedPlan(db: Database, storeId: number, day: string = todayISO(), options: { useSeasons?: boolean } = {}): Promise<SuggestedPlanRow[]> {
   const allRecipes = await listRecipes(db, { activeOnly: true });
-  const recipes = allRecipes.filter((r) => !r.isIntermediate);
-  if (recipes.length === 0) return [];
+  const outputs = finishedOutputs(allRecipes);
+  if (outputs.length === 0) return [];
+  const useSeasons = options.useSeasons ?? true;
+  const factorOf = useSeasons ? (d: string) => seasonalOutlook(d, 1).factor : () => 1;
+  const season = useSeasons ? seasonalOutlook(day, 1) : { factor: 1, events: [] };
   const windowDays = 28;
   const from = localDayStartUtc(addDaysISO(day, -windowDays));
   const locationRows = await db.select({ id: schema.stockLocations.id }).from(schema.stockLocations).where(eq(schema.stockLocations.storeId, storeId));
   const locationIds = locationRows.map((l) => l.id);
-  const variantIds = recipes.map((r) => r.outputVariantId);
+  const variantIds = outputs.map((o) => o.variantId);
 
   const movements = locationIds.length
     ? await db
-        .select({ variantId: schema.stockMovements.variantId, qty: schema.stockMovements.quantityDelta, at: schema.stockMovements.createdAt })
+        .select({ variantId: schema.stockMovements.variantId, qty: schema.stockMovements.quantityDelta, at: schema.stockMovements.createdAt, type: schema.stockMovements.movementType, reference: schema.stockMovements.referenceType })
         .from(schema.stockMovements)
         .where(
           and(
             inArray(schema.stockMovements.variantId, variantIds),
             inArray(schema.stockMovements.locationId, locationIds),
-            inArray(schema.stockMovements.movementType, ["sale", "return"]),
+            inArray(schema.stockMovements.movementType, ["sale", "return", "loss"]),
             gte(schema.stockMovements.createdAt, from),
           ),
         )
@@ -736,41 +900,64 @@ export async function getSuggestedPlan(db: Database, storeId: number, day: strin
     .where(and(eq(schema.bakeryProductions.storeId, storeId), inArray(schema.bakeryProductions.status, ["planned", "done"])));
   const levels = await getStockLevels(db, storeId);
   const reserve = (await ensureLocationsForStore(db, storeId)).reserve;
-  const dayTag = day;
-  const recipeByOutput = new Map(allRecipes.map((r) => [r.outputVariantId, { yieldQuantity: r.yieldQuantity, ingredients: r.ingredients }] as const));
+  // Produit → sa recette (avec le rendement de CE produit), pour développer les besoins d'un ingrédient fabriqué.
+  const recipeByOutput = new Map(
+    allRecipes.flatMap((r) => [
+      [r.outputVariantId, { yieldQuantity: r.yieldQuantity, ingredients: r.ingredients }] as const,
+      ...r.sizes.map((z) => [z.outputVariantId, { yieldQuantity: z.yieldQuantity, ingredients: r.ingredients }] as const),
+    ]),
+  );
   const nameOf = new Map(allRecipes.flatMap((r) => r.ingredients.map((i) => [i.ingredientVariantId, i.name] as const)));
 
   const rows: SuggestedPlanRow[] = [];
-  for (const r of recipes) {
+  for (const o of outputs) {
     const soldByDay = new Map<string, number>();
+    const unsoldByDay = new Map<string, number>();
     let firstDay: string | null = null;
-    for (const m of movements.filter((x) => x.variantId === r.outputVariantId)) {
+    for (const m of movements.filter((x) => x.variantId === o.variantId)) {
       const d = utcToLocalDay(m.at);
+      if (m.type === "loss") {
+        // Invendus retirés ou périmés rebutés ; la casse et le vol ne disent rien de la demande.
+        if (m.reference === "unsold" || m.reference === "expiry") unsoldByDay.set(d, (unsoldByDay.get(d) ?? 0) - m.qty);
+        continue;
+      }
       soldByDay.set(d, (soldByDay.get(d) ?? 0) - m.qty);
       if (!firstDay || d < firstDay) firstDay = d;
     }
-    for (const p of productions.filter((x) => x.recipeId === r.id && x.status === "done" && x.doneAt)) {
+    for (const p of productions.filter((x) => produces(x, o) && x.status === "done" && x.doneAt)) {
       const d = utcToLocalDay(p.doneAt!);
       if (!firstDay || d < firstDay) firstDay = d;
     }
-    const { expected, basis, daysUsed } = expectedSalesFor(soldByDay, dayTag, firstDay, windowDays);
-    const inStock = roundQuantity(Math.max(0, levels.filter((l) => l.variantId === r.outputVariantId).reduce((n, l) => n + l.quantity, 0)));
-    const alreadyPlanned = roundQuantity(productions.filter((p) => p.recipeId === r.id && p.status === "planned" && p.plannedFor === dayTag).reduce((n, p) => n + p.plannedQuantity, 0));
+    const { expected, basis, daysUsed } = expectedSalesFor(soldByDay, day, firstDay, windowDays, factorOf);
+    let unsold = 0;
+    let days = 0;
+    for (let i = 1; firstDay && i <= windowDays; i++) {
+      const d = addDaysISO(day, -i);
+      if (d < firstDay) break;
+      unsold += unsoldByDay.get(d) ?? 0;
+      days += 1;
+    }
+    const unsoldAverage = days > 0 ? roundQuantity(unsold / days) : 0;
+    // Le stock périmé ne se vendra pas : il ne compte pas comme déjà disponible.
+    let inStock = 0;
+    for (const locationId of locationIds) inStock += Math.max(0, (await getSellableQuantity(db, o.variantId, locationId)).sellable);
+    inStock = roundQuantity(inStock);
+    const alreadyPlanned = roundQuantity(productions.filter((p) => produces(p, o) && p.status === "planned" && p.plannedFor === day).reduce((n, p) => n + p.plannedQuantity, 0));
     const toMake = roundQuantity(Math.max(0, expected - inStock - alreadyPlanned));
-    const suggestedBatches = batchesFor(toMake, r.yieldQuantity);
+    const { batches: suggestedBatches, roundedDown } = suggestBatches(toMake, o.yieldQuantity, unsoldAverage);
 
     const shortages: SuggestedPlanRow["shortages"] = [];
     if (suggestedBatches > 0) {
       // Besoins en matières premières, sous-recettes développées (l'intermédiaire déjà en réserve est déduit d'abord).
       const reserveStock = new Map<number, number>();
       for (const l of levels) if (l.locationId === reserve) reserveStock.set(l.variantId, (reserveStock.get(l.variantId) ?? 0) + l.quantity);
-      const raw = explodeRawNeeds(recipeByOutput, r.ingredients, suggestedBatches, new Map(reserveStock));
+      const raw = explodeRawNeeds(recipeByOutput, o.ingredients, suggestedBatches, new Map(reserveStock));
       for (const [variantId, needed] of raw) {
         const available = roundQuantity(reserveStock.get(variantId) ?? 0);
         if (available + 1e-9 < needed) shortages.push({ name: nameOf.get(variantId) ?? `#${variantId}`, needed: roundQuantity(needed), available });
       }
     }
-    rows.push({ recipeId: r.id, recipeName: r.name, yieldQuantity: r.yieldQuantity, expectedSales: expected, basis, daysUsed, inStock, alreadyPlanned, toMake, suggestedBatches, shortages });
+    rows.push({ recipeId: o.recipeId, recipeName: o.recipeName, variantId: o.variantId, name: o.variantId === o.mainVariantId ? o.recipeName : o.name, yieldQuantity: o.yieldQuantity, expectedSales: roundQuantity(expected), basis, daysUsed, inStock, alreadyPlanned, toMake, suggestedBatches, roundedDown, unsoldAverage, seasonFactor: season.factor, seasonEvents: season.events, shortages });
   }
   return rows;
 }

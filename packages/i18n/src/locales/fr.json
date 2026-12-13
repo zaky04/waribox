@@ -4049,7 +4049,10 @@
       "producedInvalid": "Le nombre de pièces obtenues doit être supérieur à zéro.",
       "shortageLine": "{{name}} : il faut {{needed}}, il reste {{available}}",
       "shortage": "Il manque des ingrédients en réserve — {{lines}}.",
-      "cycle": "Boucle dans les recettes : un produit ne peut pas dépendre de lui-même, même par une sous-recette."
+      "cycle": "Boucle dans les recettes : un produit ne peut pas dépendre de lui-même, même par une sous-recette.",
+      "duplicateSize": "Chaque taille doit être un produit différent du produit principal.",
+      "sizeIntermediate": "Un intermédiaire n'a pas plusieurs tailles.",
+      "sizeNotFound": "Cette taille n'appartient pas à la recette."
     },
     "recipes": {
       "title": "Recettes",
@@ -4080,7 +4083,11 @@
       "intermediate": "Produit intermédiaire (pâte, crème… non vendu, gardé en réserve)",
       "intermediateHint": "Une autre recette peut l'utiliser comme ingrédient ; s'il en manque, il est fabriqué automatiquement.",
       "intermediateBadge": "intermédiaire",
-      "subRecipeBadge": "sous-recette"
+      "subRecipeBadge": "sous-recette",
+      "sizes": "Autres tailles",
+      "sizesHint": "La même pâte, façonnée autrement : indiquez le produit et le nombre de pièces obtenues pour une fournée.",
+      "addSize": "Ajouter une taille",
+      "sizeLine": "{{name}} : {{quantity}} pièces par fournée · coût {{cost}} · marge {{margin}}"
     },
     "production": {
       "title": "Production",
@@ -4114,7 +4121,11 @@
       "suggestShort": "Manque en réserve : {{lines}}",
       "suggestPlanAll": "Tout planifier",
       "subBatch": "Fabriqué automatiquement pour « {{parent}} »",
-      "autoHint": "Si un ingrédient est lui-même une recette (pâte…), le manque est fabriqué automatiquement."
+      "autoHint": "Si un ingrédient est lui-même une recette (pâte…), le manque est fabriqué automatiquement.",
+      "size": "Taille à fabriquer",
+      "useSeasons": "Tenir compte des fêtes",
+      "suggestUnsold": "Invendus habituels : {{quantity}} par jour.",
+      "suggestUnsoldDown": "Invendus habituels : {{quantity}} par jour. Arrondi à la demi-fournée inférieure."
     },
     "endOfDay": {
       "title": "Fin de journée",

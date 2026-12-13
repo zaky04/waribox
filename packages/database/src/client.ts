@@ -1153,6 +1153,19 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  // Boulangerie : plusieurs tailles par recette (rendement propre à chacune).
+  {
+    id: 54,
+    statements: [
+      `CREATE TABLE bakery_recipe_sizes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        recipe_id INTEGER NOT NULL REFERENCES bakery_recipes(id),
+        output_variant_id INTEGER NOT NULL UNIQUE REFERENCES product_variants(id),
+        yield_quantity REAL NOT NULL
+      )`,
+      "ALTER TABLE bakery_productions ADD COLUMN output_variant_id INTEGER",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

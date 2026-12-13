@@ -4049,7 +4049,10 @@
       "producedInvalid": "The number of pieces made must be greater than zero.",
       "shortageLine": "{{name}}: {{needed}} needed, {{available}} left",
       "shortage": "Ingredients are missing from the store room — {{lines}}.",
-      "cycle": "Recipe loop: a product cannot depend on itself, even through a sub-recipe."
+      "cycle": "Recipe loop: a product cannot depend on itself, even through a sub-recipe.",
+      "duplicateSize": "Each size must be a different product from the main one.",
+      "sizeIntermediate": "An intermediate product has no sizes.",
+      "sizeNotFound": "This size does not belong to the recipe."
     },
     "recipes": {
       "title": "Recipes",
@@ -4080,7 +4083,11 @@
       "intermediate": "Intermediate product (dough, cream… not sold, kept in the store room)",
       "intermediateHint": "Another recipe can use it as an ingredient; if there is not enough, it is made automatically.",
       "intermediateBadge": "intermediate",
-      "subRecipeBadge": "sub-recipe"
+      "subRecipeBadge": "sub-recipe",
+      "sizes": "Other sizes",
+      "sizesHint": "The same dough shaped differently: pick the product and the number of pieces one batch gives.",
+      "addSize": "Add a size",
+      "sizeLine": "{{name}}: {{quantity}} pieces per batch · cost {{cost}} · margin {{margin}}"
     },
     "production": {
       "title": "Production",
@@ -4114,7 +4121,11 @@
       "suggestShort": "Short in store room: {{lines}}",
       "suggestPlanAll": "Plan all",
       "subBatch": "Made automatically for \"{{parent}}\"",
-      "autoHint": "If an ingredient is itself a recipe (dough…), the missing amount is made automatically."
+      "autoHint": "If an ingredient is itself a recipe (dough…), the missing amount is made automatically.",
+      "size": "Size to make",
+      "useSeasons": "Take holidays into account",
+      "suggestUnsold": "Usual unsold: {{quantity}} per day.",
+      "suggestUnsoldDown": "Usual unsold: {{quantity}} per day. Rounded down to the half batch below."
     },
     "endOfDay": {
       "title": "End of day",
