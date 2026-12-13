@@ -558,5 +558,7 @@ export function buildInsuranceStatementPdf(data: InsuranceStatementData): Blob {
       ...data.rows.map((r) => [r.date, r.sale, r.patient, r.member, r.rate, formatAmountPlain(r.share), formatAmountPlain(r.due)]),
       ["", "", "", "", "", t("pharmacy.insurance.statementTotal"), formatAmountPlain(data.total)],
     ],
+    // Le numéro de vente ne doit pas être coupé : sa colonne et celle du patient sont plus larges que les montants.
+    [1.2, 1.9, 1.9, 1.4, 0.9, 1.2, 1.2],
   );
 }

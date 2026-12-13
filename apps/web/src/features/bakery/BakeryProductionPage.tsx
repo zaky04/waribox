@@ -92,7 +92,7 @@ export function BakeryProductionPage() {
           </label>
           {season && season.seasonEvents.length > 0 && (
             <small>
-              <strong>{t("seasons.title", { factor: String(season.seasonFactor).replace(".", ",") })}</strong>{" "}
+              <strong>{t("seasons.title", { factor: String(season.seasonFactor).replace(".", ",") })}</strong>{" — "}
               {season.seasonEvents.map((e) => t("seasons.upcoming", { name: t(`seasons.events.${e.key}`), days: e.daysUntil })).join(" · ")}
             </small>
           )}
@@ -162,8 +162,15 @@ export function BakeryProductionPage() {
           </select>
         )}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <input style={{ ...inputStyle, flex: "1 1 120px", marginTop: 0 }} type="number" min="0" step="any" placeholder={t("bakery.production.batches")} value={batches} onChange={(e) => setBatches(e.target.value)} required />
-          <input style={{ ...inputStyle, flex: "1 1 150px", marginTop: 0 }} type="date" aria-label={t("bakery.production.plannedFor")} value={plannedFor} onChange={(e) => setPlannedFor(e.target.value)} />
+          {/* Libellés visibles : les deux champs sont préremplis, un texte indicatif n'apparaîtrait jamais. */}
+          <label style={{ flex: "1 1 120px", display: "flex", flexDirection: "column", gap: 4 }}>
+            {t("bakery.production.batches")}
+            <input style={{ ...inputStyle, marginTop: 0 }} type="number" min="0" step="any" value={batches} onChange={(e) => setBatches(e.target.value)} required />
+          </label>
+          <label style={{ flex: "1 1 150px", display: "flex", flexDirection: "column", gap: 4 }}>
+            {t("bakery.production.plannedFor")}
+            <input style={{ ...inputStyle, marginTop: 0 }} type="date" value={plannedFor} onChange={(e) => setPlannedFor(e.target.value)} />
+          </label>
         </div>
         {selected && n > 0 && (
           <small style={{ color: "var(--color-text-muted)" }}>

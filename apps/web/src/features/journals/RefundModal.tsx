@@ -1,6 +1,6 @@
 import { useApproval } from "../approval/ApprovalProvider";
 import { formatAmount } from "../../lib/format";
-import { getStockExemptVariants, getNothingToRestockVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listRefundsForSale, listSaleItems, planRefundAmounts, listSaleSerials, joinSerials, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
+import { getStockExemptVariants, getNothingToRestockVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listRefundsForSale, listSaleItems, planRefundAmounts, previewRefundSplit, listSaleSerials, joinSerials, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { getCurrency } from "@gestion-boutique/i18n";
 import { useEffect, useState } from "react";
@@ -81,14 +81,28 @@ export function RefundModal({
   const paidFactor = invoiceDiscountFactor(sale.discount, items.reduce((sum, item) => sum + item.total, 0));
   // Même calcul que le service (arrondi compris) : le montant affiché est celui qui sera rendu.
   const picked = items.map((item) => ({ item, qty: Math.max(0, Number(lines[item.id]?.quantity ?? 0) || 0) }));
+  const everythingReturned = picked.every((p) => (refunded[p.item.id] ?? 0) + p.qty >= p.item.quantity);
   const previewTotal = planRefundAmounts({
     lines: picked.filter((p) => p.qty > 0).map((p) => (p.item.total * paidFactor * p.qty) / p.item.quantity),
     priorExact: items.reduce((sum, item) => sum + (item.total * paidFactor * (refunded[item.id] ?? 0)) / item.quantity, 0),
     decimals: getCurrency().decimals,
     saleTotal: sale.total,
     refundedTotal,
-    everythingReturned: picked.every((p) => (refunded[p.item.id] ?? 0) + p.qty >= p.item.quantity),
+    everythingReturned,
   }).total;
+
+  // Vente assurée ou à crédit : le client ne reçoit pas tout le montant remboursé, le caissier doit voir ce qu'il rend.
+  const [split, setSplit] = useState<{ total: number; thirdParty: number; creditReduced: number; cash: number } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void previewRefundSplit(db, { saleId: sale.id, total: previewTotal, everythingReturned }).then((result) => {
+      if (!cancelled) setSplit({ total: previewTotal, ...result });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, sale.id, previewTotal, everythingReturned]);
+  const reduced = split && split.total === previewTotal && (split.thirdParty > 0 || split.creditReduced > 0) ? split : null;
 
   const handleSubmit = async () => {
     if (!user) return;
@@ -256,6 +270,13 @@ export function RefundModal({
             <p style={{ marginTop: 12, fontWeight: 600 }}>
               {t("journals.refundModal.totalToRefund")} {formatAmount(previewTotal)}
             </p>
+            {reduced && (
+              <div role="status" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                {reduced.thirdParty > 0 && <span>{t("journals.refundModal.thirdPartyShare", { amount: formatAmount(reduced.thirdParty) })}</span>}
+                {reduced.creditReduced > 0 && <span>{t("journals.refundModal.creditReduced", { amount: formatAmount(reduced.creditReduced) })}</span>}
+                <strong>{t("journals.refundModal.cashToGive", { amount: formatAmount(reduced.cash) })}</strong>
+              </div>
+            )}
 
             {error && <p style={{ color: "var(--color-danger)" }}>{error}</p>}
 

@@ -125,7 +125,11 @@ export function BakeryRecipesPage() {
             <option value="">{t("bakery.recipes.pickProduct")}</option>
             {activeVariants.map((v) => <option key={v.id} value={v.id}>{variantLabel(v)}</option>)}
           </select>
-          <input style={inputStyle} type="number" min="0" step="any" placeholder={t("bakery.recipes.yield")} value={yieldQty} onChange={(e) => setYieldQty(e.target.value)} required />
+          {/* Libellé visible : le champ est prérempli à 1, le texte indicatif n'apparaîtrait jamais. */}
+          <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            {t("bakery.recipes.yield")}
+            <input style={{ ...inputStyle, marginTop: 0 }} type="number" min="0" step="any" value={yieldQty} onChange={(e) => setYieldQty(e.target.value)} required />
+          </label>
           <input style={inputStyle} type="number" min="0" max="365" step="1" placeholder={t("bakery.recipes.shelfLife")} value={shelfLife} onChange={(e) => setShelfLife(e.target.value)} />
           <small style={{ color: "var(--color-text-muted)" }}>{t("bakery.recipes.shelfLifeHint")}</small>
           <label style={{ display: "flex", alignItems: "center", gap: 8 }}>

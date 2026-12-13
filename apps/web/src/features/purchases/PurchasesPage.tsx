@@ -487,7 +487,7 @@ export function PurchasesPage() {
             <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 13.5 }}>
               <input type="checkbox" checked={useSeasons} onChange={(e) => setUseSeasons(e.target.checked)} style={{ marginTop: 3 }} />
               <span>
-                <strong>{t("seasons.title", { factor: String(outlook.factor).replace(".", ",") })}</strong>{" "}
+                <strong>{t("seasons.title", { factor: String(outlook.factor).replace(".", ",") })}</strong>{" — "}
                 {outlook.events.map((e) => t("seasons.upcoming", { name: t(`seasons.events.${e.key}`), days: e.daysUntil })).join(" · ")}
                 <span style={{ display: "block", color: "var(--color-text-muted)", fontSize: 12.5 }}>{t("seasons.hint")}</span>
               </span>
