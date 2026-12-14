@@ -4447,7 +4447,9 @@
       "save": "Enregistrer",
       "cancel": "Annuler",
       "edit": "Modifier",
-      "remove": "Retirer"
+      "remove": "Retirer",
+      "bottles": "Nombre de bouteilles",
+      "countedCash": "Espèces comptées (remises par le livreur)"
     },
     "stock": {
       "title": "Bouteilles de gaz",
@@ -4927,7 +4929,7 @@
       "returnQty": "Quantité rendue",
       "otherSize": "Autre taille ou couleur",
       "given": "Le client repart avec",
-      "samePrice": "Même article : garder le prix déjà payé (soumis à l'approbation des remises)",
+      "samePrice": "Même article devenu plus cher : ne pas dépasser le prix déjà payé (soumis à l'approbation des remises)",
       "method": "Moyen de paiement de la différence",
       "returnValue": "Valeur rendue",
       "debtReduced": "Dont déduit de sa dette",
@@ -5097,7 +5099,8 @@
       "recordReturn": "Retour",
       "returnTitle": "Retour de {{customer}} — {{container}}",
       "refundHint": "Consigne à rendre en espèces : {{amount}}",
-      "returned": "Consigne rendue à {{customer}} : {{amount}}."
+      "returned": "Consigne rendue à {{customer}} : {{amount}}.",
+      "returnQty": "Quantité rendue"
     },
     "accountant": {
       "sheet": "Consignes emballages",

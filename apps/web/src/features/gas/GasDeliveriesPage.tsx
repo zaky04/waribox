@@ -116,7 +116,10 @@ export function GasDeliveriesPage() {
           <option value="">{t("gas.sale.pickBottle")}</option>
           {stock.map((r) => <option key={r.productId} value={r.productId}>{`${r.brand || r.name} ${r.sizeKg} kg`}</option>)}
         </select>
-        <input style={inputStyle} type="number" min="1" step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
+        <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+          {t("gas.common.bottles")}
+          <input style={inputStyle} type="number" min="1" step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
+        </label>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           <label><input type="radio" checked={mode === "exchange"} onChange={() => setMode("exchange")} /> {t("gas.sale.modeExchange")}</label>
           <label><input type="radio" checked={mode === "deposit"} onChange={() => setMode("deposit")} /> {t("gas.sale.modeDeposit")}</label>
@@ -161,7 +164,10 @@ export function GasDeliveriesPage() {
                 });
               }}
             >
-              <input style={inputStyle} type="number" min="0" value={counted} onChange={(e) => setCounted(e.target.value)} required />
+              <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+                {t("gas.common.countedCash")}
+                <input style={inputStyle} type="number" min="0" value={counted} onChange={(e) => setCounted(e.target.value)} required />
+              </label>
               <button type="submit" style={primaryButtonStyle}>{t("gas.common.save")}</button>
               <button type="button" style={secondary} onClick={() => setCounting(null)}>{t("gas.common.cancel")}</button>
             </form>

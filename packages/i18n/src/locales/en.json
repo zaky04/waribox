@@ -4447,7 +4447,9 @@
       "save": "Save",
       "cancel": "Cancel",
       "edit": "Edit",
-      "remove": "Remove"
+      "remove": "Remove",
+      "bottles": "Number of bottles",
+      "countedCash": "Cash counted (handed in by the driver)"
     },
     "stock": {
       "title": "Gas bottles",
@@ -4927,7 +4929,7 @@
       "returnQty": "Quantity returned",
       "otherSize": "Other size or colour",
       "given": "The customer leaves with",
-      "samePrice": "Same item: keep the price already paid (subject to discount approval)",
+      "samePrice": "Same item now dearer: charge no more than the price already paid (subject to discount approval)",
       "method": "Payment method for the difference",
       "returnValue": "Value returned",
       "debtReduced": "Of which deducted from their debt",
@@ -5097,7 +5099,8 @@
       "recordReturn": "Return",
       "returnTitle": "Return from {{customer}} — {{container}}",
       "refundHint": "Deposit to give back in cash: {{amount}}",
-      "returned": "Deposit given back to {{customer}}: {{amount}}."
+      "returned": "Deposit given back to {{customer}}: {{amount}}.",
+      "returnQty": "Quantity returned"
     },
     "accountant": {
       "sheet": "Container deposits",

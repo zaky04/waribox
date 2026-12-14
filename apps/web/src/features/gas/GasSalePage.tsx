@@ -110,7 +110,10 @@ export function GasSalePage() {
             <label><input type="radio" checked={mode === "exchange"} onChange={() => setMode("exchange")} /> {t("gas.sale.modeExchange")}</label>
             <label><input type="radio" checked={mode === "deposit"} onChange={() => setMode("deposit")} /> {t("gas.sale.modeDeposit")}</label>
           </div>
-          <input style={inputStyle} type="number" min="1" step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+            {t("gas.common.bottles")}
+            <input style={inputStyle} type="number" min="1" step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
+          </label>
           <select style={inputStyle} value={customerId} onChange={(e) => setCustomerId(e.target.value)} required={mode === "deposit" || method === "credit"}>
             <option value="">{mode === "deposit" ? t("gas.sale.customerRequired") : t("gas.sale.customerOptional")}</option>
             {customers.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
