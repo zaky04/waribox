@@ -5461,3 +5461,8 @@ saisie manuelle affichée pendant les tentatives automatiques.
 Vérifié : build, tests, `cargo test --lib` (20), et le bouton dans le navigateur avec un serveur Rust simulé. **Pas
 essayé** : deux vrais appareils, la révocation et la saisie côté appareil relié à l'écran.
 
+Ensuite : **révoquer un appareil non connecté**. Le Maître mémorise les appareils qui se connectent (`knownDevices`,
+table d'état de synchro, sondes exclues) et les liste avec un bouton « Révoquer ». Essayé dans le navigateur avec un
+appareil simulé (connexion, départ, liste, révocation, changement de code). Un appareil relié avant cette version
+n'apparaît qu'après une nouvelle connexion.
+

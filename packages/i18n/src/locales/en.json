@@ -608,7 +608,9 @@
       "allowAgain": "Allow again",
       "renewToken": "New pairing code",
       "renewTokenConfirm": "Create a new pairing code? All linked devices will be disconnected: you will need to scan the new QR code on each one. Their pending operations are kept.",
-      "renewTokenDone": "New code created. Scan this QR code on every device you keep (this may take a minute)."
+      "renewTokenDone": "New code created. Scan this QR code on every device you keep (this may take a minute).",
+      "offlineTitle": "Linked devices, not connected right now",
+      "lastSeen": "last seen {{date}}"
     },
     "worker": {
       "status": "Status",

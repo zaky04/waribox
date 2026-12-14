@@ -75,7 +75,7 @@ function MasterView() {
   const db = useDatabase();
   const { deviceId, deviceName } = useDeviceIdentityStore();
   const { setRole } = useDeviceRoleStore();
-  const { running, starting, pairingPayload, workers, revoked, error, renewed, start, stop, renewToken, revokeWorker, allowDeviceAgain } =
+  const { running, starting, pairingPayload, workers, offline, revoked, error, renewed, start, stop, renewToken, revokeWorker, allowDeviceAgain } =
     useNetwork().master;
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -211,6 +211,28 @@ function MasterView() {
                 </tbody>
               </table>
             </div>
+            {offline.length > 0 && (
+              <div style={{ marginTop: 12 }}>
+                <strong style={{ fontSize: 14 }}>{t("network.master.offlineTitle")}</strong>
+                <ul style={{ margin: "4px 0 0", padding: 0, listStyle: "none", display: "grid", gap: 6 }}>
+                  {offline.map((d) => (
+                    <li key={d.deviceId} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+                      <span>
+                        {d.name} — {t("network.master.lastSeen", { date: formatDateTime(d.lastSeenAt) })}
+                      </span>
+                      <button
+                        style={{ ...secondaryButtonStyle, padding: "2px 8px", fontSize: 12, color: "var(--color-danger)" }}
+                        onClick={() => {
+                          if (window.confirm(t("network.master.revokeConfirm", { name: d.name }))) void revokeWorker(d.deviceId);
+                        }}
+                      >
+                        {t("network.master.revoke")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {revoked.length > 0 && (
               <div style={{ marginTop: 12 }}>
                 <strong style={{ fontSize: 14 }}>{t("network.master.revokedTitle")}</strong>

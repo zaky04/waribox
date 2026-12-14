@@ -33,9 +33,9 @@ Du plus grave au moins grave.
 
 1. **Un téléphone volé garde le code de jumelage** (élevée) — **corrigé** à la demande du propriétaire : bouton
    « Nouveau code de jumelage », fait d'office à la révocation. Les anciens codes ne servent plus qu'à dire à un
-   appareil révoqué de s'effacer (`network.rs`, `hello_accepted`). Les autres appareils rescannent le QR. Reste : seul
-   un appareil affiché comme connecté peut être révoqué ; pour un appareil perdu qui n'y est plus, le nouveau code le
-   bloque mais ne l'efface pas. Pas essayé sur deux appareils.
+   appareil révoqué de s'effacer (`network.rs`, `hello_accepted`). Les autres appareils rescannent le QR. Un appareil
+   qui n'est plus connecté se révoque aussi (liste des appareils reliés, mémorisée à partir de cette version : un
+   appareil relié avant n'y figure qu'après s'être reconnecté). Pas essayé sur deux appareils.
 2. **Un appareil relié est cru sur parole quant à la personne** (élevée, lu dans le code). Le Maître prend les droits de
    la personne nommée dans le message (`sync/workerApproval.ts:52`). Un appareil jumelé et modifié peut se dire
    « Propriétaire » et se passer d'approbation. Le seul vrai secret est le code de jumelage.

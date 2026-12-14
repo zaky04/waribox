@@ -1,4 +1,13 @@
-import { createMasterProtocol, listRevokedDevices, onSyncEvent, unrevokeDevice, type ConnectedWorker, type RevokedDevice } from "@gestion-boutique/core";
+import {
+  createMasterProtocol,
+  listKnownDevices,
+  listRevokedDevices,
+  onSyncEvent,
+  unrevokeDevice,
+  type ConnectedWorker,
+  type KnownDevice,
+  type RevokedDevice,
+} from "@gestion-boutique/core";
 import type { Database } from "@gestion-boutique/database";
 import {
   FrameChannel,
@@ -73,6 +82,7 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
   const [pairingPayload, setPairingPayload] = useState<MasterPairingPayload | null>(null);
   const [workers, setWorkers] = useState<ConnectedWorker[]>([]);
   const [revoked, setRevoked] = useState<RevokedDevice[]>([]);
+  const [known, setKnown] = useState<KnownDevice[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [renewed, setRenewed] = useState(false);
   const unlistenRef = useRef<UnlistenFn | null>(null);
@@ -146,6 +156,13 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
   useEffect(() => {
     void refreshRevoked();
   }, [refreshRevoked]);
+  // Relu à chaque connexion ou départ d'un appareil.
+  useEffect(() => {
+    void listKnownDevices(db).then(setKnown);
+  }, [db, workers]);
+  const offline = known.filter(
+    (d) => !workers.some((w) => w.deviceId === d.deviceId) && !revoked.some((r) => r.deviceId === d.deviceId),
+  );
 
   // Donne au serveur Rust le code actuel, les anciens et les appareils révoqués. Un code différent coupe toutes les
   // connexions.
@@ -290,5 +307,5 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
     };
   }, []);
 
-  return { running, starting, pairingPayload, workers, revoked, error, renewed, start, stop, renewToken, revokeWorker, allowDeviceAgain };
+  return { running, starting, pairingPayload, workers, offline, revoked, error, renewed, start, stop, renewToken, revokeWorker, allowDeviceAgain };
 }

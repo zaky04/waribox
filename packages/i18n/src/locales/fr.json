@@ -608,7 +608,9 @@
       "allowAgain": "Autoriser de nouveau",
       "renewToken": "Nouveau code de jumelage",
       "renewTokenConfirm": "Créer un nouveau code de jumelage ? Tous les appareils reliés seront déconnectés : il faudra scanner le nouveau QR sur chacun. Leurs opérations en attente sont gardées.",
-      "renewTokenDone": "Nouveau code créé. Scannez ce QR sur chaque appareil à garder (cela peut demander une minute)."
+      "renewTokenDone": "Nouveau code créé. Scannez ce QR sur chaque appareil à garder (cela peut demander une minute).",
+      "offlineTitle": "Appareils reliés, pas connectés en ce moment",
+      "lastSeen": "vu le {{date}}"
     },
     "worker": {
       "status": "État",
