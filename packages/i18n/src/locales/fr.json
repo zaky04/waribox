@@ -5240,7 +5240,8 @@
       "ticketPrint": "Imprimer le ticket",
       "ticketPdf": "Ticket PDF",
       "refunded": "Acompte rendu",
-      "kept": "Acompte conservé"
+      "kept": "Acompte conservé",
+      "stockReserve": "En réserve : {{count}}"
     }
   },
   "boucherie": {

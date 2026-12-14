@@ -290,7 +290,7 @@ export function GarageOrdersPage() {
           <div key={line.key} style={{ ...rowStyle, alignItems: "flex-end" }}>
             {line.kind === "part" ? (
               <label style={{ ...fieldStyle, flex: "3 1 200px" }}>
-                {t("garage.orders.part")}{part ? ` · ${t("garage.orders.stock", { count: line.fromReserve ? part.reserve : part.stock })}` : ""}
+                {t("garage.orders.part")}{part ? ` · ${line.fromReserve ? t("garage.orders.stockReserve", { count: part.reserve }) : t("garage.orders.stock", { count: part.stock })}` : ""}
                 <select
                   style={control}
                   value={line.variantId}

@@ -5240,7 +5240,8 @@
       "ticketPrint": "Print receipt",
       "ticketPdf": "Receipt PDF",
       "refunded": "Deposit returned",
-      "kept": "Deposit kept"
+      "kept": "Deposit kept",
+      "stockReserve": "In the store room: {{count}}"
     }
   },
   "boucherie": {
