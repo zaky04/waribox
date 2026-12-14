@@ -1846,7 +1846,8 @@
       "noItems": "This ticket has no piece to report.",
       "loadError": "Unable to load incidents.",
       "newIncident": "Report a piece"
-    }
+    },
+    "lostItem": "Reported lost"
   },
   "auth": {
     "loading": "Loading...",

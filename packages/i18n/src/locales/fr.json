@@ -1846,7 +1846,8 @@
       "noItems": "Ce ticket n'a pas de pièce à signaler.",
       "loadError": "Impossible de charger les incidents.",
       "newIncident": "Signaler une pièce"
-    }
+    },
+    "lostItem": "Déclarée perdue"
   },
   "auth": {
     "loading": "Chargement...",

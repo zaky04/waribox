@@ -26,6 +26,7 @@ import {
   updateServiceOrder,
   updateServiceOrderItem,
   updateServiceOrderItemStatus,
+  listLostItemIds,
   type ServiceOrderAggregateStatus,
   type ServiceOrderItemStatus,
   type ServiceOrderPaymentMethod,
@@ -487,6 +488,12 @@ export function ServiceOrdersPage() {
     });
     void openWhatsApp(r.customerPhone, businessSettings?.whatsappCountryCode, message);
   };
+
+  // Pièces déclarées perdues : marquées et figées dans le détail (le service refuse de toute façon).
+  const [lostItemIds, setLostItemIds] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    void listLostItemIds(db).then(setLostItemIds);
+  }, [db, itemsByOrder, showIncidents]);
 
   const handleStatusChange = async (item: ServiceOrderItem, status: ServiceOrderItemStatus) => {
     if (!user) return;
@@ -1140,6 +1147,11 @@ export function ServiceOrdersPage() {
                                         {t("serviceOrders.tagLabel")} <strong>{item.tagCode}</strong>
                                       </span>
                                     )}
+                                    {lostItemIds.has(item.id) && (
+                                      <span style={{ display: "block", marginTop: 4 }}>
+                                        <span style={badgeStyle("warning")}>{t("serviceOrders.lostItem")}</span>
+                                      </span>
+                                    )}
                                     {item.conditionNotes && (
                                       <span style={{ display: "block", fontSize: 12.5, color: "var(--color-text-muted)" }}>
                                         {t("serviceOrders.condition")} : {item.conditionNotes}
@@ -1149,6 +1161,7 @@ export function ServiceOrdersPage() {
                                   <select
                                     style={{ ...inputStyle, width: 160, marginTop: 0 }}
                                     value={item.status}
+                                    disabled={lostItemIds.has(item.id)}
                                     onChange={(e) =>
                                       handleStatusChange(item, e.target.value as ServiceOrderItemStatus)
                                     }
