@@ -207,17 +207,18 @@ export async function transferStock(
   // Un lot périmé ne part jamais vers la surface de vente : seule la quantité
   // vendable (hors périmés) peut être transférée.
   const today = todayISO();
-  const stockInfo = await getSellableQuantity(db, input.variantId, input.fromLocationId, today);
-  if (input.quantity > stockInfo.total) throw new Error(t("coreErrors.stock.insufficient", { available: stockInfo.total }));
-  if (input.quantity > stockInfo.sellable) {
-    throw new Error(t("coreErrors.pharmacy.expiredStock", { available: stockInfo.sellable, expired: stockInfo.expiredRemaining }));
-  }
 
   // Enveloppé dans withTransaction (Phase 2, voir CLAUDE.md) — jusqu'ici
   // cette fonction ne l'était pas (gap déjà noté dans les pistes), ce qui
   // veut aussi dire que c'est un prérequis pour pouvoir répliquer son
   // résultat comme un tout atomique.
   const event = await withTransaction(async () => {
+    // Contrôle DANS la transaction : deux envois (double clic) lisaient sinon le même solde et passaient tous deux.
+    const stockInfo = await getSellableQuantity(db, input.variantId, input.fromLocationId, today);
+    if (input.quantity > stockInfo.total) throw new Error(t("coreErrors.stock.insufficient", { available: stockInfo.total }));
+    if (input.quantity > stockInfo.sellable) {
+      throw new Error(t("coreErrors.pharmacy.expiredStock", { available: stockInfo.sellable, expired: stockInfo.expiredRemaining }));
+    }
     const batches = await db
       .select()
       .from(schema.stockBatches)
@@ -652,6 +653,9 @@ export async function recordStockLoss(
   // opérations réplicables importe plus que la brièveté.
   let requestEvent: SyncEvent | undefined;
   const events = await withTransaction(async () => {
+    // Solde relu dans la transaction (le contrôle plus haut ne sert qu'à ne pas demander un code pour rien).
+    const balanceNow = await getLocationBalance(db, input.variantId, input.locationId);
+    if (input.quantity > balanceNow) throw new Error(t("coreErrors.stock.insufficient", { available: balanceNow }));
     // La perte sort des lots (FEFO, périmés compris, restes réels) pour être comptée au coût de chacun ; le reliquat
     // d'un article sans lot part sans lot. Les mouvements suivant le premier le citent en référence : une saisie
     // reste UNE perte dans les compteurs.
@@ -988,8 +992,14 @@ export async function writeOffExpiredBatches(
   });
 
   const events: SyncEvent[] = [];
+  // Restes relus dans la transaction : un double envoi sortait deux fois les mêmes lots. Seuls les lots annoncés
+  // (et chiffrés pour l'approbation) sont sortis.
+  let done: typeof targets = [];
   await withTransaction(async () => {
-    for (const entry of targets) {
+    const announced = new Set(targets.map((e) => e.batch.id));
+    done = (await listExpiredBatches(db, input.storeId)).filter((e) => e.remaining > 0 && announced.has(e.batch.id));
+    if (done.length === 0) throw new Error(t("coreErrors.pharmacy.nothingExpired"));
+    for (const entry of done) {
       const movement = await recordMovement(db, {
         variantId: entry.variant.id,
         locationId: entry.batch.locationId,
@@ -1018,20 +1028,21 @@ export async function writeOffExpiredBatches(
   });
   for (const event of events) emitSyncEvent(event);
 
-  const units = targets.reduce((sum, e) => sum + e.remaining, 0);
+  const units = done.reduce((sum, e) => sum + e.remaining, 0);
+  const doneValue = done.reduce((sum, e) => sum + e.value, 0);
   await logAction(db, {
     userId: input.userId ?? null,
     action: "stock_expired_writeoff",
     entity: "stock",
     metadata: {
-      batches: targets.length,
+      batches: done.length,
       units,
-      value,
-      lots: targets.map((e) => ({ product: e.productName, lot: e.batch.lotNumber, expiryDate: e.batch.expiryDate, quantity: e.remaining })),
+      value: doneValue,
+      lots: done.map((e) => ({ product: e.productName, lot: e.batch.lotNumber, expiryDate: e.batch.expiryDate, quantity: e.remaining })),
       approvedBy,
     },
   });
-  return { batches: targets.length, units, value };
+  return { batches: done.length, units, value: doneValue };
 }
 
 export interface BreakDownPackInput {
@@ -1064,12 +1075,13 @@ export async function breakDownPack(db: Database, input: BreakDownPackInput, act
   const productCost = product?.purchasePrice ?? 0;
 
   const today = todayISO();
-  const info = await getSellableQuantity(db, input.parentVariantId, input.locationId, today);
-  if (input.quantity > info.sellable) {
-    throw new Error(t("coreErrors.pharmacy.notEnoughToBreak", { available: info.sellable }));
-  }
 
   const event = await withTransaction(async () => {
+    // Contrôle DANS la transaction : deux ouvertures simultanées ouvraient la même boîte deux fois.
+    const info = await getSellableQuantity(db, input.parentVariantId, input.locationId, today);
+    if (input.quantity > info.sellable) {
+      throw new Error(t("coreErrors.pharmacy.notEnoughToBreak", { available: info.sellable }));
+    }
     const batches = await db
       .select()
       .from(schema.stockBatches)
