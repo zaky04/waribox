@@ -3,6 +3,8 @@ import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { eq } from "drizzle-orm";
 import {
+  PermissionError,
+  SENSITIVE_PERMISSIONS,
   applyOverrides,
   assertCanChangePermissions,
   parseOverrides,
@@ -269,6 +271,18 @@ export async function verifyPin(db: Database, userId: number, pin: string): Prom
   return true;
 }
 
+// Changer les codes, l'identifiant ou l'état d'un compte, ou s'en servir, revient à prendre ses pouvoirs : il faut les
+// détenir soi-même. `view_audit_logs` est ignoré pour que le Propriétaire garde la main sur le compte Admin.
+async function assertCanManageAccount(db: Database, actingPermissions: PermissionSet, userId: number): Promise<void> {
+  const target = await getUserById(db, userId);
+  if (!target) return;
+  for (const key of SENSITIVE_PERMISSIONS) {
+    if (key !== "view_audit_logs" && target.permissions[key] === true && actingPermissions[key] !== true) {
+      throw new PermissionError(t("coreErrors.roles.sensitiveDenied"));
+    }
+  }
+}
+
 export async function setPin(
   db: Database,
   userId: number,
@@ -277,6 +291,7 @@ export async function setPin(
 ): Promise<void> {
   assertMasterOnly("catalog");
   requirePermission(actingPermissions, "manage_users");
+  await assertCanManageAccount(db, actingPermissions, userId);
   assertValidPin(pin);
   const pinHash = await hashSecret(pin);
   await db.update(schema.users).set({ pinHash }).where(eq(schema.users.id, userId)).run();
@@ -331,6 +346,7 @@ export async function setUserActive(
 ): Promise<void> {
   assertMasterOnly("catalog");
   requirePermission(actingPermissions, "manage_users");
+  await assertCanManageAccount(db, actingPermissions, userId);
   await db.update(schema.users).set({ isActive }).where(eq(schema.users.id, userId)).run();
 
   if (updatedBy) {
@@ -422,6 +438,12 @@ export async function updateUser(
 ): Promise<AuthenticatedUser> {
   assertMasterOnly("catalog");
   requirePermission(actingPermissions, "manage_users");
+  // L'écran renvoie toujours l'identifiant : seul un changement compte.
+  const current = await db.select({ username: schema.users.username }).from(schema.users).where(eq(schema.users.id, userId)).get();
+  const renamed = input.username !== undefined && input.username.trim().toLowerCase() !== current?.username;
+  if (input.newPassword || input.pin || input.approvalPin || renamed) {
+    await assertCanManageAccount(db, actingPermissions, userId);
+  }
 
   const updates: Partial<typeof schema.users.$inferInsert> = {};
   if (input.fullName !== undefined) updates.fullName = input.fullName;
@@ -526,6 +548,7 @@ export async function impersonateUser(
   actingUserId: number,
 ): Promise<AuthenticatedUser> {
   requirePermission(actingPermissions, "manage_users");
+  await assertCanManageAccount(db, actingPermissions, targetUserId);
 
   const target = await getUserById(db, targetUserId);
   if (!target) {
