@@ -5424,3 +5424,12 @@ injoignable : vente « incertaine », saisie du numéro, champ NCC.
 traiter à la main ; les ventes déjà en file sur un appareil relié avant cette version ne seront plus envoyées ; l'arrondi de
 la DGI et l'égalité des totaux restent à vérifier en bac à sable ; « Tester la connexion » envoie une vraie facture factice
 (à ne pas faire en production).
+
+## 2026-12-14 — Trois défauts avant le test réel
+
+- **Journal des ventes** : l'avoir d'une vente à crédit créditait la trésorerie du total rendu en marchandise. Seuls les
+  paiements `refund` réellement enregistrés y vont désormais ; le reste solde la créance (compte Clients).
+- **« Tester la connexion » FNE** : certifie une facture factice, donc réservé à l'environnement de test ; en
+  production le bouton est désactivé avec l'explication (l'API DGI n'a pas d'appel sans effet).
+- **Clé FNE** : ne part plus vers les appareils reliés (seul le Maître certifie), et celle qu'ils avaient déjà est effacée
+  au prochain rafraîchissement.

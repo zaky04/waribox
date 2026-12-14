@@ -501,6 +501,7 @@
       "prodUrlHint": "Enter the production URL provided by the DGI above.",
       "testConnection": "Test connection",
       "testing": "Testing...",
+      "prodNoTest": "No test in production: it would create a real tax invoice. Test with the test environment and test key.",
       "testClientName": "Test client",
       "testItemDescription": "Test item",
       "testSuccess": "Connection successful — test invoice certified.",

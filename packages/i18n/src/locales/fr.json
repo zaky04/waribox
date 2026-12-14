@@ -501,6 +501,7 @@
       "prodUrlHint": "Saisis l'URL de production fournie par la DGI ci-dessus.",
       "testConnection": "Tester la connexion",
       "testing": "Test en cours...",
+      "prodNoTest": "Pas de test en production : il créerait une vraie facture fiscale. Testez avec l'environnement de test et la clé de test.",
       "testClientName": "Client test",
       "testItemDescription": "Article test",
       "testSuccess": "Connexion réussie — facture de test certifiée.",

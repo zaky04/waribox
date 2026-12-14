@@ -802,6 +802,8 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
   // SDK tiers sont corrects (voir CLAUDE.md). Une erreur réseau/CORS,
   // elle, indique un problème de plomberie plutôt que de clé.
   const handleTestFneConnection = async () => {
+    // En production, le seul appel possible certifierait une vraie facture : le test reste au bac à sable.
+    if (fneEnvironment !== "test") return;
     setFneTestResult(null);
     setFneTesting(true);
     try {
@@ -1542,7 +1544,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
               <button
                 style={{ ...primaryButtonStyle, padding: "8px 14px", fontSize: 14, background: "transparent", border: "1px solid var(--color-border)", color: "var(--color-text)" }}
                 onClick={handleTestFneConnection}
-                disabled={fneTesting || !fneApiKey.trim()}
+                disabled={fneTesting || !fneApiKey.trim() || fneEnvironment !== "test"}
               >
                 {fneTesting ? t("settings.fne.testing") : t("settings.fne.testConnection")}
               </button>
@@ -1555,6 +1557,9 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
                 </button>
               )}
             </div>
+            {fneEnvironment !== "test" && (
+              <p style={{ color: "var(--color-text-muted)", fontSize: 12, margin: 0 }}>{t("settings.fne.prodNoTest")}</p>
+            )}
             {fneTestResult && (
               <p style={{ color: fneTestResult.success ? "var(--color-success)" : "var(--color-danger)", fontSize: 13 }}>
                 {fneTestResult.message}

@@ -68,7 +68,7 @@ export interface CatalogSnapshot {
   // Le code de maintenance protège une action desktop-only (installer une mise à jour) sans
   // rapport avec ce qu'un appareil relié a besoin de faire : il ne quitte jamais le Maître.
   // Les hash de PIN sont remplacés par un marqueur (voir buildCatalogSnapshot).
-  businessSettings?: Omit<typeof schema.businessSettings.$inferSelect, "maintenanceCodeHash" | "maintenanceCodeFailedAttempts" | "maintenanceCodeLockedUntil">;
+  businessSettings?: Omit<typeof schema.businessSettings.$inferSelect, "maintenanceCodeHash" | "maintenanceCodeFailedAttempts" | "maintenanceCodeLockedUntil" | "fneApiKey">;
   /** Documents (ventes récentes, créances, dettes…) : voir documents.ts. */
   documents?: Documents;
   /** Soldes de stock du Maître à `asOfSeq` — l'appareil relié s'y aligne. */
@@ -134,7 +134,8 @@ export async function buildCatalogSnapshot(db: Database, options: BuildSnapshotO
   const settingsRows = await db.select().from(schema.businessSettings);
   const businessSettings = settingsRows[0]
     ? (() => {
-        const { maintenanceCodeHash, maintenanceCodeFailedAttempts, maintenanceCodeLockedUntil, ...rest } = settingsRows[0]!;
+        // La clé FNE ne quitte pas le Maître : lui seul certifie.
+        const { maintenanceCodeHash, maintenanceCodeFailedAttempts, maintenanceCodeLockedUntil, fneApiKey, ...rest } = settingsRows[0]!;
         return rest;
       })()
     : undefined;
@@ -343,6 +344,8 @@ export async function applyCatalogSnapshot(db: Database, snapshot: CatalogSnapsh
     const incoming: Record<string, unknown> = { ...snapshot.businessSettings };
     // Un rafraîchissement ne reprend pas les réglages propres à cet appareil (sauvegardes, imprimante).
     if (current) for (const k of DEVICE_LOCAL_SETTINGS) incoming[k] = current[k];
+    // Une clé FNE reçue par le passé est effacée de l'appareil relié, même si le Maître l'envoie encore.
+    incoming.fneApiKey = null;
     await syncById(db, schema.businessSettings as IdTable, [incoming]);
   }
   if (snapshot.stockBalances) await rebaseStock(db, snapshot.stockBalances);

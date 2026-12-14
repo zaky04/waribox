@@ -69,7 +69,7 @@ beforeAll(async () => {
   master = await createDevice("master");
   biz = await seedBusiness(master.db!);
   await getSettings(master.db!);
-  await master.db!.update(schema.businessSettings).set({ maintenanceCodeHash: "SECRET-MAINTENANCE-HASH" }).run();
+  await master.db!.update(schema.businessSettings).set({ maintenanceCodeHash: "SECRET-MAINTENANCE-HASH", fneApiKey: "SECRET-FNE-KEY" }).run();
   worker = await createDevice("worker");
 
   protocol = createMasterProtocol({
@@ -123,6 +123,7 @@ describe("poignée de main et instantané", () => {
     expect(snapshot.users!.filter((u) => u.pinHash).length).toBe(3);
     expect(snapshot.businessSettings).toBeDefined();
     expect(snapshot.businessSettings).not.toHaveProperty("maintenanceCodeHash");
+    expect(JSON.stringify(snapshot)).not.toContain("SECRET-FNE-KEY");
     expect(serialized).not.toContain("SECRET-MAINTENANCE-HASH");
   });
 

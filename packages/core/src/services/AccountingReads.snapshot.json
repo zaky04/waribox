@@ -57,8 +57,8 @@
   {
    "date": "2026-03-01",
    "piece": "AV-VTE-A-18",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-18",
    "debit": 0,
    "credit": 903.63
@@ -84,8 +84,8 @@
   {
    "date": "2026-03-01",
    "piece": "AV-VTE-A-4",
-   "compte": "5715",
-   "intitule": "Mobile Money",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 743.15
@@ -111,8 +111,8 @@
   {
    "date": "2026-03-01",
    "piece": "AV-VTE-A-47",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-47",
    "debit": 0,
    "credit": 479.83
@@ -309,8 +309,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-9999",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente 9999",
    "debit": 0,
    "credit": 12
@@ -327,8 +327,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-21",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-21",
    "debit": 0,
    "credit": 54.44
@@ -358,7 +358,16 @@
    "intitule": "Mobile Money",
    "libelle": "Remboursement vente VTE-A-34",
    "debit": 0,
-   "credit": 257.23
+   "credit": 159.58
+  },
+  {
+   "date": "2026-03-02",
+   "piece": "AV-VTE-A-34",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Remboursement vente VTE-A-34",
+   "debit": 0,
+   "credit": 97.65
   },
   {
    "date": "2026-03-02",
@@ -376,7 +385,16 @@
    "intitule": "Banques",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
-   "credit": 897.66
+   "credit": 341.34
+  },
+  {
+   "date": "2026-03-02",
+   "piece": "AV-VTE-A-4",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Remboursement vente VTE-A-4",
+   "debit": 0,
+   "credit": 556.32
   },
   {
    "date": "2026-03-02",
@@ -399,8 +417,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 675.66
@@ -417,8 +435,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 180.55
@@ -435,8 +453,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-50",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-50",
    "debit": 0,
    "credit": 811.13
@@ -453,8 +471,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-55",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-55",
    "debit": 0,
    "credit": 617.23
@@ -480,8 +498,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-58",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-58",
    "debit": 0,
    "credit": 466.01
@@ -849,8 +867,8 @@
   {
    "date": "2026-03-15",
    "piece": "AV-VTE-A-38",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-38",
    "debit": 0,
    "credit": 388.43
@@ -1011,8 +1029,8 @@
   {
    "date": "2026-03-31",
    "piece": "AV-VTE-A-38",
-   "compte": "5715",
-   "intitule": "Mobile Money",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-38",
    "debit": 0,
    "credit": 396.12
@@ -2330,8 +2348,8 @@
    "compte": "411",
    "intitule": "Clients",
    "debit": 6315.03,
-   "credit": 8049.1,
-   "solde": -1734.07
+   "credit": 14431.25,
+   "solde": -8116.22
   },
   {
    "compte": "4431",
@@ -2351,22 +2369,22 @@
    "compte": "512",
    "intitule": "Banques",
    "debit": 9861.7,
-   "credit": 8768.05,
-   "solde": 1093.65
+   "credit": 5598.55,
+   "solde": 4263.15
   },
   {
    "compte": "571",
    "intitule": "Caisse",
    "debit": 5568.32,
-   "credit": 11239.83,
-   "solde": -5671.51
+   "credit": 9264.1,
+   "solde": -3695.78
   },
   {
    "compte": "5715",
    "intitule": "Mobile Money",
    "debit": 3904.9,
-   "credit": 4308.39,
-   "solde": -403.49
+   "credit": 3071.47,
+   "solde": 833.43
   },
   {
    "compte": "601",
@@ -2479,8 +2497,8 @@
   {
    "date": "2026-03-01",
    "piece": "AV-VTE-A-18",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-18",
    "debit": 0,
    "credit": 903.63
@@ -2506,8 +2524,8 @@
   {
    "date": "2026-03-01",
    "piece": "AV-VTE-A-4",
-   "compte": "5715",
-   "intitule": "Mobile Money",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 743.15
@@ -2533,8 +2551,8 @@
   {
    "date": "2026-03-01",
    "piece": "AV-VTE-A-47",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-47",
    "debit": 0,
    "credit": 479.83
@@ -2695,8 +2713,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-9999",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente 9999",
    "debit": 0,
    "credit": 12
@@ -2713,8 +2731,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-21",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-21",
    "debit": 0,
    "credit": 54.44
@@ -2744,7 +2762,16 @@
    "intitule": "Mobile Money",
    "libelle": "Remboursement vente VTE-A-34",
    "debit": 0,
-   "credit": 257.23
+   "credit": 159.58
+  },
+  {
+   "date": "2026-03-02",
+   "piece": "AV-VTE-A-34",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Remboursement vente VTE-A-34",
+   "debit": 0,
+   "credit": 97.65
   },
   {
    "date": "2026-03-02",
@@ -2762,7 +2789,16 @@
    "intitule": "Banques",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
-   "credit": 897.66
+   "credit": 341.34
+  },
+  {
+   "date": "2026-03-02",
+   "piece": "AV-VTE-A-4",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Remboursement vente VTE-A-4",
+   "debit": 0,
+   "credit": 556.32
   },
   {
    "date": "2026-03-02",
@@ -2785,8 +2821,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 675.66
@@ -2803,8 +2839,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 180.55
@@ -2821,8 +2857,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-55",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-55",
    "debit": 0,
    "credit": 617.23
@@ -2848,8 +2884,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-58",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-58",
    "debit": 0,
    "credit": 466.01
@@ -4059,8 +4095,8 @@
    "compte": "411",
    "intitule": "Clients",
    "debit": 5939.85,
-   "credit": 6087.2,
-   "solde": -147.35
+   "credit": 10873.67,
+   "solde": -4933.82
   },
   {
    "compte": "4431",
@@ -4080,22 +4116,22 @@
    "compte": "512",
    "intitule": "Banques",
    "debit": 5654.66,
-   "credit": 7261.54,
-   "solde": -1606.88
+   "credit": 4903.17,
+   "solde": 751.49
   },
   {
    "compte": "571",
    "intitule": "Caisse",
    "debit": 3911.86,
-   "credit": 8183.44,
-   "solde": -4271.58
+   "credit": 6596.14,
+   "solde": -2684.28
   },
   {
    "compte": "5715",
    "intitule": "Mobile Money",
    "debit": 3050.24,
-   "credit": 3743.82,
-   "solde": -693.58
+   "credit": 2903.02,
+   "solde": 147.22
   },
   {
    "compte": "601",
@@ -4199,8 +4235,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-9999",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente 9999",
    "debit": 0,
    "credit": 12
@@ -4217,8 +4253,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-50",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-50",
    "debit": 0,
    "credit": 811.13
@@ -4379,8 +4415,8 @@
   {
    "date": "2026-03-15",
    "piece": "AV-VTE-A-38",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-38",
    "debit": 0,
    "credit": 388.43
@@ -4442,8 +4478,8 @@
   {
    "date": "2026-03-31",
    "piece": "AV-VTE-A-38",
-   "compte": "5715",
-   "intitule": "Mobile Money",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-38",
    "debit": 0,
    "credit": 396.12
@@ -4843,8 +4879,8 @@
    "compte": "411",
    "intitule": "Clients",
    "debit": 375.18,
-   "credit": 1954.2,
-   "solde": -1579.02
+   "credit": 3561.88,
+   "solde": -3186.7
   },
   {
    "compte": "4431",
@@ -4857,22 +4893,22 @@
    "compte": "512",
    "intitule": "Banques",
    "debit": 4207.04,
-   "credit": 1506.51,
-   "solde": 2700.53
+   "credit": 695.38,
+   "solde": 3511.66
   },
   {
    "compte": "571",
    "intitule": "Caisse",
    "debit": 1648.76,
-   "credit": 3059.59,
-   "solde": -1410.83
+   "credit": 2659.16,
+   "solde": -1010.4
   },
   {
    "compte": "5715",
    "intitule": "Mobile Money",
    "debit": 854.66,
-   "credit": 564.57,
-   "solde": 290.09
+   "credit": 168.45,
+   "solde": 686.21
   },
   {
    "compte": "601",
@@ -4986,8 +5022,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-9999",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente 9999",
    "debit": 0,
    "credit": 12
@@ -5004,8 +5040,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-21",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-21",
    "debit": 0,
    "credit": 54.44
@@ -5035,7 +5071,16 @@
    "intitule": "Mobile Money",
    "libelle": "Remboursement vente VTE-A-34",
    "debit": 0,
-   "credit": 257.23
+   "credit": 159.58
+  },
+  {
+   "date": "2026-03-02",
+   "piece": "AV-VTE-A-34",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Remboursement vente VTE-A-34",
+   "debit": 0,
+   "credit": 97.65
   },
   {
    "date": "2026-03-02",
@@ -5053,7 +5098,16 @@
    "intitule": "Banques",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
-   "credit": 897.66
+   "credit": 341.34
+  },
+  {
+   "date": "2026-03-02",
+   "piece": "AV-VTE-A-4",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Remboursement vente VTE-A-4",
+   "debit": 0,
+   "credit": 556.32
   },
   {
    "date": "2026-03-02",
@@ -5076,8 +5130,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 675.66
@@ -5094,8 +5148,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 180.55
@@ -5112,8 +5166,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-50",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-50",
    "debit": 0,
    "credit": 811.13
@@ -5130,8 +5184,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-55",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-55",
    "debit": 0,
    "credit": 617.23
@@ -5157,8 +5211,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-58",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-58",
    "debit": 0,
    "credit": 466.01
@@ -5999,8 +6053,8 @@
    "compte": "411",
    "intitule": "Clients",
    "debit": 1846.81,
-   "credit": 3667.57,
-   "solde": -1820.76
+   "credit": 7138.56,
+   "solde": -5291.75
   },
   {
    "compte": "4431",
@@ -6020,22 +6074,22 @@
    "compte": "512",
    "intitule": "Banques",
    "debit": 3830.09,
-   "credit": 5853.82,
-   "solde": -2023.73
+   "credit": 3164.15,
+   "solde": 665.94
   },
   {
    "compte": "571",
    "intitule": "Caisse",
    "debit": 2370.89,
-   "credit": 5372.33,
-   "solde": -3001.44
+   "credit": 4688.66,
+   "solde": -2317.77
   },
   {
    "compte": "5715",
    "intitule": "Mobile Money",
    "debit": 2374.56,
-   "credit": 1388.15,
-   "solde": 986.41
+   "credit": 1290.5,
+   "solde": 1084.06
   },
   {
    "compte": "601",
@@ -6112,8 +6166,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-9999",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente 9999",
    "debit": 0,
    "credit": 12
@@ -6130,8 +6184,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-21",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-21",
    "debit": 0,
    "credit": 54.44
@@ -6161,7 +6215,16 @@
    "intitule": "Mobile Money",
    "libelle": "Remboursement vente VTE-A-34",
    "debit": 0,
-   "credit": 257.23
+   "credit": 159.58
+  },
+  {
+   "date": "2026-03-02",
+   "piece": "AV-VTE-A-34",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Remboursement vente VTE-A-34",
+   "debit": 0,
+   "credit": 97.65
   },
   {
    "date": "2026-03-02",
@@ -6179,7 +6242,16 @@
    "intitule": "Banques",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
-   "credit": 897.66
+   "credit": 341.34
+  },
+  {
+   "date": "2026-03-02",
+   "piece": "AV-VTE-A-4",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Remboursement vente VTE-A-4",
+   "debit": 0,
+   "credit": 556.32
   },
   {
    "date": "2026-03-02",
@@ -6202,8 +6274,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 675.66
@@ -6220,8 +6292,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 180.55
@@ -6238,8 +6310,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-55",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-55",
    "debit": 0,
    "credit": 617.23
@@ -6265,8 +6337,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-58",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-58",
    "debit": 0,
    "credit": 466.01
@@ -6819,8 +6891,8 @@
    "compte": "411",
    "intitule": "Clients",
    "debit": 1471.63,
-   "credit": 2109.43,
-   "solde": -637.8
+   "credit": 4769.29,
+   "solde": -3297.66
   },
   {
    "compte": "4431",
@@ -6840,22 +6912,22 @@
    "compte": "512",
    "intitule": "Banques",
    "debit": 2279.65,
-   "credit": 4352.49,
-   "solde": -2072.84
+   "credit": 2473.95,
+   "solde": -194.3
   },
   {
    "compte": "571",
    "intitule": "Caisse",
    "debit": 1554.99,
-   "credit": 4147.19,
-   "solde": -2592.2
+   "credit": 3463.52,
+   "solde": -1908.53
   },
   {
    "compte": "5715",
    "intitule": "Mobile Money",
    "debit": 2374.56,
-   "credit": 1388.15,
-   "solde": 986.41
+   "credit": 1290.5,
+   "solde": 1084.06
   },
   {
    "compte": "601",
@@ -6941,8 +7013,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-9999",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente 9999",
    "debit": 0,
    "credit": 12
@@ -6959,8 +7031,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-50",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-50",
    "debit": 0,
    "credit": 811.13
@@ -7234,8 +7306,8 @@
    "compte": "411",
    "intitule": "Clients",
    "debit": 375.18,
-   "credit": 1550.44,
-   "solde": -1175.26
+   "credit": 2373.57,
+   "solde": -1998.39
   },
   {
    "compte": "4431",
@@ -7248,15 +7320,15 @@
    "compte": "512",
    "intitule": "Banques",
    "debit": 1550.44,
-   "credit": 1501.33,
-   "solde": 49.11
+   "credit": 690.2,
+   "solde": 860.24
   },
   {
    "compte": "571",
    "intitule": "Caisse",
    "debit": 808.2,
-   "credit": 1228.34,
-   "solde": -420.14
+   "credit": 1216.34,
+   "solde": -408.14
   },
   {
    "compte": "601",
@@ -7338,8 +7410,8 @@
   {
    "date": "2025-11-14",
    "piece": "AV-VTE-A-4",
-   "compte": "5715",
-   "intitule": "Mobile Money",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 569.31
@@ -7554,11 +7626,11 @@
   {
    "date": "2026-02-27",
    "piece": "AV-VTE-A-37",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "571",
+   "intitule": "Caisse",
    "libelle": "Remboursement vente VTE-A-37",
    "debit": 0,
-   "credit": 372.37
+   "credit": 661.52
   },
   {
    "date": "2026-02-27",
@@ -7671,8 +7743,8 @@
   {
    "date": "2026-03-01",
    "piece": "AV-VTE-A-18",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-18",
    "debit": 0,
    "credit": 903.63
@@ -7698,8 +7770,8 @@
   {
    "date": "2026-03-01",
    "piece": "AV-VTE-A-4",
-   "compte": "5715",
-   "intitule": "Mobile Money",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 743.15
@@ -7725,8 +7797,8 @@
   {
    "date": "2026-03-01",
    "piece": "AV-VTE-A-47",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-47",
    "debit": 0,
    "credit": 479.83
@@ -7968,8 +8040,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-9999",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente 9999",
    "debit": 0,
    "credit": 12
@@ -7986,8 +8058,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-21",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-21",
    "debit": 0,
    "credit": 54.44
@@ -8017,7 +8089,16 @@
    "intitule": "Mobile Money",
    "libelle": "Remboursement vente VTE-A-34",
    "debit": 0,
-   "credit": 257.23
+   "credit": 159.58
+  },
+  {
+   "date": "2026-03-02",
+   "piece": "AV-VTE-A-34",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Remboursement vente VTE-A-34",
+   "debit": 0,
+   "credit": 97.65
   },
   {
    "date": "2026-03-02",
@@ -8035,7 +8116,16 @@
    "intitule": "Banques",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
-   "credit": 897.66
+   "credit": 341.34
+  },
+  {
+   "date": "2026-03-02",
+   "piece": "AV-VTE-A-4",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Remboursement vente VTE-A-4",
+   "debit": 0,
+   "credit": 556.32
   },
   {
    "date": "2026-03-02",
@@ -8058,8 +8148,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 675.66
@@ -8076,8 +8166,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 180.55
@@ -8094,8 +8184,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-50",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-50",
    "debit": 0,
    "credit": 811.13
@@ -8112,8 +8202,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-55",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-55",
    "debit": 0,
    "credit": 617.23
@@ -8139,8 +8229,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-58",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-58",
    "debit": 0,
    "credit": 466.01
@@ -8571,8 +8661,8 @@
   {
    "date": "2026-03-15",
    "piece": "AV-VTE-A-38",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-38",
    "debit": 0,
    "credit": 388.43
@@ -8760,8 +8850,8 @@
   {
    "date": "2026-03-31",
    "piece": "AV-VTE-A-38",
-   "compte": "5715",
-   "intitule": "Mobile Money",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-38",
    "debit": 0,
    "credit": 396.12
@@ -8940,8 +9030,8 @@
   {
    "date": "2026-04-02",
    "piece": "AV-VTE-A-19",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-19",
    "debit": 0,
    "credit": 900.41
@@ -8967,8 +9057,8 @@
   {
    "date": "2026-04-02",
    "piece": "AV-VTE-A-27",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-27",
    "debit": 0,
    "credit": 244.96
@@ -8998,7 +9088,7 @@
    "intitule": "Banques",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
-   "credit": 291.77
+   "credit": 702.4
   },
   {
    "date": "2026-04-02",
@@ -9021,8 +9111,8 @@
   {
    "date": "2026-04-02",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 507.21
@@ -9210,11 +9300,20 @@
   {
    "date": "2026-05-20",
    "piece": "AV-VTE-A-21",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "512",
+   "intitule": "Banques",
    "libelle": "Remboursement vente VTE-A-21",
    "debit": 0,
-   "credit": 693.17
+   "credit": 232.15
+  },
+  {
+   "date": "2026-05-20",
+   "piece": "AV-VTE-A-21",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Remboursement vente VTE-A-21",
+   "debit": 0,
+   "credit": 461.02
   },
   {
    "date": "2026-05-20",
@@ -9237,8 +9336,8 @@
   {
    "date": "2026-05-20",
    "piece": "AV-VTE-A-23",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-23",
    "debit": 0,
    "credit": 258.9
@@ -9264,8 +9363,8 @@
   {
    "date": "2026-05-20",
    "piece": "AV-VTE-A-25",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-25",
    "debit": 0,
    "credit": 500.58
@@ -9282,8 +9381,8 @@
   {
    "date": "2026-05-20",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 91.82
@@ -9309,8 +9408,8 @@
   {
    "date": "2026-05-20",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 457.95
@@ -11501,8 +11600,8 @@
    "compte": "411",
    "intitule": "Clients",
    "debit": 14509.68,
-   "credit": 13063.67,
-   "solde": 1446.01
+   "credit": 23437.98,
+   "solde": -8928.3
   },
   {
    "compte": "4431",
@@ -11522,22 +11621,22 @@
    "compte": "512",
    "intitule": "Banques",
    "debit": 14411.02,
-   "credit": 13164.59,
-   "solde": 1246.43
+   "credit": 8462.98,
+   "solde": 5948.04
   },
   {
    "compte": "571",
    "intitule": "Caisse",
    "debit": 10340.7,
-   "credit": 26331.85,
-   "solde": -15991.15
+   "credit": 23165.16,
+   "solde": -12824.46
   },
   {
    "compte": "5715",
    "intitule": "Mobile Money",
    "debit": 6361.87,
-   "credit": 5850.36,
-   "solde": 511.51
+   "credit": 4044.13,
+   "solde": 2317.74
   },
   {
    "compte": "601",
@@ -11638,8 +11737,8 @@
   {
    "date": "2025-11-14",
    "piece": "AV-VTE-A-4",
-   "compte": "5715",
-   "intitule": "Mobile Money",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 569.31
@@ -11809,11 +11908,11 @@
   {
    "date": "2026-02-27",
    "piece": "AV-VTE-A-37",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "571",
+   "intitule": "Caisse",
    "libelle": "Remboursement vente VTE-A-37",
    "debit": 0,
-   "credit": 372.37
+   "credit": 661.52
   },
   {
    "date": "2026-02-27",
@@ -11890,8 +11989,8 @@
   {
    "date": "2026-03-01",
    "piece": "AV-VTE-A-18",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-18",
    "debit": 0,
    "credit": 903.63
@@ -11917,8 +12016,8 @@
   {
    "date": "2026-03-01",
    "piece": "AV-VTE-A-4",
-   "compte": "5715",
-   "intitule": "Mobile Money",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 743.15
@@ -11944,8 +12043,8 @@
   {
    "date": "2026-03-01",
    "piece": "AV-VTE-A-47",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-47",
    "debit": 0,
    "credit": 479.83
@@ -12124,8 +12223,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-9999",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente 9999",
    "debit": 0,
    "credit": 12
@@ -12142,8 +12241,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-21",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-21",
    "debit": 0,
    "credit": 54.44
@@ -12173,7 +12272,16 @@
    "intitule": "Mobile Money",
    "libelle": "Remboursement vente VTE-A-34",
    "debit": 0,
-   "credit": 257.23
+   "credit": 159.58
+  },
+  {
+   "date": "2026-03-02",
+   "piece": "AV-VTE-A-34",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Remboursement vente VTE-A-34",
+   "debit": 0,
+   "credit": 97.65
   },
   {
    "date": "2026-03-02",
@@ -12191,7 +12299,16 @@
    "intitule": "Banques",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
-   "credit": 897.66
+   "credit": 341.34
+  },
+  {
+   "date": "2026-03-02",
+   "piece": "AV-VTE-A-4",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Remboursement vente VTE-A-4",
+   "debit": 0,
+   "credit": 556.32
   },
   {
    "date": "2026-03-02",
@@ -12214,8 +12331,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 675.66
@@ -12232,8 +12349,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 180.55
@@ -12250,8 +12367,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-55",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-55",
    "debit": 0,
    "credit": 617.23
@@ -12277,8 +12394,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-58",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-58",
    "debit": 0,
    "credit": 466.01
@@ -12808,8 +12925,8 @@
   {
    "date": "2026-04-02",
    "piece": "AV-VTE-A-19",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-19",
    "debit": 0,
    "credit": 900.41
@@ -12835,8 +12952,8 @@
   {
    "date": "2026-04-02",
    "piece": "AV-VTE-A-27",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-27",
    "debit": 0,
    "credit": 244.96
@@ -12866,7 +12983,7 @@
    "intitule": "Banques",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
-   "credit": 291.77
+   "credit": 702.4
   },
   {
    "date": "2026-04-02",
@@ -12889,8 +13006,8 @@
   {
    "date": "2026-04-02",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 507.21
@@ -13042,11 +13159,20 @@
   {
    "date": "2026-05-20",
    "piece": "AV-VTE-A-21",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "512",
+   "intitule": "Banques",
    "libelle": "Remboursement vente VTE-A-21",
    "debit": 0,
-   "credit": 693.17
+   "credit": 232.15
+  },
+  {
+   "date": "2026-05-20",
+   "piece": "AV-VTE-A-21",
+   "compte": "411",
+   "intitule": "Clients",
+   "libelle": "Remboursement vente VTE-A-21",
+   "debit": 0,
+   "credit": 461.02
   },
   {
    "date": "2026-05-20",
@@ -13069,8 +13195,8 @@
   {
    "date": "2026-05-20",
    "piece": "AV-VTE-A-23",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-23",
    "debit": 0,
    "credit": 258.9
@@ -13087,8 +13213,8 @@
   {
    "date": "2026-05-20",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 91.82
@@ -13114,8 +13240,8 @@
   {
    "date": "2026-05-20",
    "piece": "AV-VTE-A-4",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-4",
    "debit": 0,
    "credit": 457.95
@@ -14703,8 +14829,8 @@
    "compte": "411",
    "intitule": "Clients",
    "debit": 13378.28,
-   "credit": 11101.77,
-   "solde": 2276.51
+   "credit": 19379.82,
+   "solde": -6001.54
   },
   {
    "compte": "4431",
@@ -14724,22 +14850,22 @@
    "compte": "512",
    "intitule": "Banques",
    "debit": 9373.34,
-   "credit": 11096.02,
-   "solde": -1722.68
+   "credit": 7706.12,
+   "solde": 1667.22
   },
   {
    "compte": "571",
    "intitule": "Caisse",
    "debit": 7734.64,
-   "credit": 17903.35,
-   "solde": -10168.71
+   "credit": 15125.09,
+   "solde": -7390.45
   },
   {
    "compte": "5715",
    "intitule": "Mobile Money",
    "debit": 5062.38,
-   "credit": 5285.79,
-   "solde": -223.41
+   "credit": 3875.68,
+   "solde": 1186.7
   },
   {
    "compte": "601",
@@ -14975,8 +15101,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-9999",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente 9999",
    "debit": 0,
    "credit": 12
@@ -14993,8 +15119,8 @@
   {
    "date": "2026-03-02",
    "piece": "AV-VTE-A-50",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-50",
    "debit": 0,
    "credit": 811.13
@@ -15173,8 +15299,8 @@
   {
    "date": "2026-03-15",
    "piece": "AV-VTE-A-38",
-   "compte": "571",
-   "intitule": "Caisse",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-38",
    "debit": 0,
    "credit": 388.43
@@ -15245,8 +15371,8 @@
   {
    "date": "2026-03-31",
    "piece": "AV-VTE-A-38",
-   "compte": "5715",
-   "intitule": "Mobile Money",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-38",
    "debit": 0,
    "credit": 396.12
@@ -15326,8 +15452,8 @@
   {
    "date": "2026-05-20",
    "piece": "AV-VTE-A-25",
-   "compte": "512",
-   "intitule": "Banques",
+   "compte": "411",
+   "intitule": "Clients",
    "libelle": "Remboursement vente VTE-A-25",
    "debit": 0,
    "credit": 500.58
@@ -15916,8 +16042,8 @@
    "compte": "411",
    "intitule": "Clients",
    "debit": 1131.4,
-   "credit": 1954.2,
-   "solde": -822.8
+   "credit": 4062.46,
+   "solde": -2931.06
   },
   {
    "compte": "4431",
@@ -15937,22 +16063,22 @@
    "compte": "512",
    "intitule": "Banques",
    "debit": 5037.68,
-   "credit": 2068.57,
-   "solde": 2969.11
+   "credit": 756.86,
+   "solde": 4280.82
   },
   {
    "compte": "571",
    "intitule": "Caisse",
    "debit": 2598.36,
-   "credit": 8431.7,
-   "solde": -5833.34
+   "credit": 8031.27,
+   "solde": -5432.91
   },
   {
    "compte": "5715",
    "intitule": "Mobile Money",
    "debit": 1299.49,
-   "credit": 564.57,
-   "solde": 734.92
+   "credit": 168.45,
+   "solde": 1131.04
   },
   {
    "compte": "601",
@@ -16091,12 +16217,12 @@
   "receivables": 11009.24,
   "ticketReceivables": 6998.12,
   "supplierAdvances": 8436.26,
+  "moduleAssets": [],
   "actifTotal": 54106.89000000001,
   "payables": 1315.56,
   "vatCollected": 1262.54,
   "vatPaid": 0,
   "vatDue": 1262.54,
-  "moduleAssets": [],
   "moduleLiabilities": [],
   "passifTotal": 2578.1,
   "equity": 51528.79000000001,
@@ -16110,12 +16236,12 @@
   "receivables": 11009.24,
   "ticketReceivables": 6998.12,
   "supplierAdvances": 10499.97,
+  "moduleAssets": [],
   "actifTotal": 58805.86,
   "payables": 1315.56,
   "vatCollected": 1503.68,
   "vatPaid": 0,
   "vatDue": 1503.68,
-  "moduleAssets": [],
   "moduleLiabilities": [],
   "passifTotal": 2819.24,
   "equity": 55986.62,
