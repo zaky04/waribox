@@ -184,6 +184,8 @@ export async function updateExpense(
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "edit_expenses");
   await assertExpenseNotLocked(db, id);
+  // Même contrôle qu'à la saisie : un montant négatif ou nul ne passe pas par la correction.
+  if (input.amount !== undefined) assertValidAmount(input.amount);
   const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
   const before = await db.select().from(schema.expenses).where(eq(schema.expenses.id, id)).get();
   // Augmenter une dépense après coup est une sortie d'argent supplémentaire :
@@ -198,36 +200,40 @@ export async function updateExpense(
       verifiedApproverId,
     });
   }
-  const expense = await db
-    .update(schema.expenses)
-    .set({
-      category: input.category,
-      amount: input.amount,
-      expenseDate: input.expenseDate,
-      note: input.note,
-      paymentMethod: input.paymentMethod,
-    })
-    .where(eq(schema.expenses.id, id))
-    .returning()
-    .get();
-
-  // Garde la ligne payments miroir synchronisée, sinon la trésorerie
-  // resterait incohérente avec la dépense corrigée.
-  const mirrorPayment = await db
-    .select()
-    .from(schema.payments)
-    .where(and(eq(schema.payments.referenceType, "expense"), eq(schema.payments.referenceId, id)))
-    .get();
-  if (mirrorPayment) {
-    await db
-      .update(schema.payments)
+  // La dépense et sa ligne de trésorerie changent ensemble ou pas du tout.
+  const expense = await withTransaction(async () => {
+    const updated = await db
+      .update(schema.expenses)
       .set({
-        amount: expense.amount,
-        method: expense.paymentMethod ?? "cash",
-        createdAt: `${expense.expenseDate} 12:00:00`,
+        category: input.category,
+        amount: input.amount,
+        expenseDate: input.expenseDate,
+        note: input.note,
+        paymentMethod: input.paymentMethod,
       })
-      .where(eq(schema.payments.id, mirrorPayment.id));
-  }
+      .where(eq(schema.expenses.id, id))
+      .returning()
+      .get();
+
+    // Garde la ligne payments miroir synchronisée, sinon la trésorerie
+    // resterait incohérente avec la dépense corrigée.
+    const mirrorPayment = await db
+      .select()
+      .from(schema.payments)
+      .where(and(eq(schema.payments.referenceType, "expense"), eq(schema.payments.referenceId, id)))
+      .get();
+    if (mirrorPayment) {
+      await db
+        .update(schema.payments)
+        .set({
+          amount: updated.amount,
+          method: updated.paymentMethod ?? "cash",
+          createdAt: `${updated.expenseDate} 12:00:00`,
+        })
+        .where(eq(schema.payments.id, mirrorPayment.id));
+    }
+    return updated;
+  });
 
   await logAction(db, {
     userId: input.userId ?? null,
