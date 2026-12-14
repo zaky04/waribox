@@ -40,9 +40,12 @@ Du plus grave au moins grave.
    la personne nommée dans le message (`sync/workerApproval.ts:52`). Un appareil jumelé et modifié peut se dire
    « Propriétaire » et se passer d'approbation. Le seul vrai secret est le code de jumelage.
    *Proposition : ne jumeler que des appareils de confiance ; une preuve par personne serait un chantier.*
+   **Corrigé ensuite** : personnes autorisées par appareil et secret propre à l'appareil (`sync/deviceAccess.ts`). Reste :
+   deux personnes autorisées sur le même téléphone ne sont pas distinguées.
 3. **Les mots de passe (empreintes) partent sur les appareils reliés** (moyenne, lu dans le code). C'est nécessaire pour
    se connecter hors ligne, mais un appareil volé permet de les essayer à loisir. Les PIN, eux, ne partent pas.
    *Proposition : mots de passe longs pour l'Admin et le Propriétaire.*
+   **Réduit ensuite** : seules les empreintes des personnes autorisées sur l'appareil lui sont envoyées.
 4. **Permissions du logiciel de bureau très larges** (moyenne, lu dans le code) : ouvrir n'importe quel fichier (`**`) et
    n'importe quelle adresse web (`apps/desktop/src-tauri/capabilities/default.json`). Une faille dans l'interface aurait
    plus de portée que nécessaire. *Proposition : limiter aux dossiers et sites réellement utilisés, puis essayer

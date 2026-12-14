@@ -74,11 +74,14 @@ export class SecureSocket {
       // Premier message : le hello, en clair mais SANS le jeton.
       const hello = JSON.parse(text) as { type: string; payload?: Record<string, unknown> };
       if (hello.type !== "hello" || typeof hello.payload?.deviceId !== "string") throw new Error("le premier message doit être le hello");
-      const { token: _removed, ...rest } = hello.payload;
+      // Ni le jeton ni le secret de l'appareil ne partent : seulement des preuves liées au défi.
+      const { token: _removed, deviceSecret, ...rest } = hello.payload;
       const clientNonce = randomNonceHex();
       const proof = await computeHelloProof(this.token, this.serverNonce, clientNonce, hello.payload.deviceId);
       this.channel = await FrameChannel.create(this.token, this.serverNonce, clientNonce, "worker");
-      this.ws.send(JSON.stringify({ ...hello, payload: { ...rest, protocolVersion: 2, cnonce: clientNonce, proof } }));
+      const deviceProof =
+        typeof deviceSecret === "string" ? await computeHelloProof(deviceSecret, this.serverNonce, clientNonce, hello.payload.deviceId) : undefined;
+      this.ws.send(JSON.stringify({ ...hello, payload: { ...rest, protocolVersion: 2, cnonce: clientNonce, proof, ...(deviceProof ? { deviceProof } : {}) } }));
       return;
     }
     this.ws.send(await this.channel.seal(text));

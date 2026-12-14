@@ -52,6 +52,16 @@ type DiscoveryEvent =
 const PAIRING_STORAGE_KEY = "waribox-worker-pairing";
 const RECONNECT_DELAY_MS = 15000;
 
+const secretKey = (masterId: string) => `waribox-device-secret:${masterId}`;
+
+function loadDeviceSecret(masterId: string): string | null {
+  try {
+    return localStorage.getItem(secretKey(masterId));
+  } catch {
+    return null;
+  }
+}
+
 function loadStoredPairing(): MasterPairingPayload | null {
   try {
     const raw = localStorage.getItem(PAIRING_STORAGE_KEY);
@@ -203,6 +213,7 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
         void (async () => {
           // Numéro de progression valable pour CE Maître seulement (sinon : état complet, voir getHelloSeq).
           const lastSyncSeq = await getHelloSeq(db, payload.masterId);
+          const deviceSecret = loadDeviceSecret(payload.masterId);
           socket.send(
             new WsMessage({
               type: WsMessageTypes.hello,
@@ -211,6 +222,7 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
                 deviceName,
                 role: "worker",
                 protocolVersion: 2,
+                ...(deviceSecret ? { deviceSecret } : {}),
                 // `undefined` (jamais synchronisé) déclenche l'instantané
                 // initial côté Master plutôt qu'un rattrapage — voir
                 // CLAUDE.md, mode réseau Phase 2.
@@ -242,6 +254,8 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
             setStatus("connected");
             try {
               localStorage.setItem(PAIRING_STORAGE_KEY, payload.encode());
+              // Secret propre à cet appareil, à prouver aux connexions suivantes (voir deviceAccess.ts).
+              if (typeof message.payload.deviceSecret === "string") localStorage.setItem(secretKey(payload.masterId), message.payload.deviceSecret);
             } catch {
               // stockage indisponible : la reconnexion automatique après redémarrage sera simplement absente
             }

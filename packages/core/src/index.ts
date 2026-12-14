@@ -77,6 +77,7 @@ export * from "./sync/syncEvents";
 export * from "./sync/syncStore";
 export * from "./domain/roleTemplates";
 export * from "./sync/masterProtocol";
+export { listDeviceUsers, resetDeviceSecret, type DeviceUser } from "./sync/deviceAccess";
 export * from "./sync/workerRpc";
 export * from "./sync/workerSync";
 export * from "./modules/gas";

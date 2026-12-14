@@ -13,6 +13,7 @@ import { ADMIN_APPROVAL_PIN, ADMIN_PIN, CASHIER_APPROVAL_PIN, MANAGER_PIN, seedB
 import { createDevice, releaseDevices, useDevice, type TestDevice } from "../test/testDb";
 import { applyRemoteSyncEvent } from "./applyRemoteEvents";
 import { attachApprovalGrant, takeApprovalGrant } from "./approvalGrants";
+import { setDeviceUserAllowed } from "./deviceAccess";
 import { createMasterProtocol, type MasterProtocol } from "./masterProtocol";
 import { applyCatalogSnapshot, type CatalogSnapshot } from "./snapshot";
 import { buildSyncEvent, onSyncEvent, type ExpenseCreatedEventPayload, type SyncEvent } from "./syncEvents";
@@ -68,6 +69,8 @@ async function captureEvents(run: () => Promise<unknown>): Promise<SyncEvent[]> 
 beforeAll(async () => {
   master = await createDevice("master");
   biz = await seedBusiness(master.db!);
+  // L'Admin agit depuis ces appareils dans les scénarios : on l'y autorise, comme le ferait un patron.
+  for (const id of ["tel-1", "tel-2"]) await setDeviceUserAllowed(master.db!, id, biz.admin.id, true);
   await getSettings(master.db!);
   await master.db!.update(schema.businessSettings).set({ maintenanceCodeHash: "SECRET-MAINTENANCE-HASH", fneApiKey: "SECRET-FNE-KEY" }).run();
   worker = await createDevice("worker");

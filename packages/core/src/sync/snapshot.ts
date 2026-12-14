@@ -126,6 +126,8 @@ export interface BuildSnapshotOptions {
   includePending?: boolean;
   /** Joindre les soldes de stock (toujours au premier appairage, à chaque rafraîchissement ensuite). */
   includeStock?: boolean;
+  /** Comptes dont l'appareil ne doit pas recevoir les empreintes (voir deviceAccess.ts). */
+  blockedUserIds?: Set<number>;
 }
 
 /** Construit l'état à transmettre — appelé côté Maître. */
@@ -148,7 +150,9 @@ export async function buildCatalogSnapshot(db: Database, options: BuildSnapshotO
     // pas à être copiés non plus.
     users: byIdentity(await db.select().from(schema.users)).map((u) => ({
       ...u,
-      pinHash: u.pinHash ? REMOTE_PIN_HASH : null,
+      // Personne non autorisée sur cet appareil : son nom reste (historique), sans moyen de s'y connecter.
+      passwordHash: options.blockedUserIds?.has(u.id) ? null : u.passwordHash,
+      pinHash: u.pinHash && !options.blockedUserIds?.has(u.id) ? REMOTE_PIN_HASH : null,
       approvalPinHash: u.approvalPinHash ? REMOTE_PIN_HASH : null,
       failedAttempts: 0,
       lockedUntil: null,

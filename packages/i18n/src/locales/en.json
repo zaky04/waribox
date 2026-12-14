@@ -610,7 +610,17 @@
       "renewTokenConfirm": "Create a new pairing code? All linked devices will be disconnected: you will need to scan the new QR code on each one. Their pending operations are kept.",
       "renewTokenDone": "New code created. Scan this QR code on every device you keep (this may take a minute).",
       "offlineTitle": "Linked devices, not connected right now",
-      "lastSeen": "last seen {{date}}"
+      "lastSeen": "last seen {{date}}",
+      "users": {
+        "button": "Staff",
+        "title": "Who uses “{{name}}”?",
+        "hint": "Only ticked people can sign in and act on this device. An unticked person can no longer sign in there; their operations not yet sent are refused (tick them again, then resend).",
+        "sensitive": "administrator account: tick only on your own device",
+        "close": "Close",
+        "reset": "Reset device identity",
+        "resetConfirm": "Only do this if the device is refused with “identity not recognised”. Continue?",
+        "resetDone": "Identity reset: reconnect the device."
+      }
     },
     "worker": {
       "status": "Status",
@@ -2169,7 +2179,9 @@
       "syncRequesterCannotDecide": "Synchronization decision: the requester cannot decide their own request.",
       "syncApproverNotAllowed": "Synchronization decision refused: approver not allowed.",
       "saleNumberTaken": "Sale number already used: {{number}}.",
-      "deviceRevoked": "This device was revoked by the Master: its data has been erased. Link it again if that is intended."
+      "deviceRevoked": "This device was revoked by the Master: its data has been erased. Link it again if that is intended.",
+      "userNotAllowed": "This person is not allowed on this device (set on the Master, Network, “Staff”).",
+      "deviceIdentity": "The Master does not recognise this device's identity. On the Master, open “Staff” for this device and reset its identity."
     },
     "vatPayments": {
       "invalidMethod": "Unknown payment method for a VAT payment.",

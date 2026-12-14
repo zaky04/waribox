@@ -2,6 +2,7 @@ import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { and, asc, desc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import type { SyncEvent } from "./syncEvents";
+import { resetDeviceSecret } from "./deviceAccess";
 
 // Accès aux tables d'infrastructure du mode réseau (__sync_log/__sync_outbox/
 // __sync_state, voir packages/database/src/schema/sync.ts) — centralisé ici
@@ -219,6 +220,8 @@ export async function revokeDevice(db: Database, deviceId: string, name: string)
 
 /** Autorise de nouveau un appareil révoqué (il devra se relier de nouveau : ses données ont été effacées). */
 export async function unrevokeDevice(db: Database, deviceId: string): Promise<void> {
+  // Un appareil ré-autorisé a été effacé entre-temps : il repart avec un nouveau secret.
+  await resetDeviceSecret(db, deviceId);
   const all = await readRevoked(db);
   delete all[deviceId];
   await writeRevoked(db, all);

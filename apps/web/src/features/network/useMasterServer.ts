@@ -1,8 +1,10 @@
 import {
   createMasterProtocol,
+  listDeviceUsers,
   listKnownDevices,
   listRevokedDevices,
   onSyncEvent,
+  resetDeviceSecret,
   unrevokeDevice,
   type ConnectedWorker,
   type KnownDevice,
@@ -138,7 +140,7 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
             const token = await findHelloToken(evt.raw, connection.nonce, getCredentials());
             if (!token) throw new Error("hello sans code connu");
             connection.channel = await FrameChannel.create(token, connection.nonce, hello.payload.cnonce, "master");
-            await protocolRef.current.handleMessage(evt.connectionId, evt.raw);
+            await protocolRef.current.handleMessage(evt.connectionId, evt.raw, { serverNonce: connection.nonce });
           } else {
             await protocolRef.current.handleMessage(evt.connectionId, await connection.channel.open(evt.raw));
           }
@@ -214,6 +216,10 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
     },
     [db, pushCredentials, refreshRevoked],
   );
+
+  const deviceUsers = useCallback((deviceId: string) => listDeviceUsers(db, deviceId), [db]);
+  const setDeviceUser = useCallback((deviceId: string, userId: number, allowed: boolean) => protocolRef.current.setDeviceUser(deviceId, userId, allowed), []);
+  const resetIdentity = useCallback((deviceId: string) => resetDeviceSecret(db, deviceId), [db]);
 
   const stop = useCallback(async () => {
     await invoke("network_stop_master").catch(() => undefined);
@@ -307,5 +313,5 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
     };
   }, []);
 
-  return { running, starting, pairingPayload, workers, offline, revoked, error, renewed, start, stop, renewToken, revokeWorker, allowDeviceAgain };
+  return { running, starting, pairingPayload, workers, offline, revoked, error, renewed, start, stop, renewToken, revokeWorker, allowDeviceAgain, deviceUsers, setDeviceUser, resetIdentity };
 }

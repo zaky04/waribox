@@ -5466,3 +5466,18 @@ table d'état de synchro, sondes exclues) et les liste avec un bouton « Révoqu
 appareil simulé (connexion, départ, liste, révocation, changement de code). Un appareil relié avant cette version
 n'apparaît qu'après une nouvelle connexion.
 
+
+### 2026-12-14 — Personnes autorisées par appareil relié
+
+Demande du propriétaire, suite aux points 2 et 3 de l'audit. Sur le Maître, bouton « Employés » par appareil. Le Maître
+refuse les événements au nom d'une personne non cochée (et son déverrouillage par PIN) et retire ses empreintes de
+l'instantané. Défaut : comptes d'administration exclus ; seuls les écarts au défaut sont enregistrés, un nouvel employé
+est donc autorisé d'office. Approuver avec un PIN sur le téléphone d'un employé reste possible. **Trouvé en route** :
+l'identifiant d'appareil circule en clair dans le hello, un téléphone pouvait prendre celui d'un autre ; le Maître remet
+désormais un secret par appareil, exigé dès qu'il a été prouvé une fois (tolère l'ancienne application jusque-là).
+Effet à la mise à jour : sur les appareils déjà reliés, les comptes d'administration cessent de fonctionner tant qu'on ne
+les coche pas.
+
+Vérifié : build et tests verts (dont `DeviceAccess.test.ts`, qui échoue si l'on retire un contrôle), panneau essayé dans
+le navigateur avec un serveur et un appareil simulés. **Pas essayé** : deux vrais appareils, la connexion côté appareil
+relié. Limite : deux personnes cochées sur le même téléphone ne sont pas distinguées.

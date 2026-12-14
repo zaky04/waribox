@@ -7,6 +7,7 @@ import { createSale } from "../services/SalesService";
 import { addManualStockEntry, getStockLevels } from "../services/StockService";
 import { seedBusiness, type SeededBusiness } from "../test/seed";
 import { createDevice, releaseDevices, useDevice, type TestDevice } from "../test/testDb";
+import { setDeviceUserAllowed } from "./deviceAccess";
 import { createMasterProtocol, type MasterProtocol } from "./masterProtocol";
 import { applyCatalogSnapshot, type CatalogSnapshot } from "./snapshot";
 import { onSyncEvent, type SyncEvent } from "./syncEvents";
@@ -53,6 +54,8 @@ const saleInput = (quantity: number, userId: number) => ({
 beforeAll(async () => {
   master = await createDevice("master");
   biz = await seedBusiness(master.db!);
+  // L'Admin vend depuis ce téléphone : on l'y autorise.
+  await setDeviceUserAllowed(master.db!, "tel", biz.admin.id, true);
   const created = await createProduct(master.db!, { name: "Savon", purchasePrice: 400, salePrice: 1000, createdBy: biz.admin.id }, biz.admin.permissions);
   variantId = created.defaultVariant.id;
   await addManualStockEntry(master.db!, { variantId, locationId: biz.locations.surface, quantity: 50, userId: biz.admin.id, note: "stock initial" }, biz.admin.permissions);
