@@ -31,12 +31,11 @@ plafonné au cœur ; le tiers payant le refuse lui-même, les écrans d'acompte 
 
 Du plus grave au moins grave.
 
-1. **Un téléphone volé garde le code de jumelage** (élevée, lu dans le code). « Révoquer » bloque seulement
-   l'identifiant de l'appareil (`packages/core/src/sync/masterProtocol.ts:102`). Le code de jumelage ne change jamais
-   (`apps/web/src/features/network/useMasterServer.ts:23`) et aucun écran ne permet d'en créer un nouveau. Quelqu'un qui
-   l'a copié peut revenir avec un nouvel identifiant et recevoir toutes les données.
-   *Proposition : un bouton « Nouveau code de jumelage », fait d'office à la révocation. Les autres appareils devront
-   rescanner le code.*
+1. **Un téléphone volé garde le code de jumelage** (élevée) — **corrigé** à la demande du propriétaire : bouton
+   « Nouveau code de jumelage », fait d'office à la révocation. Les anciens codes ne servent plus qu'à dire à un
+   appareil révoqué de s'effacer (`network.rs`, `hello_accepted`). Les autres appareils rescannent le QR. Reste : seul
+   un appareil affiché comme connecté peut être révoqué ; pour un appareil perdu qui n'y est plus, le nouveau code le
+   bloque mais ne l'efface pas. Pas essayé sur deux appareils.
 2. **Un appareil relié est cru sur parole quant à la personne** (élevée, lu dans le code). Le Maître prend les droits de
    la personne nommée dans le message (`sync/workerApproval.ts:52`). Un appareil jumelé et modifié peut se dire
    « Propriétaire » et se passer d'approbation. Le seul vrai secret est le code de jumelage.
@@ -83,9 +82,8 @@ approbations, elles, ne créent pas de doublon grâce à l'index unique).
 - FNE (envoi, avoirs, reprise), Google Drive et sauvegarde locale, restauration d'une sauvegarde, fonctions d'IA.
 - Imprimantes ESC/POS et PDF, scan par caméra, application Android, mises à jour du logiciel de bureau, la CLI de
   maintenance.
-- Le reste du fichier Rust `network.rs` et les autres commandes Rust ; les tests Rust n'ont pas été relancés (aucun
-  fichier Rust modifié).
-- Les écrans : aucun essai dans le navigateur. Les droits affichés ou masqués n'ont pas été comparés aux droits
+- Les commandes Rust hors `network.rs`.
+- Les écrans : aucun essai dans le navigateur pendant l'audit (seul le bouton ajouté ensuite l'a été). Les droits affichés ou masqués n'ont pas été comparés aux droits
   contrôlés par les services.
 - Les modules métier n'ont pas été relus ligne à ligne : seulement les annulations, remises et règlements. Le calcul des
   marges, la TVA au-delà du scénario ci-dessus, le multi-boutique et la concurrence entre Maître et appareil relié

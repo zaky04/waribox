@@ -10,7 +10,7 @@
 // — aucune donnée métier (vente, stock, catalogue) n'est interprétée ici,
 // exactement comme le protocole applicatif (WsMessage) défini côté TypeScript
 // dans @gestion-boutique/network.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -108,6 +108,9 @@ struct Connection {
 struct Inner {
     running: bool,
     token: String,
+    /// Anciens codes de jumelage et appareils révoqués : voir `hello_accepted`.
+    retired_tokens: Vec<String>,
+    revoked_ids: HashSet<String>,
     port: u16,
     connections: HashMap<ConnectionId, Connection>,
     next_id: u64,
@@ -241,6 +244,17 @@ fn is_valid_hello(raw: &str, expected_token: &str, server_nonce: &str) -> bool {
     constant_time_eq(proof.as_bytes(), expected_proof(expected_token, server_nonce, &cnonce, &device_id).as_bytes())
 }
 
+/// Le hello est accepté avec le code de jumelage actuel. Avec un ANCIEN code, seulement s'il vient d'un appareil
+/// révoqué : le Maître n'a alors qu'une chose à lui répondre, sa révocation (il s'efface). Sans cela, changer de code
+/// empêcherait un appareil perdu d'apprendre qu'il doit s'effacer.
+fn hello_accepted(raw: &str, token: &str, retired: &[String], revoked: &HashSet<String>, server_nonce: &str) -> bool {
+    if is_valid_hello(raw, token, server_nonce) {
+        return true;
+    }
+    let device_id = serde_json::from_str::<HelloEnvelope>(raw).ok().and_then(|e| e.payload).and_then(|p| p.device_id);
+    device_id.map_or(false, |id| revoked.contains(&id)) && retired.iter().any(|old| is_valid_hello(raw, old, server_nonce))
+}
+
 /// Démarre le serveur Master. Idempotent : si déjà démarré, renvoie le port
 /// déjà lié sans rien recréer (même convention que
 /// `MasterWebSocketServer.start` côté Fougag).
@@ -291,7 +305,9 @@ async fn start_server(
     {
         let mut inner = state_arc.lock().await;
         inner.running = true;
-        inner.token = token.clone();
+        inner.token = token;
+        inner.retired_tokens.clear();
+        inner.revoked_ids.clear();
         inner.port = bound_port;
         inner.shutdown = Some(shutdown_tx);
         inner.connections.clear();
@@ -299,7 +315,6 @@ async fn start_server(
         inner.next_id = 0;
     }
 
-    let expected_token = token;
     tauri::async_runtime::spawn(async move {
         loop {
             tokio::select! {
@@ -320,9 +335,8 @@ async fn start_server(
                             }
                             let state_arc = state_arc.clone();
                             let emit = emit.clone();
-                            let expected_token = expected_token.clone();
                             tauri::async_runtime::spawn(async move {
-                                handle_connection(stream, addr, state_arc, emit, expected_token).await;
+                                handle_connection(stream, addr, state_arc, emit).await;
                             });
                         }
                         Err(_) => break,
@@ -340,7 +354,6 @@ async fn handle_connection(
     addr: SocketAddr,
     state_arc: Arc<Mutex<Inner>>,
     emit: EventSink,
-    expected_token: String,
 ) {
     let config = WebSocketConfig {
         max_message_size: Some(MAX_MESSAGE_BYTES),
@@ -442,11 +455,17 @@ async fn handle_connection(
             // événement applicatif ne soit émis au frontend (voir CLAUDE.md,
             // sécurité réseau local : c'est ce jeton, pas un certificat
             // TLS, qui protège la connexion).
-            if text.len() > MAX_HELLO_BYTES || !is_valid_hello(&text, &expected_token, &server_nonce) {
-                state_arc.lock().await.failures.register_failure(addr.ip(), Instant::now());
-                break;
+            // Le code est lu au moment du hello, pas à l'ouverture : un changement de code vaut tout de suite.
+            {
+                let mut inner = state_arc.lock().await;
+                if text.len() > MAX_HELLO_BYTES
+                    || !hello_accepted(&text, &inner.token, &inner.retired_tokens, &inner.revoked_ids, &server_nonce)
+                {
+                    inner.failures.register_failure(addr.ip(), Instant::now());
+                    break;
+                }
+                inner.failures.register_success(addr.ip());
             }
-            state_arc.lock().await.failures.register_success(addr.ip());
             authenticated = true;
             emit(MasterEvent::Connected { connection_id: connection_id.clone(), nonce: server_nonce.clone() });
         }
@@ -486,6 +505,29 @@ async fn stop_server(state_arc: &Arc<Mutex<Inner>>) {
         }
         let _ = daemon.shutdown();
     }
+}
+
+/// Change le code de jumelage, les anciens codes et la liste des appareils révoqués, sans redémarrer l'écoute.
+/// Un NOUVEAU code coupe toutes les connexions ouvertes : chacune a été chiffrée avec l'ancien.
+#[tauri::command]
+pub async fn network_set_credentials(
+    state: State<'_, MasterServerState>,
+    token: String,
+    retired_tokens: Vec<String>,
+    revoked_ids: Vec<String>,
+) -> Result<(), String> {
+    set_credentials(&state.inner, token, retired_tokens, revoked_ids).await;
+    Ok(())
+}
+
+async fn set_credentials(state_arc: &Arc<Mutex<Inner>>, token: String, retired_tokens: Vec<String>, revoked_ids: Vec<String>) {
+    let mut inner = state_arc.lock().await;
+    if inner.token != token {
+        inner.connections.clear();
+    }
+    inner.token = token;
+    inner.retired_tokens = retired_tokens;
+    inner.revoked_ids = revoked_ids.into_iter().collect();
 }
 
 /// Port par défaut sur lequel le Master écoute — voir [DEFAULT_MASTER_PORT].
@@ -589,6 +631,21 @@ mod tests {
         assert!(!is_valid_hello(&proof_hello("secret", &nonce, "zz", "d"), "secret", &nonce));
         assert!(!is_valid_hello("pas du json", "secret", &nonce));
         assert!(!is_valid_hello("", "secret", &nonce));
+    }
+
+    #[test]
+    fn an_old_token_only_lets_a_revoked_device_in() {
+        let nonce = "aa".repeat(16);
+        let cnonce = "bb".repeat(16);
+        let old = proof_hello("ancien", &nonce, &cnonce, "tel-volé");
+        let retired = vec!["ancien".to_string()];
+        let revoked: HashSet<String> = ["tel-volé".to_string()].into();
+        assert!(hello_accepted(&old, "nouveau", &retired, &revoked, &nonce));
+        // Appareil non révoqué (ou ré-autorisé), ancien code oublié, ou code jamais connu : refusé.
+        assert!(!hello_accepted(&old, "nouveau", &retired, &HashSet::new(), &nonce));
+        assert!(!hello_accepted(&old, "nouveau", &[], &revoked, &nonce));
+        assert!(!hello_accepted(&proof_hello("inventé", &nonce, &cnonce, "tel-volé"), "nouveau", &retired, &revoked, &nonce));
+        assert!(hello_accepted(&proof_hello("nouveau", &nonce, &cnonce, "tel-2"), "nouveau", &retired, &revoked, &nonce));
     }
 
     #[test]
@@ -854,6 +911,33 @@ mod integration {
             tokio::time::sleep(Duration::from_millis(500)).await;
             assert!(connect_async(url(&h)).await.is_err(), "la connexion au-dela du plafond doit etre refusee");
             drop(open);
+        });
+    }
+
+    #[test]
+    fn a_new_token_cuts_open_connections_and_refuses_the_old_one() {
+        let h = harness();
+        const NEW_TOKEN: &str = "fedcba9876543210fedcba9876543210";
+        tauri::async_runtime::block_on(async {
+            let (mut ws, _) = connect_async(url(&h)).await.unwrap();
+            send_hello(&mut ws, TOKEN).await;
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            set_credentials(&h.state, NEW_TOKEN.to_string(), vec![TOKEN.to_string()], vec![]).await;
+            assert!(closed_within(&mut ws, 3000).await, "un nouveau code doit couper les connexions ouvertes");
+
+            let (mut old, _) = connect_async(url(&h)).await.unwrap();
+            send_hello(&mut old, TOKEN).await;
+            assert!(closed_within(&mut old, 3000).await, "l'ancien code ne doit plus donner acces");
+
+            let (mut fresh, _) = connect_async(url(&h)).await.unwrap();
+            send_hello(&mut fresh, NEW_TOKEN).await;
+            assert!(!closed_within(&mut fresh, 500).await, "le nouveau code doit etre accepte sans redemarrage");
+
+            // L'appareil « d » est révoqué : l'ancien code le laisse entrer, pour qu'il apprenne sa révocation.
+            set_credentials(&h.state, NEW_TOKEN.to_string(), vec![TOKEN.to_string()], vec!["d".to_string()]).await;
+            let (mut revoked, _) = connect_async(url(&h)).await.unwrap();
+            send_hello(&mut revoked, TOKEN).await;
+            assert!(!closed_within(&mut revoked, 500).await);
         });
     }
 

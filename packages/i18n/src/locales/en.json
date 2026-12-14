@@ -594,17 +594,21 @@
       "workerName": "Device",
       "noWorkers": "No device connected yet.",
       "errors": {
-        "startFailed": "Could not start the local network server."
+        "startFailed": "Could not start the local network server.",
+        "renewFailed": "The pairing code could not be changed. Stop and restart the Master, then try again."
       },
       "manualHeading": "Manual entry (no camera on the other device)",
       "manualHint": "If scanning the QR code doesn't work, copy these 3 values into the \"Manual connection\" form on the linked device.",
       "copyManualInfo": "Copy this information",
       "copied": "Copied!",
       "revoke": "Revoke",
-      "revokeConfirm": "Revoke \"{{name}}\"? It will no longer be able to connect and will erase its data as soon as it reconnects. Do this for a lost or stolen device.",
+      "revokeConfirm": "Revoke \"{{name}}\"? It will no longer be able to connect and will erase its data as soon as it reconnects. Do this for a lost or stolen device. The pairing code will change: your other devices will have to scan the new QR code.",
       "revokedTitle": "Revoked devices",
       "revokedAt": "revoked on {{date}}",
-      "allowAgain": "Allow again"
+      "allowAgain": "Allow again",
+      "renewToken": "New pairing code",
+      "renewTokenConfirm": "Create a new pairing code? All linked devices will be disconnected: you will need to scan the new QR code on each one. Their pending operations are kept.",
+      "renewTokenDone": "New code created. Scan this QR code on every device you keep (this may take a minute)."
     },
     "worker": {
       "status": "Status",
@@ -631,7 +635,7 @@
         "timeout": "The Master did not respond in time.",
         "rejected": "Connection rejected by the Master.",
         "searchFailed": "Master not found on this network — rescan its QR code or enter its address manually.",
-        "connectionClosed": "The connection closed before even reaching the Master — likely the address/port, a firewall, or the two devices not being on the same Wi-Fi network.",
+        "connectionClosed": "The connection closed before even reaching the Master — likely the address/port, a firewall, or the two devices not being on the same Wi-Fi network. If the Master has a new pairing code, scan its new QR code.",
         "insecure": "Insecure connection refused: the Master is too old (update it) or the communication was tampered with.",
         "noCrypto": "This device cannot encrypt exchanges (insecure page): open WariBox over https or use the installed app.",
         "revoked": "This device was revoked by the Master: its data has been erased."

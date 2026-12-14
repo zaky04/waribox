@@ -75,7 +75,8 @@ function MasterView() {
   const db = useDatabase();
   const { deviceId, deviceName } = useDeviceIdentityStore();
   const { setRole } = useDeviceRoleStore();
-  const { running, starting, pairingPayload, workers, revoked, error, start, stop, revokeWorker, allowDeviceAgain } = useNetwork().master;
+  const { running, starting, pairingPayload, workers, revoked, error, renewed, start, stop, renewToken, revokeWorker, allowDeviceAgain } =
+    useNetwork().master;
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -160,6 +161,19 @@ function MasterView() {
             <button style={{ ...secondaryButtonStyle, alignSelf: "flex-start", padding: "6px 12px", fontSize: 13 }} onClick={copyManualInfo}>
               {copied ? t("network.master.copied") : t("network.master.copyManualInfo")}
             </button>
+            <button
+              style={{ ...secondaryButtonStyle, alignSelf: "flex-start", padding: "6px 12px", fontSize: 13 }}
+              onClick={() => {
+                if (window.confirm(t("network.master.renewTokenConfirm"))) void renewToken();
+              }}
+            >
+              {t("network.master.renewToken")}
+            </button>
+            {renewed && (
+              <p role="status" style={{ fontSize: 12.5, margin: 0 }}>
+                {t("network.master.renewTokenDone")}
+              </p>
+            )}
           </div>
           <div style={{ flex: 1, minWidth: 240 }}>
             <strong style={{ fontSize: 14 }}>{t("network.master.connectedWorkers", { count: workers.length })}</strong>
@@ -359,7 +373,8 @@ function WorkerView() {
         </div>
       )}
 
-      {(status === "idle" || status === "error" || status === "disconnected") && (
+      {/* Reste affiché pendant les tentatives automatiques : sinon la saisie d'un nouveau code s'effacerait. */}
+      {status !== "connected" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             {status === "disconnected" && (

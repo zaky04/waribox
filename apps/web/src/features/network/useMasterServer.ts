@@ -1,6 +1,14 @@
 import { createMasterProtocol, listRevokedDevices, onSyncEvent, unrevokeDevice, type ConnectedWorker, type RevokedDevice } from "@gestion-boutique/core";
 import type { Database } from "@gestion-boutique/database";
-import { FrameChannel, MasterPairingPayload, type WsMessage } from "@gestion-boutique/network";
+import {
+  FrameChannel,
+  MasterPairingPayload,
+  findHelloToken,
+  newPairingToken,
+  rotatePairingToken,
+  type PairingCredentials,
+  type WsMessage,
+} from "@gestion-boutique/network";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -13,25 +21,31 @@ type MasterEvent =
   | { kind: "message"; connectionId: string; raw: string }
   | { kind: "disconnected"; connectionId: string };
 
-function randomToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 // Le jeton de pairage est gardé d'un lancement à l'autre : les appareils déjà reliés
 // peuvent se reconnecter après un redémarrage du Maître sans repasser par le QR.
 const TOKEN_STORAGE_KEY = "waribox-master-token";
+const RETIRED_STORAGE_KEY = "waribox-master-retired-tokens";
 export const MASTER_RUNNING_KEY = "waribox-master-running";
 
 function getMasterToken(): string {
   try {
     const stored = localStorage.getItem(TOKEN_STORAGE_KEY);
     if (stored && /^[0-9a-f]{32}$/.test(stored)) return stored;
-    const created = randomToken();
+    const created = newPairingToken();
     localStorage.setItem(TOKEN_STORAGE_KEY, created);
     return created;
   } catch {
-    return randomToken();
+    return newPairingToken();
+  }
+}
+
+function getCredentials(): PairingCredentials {
+  const token = getMasterToken();
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(RETIRED_STORAGE_KEY) ?? "[]");
+    return { token, retiredTokens: Array.isArray(stored) ? stored.filter((v): v is string => typeof v === "string") : [] };
+  } catch {
+    return { token, retiredTokens: [] };
   }
 }
 
@@ -60,6 +74,7 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
   const [workers, setWorkers] = useState<ConnectedWorker[]>([]);
   const [revoked, setRevoked] = useState<RevokedDevice[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [renewed, setRenewed] = useState(false);
   const unlistenRef = useRef<UnlistenFn | null>(null);
   const unsubscribeSyncRef = useRef<(() => void) | null>(null);
   const connectionsRef = useRef<Map<string, MasterConnection>>(new Map());
@@ -109,7 +124,10 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
             // dériver la clé de cette connexion.
             const hello = JSON.parse(evt.raw) as { payload?: { cnonce?: unknown } };
             if (typeof hello.payload?.cnonce !== "string") throw new Error("hello sans nonce");
-            connection.channel = await FrameChannel.create(getMasterToken(), connection.nonce, hello.payload.cnonce, "master");
+            // Un appareil révoqué peut encore se présenter avec un ancien code : la connexion est alors chiffrée avec lui.
+            const token = await findHelloToken(evt.raw, connection.nonce, getCredentials());
+            if (!token) throw new Error("hello sans code connu");
+            connection.channel = await FrameChannel.create(token, connection.nonce, hello.payload.cnonce, "master");
             await protocolRef.current.handleMessage(evt.connectionId, evt.raw);
           } else {
             await protocolRef.current.handleMessage(evt.connectionId, await connection.channel.open(evt.raw));
@@ -129,26 +147,55 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
     void refreshRevoked();
   }, [refreshRevoked]);
 
-  // Révoque un appareil perdu ou volé : il apprend sa révocation (et s'efface), puis sa connexion est coupée.
+  // Donne au serveur Rust le code actuel, les anciens et les appareils révoqués. Un code différent coupe toutes les
+  // connexions.
+  const pushCredentials = useCallback(
+    async (credentials: PairingCredentials) => {
+      const revokedIds = (await listRevokedDevices(db)).map((d) => d.deviceId);
+      await invoke("network_set_credentials", { ...credentials, revokedIds });
+    },
+    [db],
+  );
+
+  // Nouveau code de jumelage : l'ancien ne donne plus accès à rien, tous les appareils à garder rescannent le QR.
+  const renewToken = useCallback(async () => {
+    setError(null);
+    try {
+      const next = rotatePairingToken(getCredentials());
+      await pushCredentials(next);
+      localStorage.setItem(RETIRED_STORAGE_KEY, JSON.stringify(next.retiredTokens));
+      localStorage.setItem(TOKEN_STORAGE_KEY, next.token);
+      connectionsRef.current.clear();
+      protocolRef.current.reset();
+      setPairingPayload((current) => (current ? new MasterPairingPayload({ ...current, token: next.token }) : current));
+      setRenewed(true);
+    } catch {
+      setError(t("network.master.errors.renewFailed"));
+    }
+  }, [pushCredentials, t]);
+
+  // Révoque un appareil perdu ou volé : il apprend sa révocation (et s'efface), puis le code de jumelage change (il le
+  // connaît), ce qui coupe toutes les connexions.
   const revokeWorker = useCallback(
     async (deviceId: string) => {
       const connectionIds = await protocolRef.current.revokeDevice(deviceId);
       await refreshRevoked();
       // Laisse le temps au message de révocation de partir avant de couper.
-      setTimeout(() => {
-        for (const connectionId of connectionIds) void invoke("network_close_connection", { connectionId }).catch(() => undefined);
-        connectionIds.forEach((id) => connectionsRef.current.delete(id));
-      }, 400);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      for (const connectionId of connectionIds) void invoke("network_close_connection", { connectionId }).catch(() => undefined);
+      connectionIds.forEach((id) => connectionsRef.current.delete(id));
+      await renewToken();
     },
-    [refreshRevoked],
+    [refreshRevoked, renewToken],
   );
 
   const allowDeviceAgain = useCallback(
     async (deviceId: string) => {
       await unrevokeDevice(db, deviceId);
       await refreshRevoked();
+      await pushCredentials(getCredentials()).catch(() => undefined);
     },
-    [db, refreshRevoked],
+    [db, pushCredentials, refreshRevoked],
   );
 
   const stop = useCallback(async () => {
@@ -163,6 +210,7 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
       // ignoré
     }
     setRunning(false);
+    setRenewed(false);
     setPairingPayload(null);
     connectionsRef.current.clear();
     protocolRef.current.reset();
@@ -194,6 +242,7 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
         masterId,
         masterName,
       });
+      await pushCredentials(getCredentials());
       const host = await invoke<string>("network_local_ip");
 
       // Ce PC (Master) peut lui-même créer des ventes/mouvements/dépenses —
@@ -220,7 +269,7 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
     } finally {
       setStarting(false);
     }
-  }, [masterId, masterName, t]);
+  }, [masterId, masterName, pushCredentials, t]);
 
   // Tant que le serveur tourne : vérifie chaque minute si le catalogue a changé sur ce PC
   // (produit, prix, client, utilisateur...) et prévient les appareils reliés, qui redemandent leur état.
@@ -241,5 +290,5 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
     };
   }, []);
 
-  return { running, starting, pairingPayload, workers, revoked, error, start, stop, revokeWorker, allowDeviceAgain };
+  return { running, starting, pairingPayload, workers, revoked, error, renewed, start, stop, renewToken, revokeWorker, allowDeviceAgain };
 }

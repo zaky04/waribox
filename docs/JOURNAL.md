@@ -5449,3 +5449,15 @@ Rapport complet : [AUDIT.md](AUDIT.md) (constats, questions au propriétaire, ce
 **Pas fait** : rien n'a été essayé à l'écran ni sur deux appareils ; les données déjà faussées ne sont pas réparées ;
 les points qui relèvent d'un choix (code de jumelage à renouveler, plafonds, permissions du logiciel de bureau…) sont
 laissés en questions.
+
+### 2026-12-14 — Nouveau code de jumelage (suite de l'audit)
+
+Demande du propriétaire. Bouton « Nouveau code de jumelage » chez le Maître, fait d'office à la révocation. La commande
+Rust `network_set_credentials` change le code sans redémarrer l'écoute et coupe les connexions. **Piège évité** : un
+simple changement de code aurait empêché un appareil révoqué (avis perdu en route) d'apprendre qu'il doit s'effacer ; le
+Maître garde les 5 derniers codes, acceptés uniquement d'un appareil révoqué. L'écran de l'appareil relié garde la
+saisie manuelle affichée pendant les tentatives automatiques.
+
+Vérifié : build, tests, `cargo test --lib` (20), et le bouton dans le navigateur avec un serveur Rust simulé. **Pas
+essayé** : deux vrais appareils, la révocation et la saisie côté appareil relié à l'écran.
+
