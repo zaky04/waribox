@@ -4625,7 +4625,7 @@
       "testPlaceholder": "Label code (13 digits)",
       "test": "Try",
       "testUnknown": "Label not recognised or unknown scale code.",
-      "testResult": "{{product}}: {{quantity}} for {{amount}}"
+      "testResult": "{{product}}: {{quantity}} kg for {{amount}}"
     },
     "shelf": {
       "title": "Aisle restocking",

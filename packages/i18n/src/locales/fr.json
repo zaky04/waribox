@@ -4625,7 +4625,7 @@
       "testPlaceholder": "Code de l'étiquette (13 chiffres)",
       "test": "Essayer",
       "testUnknown": "Étiquette non reconnue ou code balance inconnu.",
-      "testResult": "{{product}} : {{quantity}} pour {{amount}}"
+      "testResult": "{{product}} : {{quantity}} kg pour {{amount}}"
     },
     "shelf": {
       "title": "Réassort du rayon",
