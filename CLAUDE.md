@@ -178,7 +178,7 @@ promotions, etc.), miroir des services de `packages/core`.
   suivent la même règle — seul un refus explicite (4xx hors 408) est réessayé ; réponse perdue, 5xx ou application fermée
   pendant l'envoi = « incertain », jamais renvoyé seul (une personne vérifie sur la FNE, puis renvoie ou saisit le numéro ;
   Paramètres → FNE). Sans aucune réponse, le passage s'arrête (pas d'avalanche d'« incertains »). **Seul le Maître certifie** :
-  `processFneQueue` ne fait rien sur un appareil relié, `createSale` n'y met rien en file, le Maître met en file la vente
+  la clé FNE ne part pas dans l'instantané ; « Tester la connexion » certifie une facture factice, donc en environnement de test seulement ; `processFneQueue` ne fait rien sur un appareil relié, `createSale` n'y met rien en file, le Maître met en file la vente
   relayée quand il l'applique. **Facture** : `amount` = prix unitaire HORS TAXE (la DGI ajoute la TVA du code), taux hors
   18 / 9 / 0 % refusé ; désignation = `variantDisplayName` ; `paymentMethod` du plus gros paiement, `deferred` si crédit ou
   part d'assureur ; `template` B2B avec `clientNcc` si le client a un NCC (`customers.ncc`), sinon B2C (B2F/B2G non gérés) ;

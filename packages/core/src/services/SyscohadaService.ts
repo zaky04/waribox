@@ -280,10 +280,11 @@ export async function getJournalVentes(
     db.select().from(schema.sales).where(inArray(schema.sales.id, ids)),
   );
   const thirdParties = await getThirdPartyShares(db, sales.map((s) => s.id), refunds.map((r) => r.id));
-  const [salePaymentsById, orderPaymentsById, customersById] = await Promise.all([
+  const [salePaymentsById, orderPaymentsById, customersById, refundPaymentsById] = await Promise.all([
     paymentsOf(db, "sale", sales.map((s) => s.id)),
     paymentsOf(db, "service_order", serviceOrders.map((so) => so.id)),
     customersByIds(db, [...sales.map((s) => s.customerId), ...serviceOrders.map((so) => so.customerId)]),
+    paymentsOf(db, "refund", refunds.map((r) => r.id)),
   ]);
 
   const customerLabel = (customerId: number | null) =>
@@ -360,7 +361,12 @@ export async function getJournalVentes(
       lines.push(line(date, piece, third.account, libelle, 0, share));
       returned = round2(returned - share);
     }
-    if (returned > 0) lines.push(line(date, piece, treasuryAccount(accounts, refund.method), libelle, 0, returned));
+    // Seul l'argent réellement rendu sort de la trésorerie ; sur une vente à crédit, le reste annule la créance du client.
+    for (const p of refundPaymentsById.get(refund.id) ?? []) {
+      lines.push(line(date, piece, treasuryAccount(accounts, p.method), libelle, 0, p.amount));
+      returned = round2(returned - p.amount);
+    }
+    if (returned > 0.005) lines.push(line(date, piece, accounts.clients, libelle, 0, returned));
   }
 
   return sortLines(lines);
