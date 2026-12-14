@@ -300,7 +300,10 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         discount,
       }),
     );
-    const amountPaid = roundMoney(input.amountPaid ?? Math.max(0, total - prepaid));
+    // Jamais plus que le reste à payer : la monnaie rendue n'est pas encaissée (elle gonflait la caisse attendue).
+    // Avec une part déjà couverte (acompte, assureur), le module concerné juge lui-même un trop-perçu et le refuse.
+    const toPay = Math.max(0, total - prepaid);
+    const amountPaid = roundMoney(prepaid > 0 ? (input.amountPaid ?? toPay) : Math.min(input.amountPaid ?? toPay, toPay));
     const covered = roundMoney(amountPaid + prepaid);
     if (covered < total && !customerId) {
       throw new Error(t("coreErrors.sales.customerIdRequiredCredit"));

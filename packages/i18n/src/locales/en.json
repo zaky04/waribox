@@ -2006,6 +2006,7 @@
       "notFound": "Promotion not found."
     },
     "purchases": {
+      "amountPaidTooHigh": "The amount paid is higher than the purchase total.",
       "itemRequired": "The purchase must contain at least one item.",
       "quantityPositive": "Each item's quantity must be greater than zero.",
       "reserveLocationNotFound": "Reserve location not found for this store.",

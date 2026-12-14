@@ -196,6 +196,7 @@ async function purchaseInTransaction(
 
     const total = roundMoney(input.items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0));
     const amountPaid = roundMoney(input.amountPaid ?? total);
+    if (amountPaid > total + 0.005) throw new Error(t("coreErrors.purchases.amountPaidTooHigh"));
 
     // Le stock n'entre tout de suite qu'en achat simple : c'est alors l'entrée
     // en stock qui est approuvée (en deux temps, ce sera à la réception).

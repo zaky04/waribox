@@ -380,7 +380,8 @@ async function createTicketInTransaction(
 
   // Le client n'est pas obligé de payer au dépôt : le solde reste « à payer » et
   // ne devient une créance que s'il n'est pas réglé au retrait.
-  const amountPaid = roundMoney(input.paymentMethod === "credit" ? (input.amountPaid ?? 0) : (input.amountPaid ?? total));
+  // Plafonné au total : la monnaie rendue n'est pas encaissée.
+  const amountPaid = roundMoney(Math.min(input.paymentMethod === "credit" ? (input.amountPaid ?? 0) : (input.amountPaid ?? total), total));
 
   const paymentStatus = amountPaid >= total ? "paid" : amountPaid > 0 ? "partial" : "unpaid";
   const syncId = replay?.syncId ?? crypto.randomUUID();

@@ -2006,6 +2006,7 @@
       "notFound": "Promotion introuvable."
     },
     "purchases": {
+      "amountPaidTooHigh": "Le montant payé dépasse le total de l'achat.",
       "itemRequired": "L'achat doit contenir au moins un article.",
       "quantityPositive": "La quantité de chaque article doit être supérieure à zéro.",
       "reserveLocationNotFound": "Emplacement de réserve introuvable pour cette boutique.",
