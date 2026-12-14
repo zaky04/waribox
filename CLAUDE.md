@@ -152,6 +152,10 @@ promotions, etc.), miroir des services de `packages/core`.
   l'intérieur** de la transaction qui écrit ; une vérification de PIN reste **hors** transaction (un échec doit
   laisser son compteur d'essais). Ne jamais appeler une fonction qui ouvre sa propre transaction depuis
   l'intérieur d'une autre.
+- **Encaissé ≤ total** : `createSale` et les tickets de service plafonnent `amountPaid` au total (la monnaie rendue
+  n'entre pas en caisse) ; un achat trop payé est refusé. Un contrôle de solde de stock se fait dans la transaction.
+- **Comptes** : modifier le mot de passe, les PIN, l'identifiant ou l'état d'un compte, ou ouvrir sa session, exige de
+  détenir ses droits sensibles (`assertCanManageAccount`, `view_audit_logs` excepté). Audit : [docs/AUDIT.md](docs/AUDIT.md).
 - **Règlements de dettes fournisseurs** : mode obligatoire côté service (espèces par défaut, mêmes modes que les dépenses,
   `supplier_debt_payments.method`). Seules les espèces sortent du tiroir (du payeur, boutique de la dette). `method` NULL =
   règlement antérieur : jamais compté dans le tiroir, reste sur la caisse au journal. Ils ne créent PAS de ligne `payments`
