@@ -1,6 +1,7 @@
 import type { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import type { FneInvoiceItem, FneInvoicePayload, FneTaxCode } from "./fneTypes";
+import { roundMoney } from "../domain/money";
+import type { FneInvoiceItem, FneInvoicePayload, FnePaymentMethod, FneTaxCode } from "./fneTypes";
 
 // Le montant de remise de WariBox est un MONTANT ABSOLU (item et vente),
 // alors que la FNE attend un POURCENTAGE 0-100 — voir CLAUDE.md. Convertit
@@ -34,10 +35,28 @@ function unitPriceExcludingTax(unitPrice: number, taxRate: number): number {
   return Math.round(((unitPrice * 100) / (100 + taxRate)) * 1e6) / 1e6;
 }
 
+// Valeurs de la procédure API de la DGI (annexe 1). La FNE n'en prend qu'une par facture : une part réglée plus tard
+// donne « à terme », sinon le mode du plus gros paiement. Sans paiement à la vente (acompte antérieur) : espèces.
+const FNE_PAYMENT_METHODS: Record<string, FnePaymentMethod> = {
+  cash: "cash",
+  card: "card",
+  mobile_money: "mobile-money",
+  credit: "deferred",
+};
+
+export function fnePaymentMethod(payments: Array<{ method: string; amount: number }>, hasDeferredPart: boolean): FnePaymentMethod {
+  if (hasDeferredPart) return "deferred";
+  const byMethod = new Map<string, number>();
+  for (const p of payments) byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + p.amount);
+  const [main] = [...byMethod.entries()].sort((a, b) => b[1] - a[1]);
+  return FNE_PAYMENT_METHODS[main?.[0] ?? "cash"] ?? "cash";
+}
+
 export interface FneCustomerLike {
   fullName: string;
   phone: string | null;
   email: string | null;
+  ncc?: string | null;
 }
 
 export interface FneBusinessSettingsLike {
@@ -62,30 +81,45 @@ export interface FneBusinessSettingsLike {
  */
 export function buildFneInvoicePayload(
   sale: typeof schema.sales.$inferSelect,
-  items: Array<typeof schema.saleItems.$inferSelect>,
+  items: Array<typeof schema.saleItems.$inferSelect & { name: string }>,
   customer: FneCustomerLike | null,
   businessSettings: FneBusinessSettingsLike,
+  paymentMethod: FnePaymentMethod,
 ): FneInvoicePayload {
-  const fneItems: FneInvoiceItem[] = items.map((item) => ({
-    description: `Article #${item.variantId}`,
-    quantity: item.quantity,
-    amount: unitPriceExcludingTax(item.unitPrice, item.taxRate),
-    taxes: [mapTaxRateToFneCode(item.taxRate)],
-    discount: toDiscountPercent(item.discount, item.quantity * item.unitPrice),
-  }));
-
+  const itemsTotal = items.reduce((sum, item) => sum + item.total, 0);
   // La remise sur la facture s'exprime en % du total APRÈS les remises de ligne : sur le brut, la FNE appliquerait un
   // pourcentage trop petit et taxerait un montant supérieur à celui de la vente.
-  const itemsTotal = items.reduce((sum, item) => sum + item.total, 0);
+  const invoiceDiscount = toDiscountPercent(sale.discount, itemsTotal);
+  // Frais de livraison : dans le total de la vente mais sur aucune ligne. La procédure de la DGI n'a pas de champ
+  // dédié : une ligne à part, sans TVA comme dans WariBox. La remise ne les concerne pas ; elle est alors reportée
+  // ligne par ligne (la remise globale de la FNE les toucherait aussi).
+  const deliveryFee = roundMoney(sale.total - Math.max(0, roundMoney(itemsTotal - sale.discount)));
+  const hasDelivery = deliveryFee > 0.005;
+
+  const fneItems: FneInvoiceItem[] = items.map((item) => {
+    const lineDiscount = toDiscountPercent(item.discount, item.quantity * item.unitPrice);
+    const combined =
+      hasDelivery && invoiceDiscount ? 100 - ((100 - (lineDiscount ?? 0)) * (100 - invoiceDiscount)) / 100 : lineDiscount;
+    return {
+      description: item.name,
+      quantity: item.quantity,
+      amount: unitPriceExcludingTax(item.unitPrice, item.taxRate),
+      taxes: [mapTaxRateToFneCode(item.taxRate)],
+      discount: combined,
+    };
+  });
+  if (hasDelivery) {
+    fneItems.push({ description: t("documents.fne.deliveryFee"), quantity: 1, amount: deliveryFee, taxes: ["TVAC"] });
+  }
+
+  // « B2B : le client est une entreprise ou un professionnel possédant un NCC » ; sans NCC, particulier.
+  const clientNcc = customer?.ncc?.trim();
 
   return {
     invoiceType: "sale",
-    // WariBox n'a pas de méthode de paiement par opérateur mobile money
-    // distincte — "cash" par défaut pour une vente à crédit/partielle sans
-    // paiement enregistré, cohérent avec le comportement déjà en place pour
-    // l'export SYSCOHADA (voir SyscohadaService.resolvePaymentMethod).
-    paymentMethod: "cash",
-    template: "B2C",
+    paymentMethod,
+    template: clientNcc ? "B2B" : "B2C",
+    ...(clientNcc ? { clientNcc } : {}),
     pointOfSale: businessSettings.fnePointOfSale ?? "",
     establishment: businessSettings.fneEstablishment ?? "",
     clientCompanyName: customer?.fullName ?? t("syscohadaLabels.walkInCustomer"),
@@ -93,7 +127,7 @@ export function buildFneInvoicePayload(
     clientEmail: customer?.email ?? businessSettings.email ?? "",
     isRne: false,
     items: fneItems,
-    discount: toDiscountPercent(sale.discount, itemsTotal),
+    discount: hasDelivery ? undefined : invoiceDiscount,
     foreignCurrency: "",
     foreignCurrencyRate: 0,
   };

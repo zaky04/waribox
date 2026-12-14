@@ -26,7 +26,7 @@ export interface ReceiptData {
   // FNE (Facture Normalisée Électronique, Côte d'Ivoire) — voir CLAUDE.md.
   // `fneStatus` absent = la FNE n'a jamais été activée pour cette vente,
   // aucune ligne affichée. Voir packages/core/src/fne/.
-  fneStatus?: "pending" | "certified" | "failed";
+  fneStatus?: "pending" | "sending" | "certified" | "failed" | "uncertain";
   fneReference?: string;
   // Ordonnance (pack Pharmacie) : référence imprimée sur le ticket si présente.
   prescriptionRef?: string;
@@ -89,10 +89,12 @@ export async function buildReceipt(data: ReceiptData): Promise<Uint8Array> {
   }
   if (data.fneStatus === "certified" && data.fneReference) {
     builder.text(t("documents.receipt.fneCertified", { reference: data.fneReference })).newline();
-  } else if (data.fneStatus === "pending") {
+  } else if (data.fneStatus === "pending" || data.fneStatus === "sending") {
     builder.text(t("documents.receipt.fnePending")).newline();
   } else if (data.fneStatus === "failed") {
     builder.text(t("documents.receipt.fneFailed")).newline();
+  } else if (data.fneStatus === "uncertain") {
+    builder.text(t("documents.receipt.fneUncertain")).newline();
   }
 
   builder.align("left");

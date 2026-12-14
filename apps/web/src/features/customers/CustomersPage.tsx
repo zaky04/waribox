@@ -45,6 +45,7 @@ export function CustomersPage() {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [ncc, setNcc] = useState("");
   const [address, setAddress] = useState("");
   const [creditLimit, setCreditLimit] = useState("");
   const [isProfessional, setIsProfessional] = useState(false);
@@ -113,6 +114,7 @@ export function CustomersPage() {
     setFullName("");
     setPhone("");
     setEmail("");
+    setNcc("");
     setAddress("");
     setCreditLimit("");
     setIsProfessional(false);
@@ -124,6 +126,7 @@ export function CustomersPage() {
     setFullName(customer.fullName);
     setPhone(customer.phone ?? "");
     setEmail(customer.email ?? "");
+    setNcc(customer.ncc ?? "");
     setAddress(customer.address ?? "");
     setCreditLimit(customer.creditLimit == null ? "" : String(customer.creditLimit));
     setIsProfessional(customer.isProfessional);
@@ -144,6 +147,7 @@ export function CustomersPage() {
         phone: phone.trim() || undefined,
         email: email.trim() || undefined,
         address: address.trim() || undefined,
+        ncc: ncc.trim(),
         isProfessional: canSetProfessional ? isProfessional : undefined,
         createdBy: user?.id,
       };
@@ -238,6 +242,10 @@ export function CustomersPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
+          </label>
+          <label>
+            {t("customers.ncc")}
+            <input style={inputStyle} value={ncc} onChange={(e) => setNcc(e.target.value)} />
           </label>
           <label>
             {t("customers.address")}

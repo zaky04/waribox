@@ -507,7 +507,21 @@
       "testFailure": "Connection failed.",
       "testServerReached": "The FNE server responded (good sign):",
       "retryNow_one": "{{count}} sale pending certification — retry now",
-      "retryNow_other": "{{count}} sales pending certification — retry now"
+      "retryNow_other": "{{count}} sales pending certification — retry now",
+      "sales": {
+        "heading": "FNE invoices to follow up",
+        "status": {
+          "failed": "Rejected, will retry automatically",
+          "uncertain": "Response lost: check on the FNE platform whether the invoice exists before resending"
+        },
+        "resend": "Resend",
+        "resendChecked": "Checked, not there: resend",
+        "alreadyDone": "Already on the FNE",
+        "referencePlaceholder": "Invoice number",
+        "validate": "Save number",
+        "cancel": "Cancel",
+        "failure": "Action failed."
+      }
     },
     "saved": "Saved.",
     "saving": "Saving...",
@@ -1231,7 +1245,8 @@
       "nameRequired": "The full name is required.",
       "deltaRequired": "The delta must be different from zero.",
       "adjustFailed": "Could not adjust the points."
-    }
+    },
+    "ncc": "NCC (FNE business invoice)"
   },
   "products": {
     "title": "Products",
@@ -1925,7 +1940,9 @@
     "fne": {
       "unknownTaxRate": "VAT rate {{rate}}% is unknown to FNE (18, 9 or 0% only): issue the invoice on the platform.",
       "creditNoteNotOpen": "This credit note no longer needs handling.",
-      "referenceRequired": "Enter the credit note number shown on the FNE platform."
+      "referenceRequired": "Enter the credit note number shown on the FNE platform.",
+      "saleNotOpen": "This invoice no longer needs attention.",
+      "invoiceReferenceRequired": "Enter the invoice number shown on the FNE platform."
     },
     "common": {
       "invalidQuantity": "Invalid quantity: it must be a number greater than 0.",
@@ -2220,7 +2237,8 @@
       "fneCertified": "FNE certified invoice: {{reference}}",
       "prescription": "Prescription no. {{reference}}",
       "fnePending": "Awaiting FNE certification",
-      "fneFailed": "FNE certification pending (automatic retry)"
+      "fneFailed": "FNE certification pending (automatic retry)",
+      "fneUncertain": "FNE certification to be checked"
     },
     "shelfLabel": {
       "markdown": "-{{percent}} %",
@@ -2442,6 +2460,9 @@
     },
     "kitchenTicket": {
       "table": "Table {{table}}"
+    },
+    "fne": {
+      "deliveryFee": "Delivery fee"
     }
   },
   "roles": {

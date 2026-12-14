@@ -85,7 +85,9 @@ function toResult(data: FneResponse): FneCertificationResult {
 
 /** Certifie une facture — lève `FneApiError` en cas d'échec (réseau, auth, validation). */
 export async function certifyInvoice(payload: FneInvoicePayload, config: FneConnectionConfig): Promise<FneSignResult> {
-  const { data } = await post(FNE_SIGN_INVOICE_ENDPOINT, payload, config);
+  const { data, status } = await post(FNE_SIGN_INVOICE_ENDPOINT, payload, config);
+  // Succès sans numéro de facture : on ne sait pas ce que la DGI a enregistré (« incertain »).
+  if (!text(data.reference)) throw new FneApiError("Réponse FNE sans numéro de facture", status);
   const invoice = (data.invoice ?? {}) as { id?: unknown; items?: unknown };
   return {
     ...toResult(data),
