@@ -637,7 +637,11 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   sécurité d'abord) ; la progression de synchro est liée à l'identité du Maître (`getHelloSeq`).
   Échanges **chiffrés** (protocole 2 : défi + preuve HMAC du jeton, AES-256-GCM, voir `frameCrypto.ts`) ; un
   appareil perdu se **révoque** depuis le Maître. La révocation change le **code de jumelage** (bouton aussi à part) : les autres appareils rescannent ;
-  les anciens codes ne sont acceptés que d'un appareil révoqué, pour qu'il s'efface (`hello_accepted`, `network.rs`). Jamais testé sur deux appareils physiques. Voir `packages/core/src/sync/` et
+  les anciens codes ne sont acceptés que d'un appareil révoqué, pour qu'il s'efface (`hello_accepted`, `network.rs`). **Personnes par appareil** ([deviceAccess.ts](packages/core/src/sync/deviceAccess.ts)) : le Maître refuse tout
+  événement au nom d'une personne non autorisée sur l'appareil et ne lui envoie pas ses empreintes (par défaut : tous
+  sauf les comptes détenant utilisateurs/réglages/journal d'audit). Tout nouveau champ d'événement désignant un acteur
+  doit figurer dans `ACTOR_KEYS`. Chaque appareil a en plus un **secret** remis par le Maître et prouvé à chaque
+  connexion (son identifiant circule en clair). Jamais testé sur deux appareils physiques. Voir `packages/core/src/sync/` et
   les entrées du 2026-09-04 à 2026-10-31 du journal.
 - **Caisse simplifiée** : troisième mode de la page Ventes ([SimpleCashScreen.tsx](apps/web/src/features/sales/SimpleCashScreen.tsx))
   qui ne fait qu'afficher le panier de `SalesPage` ; un employé peut y être verrouillé (`users.simple_cash_only`).

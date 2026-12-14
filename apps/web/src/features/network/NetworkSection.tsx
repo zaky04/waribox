@@ -8,6 +8,7 @@ import { useDeviceIdentityStore } from "../../stores/deviceIdentity";
 import { useDeviceRoleStore } from "../../stores/deviceRole";
 import { BarcodeCameraScanner, isCameraScanSupported } from "../sales/BarcodeCameraScanner";
 import { isDesktopTauriRuntime } from "../settings/tauriRuntime";
+import { DeviceUsersPanel } from "./DeviceUsersPanel";
 import { useNetwork } from "./NetworkProvider";
 import { formatDateTime } from "../../lib/dateTime";
 import { getPairedMasterId } from "@gestion-boutique/core";
@@ -79,6 +80,12 @@ function MasterView() {
     useNetwork().master;
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [usersOf, setUsersOf] = useState<{ deviceId: string; name: string } | null>(null);
+  const usersButton = (deviceId: string, name: string) => (
+    <button style={{ ...secondaryButtonStyle, padding: "4px 10px", fontSize: 12.5 }} onClick={() => setUsersOf({ deviceId, name })}>
+      {t("network.master.users.button")}
+    </button>
+  );
 
   const copyManualInfo = async () => {
     if (!pairingPayload) return;
@@ -190,6 +197,7 @@ function MasterView() {
                     <tr key={w.connectionId}>
                       <td style={tdStyle}>{w.deviceName}</td>
                       <td style={tdStyle}>
+                        {usersButton(w.deviceId, w.deviceName)}{" "}
                         <button
                           style={{ ...secondaryButtonStyle, padding: "4px 10px", fontSize: 12.5, color: "var(--color-danger)" }}
                           onClick={() => {
@@ -220,6 +228,7 @@ function MasterView() {
                       <span>
                         {d.name} — {t("network.master.lastSeen", { date: formatDateTime(d.lastSeenAt) })}
                       </span>
+                      {usersButton(d.deviceId, d.name)}
                       <button
                         style={{ ...secondaryButtonStyle, padding: "2px 8px", fontSize: 12, color: "var(--color-danger)" }}
                         onClick={() => {
@@ -233,6 +242,7 @@ function MasterView() {
                 </ul>
               </div>
             )}
+            {usersOf && <DeviceUsersPanel device={usersOf} onClose={() => setUsersOf(null)} />}
             {revoked.length > 0 && (
               <div style={{ marginTop: 12 }}>
                 <strong style={{ fontSize: 14 }}>{t("network.master.revokedTitle")}</strong>

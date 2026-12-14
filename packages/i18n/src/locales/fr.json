@@ -610,7 +610,17 @@
       "renewTokenConfirm": "Créer un nouveau code de jumelage ? Tous les appareils reliés seront déconnectés : il faudra scanner le nouveau QR sur chacun. Leurs opérations en attente sont gardées.",
       "renewTokenDone": "Nouveau code créé. Scannez ce QR sur chaque appareil à garder (cela peut demander une minute).",
       "offlineTitle": "Appareils reliés, pas connectés en ce moment",
-      "lastSeen": "vu le {{date}}"
+      "lastSeen": "vu le {{date}}",
+      "users": {
+        "button": "Employés",
+        "title": "Qui se sert de « {{name}} » ?",
+        "hint": "Seules les personnes cochées peuvent se connecter et agir sur cet appareil. Une personne décochée ne peut plus s'y connecter ; ses opérations pas encore envoyées sont refusées (on peut la recocher puis les renvoyer).",
+        "sensitive": "compte d'administration : à cocher seulement sur votre propre appareil",
+        "close": "Fermer",
+        "reset": "Réinitialiser l'identité de l'appareil",
+        "resetConfirm": "À faire seulement si cet appareil est refusé avec « identité non reconnue ». Continuer ?",
+        "resetDone": "Identité réinitialisée : reconnectez l'appareil."
+      }
     },
     "worker": {
       "status": "État",
@@ -2169,7 +2179,9 @@
       "syncRequesterCannotDecide": "Décision de synchronisation : le demandeur ne peut pas trancher sa propre demande.",
       "syncApproverNotAllowed": "Décision de synchronisation refusée : approbateur non autorisé.",
       "saleNumberTaken": "Numéro de vente déjà utilisé : {{number}}.",
-      "deviceRevoked": "Cet appareil a été révoqué par le Maître : ses données ont été effacées. Reliez-le de nouveau si c'est voulu."
+      "deviceRevoked": "Cet appareil a été révoqué par le Maître : ses données ont été effacées. Reliez-le de nouveau si c'est voulu.",
+      "userNotAllowed": "Cette personne n'est pas autorisée sur cet appareil (réglage sur le Maître, Réseau, « Employés »).",
+      "deviceIdentity": "Identité de l'appareil non reconnue par le Maître. Sur le Maître, ouvrez « Employés » pour cet appareil et réinitialisez son identité."
     },
     "vatPayments": {
       "invalidMethod": "Mode de paiement non reconnu pour un versement de TVA.",

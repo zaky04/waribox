@@ -1,6 +1,7 @@
 import type { Database } from "@gestion-boutique/database";
 import { WsMessage, WsMessageTypes } from "@gestion-boutique/network";
 import { isRelayDevice, setRelayDevice } from "../domain/relayGuard";
+import { setDeviceUserAllowed } from "../sync/deviceAccess";
 import { createMasterProtocol, type MasterProtocol } from "../sync/masterProtocol";
 import { onSyncEvent, type SyncEvent } from "../sync/syncEvents";
 import { enqueueOutbox, listPendingOutbox, listRejectedOutbox, markOutboxRejected, markOutboxSent } from "../sync/syncStore";
@@ -94,6 +95,9 @@ export async function createNetwork(seed?: (db: Database, biz: SeededBusiness) =
     });
     const relay = { device, sync, db: device.db!, online: true, pending: new Map<string, number>() };
     relays.set(connection, relay);
+    // Les parcours agissent souvent au nom de l'Admin : il est coché sur chaque appareil, comme le ferait un patron.
+    useDevice(master);
+    await setDeviceUserAllowed(master.db!, connection, biz.admin.id, true);
     inbox.set(connection, []);
     toMaster.push({ connection, message: new WsMessage({ type: WsMessageTypes.hello, payload: { deviceId: connection, deviceName: connection } }) });
     await pump();

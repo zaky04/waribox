@@ -6,6 +6,7 @@ import { issuePinChallenge, PIN_VERIFY_CONTEXT, pinChallengeKind, verifyPinProof
 import { decideApprovalRequestRemote } from "../services/ApprovalRequestsService";
 import { logAction } from "../services/AuditService";
 import { createGrantStore } from "./approvalGrants";
+import { blockedUserIds, checkDeviceSecret, eventUserIds, setDeviceUserAllowed } from "./deviceAccess";
 import { applyRemoteSyncEvent } from "./applyRemoteEvents";
 import { buildCatalogSnapshot } from "./snapshot";
 import {
@@ -94,16 +95,16 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
     await Promise.all([...workers.keys()].filter((id) => id !== exceptConnectionId).map((id) => send(id, message)));
   }
 
-  async function handleHello(connectionId: string, message: WsMessage) {
+  async function handleHello(connectionId: string, message: WsMessage, serverNonce?: string) {
     const { deviceId, deviceName, lastSyncSeq } = message.payload;
     if (typeof deviceId !== "string" || typeof deviceName !== "string" || !deviceId || !deviceName) {
       await send(connectionId, message.errorReply("INVALID_HELLO", "deviceId/deviceName requis"));
       return;
     }
-    const helloAck = () =>
+    const helloAck = (extra: Record<string, unknown> = {}) =>
       new WsMessage({
         type: WsMessageTypes.helloAck,
-        payload: { masterId, masterName, protocolVersion: 1, accepted: true },
+        payload: { masterId, masterName, protocolVersion: 1, accepted: true, ...extra },
         correlationId: message.correlationId,
       });
     // Appareil révoqué : plus de connexion, et il apprend sa révocation (il s'efface alors lui-même).
@@ -124,10 +125,24 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
       await send(connectionId, helloAck());
       return;
     }
+    const { cnonce, deviceProof } = message.payload;
+    const identity = await checkDeviceSecret(db, deviceId, { serverNonce, cnonce, deviceProof });
+    if (!identity.ok) {
+      await send(
+        connectionId,
+        new WsMessage({
+          type: WsMessageTypes.helloAck,
+          payload: { masterId, masterName, protocolVersion: 1, accepted: false, reason: t("coreErrors.network.deviceIdentity") },
+          correlationId: message.correlationId,
+        }),
+      );
+      await logAction(db, { userId: null, action: "sync_device_identity_refused", entity: "sync", metadata: { deviceId, deviceName } });
+      return;
+    }
     await rememberDevice(db, deviceId, deviceName);
     workers.set(connectionId, { connectionId, deviceId, deviceName });
     notifyWorkers();
-    await send(connectionId, helloAck());
+    await send(connectionId, helloAck(identity.issue ? { deviceSecret: identity.issue } : {}));
     // Jamais synchronisé : instantané complet ; déjà connu : rattrapage du manqué. Un numéro de progression
     // SUPÉRIEUR à notre dernier numéro est impossible pour un appareil qui nous suit : c'est que ce Maître a été
     // restauré/réinitialisé depuis (il renumérote à partir d'un point plus bas) — l'appareil manquerait tous les
@@ -144,7 +159,13 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
   // Premier appairage (`first`) : tout, plus les demandes d'approbation en attente. Ensuite : seulement
   // les tables dont l'empreinte a changé, plus les soldes de stock (que l'appareil relié aligne).
   async function sendSnapshot(connectionId: string, request?: { knownHashes?: Record<string, string>; correlationId?: string }, first = false) {
-    const snapshot = await buildCatalogSnapshot(db, { knownHashes: first ? undefined : request?.knownHashes, includePending: first, includeStock: true });
+    const deviceId = workers.get(connectionId)?.deviceId;
+    const snapshot = await buildCatalogSnapshot(db, {
+      knownHashes: first ? undefined : request?.knownHashes,
+      includePending: first,
+      includeStock: true,
+      blockedUserIds: deviceId ? await blockedUserIds(db, deviceId) : undefined,
+    });
     const asOfSeq = await getMaxSyncSeq(db);
     await send(
       connectionId,
@@ -170,6 +191,9 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
       if (!isSyncEvent(event)) throw new Error(t("coreErrors.network.invalidSyncEvent"));
       // Le responsable n'est reconnu que si le Maître a lui-même vérifié son PIN pour cet appareil.
       const deviceId = worker?.deviceId ?? connectionId;
+      // L'appareil n'agit que pour les personnes autorisées sur lui : il ne peut pas se dire quelqu'un d'autre.
+      const blocked = await blockedUserIds(db, deviceId);
+      if (eventUserIds(event).some((id) => blocked.has(id))) throw new Error(t("coreErrors.network.userNotAllowed"));
       const approverId = grants.check(event.grantId, event.approverId, deviceId) ? (event.approverId as number) : null;
       await withTransaction(() => applyRemoteSyncEvent(db, event, "worker", approverId));
       if (event.grantId) grants.consume(event.grantId);
@@ -208,6 +232,9 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
       const approverId = Number(message.payload.approverId);
       if (!Number.isInteger(approverId)) throw new Error(t("coreErrors.network.invalidApprover"));
       const kind = message.payload.kind === "approval" ? "approval" : "unlock";
+      // Déverrouiller une session : seulement pour les personnes de cet appareil (approuver reste ouvert à tous).
+      const deviceId = workers.get(connectionId)?.deviceId ?? connectionId;
+      if (kind === "unlock" && (await blockedUserIds(db, deviceId)).has(approverId)) throw new Error(t("coreErrors.network.userNotAllowed"));
       const challenge = await issuePinChallenge(db, approverId, Date.now(), kind);
       await send(connectionId, new WsMessage({ type: WsMessageTypes.pinChallengeResult, payload: { ok: true, challenge }, correlationId: message.correlationId }));
     } catch (err) {
@@ -252,7 +279,7 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
 
   return {
     /** Traite une trame reçue d'une connexion DÉJÀ authentifiée par jeton (le serveur ferme les autres). Ne lève jamais. */
-    handleMessage(connectionId: string, raw: string): Promise<void> {
+    handleMessage(connectionId: string, raw: string, context?: { serverNonce?: string }): Promise<void> {
       let message: WsMessage;
       try {
         message = WsMessage.decode(raw);
@@ -261,7 +288,7 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
       }
       switch (message.type) {
         case WsMessageTypes.hello:
-          return enqueue(() => handleHello(connectionId, message));
+          return enqueue(() => handleHello(connectionId, message, context?.serverNonce));
         case WsMessageTypes.ping:
           return Promise.resolve(send(connectionId, new WsMessage({ type: WsMessageTypes.pong, correlationId: message.correlationId })));
       }
@@ -308,6 +335,16 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
     },
 
     getWorkers: (): ConnectedWorker[] => [...workers.values()],
+
+    /** Autorise ou retire une personne sur un appareil ; connecté, il reprend aussitôt la liste des comptes. */
+    setDeviceUser(deviceId: string, userId: number, allowed: boolean): Promise<void> {
+      return enqueue(async () => {
+        await setDeviceUserAllowed(db, deviceId, userId, allowed);
+        await logAction(db, { userId: null, action: allowed ? "sync_device_user_allowed" : "sync_device_user_removed", entity: "sync", metadata: { deviceId, userId } });
+        const notice = new WsMessage({ type: WsMessageTypes.catalogChanged });
+        await Promise.all([...workers.values()].filter((w) => w.deviceId === deviceId).map((w) => send(w.connectionId, notice)));
+      });
+    },
 
     /**
      * Révoque un appareil relié : mémorisé (il ne pourra plus se connecter), et s'il est connecté en ce moment il en est

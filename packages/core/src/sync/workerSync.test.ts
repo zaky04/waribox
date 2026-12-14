@@ -10,6 +10,7 @@ import { createSale } from "../services/SalesService";
 import { addManualStockEntry, getStockLevels } from "../services/StockService";
 import { seedBusiness, type SeededBusiness } from "../test/seed";
 import { createDevice, releaseDevices, useDevice, type TestDevice } from "../test/testDb";
+import { setDeviceUserAllowed } from "./deviceAccess";
 import { createMasterProtocol, type MasterProtocol } from "./masterProtocol";
 import { onSyncEvent, type SyncEvent } from "./syncEvents";
 import { enqueueOutbox, getCatalogHashes, getLastAppliedSeq, listPendingOutbox, markOutboxSent } from "./syncStore";
@@ -123,6 +124,8 @@ let variantA = 0;
 beforeAll(async () => {
   master = await createDevice("master");
   biz = await seedBusiness(master.db!);
+  // L'Admin agit depuis ces appareils dans les scénarios : on l'y autorise, comme le ferait un patron.
+  for (const id of ["tel-1"]) await setDeviceUserAllowed(master.db!, id, biz.admin.id, true);
   worker = await createDevice("worker");
 
   protocol = createMasterProtocol({
