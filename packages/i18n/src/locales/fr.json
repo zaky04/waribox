@@ -594,17 +594,23 @@
       "workerName": "Appareil",
       "noWorkers": "Aucun appareil connecté pour le moment.",
       "errors": {
-        "startFailed": "Impossible de démarrer le serveur réseau local."
+        "startFailed": "Impossible de démarrer le serveur réseau local.",
+        "renewFailed": "Le code de jumelage n'a pas pu être changé. Arrêtez puis relancez le Maître, et recommencez."
       },
       "manualHeading": "Saisie manuelle (pas de caméra sur l'autre appareil)",
       "manualHint": "Si le scan du QR ne fonctionne pas, recopie ces 3 valeurs dans le formulaire « Connexion manuelle » de l'appareil relié.",
       "copyManualInfo": "Copier ces informations",
       "copied": "Copié !",
       "revoke": "Révoquer",
-      "revokeConfirm": "Révoquer « {{name}} » ? Il ne pourra plus se connecter et effacera ses données dès qu'il reprendra contact. À faire pour un appareil perdu ou volé.",
+      "revokeConfirm": "Révoquer « {{name}} » ? Il ne pourra plus se connecter et effacera ses données dès qu'il reprendra contact. À faire pour un appareil perdu ou volé. Le code de jumelage changera : les autres appareils devront scanner le nouveau QR.",
       "revokedTitle": "Appareils révoqués",
       "revokedAt": "révoqué le {{date}}",
-      "allowAgain": "Autoriser de nouveau"
+      "allowAgain": "Autoriser de nouveau",
+      "renewToken": "Nouveau code de jumelage",
+      "renewTokenConfirm": "Créer un nouveau code de jumelage ? Tous les appareils reliés seront déconnectés : il faudra scanner le nouveau QR sur chacun. Leurs opérations en attente sont gardées.",
+      "renewTokenDone": "Nouveau code créé. Scannez ce QR sur chaque appareil à garder (cela peut demander une minute).",
+      "offlineTitle": "Appareils reliés, pas connectés en ce moment",
+      "lastSeen": "vu le {{date}}"
     },
     "worker": {
       "status": "État",
@@ -631,7 +637,7 @@
         "timeout": "Le Maître n'a pas répondu à temps.",
         "rejected": "Connexion refusée par le Maître.",
         "searchFailed": "Maître introuvable sur ce réseau — rescannez son QR ou saisissez son adresse manuellement.",
-        "connectionClosed": "La connexion s'est fermée avant même d'atteindre le Maître — probablement l'adresse/le port, un pare-feu, ou le fait que les deux appareils ne sont pas sur le même réseau Wi-Fi.",
+        "connectionClosed": "La connexion s'est fermée avant même d'atteindre le Maître — probablement l'adresse/le port, un pare-feu, ou le fait que les deux appareils ne sont pas sur le même réseau Wi-Fi. Si le Maître a un nouveau code de jumelage, scannez son nouveau QR.",
         "insecure": "Connexion non sécurisée refusée : le Maître est trop ancien (mettez-le à jour) ou la communication a été altérée.",
         "noCrypto": "Cet appareil ne peut pas chiffrer les échanges (page non sécurisée) : ouvrez WariBox en https ou utilisez l'application installée.",
         "revoked": "Cet appareil a été révoqué par le Maître : ses données ont été effacées."
@@ -2006,6 +2012,7 @@
       "notFound": "Promotion introuvable."
     },
     "purchases": {
+      "amountPaidTooHigh": "Le montant payé dépasse le total de l'achat.",
       "itemRequired": "L'achat doit contenir au moins un article.",
       "quantityPositive": "La quantité de chaque article doit être supérieure à zéro.",
       "reserveLocationNotFound": "Emplacement de réserve introuvable pour cette boutique.",

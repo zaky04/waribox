@@ -7,7 +7,7 @@ import { seedBusiness, type SeededBusiness } from "../test/seed";
 import { createDevice, releaseDevices, useDevice, type TestDevice } from "../test/testDb";
 import { createMasterProtocol } from "./masterProtocol";
 import { wipeRelayedDevice } from "./snapshot";
-import { enqueueOutbox, getLastAppliedSeq, isDeviceRevoked, listPendingOutbox, listRevokedDevices, setLastAppliedSeq, setPairedMasterId, unrevokeDevice } from "./syncStore";
+import { enqueueOutbox, getLastAppliedSeq, isDeviceRevoked, listKnownDevices, listPendingOutbox, listRevokedDevices, setLastAppliedSeq, setPairedMasterId, unrevokeDevice } from "./syncStore";
 
 // Appareil perdu ou volé : le Maître le révoque ; il ne peut plus se connecter et s'efface dès qu'il reprend contact.
 
@@ -79,6 +79,25 @@ describe("révocation d'un appareil relié", () => {
     await p.handleMessage("c20", hello("tel-jamais-vu"));
     await p.idle();
     expect(sent[0]!.message.payload.accepted).toBe(true);
+  });
+
+  it("un appareil qui n'est plus connecté reste connu et peut être révoqué sous son nom", async () => {
+    useDevice(master);
+    const p = protocol();
+    await p.handleMessage("c25", hello("tel-perdu"));
+    await p.handleMessage("c26", new WsMessage({ type: WsMessageTypes.hello, payload: { deviceId: "tel-sonde", deviceName: "s", probe: true } }).encode());
+    await p.idle();
+    p.handleDisconnect("c25");
+    const known = (await listKnownDevices(master.db!)).map((d) => d.deviceId);
+    expect(known).toContain("tel-perdu");
+    expect(known).not.toContain("tel-sonde"); // une sonde n'est pas un appareil relié
+
+    expect(await p.revokeDevice("tel-perdu")).toEqual([]);
+    expect((await listRevokedDevices(master.db!)).find((d) => d.deviceId === "tel-perdu")?.name).toBe("Tel tel-perdu");
+    sent.length = 0;
+    await p.handleMessage("c27", hello("tel-perdu"));
+    await p.idle();
+    expect(sent[0]!.message.payload).toMatchObject({ accepted: false, revoked: true });
   });
 
   it("la sonde d'un appareil révoqué est aussi refusée (il n'apprend rien sur le Maître)", async () => {

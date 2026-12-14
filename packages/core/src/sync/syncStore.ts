@@ -223,3 +223,35 @@ export async function unrevokeDevice(db: Database, deviceId: string): Promise<vo
   delete all[deviceId];
   await writeRevoked(db, all);
 }
+
+// --- appareils déjà reliés (Maître) ---
+// Mémorisés à chaque connexion, pour pouvoir révoquer un appareil perdu qui n'est plus connecté.
+
+const KNOWN_KEY = "knownDevices";
+
+export interface KnownDevice {
+  deviceId: string;
+  name: string;
+  lastSeenAt: string;
+}
+
+export async function listKnownDevices(db: Database): Promise<KnownDevice[]> {
+  const row = await db.select().from(schema.syncState).where(eq(schema.syncState.key, KNOWN_KEY)).get();
+  if (!row) return [];
+  try {
+    const all = JSON.parse(row.value) as Record<string, { name: string; lastSeenAt: string }>;
+    return Object.entries(all).map(([deviceId, v]) => ({ deviceId, ...v }));
+  } catch {
+    return [];
+  }
+}
+
+export async function rememberDevice(db: Database, deviceId: string, name: string): Promise<void> {
+  const all = Object.fromEntries((await listKnownDevices(db)).map(({ deviceId: id, ...v }) => [id, v]));
+  all[deviceId] = { name, lastSeenAt: new Date().toISOString().replace("T", " ").slice(0, 19) };
+  const value = JSON.stringify(all);
+  const existing = await db.select().from(schema.syncState).where(eq(schema.syncState.key, KNOWN_KEY)).get();
+  if (existing) await db.update(schema.syncState).set({ value }).where(eq(schema.syncState.key, KNOWN_KEY)).run();
+  else await db.insert(schema.syncState).values({ key: KNOWN_KEY, value }).run();
+}
+

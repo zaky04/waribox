@@ -23,6 +23,7 @@ pub fn run() {
             network::network_stop_master,
             network::network_send_to_worker,
             network::network_close_connection,
+            network::network_set_credentials,
             network::network_broadcast,
             network::network_local_ip,
             network::network_default_port,

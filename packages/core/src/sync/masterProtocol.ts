@@ -8,7 +8,15 @@ import { logAction } from "../services/AuditService";
 import { createGrantStore } from "./approvalGrants";
 import { applyRemoteSyncEvent } from "./applyRemoteEvents";
 import { buildCatalogSnapshot } from "./snapshot";
-import { appendToSyncLog, getMaxSyncSeq, isDeviceRevoked, listSyncLogSince, revokeDevice as revokeDeviceInStore } from "./syncStore";
+import {
+  appendToSyncLog,
+  getMaxSyncSeq,
+  isDeviceRevoked,
+  listKnownDevices,
+  listSyncLogSince,
+  rememberDevice,
+  revokeDevice as revokeDeviceInStore,
+} from "./syncStore";
 import { COMMAND_EVENT_TYPES, type SyncEvent } from "./syncEvents";
 import { t } from "@gestion-boutique/i18n";
 
@@ -116,6 +124,7 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
       await send(connectionId, helloAck());
       return;
     }
+    await rememberDevice(db, deviceId, deviceName);
     workers.set(connectionId, { connectionId, deviceId, deviceName });
     notifyWorkers();
     await send(connectionId, helloAck());
@@ -306,7 +315,7 @@ export function createMasterProtocol(deps: MasterProtocolDeps) {
      */
     async revokeDevice(deviceId: string): Promise<string[]> {
       const targets = [...workers.values()].filter((w) => w.deviceId === deviceId);
-      const name = targets[0]?.deviceName ?? deviceId;
+      const name = targets[0]?.deviceName ?? (await listKnownDevices(db)).find((d) => d.deviceId === deviceId)?.name ?? deviceId;
       await revokeDeviceInStore(db, deviceId, name);
       for (const w of targets) {
         await send(w.connectionId, new WsMessage({ type: WsMessageTypes.disconnect, payload: { revoked: true, reason: t("coreErrors.network.deviceRevoked") } }));

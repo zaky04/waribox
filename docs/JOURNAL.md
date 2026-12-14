@@ -5433,3 +5433,36 @@ la DGI et l'égalité des totaux restent à vérifier en bac à sable ; « Teste
   production le bouton est désactivé avec l'explication (l'API DGI n'a pas d'appel sans effet).
 - **Clé FNE** : ne part plus vers les appareils reliés (seul le Maître certifie), et celle qu'ils avaient déjà est effacée
   au prochain rafraîchissement.
+
+### 2026-12-14 — Audit sécurité et logique métier
+
+Rapport complet : [AUDIT.md](AUDIT.md) (constats, questions au propriétaire, ce qui n'a pas été examiné).
+
+**Corrigé**, chaque problème reproduit avant correction :
+- stock sorti deux fois par un double envoi (transfert, perte, rebut des périmés, ouverture de boîte) : solde relu
+  dans la transaction ;
+- « montant payé » supérieur au total encaissé tel quel (vente, ticket) : plafonné ; achat trop payé refusé ;
+- correction d'une dépense avec un montant négatif ; dépense et ligne de trésorerie désormais dans une transaction ;
+- « gérer les utilisateurs » permettait de prendre le compte Admin (mot de passe, PIN, désactivation, prise de session) ;
+- l'adresse d'alerte partait dans l'instantané vers les appareils reliés.
+
+**Pas fait** : rien n'a été essayé à l'écran ni sur deux appareils ; les données déjà faussées ne sont pas réparées ;
+les points qui relèvent d'un choix (code de jumelage à renouveler, plafonds, permissions du logiciel de bureau…) sont
+laissés en questions.
+
+### 2026-12-14 — Nouveau code de jumelage (suite de l'audit)
+
+Demande du propriétaire. Bouton « Nouveau code de jumelage » chez le Maître, fait d'office à la révocation. La commande
+Rust `network_set_credentials` change le code sans redémarrer l'écoute et coupe les connexions. **Piège évité** : un
+simple changement de code aurait empêché un appareil révoqué (avis perdu en route) d'apprendre qu'il doit s'effacer ; le
+Maître garde les 5 derniers codes, acceptés uniquement d'un appareil révoqué. L'écran de l'appareil relié garde la
+saisie manuelle affichée pendant les tentatives automatiques.
+
+Vérifié : build, tests, `cargo test --lib` (20), et le bouton dans le navigateur avec un serveur Rust simulé. **Pas
+essayé** : deux vrais appareils, la révocation et la saisie côté appareil relié à l'écran.
+
+Ensuite : **révoquer un appareil non connecté**. Le Maître mémorise les appareils qui se connectent (`knownDevices`,
+table d'état de synchro, sondes exclues) et les liste avec un bouton « Révoquer ». Essayé dans le navigateur avec un
+appareil simulé (connexion, départ, liste, révocation, changement de code). Un appareil relié avant cette version
+n'apparaît qu'après une nouvelle connexion.
+

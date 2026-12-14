@@ -68,7 +68,7 @@ export interface CatalogSnapshot {
   // Le code de maintenance protège une action desktop-only (installer une mise à jour) sans
   // rapport avec ce qu'un appareil relié a besoin de faire : il ne quitte jamais le Maître.
   // Les hash de PIN sont remplacés par un marqueur (voir buildCatalogSnapshot).
-  businessSettings?: Omit<typeof schema.businessSettings.$inferSelect, "maintenanceCodeHash" | "maintenanceCodeFailedAttempts" | "maintenanceCodeLockedUntil" | "fneApiKey">;
+  businessSettings?: Omit<typeof schema.businessSettings.$inferSelect, "maintenanceCodeHash" | "maintenanceCodeFailedAttempts" | "maintenanceCodeLockedUntil" | "fneApiKey" | "alertChannelUrl">;
   /** Documents (ventes récentes, créances, dettes…) : voir documents.ts. */
   documents?: Documents;
   /** Soldes de stock du Maître à `asOfSeq` — l'appareil relié s'y aligne. */
@@ -134,8 +134,8 @@ export async function buildCatalogSnapshot(db: Database, options: BuildSnapshotO
   const settingsRows = await db.select().from(schema.businessSettings);
   const businessSettings = settingsRows[0]
     ? (() => {
-        // La clé FNE ne quitte pas le Maître : lui seul certifie.
-        const { maintenanceCodeHash, maintenanceCodeFailedAttempts, maintenanceCodeLockedUntil, fneApiKey, ...rest } = settingsRows[0]!;
+        // La clé FNE ne quitte pas le Maître : lui seul certifie. L'adresse d'alerte contient un secret.
+        const { maintenanceCodeHash, maintenanceCodeFailedAttempts, maintenanceCodeLockedUntil, fneApiKey, alertChannelUrl, ...rest } = settingsRows[0]!;
         return rest;
       })()
     : undefined;
