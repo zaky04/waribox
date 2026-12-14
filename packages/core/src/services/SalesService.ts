@@ -21,6 +21,7 @@ import { consumeStockFefo, getSellableQuantity } from "./StockService";
 import { buildSyncEvent, emitSyncEvent, type SaleCreatedEventPayload, type SyncStockMovementPayload } from "../sync/syncEvents";
 import { enqueueFneCertification } from "../fne/fneQueue";
 import { emitFneQueued } from "../fne/fneEvents";
+import { isRelayDevice } from "../domain/relayGuard";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 
 const nextSaleNumber = (db: Database) => nextDocumentNumber(db, schema.sales, "VTE");
@@ -151,7 +152,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
   // deux valider la même dernière unité de stock disponible avant qu'aucune
   // n'écrive, ou une erreur en cours de route laisserait une vente à moitié
   // enregistrée (ex : stock décrémenté sans paiement inséré).
-  const { sale, event, fneEnabled } = await withTransaction(async () => {
+  const { sale, event, fneQueued } = await withTransaction(async () => {
     // Un lot périmé ne se vend pas : on ne compte que le stock vendable. Si la
     // vente a besoin de lots périmés, seule une dérogation approuvée par un
     // responsable (toujours exigée, même sans seuil configuré) la laisse passer.
@@ -521,17 +522,17 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
       loyaltyEarn: loyaltyEarnEvent,
     };
 
-    return { sale, event: buildSyncEvent("sale.created", payload, { actorId: input.userId, approverId: verifiedApproverId }), fneEnabled: settings.fneEnabled };
+    // FNE : mise en file dans la transaction de la vente (jamais de vente oubliée), envoi en arrière-plan. En mode
+    // réseau, seul le Maître certifie : il met en file la vente d'un appareil relié quand il la reçoit.
+    const fneQueued = settings.fneEnabled && !isRelayDevice();
+    if (fneQueued) await enqueueFneCertification(db, sale.id);
+
+    return { sale, event: buildSyncEvent("sale.created", payload, { actorId: input.userId, approverId: verifiedApproverId }), fneQueued };
   });
 
   emitSyncEvent(event);
-  // Voir CLAUDE.md, FNE — mise en file d'attente, jamais bloquant pour la
-  // vente elle-même (déjà commitée et retournée à ce stade). La tentative de
-  // certification réelle est faite ailleurs (apps/web/src/features/fne).
-  if (fneEnabled) {
-    await enqueueFneCertification(db, sale.id);
-    emitFneQueued();
-  }
+  // Après la transaction : la file ne doit relire que des ventes réellement enregistrées.
+  if (fneQueued) emitFneQueued();
   return sale;
 }
 

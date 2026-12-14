@@ -91,7 +91,10 @@ export function GasDepositsPage() {
       {active && (
         <form style={{ ...cardStyle, flexDirection: "column", alignItems: "stretch", gap: 8, marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           <strong>{t("gas.deposits.returnTitle", { customer: active.customerName, product: active.productName })}</strong>
-          <input style={inputStyle} type="number" min="1" max={active.bottles} step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+            {t("gas.common.bottles")}
+            <input style={inputStyle} type="number" min="1" max={active.bottles} step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
+          </label>
           <small style={{ color: "var(--color-text-muted)" }}>{t("gas.deposits.refundHint", { amount: Math.round((active.deposit / active.bottles) * (Number(qty) || 0)) })}</small>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="submit" style={primaryButtonStyle}>{t("gas.common.save")}</button>

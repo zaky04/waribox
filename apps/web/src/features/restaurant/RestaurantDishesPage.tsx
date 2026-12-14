@@ -129,7 +129,7 @@ export function RestaurantDishesPage() {
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
               <strong>
                 {d.name}
-                {d.preparationYield != null && <span style={badgeStyle("info")}> {t("restaurant.dishes.preparationBadge", { quantity: d.preparationYield, unit: unitLabel(d.unit) })}</span>}
+                {d.preparationYield != null && <span style={{ ...badgeStyle("info"), marginLeft: 8 }}>{t("restaurant.dishes.preparationBadge", { quantity: d.preparationYield, unit: unitLabel(d.unit) })}</span>}
               </strong>
               <span style={{ display: "flex", gap: 8 }}>
                 <button type="button" style={secondaryButton} onClick={() => open(d)}>{t("restaurant.dishes.edit")}</button>

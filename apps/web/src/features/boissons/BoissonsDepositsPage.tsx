@@ -122,7 +122,10 @@ export function BoissonsDepositsPage() {
       {active && (
         <form style={{ ...cardStyle, flexDirection: "column", alignItems: "stretch", gap: 8, marginTop: 12 }} onSubmit={(e) => void submit(e)}>
           <strong>{t("boissons.deposits.returnTitle", { customer: active.customerName, container: active.containerName })}</strong>
-          <input style={inputStyle} type="number" min="1" max={active.quantity} step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+            {t("boissons.deposits.returnQty")}
+            <input style={inputStyle} type="number" min="1" max={active.quantity} step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
+          </label>
           <small style={hintStyle}>{t("boissons.deposits.refundHint", { amount: formatMoney((active.deposit / active.quantity) * count(qty)) })}</small>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="submit" style={primaryButtonStyle}>{t("boissons.common.save")}</button>

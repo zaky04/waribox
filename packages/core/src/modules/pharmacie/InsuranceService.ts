@@ -495,7 +495,7 @@ registerRefundPayer("pharmacie", async ({ db, saleId, refundId, total, saleTotal
     decimals: decimals(),
   });
   if (plan.amount <= 0) return 0;
-  await db.insert(schema.insuranceClaimRefunds).values({ claimId: claim.id, refundId, amount: plan.amount, lostAmount: plan.lost }).run();
+  if (refundId !== null) await db.insert(schema.insuranceClaimRefunds).values({ claimId: claim.id, refundId, amount: plan.amount, lostAmount: plan.lost }).run();
   return plan.amount;
 }, { masterOnlySector: "pharmacie" });
 

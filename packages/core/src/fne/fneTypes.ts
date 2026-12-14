@@ -1,10 +1,8 @@
 // Contrat HTTP de la FNE (Facture Normalisée Électronique, Côte d'Ivoire,
-// DGI) — voir CLAUDE.md. Déduit par lecture directe du code source du SDK
-// PHP tiers non-officiel PRODESTIC/fne-sdk-php (HttpClient.php,
-// InvoiceService.php, Utils/Constants.php, Models/Invoice.php,
-// Models/InvoiceItem.php) le 19 septembre 2026 — PAS de la documentation
-// officielle DGI, jamais obtenue. À vérifier/ajuster dès qu'un vrai accès
-// DGI existe (voir le bouton "Tester la connexion" de Paramètres).
+// DGI) — voir CLAUDE.md. Source : « Procédure d'interfaçage des entreprises par
+// API », DGI, mai 2025 (copie du dépôt tiers PRODESTIC/fne-sdk-php, relue le 13
+// décembre 2026 ; le site de la DGI ne répondait pas). Jamais essayé avec une
+// vraie clé. L'API n'a ni clé d'idempotence ni recherche de facture.
 
 // URL fixe du bac à sable — en dur dans le SDK tiers, en HTTP simple (pas
 // HTTPS). L'URL de production est fournie par la DGI à la validation du

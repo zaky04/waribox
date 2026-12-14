@@ -94,8 +94,14 @@ export function GasStockPage() {
             {gasIds.has(Number(productId)) && <option value={productId}>{rows.find((r) => r.productId === Number(productId))?.name}</option>}
           </select>
           <input style={inputStyle} placeholder={t("gas.stock.brand")} value={brand} onChange={(e) => setBrand(e.target.value)} />
-          <input style={inputStyle} type="number" min="0" step="0.5" placeholder={t("gas.stock.sizeKg")} value={sizeKg} onChange={(e) => setSizeKg(e.target.value)} required />
-          <input style={inputStyle} type="number" min="0" step="1" placeholder={t("gas.stock.deposit")} value={deposit} onChange={(e) => setDeposit(e.target.value)} required />
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+            {t("gas.stock.sizeKg")}
+            <input style={inputStyle} type="number" min="0" step="0.5" value={sizeKg} onChange={(e) => setSizeKg(e.target.value)} required />
+          </label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+            {t("gas.stock.deposit")}
+            <input style={inputStyle} type="number" min="0" step="1" value={deposit} onChange={(e) => setDeposit(e.target.value)} required />
+          </label>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="submit" style={primaryButtonStyle}>{t("gas.common.save")}</button>
             <button type="button" style={secondaryButton} onClick={() => setShowForm(false)}>{t("gas.common.cancel")}</button>
@@ -165,7 +171,10 @@ export function GasStockPage() {
               <option value={-1}>{t("gas.stock.minus")}</option>
             </select>
           )}
-          <input style={inputStyle} type="number" min="1" step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+            {t("gas.common.bottles")}
+            <input style={inputStyle} type="number" min="1" step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
+          </label>
           <input style={inputStyle} placeholder={action.kind === "adjust" ? t("gas.stock.reason") : t("gas.stock.supplierName")} value={reason} onChange={(e) => setReason(e.target.value)} required={action.kind === "adjust"} />
           <div style={{ display: "flex", gap: 8 }}>
             <button type="submit" style={primaryButtonStyle}>{t("gas.common.save")}</button>

@@ -173,14 +173,18 @@ promotions, etc.), miroir des services de `packages/core`.
   revient pas dans l'ordre de saisie, la remettre avec `byId` quand l'ordre compte.
 
 - **FNE (Côte d'Ivoire)** ([core/fne](packages/core/src/fne)) : contrat = « Procédure d'interfaçage des entreprises par API »
-  (DGI, mai 2025 ; lue sur la copie jointe au SDK tiers PRODESTIC/fne-sdk-php, le site de la DGI étant injoignable ce
-  jour-là). **Avoir** au remboursement : `POST /external/invoices/{invoice.id}/refund` avec `{items:[{id, quantity}]}`, les
-  identifiants venant de la réponse de certification (`sales.fne_invoice_id`, `sale_items.fne_item_id`, migration 53).
-  État sur `refunds.fne_status` ; envoi en arrière-plan après la certification de la vente (`processFneQueue`, transport
-  injecté). **L'API n'a aucune clé d'idempotence** : seul un refus explicite (4xx) est réessayé ; réponse perdue, 5xx ou
-  application fermée = « incertain », jamais renvoyé seul (une personne vérifie sur la FNE). Vente certifiée avant la
-  migration 53 = avoir « à la main ». Suivi dans Paramètres → FNE et l'historique des ventes. Jamais testé avec une
-  vraie clé DGI. **`amount` = prix unitaire HORS TAXE** (la DGI ajoute la TVA du code) : jamais le prix TTC saisi ; taux hors 18 / 9 / 0 % refusé.
+  (DGI, mai 2025 ; lue sur la copie jointe au SDK tiers PRODESTIC/fne-sdk-php, le site de la DGI étant injoignable).
+  Jamais testé avec une vraie clé DGI. **L'API n'a ni clé d'idempotence ni recherche de facture** : ventes et avoirs
+  suivent la même règle — seul un refus explicite (4xx hors 408) est réessayé ; réponse perdue, 5xx ou application fermée
+  pendant l'envoi = « incertain », jamais renvoyé seul (une personne vérifie sur la FNE, puis renvoie ou saisit le numéro ;
+  Paramètres → FNE). Sans aucune réponse, le passage s'arrête (pas d'avalanche d'« incertains »). **Seul le Maître certifie** :
+  `processFneQueue` ne fait rien sur un appareil relié, `createSale` n'y met rien en file, le Maître met en file la vente
+  relayée quand il l'applique. **Facture** : `amount` = prix unitaire HORS TAXE (la DGI ajoute la TVA du code), taux hors
+  18 / 9 / 0 % refusé ; désignation = `variantDisplayName` ; `paymentMethod` du plus gros paiement, `deferred` si crédit ou
+  part d'assureur ; `template` B2B avec `clientNcc` si le client a un NCC (`customers.ncc`), sinon B2C (B2F/B2G non gérés) ;
+  frais de livraison = ligne à part en TVAC (la remise globale est alors reportée sur les lignes). **Avoir** au
+  remboursement : `POST /external/invoices/{invoice.id}/refund` avec les identifiants de la réponse de certification
+  (`sales.fne_invoice_id`, `sale_items.fne_item_id`) ; sans eux (numéro saisi à la main, ancienne vente), avoir « à la main ».
 
 - **Pas d'écran sans sortie** : tout écran, étape, panneau ou modale doit offrir un retour visible (Annuler / Fermer /
   « Retour à l'accueil »). Pour un écran qui bloque la page (ouverture de caisse, porte du code avancé), utiliser

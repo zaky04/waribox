@@ -7,7 +7,7 @@ import { getBalanceSheet, getIncomeStatement } from "../../services/AccountingSe
 import { getAccountantSections } from "../../services/accountantExtensions";
 import { getExpectedCashAmount, openSession } from "../../services/CashSessionService";
 import { createProduct } from "../../services/ProductsService";
-import { createRefund } from "../../services/RefundsService";
+import { createRefund, previewRefundSplit } from "../../services/RefundsService";
 import { getCashFlow } from "../../services/ReportsService";
 import { createSale, type CreateSaleInput } from "../../services/SalesService";
 import { updateSettings } from "../../services/SettingsService";
@@ -174,6 +174,15 @@ describe("vente avec prise en charge", () => {
     expect(ventes.filter((l) => l.compte === "411")).toEqual([]);
   });
 
+  it("annonce qu'un retour d'une vente à crédit efface d'abord la dette", async () => {
+    const sale = await sell(insured(), { paymentMethod: "credit", newCustomerName: "Koffi", amountPaid: 0 });
+    const split = await previewRefundSplit(db(), { saleId: sale.id, total: 900, everythingReturned: false });
+    expect(split.cash).toBe(0);
+    expect(split.creditReduced).toBe(324);
+    await refund(sale.id, [{ variantId: drug, quantity: 1 }]);
+    expect(await cashRefunds()).toBe(split.cash);
+  });
+
   it("met à crédit la part que le patient ne paie pas, sans toucher à celle de l'assureur", async () => {
     await expect(sell(insured(), { amountPaid: 500 })).rejects.toThrow();
     const sale = await sell(insured(), { amountPaid: 500, newCustomerName: "Awa Traoré" });
@@ -222,6 +231,9 @@ describe("remboursement d'une vente assurée", () => {
   it("rend au patient ce qu'il a payé et retire le reste de la créance", async () => {
     const before = await balance();
     const sale = await sell();
+    // La fenêtre de remboursement annonce ce que le caissier rendra, et l'aperçu n'écrit rien.
+    expect(await previewRefundSplit(db(), { saleId: sale.id, total: 900, everythingReturned: false })).toEqual({ thirdParty: 576, creditReduced: 0, cash: 324 });
+    expect(await count("insurance_claim_refunds")).toBe(0);
     await refund(sale.id, [{ variantId: drug, quantity: 1 }]);
     expect(await cashRefunds()).toBe(324); // 900 remboursés, dont 576 à l'assureur
     expect((await onlyClaim()).outstanding).toBe(864);

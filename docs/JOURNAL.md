@@ -5363,3 +5363,64 @@ seulement ; pas de chiffrement dans l'application, pas de prototype, aucun tél�
   client plus que ce qu'il avait payé. Les remboursements y sont désormais réservés au Maître (comme gaz, boissons,
   téléphonie), même sans tiers payant configuré.
 - Les statuts FNE ne voyagent pas entre appareils : chaque avoir est certifié par l'appareil qui a certifié la facture.
+
+## 2026-12-14 — Essai à l'écran après la PR 44, et guides Word avec de nouvelles captures
+
+**Comment** : navigateur intégré, une base neuve par métier (`essai-*.localhost`), données factices.
+
+**Essayé** : restaurant, boulangerie, boucherie, pharmacie avec tiers payant, salon, habillement, gaz, boissons, garage,
+téléphonie, quincaillerie, supermarché, pressing, et les écrans communs (ventes, achats, historique, caisse,
+comptabilité, créances, dettes, dépenses, rapports, contrôles, inventaire, réglages). Sondage en anglais et à 375 px :
+pas de débordement, pas de clé non traduite, pas de mot français repéré.
+
+**Corrigé** :
+- Remboursement d'une vente assurée ou à crédit : la fenêtre annonce ce qu'il faut réellement rendre
+  (`previewRefundSplit`, testé) ; colonnes du bordereau PDF de l'assureur ; petits défauts de mise en page (restaurant,
+  boulangerie, achats).
+- Gaz et consignes : libellés visibles sur les champs préremplis ; « même article au prix payé » mieux expliqué
+  (habillement).
+- Garage : une pièce prise en réserve n'est plus annoncée « En rayon ».
+- Supermarché : l'essai d'étiquette de balance précise l'unité.
+- Pressing : une pièce déclarée perdue est marquée dans le suivi et son statut n'est plus proposé à la modification.
+
+**Guides** : texte mis à jour pour les nouveautés, captures 01 à 10 refaites, trois nouvelles (tiers payant, plan de
+salle, atelier). Rendus par Word en PDF et relus page par page (utilisateur 18 pages, technicien 15). Le sommaire
+déborde de une ou deux lignes sur une page à part, comme avant.
+
+**Vu, non corrigé** :
+- Téléphonie : la remise d'une réparation ne propose pas de ticket (il est dans l'historique des ventes).
+- La page Stock liste à 0 les articles sans stock (plats, « Prestation atelier », « Réparation »).
+- Pressing : « Ventes du jour » et Rapports → Ventes restent à 0 (les tickets sont en Comptabilité et dans l'onglet
+  « Tickets de service » des rapports).
+- « 4 unité » sans pluriel ; formats de date mélangés (2026-12-14 et 14/12/2027).
+- Le bouton à icône qui retire une ligne de ticket pressing n'a pas de nom accessible.
+
+**Pas vu** : imprimante (USB, Bluetooth), lecture de code-barres à la caméra, FNE avec une vraie clé, synchronisation
+entre deux appareils, applications Android et de bureau, Google Drive.
+
+## 2026-12-13 — FNE : certification des ventes corrigée
+
+**Source** : même « Procédure d'interfaçage » (mai 2025) que pour l'avoir, relue en texte (annexe 1 : modes de paiement,
+types de client). Elle ne prévoit ni idempotence, ni recherche de facture, ni champ pour des frais.
+
+**Corrigé** :
+- Réponse perdue : la vente passe « incertain » au lieu d'être renvoyée ; décision dans Paramètres → FNE (renvoyer après
+  vérification, ou saisir le numéro). Migration **68** : les ventes restées « failed » deviennent « incertaines » (l'ancien
+  code ne distinguait pas un refus d'une réponse perdue).
+- La mise en file est faite DANS la transaction de la vente.
+- Frais de livraison ajoutés (ligne à part, sans TVA), mode de paiement réel, B2B avec NCC (nouveau champ client), noms
+  des articles. Succès sans numéro de facture = « incertain ».
+- Mode réseau : le code ne certifiait pas deux fois (une vente relayée est écrite par `applyRemoteEvents`, pas par
+  `createSale`), mais c'est l'appareil relié qui certifiait, et le Maître l'ignorait : un remboursement sur le Maître ne
+  donnait alors aucun avoir. Désormais seul le Maître certifie.
+
+**Choix à confirmer par le propriétaire / la DGI** : livraison en TVAC ; « à terme » dès qu'une part reste due (même un
+acompte versé) ou qu'un assureur paie ; acompte antérieur sans paiement à la vente = « espèces » ; 0 % = TVAC (jamais TVAD).
+
+**Vérifié** : `fneSales.test.ts` (dont deux appareils) ; `turbo run build test` ; à l'écran, avec une adresse FNE locale
+injoignable : vente « incertaine », saisie du numéro, champ NCC.
+
+**Limites** : sans internet alors que l'appareil se croit en ligne, chaque passage (5 min) rend une vente « incertaine » à
+traiter à la main ; les ventes déjà en file sur un appareil relié avant cette version ne seront plus envoyées ; l'arrondi de
+la DGI et l'égalité des totaux restent à vérifier en bac à sable ; « Tester la connexion » envoie une vraie facture factice
+(à ne pas faire en production).

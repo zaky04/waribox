@@ -12,6 +12,8 @@ export const customers = sqliteTable("customers", {
   fullName: text("full_name").notNull(),
   phone: text("phone"),
   email: text("email"),
+  // Numéro de compte contribuable (FNE) : renseigné = facture certifiée « entreprise » (B2B).
+  ncc: text("ncc"),
   address: text("address"),
   loyaltyPoints: real("loyalty_points").notNull().default(0),
   // Cumul à vie des points gagnés (jamais décrémenté par un rachat,

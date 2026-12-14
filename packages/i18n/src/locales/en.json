@@ -507,7 +507,21 @@
       "testFailure": "Connection failed.",
       "testServerReached": "The FNE server responded (good sign):",
       "retryNow_one": "{{count}} sale pending certification — retry now",
-      "retryNow_other": "{{count}} sales pending certification — retry now"
+      "retryNow_other": "{{count}} sales pending certification — retry now",
+      "sales": {
+        "heading": "FNE invoices to follow up",
+        "status": {
+          "failed": "Rejected, will retry automatically",
+          "uncertain": "Response lost: check on the FNE platform whether the invoice exists before resending"
+        },
+        "resend": "Resend",
+        "resendChecked": "Checked, not there: resend",
+        "alreadyDone": "Already on the FNE",
+        "referencePlaceholder": "Invoice number",
+        "validate": "Save number",
+        "cancel": "Cancel",
+        "failure": "Action failed."
+      }
     },
     "saved": "Saved.",
     "saving": "Saving...",
@@ -852,6 +866,9 @@
       "reason": "Reason",
       "method": "Refund method",
       "totalToRefund": "Total to refund:",
+      "thirdPartyShare": "Insurer's share, not given back to the customer: {{amount}}",
+      "creditReduced": "Removed from what the customer owes: {{amount}}",
+      "cashToGive": "To give back to the customer: {{amount}}",
       "errorQuantityRequired": "Enter a quantity to refund for at least one item.",
       "errorGeneric": "Could not record the refund.",
       "saving": "Saving...",
@@ -1228,7 +1245,8 @@
       "nameRequired": "The full name is required.",
       "deltaRequired": "The delta must be different from zero.",
       "adjustFailed": "Could not adjust the points."
-    }
+    },
+    "ncc": "NCC (FNE business invoice)"
   },
   "products": {
     "title": "Products",
@@ -1843,7 +1861,8 @@
       "noItems": "This ticket has no piece to report.",
       "loadError": "Unable to load incidents.",
       "newIncident": "Report a piece"
-    }
+    },
+    "lostItem": "Reported lost"
   },
   "auth": {
     "loading": "Loading...",
@@ -1921,7 +1940,9 @@
     "fne": {
       "unknownTaxRate": "VAT rate {{rate}}% is unknown to FNE (18, 9 or 0% only): issue the invoice on the platform.",
       "creditNoteNotOpen": "This credit note no longer needs handling.",
-      "referenceRequired": "Enter the credit note number shown on the FNE platform."
+      "referenceRequired": "Enter the credit note number shown on the FNE platform.",
+      "saleNotOpen": "This invoice no longer needs attention.",
+      "invoiceReferenceRequired": "Enter the invoice number shown on the FNE platform."
     },
     "common": {
       "invalidQuantity": "Invalid quantity: it must be a number greater than 0.",
@@ -2216,7 +2237,8 @@
       "fneCertified": "FNE certified invoice: {{reference}}",
       "prescription": "Prescription no. {{reference}}",
       "fnePending": "Awaiting FNE certification",
-      "fneFailed": "FNE certification pending (automatic retry)"
+      "fneFailed": "FNE certification pending (automatic retry)",
+      "fneUncertain": "FNE certification to be checked"
     },
     "shelfLabel": {
       "markdown": "-{{percent}} %",
@@ -2438,6 +2460,9 @@
     },
     "kitchenTicket": {
       "table": "Table {{table}}"
+    },
+    "fne": {
+      "deliveryFee": "Delivery fee"
     }
   },
   "roles": {
@@ -4444,7 +4469,9 @@
       "save": "Save",
       "cancel": "Cancel",
       "edit": "Edit",
-      "remove": "Remove"
+      "remove": "Remove",
+      "bottles": "Number of bottles",
+      "countedCash": "Cash counted (handed in by the driver)"
     },
     "stock": {
       "title": "Gas bottles",
@@ -4620,7 +4647,7 @@
       "testPlaceholder": "Label code (13 digits)",
       "test": "Try",
       "testUnknown": "Label not recognised or unknown scale code.",
-      "testResult": "{{product}}: {{quantity}} for {{amount}}"
+      "testResult": "{{product}}: {{quantity}} kg for {{amount}}"
     },
     "shelf": {
       "title": "Aisle restocking",
@@ -4924,7 +4951,7 @@
       "returnQty": "Quantity returned",
       "otherSize": "Other size or colour",
       "given": "The customer leaves with",
-      "samePrice": "Same item: keep the price already paid (subject to discount approval)",
+      "samePrice": "Same item now dearer: charge no more than the price already paid (subject to discount approval)",
       "method": "Payment method for the difference",
       "returnValue": "Value returned",
       "debtReduced": "Of which deducted from their debt",
@@ -5094,7 +5121,8 @@
       "recordReturn": "Return",
       "returnTitle": "Return from {{customer}} — {{container}}",
       "refundHint": "Deposit to give back in cash: {{amount}}",
-      "returned": "Deposit given back to {{customer}}: {{amount}}."
+      "returned": "Deposit given back to {{customer}}: {{amount}}.",
+      "returnQty": "Quantity returned"
     },
     "accountant": {
       "sheet": "Container deposits",
@@ -5234,7 +5262,8 @@
       "ticketPrint": "Print receipt",
       "ticketPdf": "Receipt PDF",
       "refunded": "Deposit returned",
-      "kept": "Deposit kept"
+      "kept": "Deposit kept",
+      "stockReserve": "In the store room: {{count}}"
     }
   },
   "boucherie": {

@@ -281,7 +281,8 @@ export async function getPrepaidAmountForSale(db: Database, saleId: number): Pro
 export interface RefundPayerContext {
   db: Database;
   saleId: number;
-  refundId: number;
+  /** null = aperçu avant remboursement : le module calcule sa part sans rien enregistrer. */
+  refundId: number | null;
   total: number;
   saleTotal: number;
   everythingReturned: boolean;

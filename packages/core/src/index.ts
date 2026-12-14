@@ -67,6 +67,7 @@ export * from "./fne/fneQueue";
 export * from "./fne/fneEvents";
 export * from "./fne/fneProcessor";
 export * from "./fne/fneCreditNotes";
+export * from "./fne/fneSales";
 export * from "./sync/applyRemoteEvents";
 export { attachApprovalGrant } from "./sync/approvalGrants";
 export * from "./backup/backupCrypto";

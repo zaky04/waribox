@@ -529,6 +529,25 @@ async function createRefundInTransaction(
   return { refund, cashRefund };
 }
 
+/**
+ * Ce qu'un remboursement de `total` rendra réellement au client, sans rien écrire : la part d'un tiers (assurance) lui
+ * revient et la marchandise d'une vente à crédit efface d'abord ce que le client doit. Même règle que createRefund.
+ */
+export async function previewRefundSplit(db: Database, input: { saleId: number; total: number; everythingReturned: boolean }) {
+  const none = { thirdParty: 0, creditReduced: 0, cash: input.total };
+  if (input.total <= 0) return none;
+  const sale = await db.select().from(schema.sales).where(eq(schema.sales.id, input.saleId)).get();
+  if (!sale) return none;
+  const thirdParty = roundMoney(
+    Math.min(input.total, await getRefundThirdPartyShare({ db, saleId: sale.id, refundId: null, total: input.total, saleTotal: sale.total, everythingReturned: input.everythingReturned })),
+  );
+  const owedToClient = roundMoney(input.total - thirdParty);
+  const credits = await db.select().from(schema.customerCredits).where(eq(schema.customerCredits.saleId, input.saleId));
+  const due = credits.reduce((sum, c) => sum + Math.max(0, c.remainingBalance), 0);
+  const creditReduced = roundMoney(Math.min(owedToClient, due));
+  return { thirdParty, creditReduced, cash: roundMoney(owedToClient - creditReduced) };
+}
+
 export async function listRefundsForSale(db: Database, saleId: number) {
   return db.select().from(schema.refunds).where(eq(schema.refunds.saleId, saleId));
 }

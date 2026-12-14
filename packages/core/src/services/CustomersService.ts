@@ -14,6 +14,7 @@ export interface CreateCustomerInput {
   phone?: string;
   email?: string;
   address?: string;
+  ncc?: string;
   /** Voir le schéma. Poser la marque exige les droits de fixation des prix. */
   isProfessional?: boolean;
   createdBy?: number;
@@ -32,7 +33,7 @@ function requireProfessionalRights(permissions: PermissionSet) {
 // sans manage_customers ne pourrait plus saisir de nouveau client au comptoir).
 async function insertCustomer(
   db: Database,
-  input: { fullName: string; phone?: string; email?: string; address?: string; isProfessional?: boolean; syncId?: string },
+  input: { fullName: string; phone?: string; email?: string; address?: string; ncc?: string; isProfessional?: boolean; syncId?: string },
 ) {
   return db
     .insert(schema.customers)
@@ -47,6 +48,7 @@ async function insertCustomer(
       phone: input.phone,
       email: input.email,
       address: input.address,
+      ncc: input.ncc?.trim() || null,
       isProfessional: input.isProfessional,
     })
     .returning()
@@ -81,6 +83,8 @@ export interface UpdateCustomerInput {
   phone?: string;
   email?: string;
   address?: string;
+  /** Absent = inchangé ; vide = effacé. */
+  ncc?: string;
   // Plafond de crédit du client (null = plafond par défaut des paramètres).
   creditLimit?: number | null;
   /** Absent = inchangé. */
@@ -110,6 +114,7 @@ export async function updateCustomer(
       phone: input.phone,
       email: input.email,
       address: input.address,
+      ncc: input.ncc === undefined ? undefined : input.ncc.trim() || null,
       creditLimit: input.creditLimit,
       isProfessional: input.isProfessional,
     })
