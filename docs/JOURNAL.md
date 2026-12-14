@@ -5481,3 +5481,14 @@ les coche pas.
 Vérifié : build et tests verts (dont `DeviceAccess.test.ts`, qui échoue si l'on retire un contrôle), panneau essayé dans
 le navigateur avec un serveur et un appareil simulés. **Pas essayé** : deux vrais appareils, la connexion côté appareil
 relié. Limite : deux personnes cochées sur le même téléphone ne sont pas distinguées.
+
+## 2026-12-14 — Avoir à crédit au journal des ventes : vérification
+
+Le défaut signalé (contrepartie de l'avoir toute en trésorerie) était **déjà corrigé** par « Trois défauts avant le test
+réel » ci-dessus ; aucun code de service changé. Tests ajoutés à `SyscohadaRefund.test.ts` : surplus rendu par carte,
+créance réglée en partie puis marchandise rendue (compte Clients soldé, rien de l'avoir au journal de trésorerie), ancien
+avoir rendu en entier avant que `createRefund` n'entame la créance (la caisse garde la sortie réelle). Vérifié par
+mutation : l'ancien code et quatre autres altérations font échouer les tests (part assureur : `Insurance.test.ts`).
+
+**Limite (lue dans le code, non testée)** : les paiements de ventes et d'avoirs du Maître ne sont pas transmis à un appareil
+relié (`sync/documents.ts`) ; sur celui-ci, le journal SYSCOHADA porte donc ces pièces au compte Clients.
