@@ -249,6 +249,24 @@ export function AccountingPage() {
                 </div>
               </div>
 
+              {incomeStatement.otherIncome && (
+                <>
+                  <strong style={{ display: "block", marginTop: 24 }}>{t("accounting.otherIncome")}</strong>
+                  <div className="table-scroll">
+                    <table style={tableStyle}>
+                      <tbody>
+                        {incomeStatement.otherIncome.map((l) => (
+                          <tr key={l.label}>
+                            <td style={tdStyle}>{l.label}</td>
+                            <td style={tdStyle}>{formatAmount(l.amount)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+
               {incomeStatement.lossesByReason.length > 0 && (
                 <>
                   <strong style={{ display: "block", marginTop: 24 }}>{t("accounting.lossesByReason")}</strong>

@@ -14,4 +14,5 @@ export const GENERIC_MODULE_LABEL_KEY: Record<GenericModuleKey, string> = {
   quotes: "settings.modules.quotes",
   expenses: "settings.modules.expenses",
   controls: "settings.modules.controls",
+  mobile_money: "settings.modules.mobileMoney",
 };

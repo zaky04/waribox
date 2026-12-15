@@ -1379,6 +1379,41 @@ export const MIGRATIONS: Migration[] = [
     id: 68,
     statements: ["ALTER TABLE customers ADD COLUMN ncc TEXT", "UPDATE sales SET fne_status = 'uncertain' WHERE fne_status = 'failed'"],
   },
+  // Mobile Money : comptes par opérateur et opérations.
+  {
+    id: 69,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN enable_mobile_money INTEGER NOT NULL DEFAULT 0",
+      `CREATE TABLE mobile_money_operators (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        name TEXT NOT NULL,
+        low_balance_threshold REAL NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE mobile_money_operations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        operator_id INTEGER NOT NULL REFERENCES mobile_money_operators(id),
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        type TEXT NOT NULL,
+        amount REAL NOT NULL,
+        fee REAL NOT NULL DEFAULT 0,
+        float_delta REAL NOT NULL,
+        method TEXT,
+        phone TEXT,
+        reference TEXT,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_by INTEGER REFERENCES users(id),
+        cancelled_at TEXT,
+        cancel_reason TEXT
+      )`,
+      "CREATE INDEX idx_mobile_money_operations_operator ON mobile_money_operations(operator_id)",
+      "CREATE INDEX idx_mobile_money_operations_date ON mobile_money_operations(created_at)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

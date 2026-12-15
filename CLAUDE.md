@@ -528,6 +528,20 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   réservées au Maître ; trois tables dans l'instantané, sans clé étrangère vers les clients (numérotation différente). Limites :
   un seul acompte rendu en bloc, prix figé au devis
   (sous le catalogue = approbation).
+- **Mobile Money** ([modules/mobilemoney](packages/core/src/modules/mobilemoney), onglet « Mobile Money », migration 69) :
+  l'application **enregistre** les opérations faites sur le téléphone de l'opérateur, elle ne déplace aucun argent.
+  Module **générique** (`enableMobileMoney`, coupé par défaut, ajoutable à toute activité) + activité `mobile_money` pour un
+  point qui ne fait que cela. Comptes par opérateur et par boutique ; le **solde électronique** n'est jamais stocké (somme de
+  `float_delta` des opérations non annulées) et ne descend jamais sous zéro. **Dépôt** : solde -, caisse + ; **retrait** :
+  l'inverse ; approvisionnement / déstockage (espèces ou banque) ; commission reçue, solde de départ (une fois, avant tout) ;
+  **contrôle du solde** : l'écart avec le téléphone est enregistré, motif obligatoire. L'argent des clients n'est **pas du
+  chiffre d'affaires** (paiements `mobile_money_in/out` : tiroir et trésorerie) ; frais, commissions et écarts sont des
+  « Autres revenus » (`registerOtherIncome`, neutre, balanceExtensions.ts) compris dans le résultat net. Le solde est à
+  l'actif du bilan. Journaux : contrepartie au compte Mobile Money des réglages SYSCOHADA, commissions 7072, écarts 658/758,
+  solde de départ 471 (**comptes non validés par un comptable**). Annuler = motif, rien n'est supprimé, mouvements inverses
+  datés du jour dans la caisse de qui annule. Droits `manage_mobile_money` (dépôt, retrait) et `supervise_mobile_money`
+  (tout le reste). La page exige une caisse ouverte. Limites : Maître seulement (tables hors instantané), aucun barème de
+  commission calculé, les ventes payées « mobile money » n'entrent pas dans le solde de l'agent, pas de ticket.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

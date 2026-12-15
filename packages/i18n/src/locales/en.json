@@ -61,7 +61,8 @@
     "controls": "Controls",
     "approvals": "Requests",
     "productsSupermarche": "Aisles",
-    "productsHabillement": "Clothes and shoes"
+    "productsHabillement": "Clothes and shoes",
+    "mobile_money": "Mobile Money"
   },
   "topbar": {
     "impersonatingPrefix": "Signed in as",
@@ -299,7 +300,8 @@
       "sectorGarage": "Garage / car repair",
       "sectorBoucherie": "Butcher / fishmonger",
       "sectorSalon": "Hair and beauty salon",
-      "sectorTelephonie": "Phones / electronics"
+      "sectorTelephonie": "Phones / electronics",
+      "sectorMobileMoney": "Mobile Money agent"
     },
     "appearance": {
       "heading": "Appearance",
@@ -344,7 +346,8 @@
       "quotes": "Quotes",
       "expenses": "Expenses",
       "controls": "Controls (anomalies to watch)",
-      "showAll": "Also show modules that are not part of this activity"
+      "showAll": "Also show modules that are not part of this activity",
+      "mobileMoney": "Mobile Money (deposits and withdrawals)"
     },
     "serviceDesk": {
       "expressPercent": "Express service surcharge (%)",
@@ -818,7 +821,10 @@
       "update_repair_order": "Repair order updated",
       "set_repair_status": "Repair status changed",
       "add_repair_deposit": "Workshop deposit taken",
-      "cancel_repair_order": "Repair order cancelled"
+      "cancel_repair_order": "Repair order cancelled",
+      "save_mobile_money_operator": "Mobile Money account saved",
+      "record_mobile_money": "Mobile Money transaction",
+      "cancel_mobile_money": "Mobile Money transaction cancelled"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1649,7 +1655,8 @@
       "amountPositive": "Enter a positive amount."
     },
     "ticketReceivables": "of which unpaid tickets: {{amount}}",
-    "supplierAdvances": "Advances to suppliers"
+    "supplierAdvances": "Advances to suppliers",
+    "otherIncome": "Other income"
   },
   "reports": {
     "title": "Reports",
@@ -2379,7 +2386,8 @@
           "expenses": "Expenses",
           "netIncome": "Net income",
           "category": "Category",
-          "amount": "Amount"
+          "amount": "Amount",
+          "otherIncome": "Other income"
         }
       },
       "tax": {
@@ -2930,7 +2938,9 @@
     "approve_payments": "Approve supplier payments",
     "manage_vat_payments": "Record VAT payments",
     "manage_service_incidents": "Report lost or damaged pieces",
-    "manage_insurance": "Manage insurance billing (insurers, statements, payments, rejections)"
+    "manage_insurance": "Manage insurance billing (insurers, statements, payments, rejections)",
+    "manage_mobile_money": "Record Mobile Money transactions",
+    "supervise_mobile_money": "Supervise Mobile Money (accounts, balance, cancellations)"
   },
   "purchasesControls": {
     "invoiceReference": "Supplier invoice number",
@@ -5705,6 +5715,91 @@
         "totalReceived": "Repair deposits received",
         "totalRefunded": "Repair deposits refunded"
       }
+    }
+  },
+  "mobileMoney": {
+    "title": "Mobile Money",
+    "hint": "WariBox records the transactions made on the operator's phone: it does not move any money.",
+    "relay": "Mobile Money is recorded on the Master device only.",
+    "noSession": "No cash session is open: open yours so the cash gets counted.",
+    "low": "Low balance",
+    "noOperator": "No operator account yet. Add one (Orange Money, MTN, Moov, Wave…).",
+    "today": "Today: {{deposits}} deposited, {{withdrawals}} withdrawn, {{fees}} in fees, {{count}} transaction(s).",
+    "newOperation": "New transaction",
+    "operator": "Operator",
+    "amount": "Amount",
+    "fee": "Fee paid by the customer (cash)",
+    "phone": "Customer number",
+    "reference": "Transaction reference",
+    "method": "Money",
+    "methodCash": "Cash (drawer)",
+    "methodBank": "Bank",
+    "note": "Reason / note",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Transaction recorded.",
+    "manage": "Accounts and balance",
+    "addOperator": "Add an operator",
+    "editOperator": "Edit",
+    "operatorName": "Name (e.g. Orange Money)",
+    "threshold": "Alert when the balance drops to",
+    "active": "Active",
+    "inactive": "Disabled",
+    "floatOperation": "Balance movement",
+    "check": "Check the balance",
+    "actualBalance": "Balance shown on the phone",
+    "expected": "Balance WariBox expects: {{amount}}",
+    "difference": "Difference: {{amount}}",
+    "history": "Latest transactions",
+    "noHistory": "No transaction.",
+    "cancelOperation": "Cancel transaction",
+    "cancelReason": "Reason for cancelling",
+    "confirmCancel": "Confirm cancellation",
+    "keep": "Back",
+    "cancelledBadge": "Cancelled: {{reason}}",
+    "balanceAsset": "Mobile Money electronic balance",
+    "types": {
+      "deposit": "Deposit",
+      "withdrawal": "Withdrawal",
+      "supply": "Top-up",
+      "cashout": "Sell-back",
+      "commission": "Commission received",
+      "opening": "Opening balance",
+      "count": "Balance check"
+    },
+    "errors": {
+      "nameRequired": "Enter the operator name.",
+      "nameTaken": "This operator already exists in this store.",
+      "operatorNotFound": "Operator account not found or disabled.",
+      "typeInvalid": "Unsupported transaction type.",
+      "methodInvalid": "Unsupported payment method.",
+      "insufficientFloat": "{{operator}} balance is too low. Record a top-up or check the balance.",
+      "duplicateReference": "This reference is already recorded for this operator.",
+      "openingTooLate": "The opening balance is entered before any transaction. Use “Check the balance”.",
+      "noteRequired": "There is a difference: say why.",
+      "reasonRequired": "Enter the reason for cancelling.",
+      "alreadyCancelled": "Transaction not found or already cancelled.",
+      "cancelInsufficientFloat": "Cannot cancel: the electronic balance would become negative."
+    },
+    "income": {
+      "fees": "Mobile Money fees",
+      "commissions": "Mobile Money commissions",
+      "differences": "Mobile Money balance differences"
+    },
+    "accounts": {
+      "commissions": "Mobile Money commissions",
+      "shortfall": "Balance differences (loss)",
+      "surplus": "Balance differences (gain)",
+      "opening": "Opening electronic balance (to reclassify)"
+    },
+    "journal": {
+      "cancelled": "Cancellation: {{label}}"
+    },
+    "export": {
+      "sheet": "Mobile Money",
+      "deposits": "Mobile Money deposits",
+      "withdrawals": "Mobile Money withdrawals",
+      "fee": "Fee"
     }
   }
 }

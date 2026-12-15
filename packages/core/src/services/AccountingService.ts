@@ -7,7 +7,7 @@ import { inChunks, byId } from "../domain/periodReads";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 import { listExpenses } from "./ExpensesService";
 import { getStockLosses } from "./LossesService";
-import { getModuleAssets, getModuleLiabilities, type BalanceLiability } from "./balanceExtensions";
+import { getModuleAssets, getModuleLiabilities, getOtherIncome, type BalanceLiability, type OtherIncomeLine } from "./balanceExtensions";
 import { getAccruedCharges, getSettlingExpenses } from "./accruedChargeExtensions";
 import { getServiceOrdersDueTotal } from "./ServiceOrdersService";
 import { getServiceCompensationsTotal } from "./ServiceIncidentsService";
@@ -27,6 +27,9 @@ export interface IncomeStatement {
   lossesByReason: { reason: string; amount: number }[];
   expensesTotal: number;
   expensesByCategory: { category: string; amount: number }[];
+  // Revenus hors ventes déclarés par un module (commissions Mobile Money…), déjà compris dans netIncome ; absents quand il n'y en a pas.
+  otherIncome?: OtherIncomeLine[];
+  otherIncomeTotal?: number;
   netIncome: number;
 }
 
@@ -37,7 +40,7 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
   const from10 = range.from.slice(0, 10);
   const to10 = range.to.slice(0, 10);
 
-  const [margins, tax, serviceOrders, allExpenses, losses, compensationsTotal, accrued, settlements] = await Promise.all([
+  const [margins, tax, serviceOrders, allExpenses, losses, compensationsTotal, accrued, settlements, otherIncome] = await Promise.all([
     computeMargins(db, range),
     getTaxCollected(db, range),
     // Tickets non annulés de la période, en jours locaux (comme les ventes).
@@ -53,6 +56,7 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
     // Charges des modules comptées quand elles sont gagnées (commissions…) et les dépenses qui ne font que les régler.
     getAccruedCharges({ db, utcFrom: localDayStartUtc(from10), utcTo: localDayEndUtc(to10) }),
     getSettlingExpenses(db),
+    getOtherIncome({ db, utcFrom: localDayStartUtc(from10), utcTo: localDayEndUtc(to10) }),
   ]);
   const expenseRows = allExpenses.filter((e) => !settlements.has(e.id));
 
@@ -83,7 +87,8 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
   }));
   const expensesTotal = expenseRows.reduce((sum, e) => sum + e.amount, 0) + compensationsTotal + accruedTotal;
 
-  const netIncome = revenue - cogs - losses.total - expensesTotal;
+  const otherIncomeTotal = otherIncome.reduce((sum, l) => sum + l.amount, 0);
+  const netIncome = revenue + otherIncomeTotal - cogs - losses.total - expensesTotal;
 
   return {
     from: range.from,
@@ -96,6 +101,7 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
     lossesByReason: losses.byReason,
     expensesTotal,
     expensesByCategory,
+    ...(otherIncome.length > 0 ? { otherIncome, otherIncomeTotal } : {}),
     netIncome,
   };
 }

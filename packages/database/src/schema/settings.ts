@@ -52,6 +52,8 @@ export const businessSettings = sqliteTable("business_settings", {
   enableQuotes: integer("enable_quotes", { mode: "boolean" }).notNull().default(true),
   enableExpenses: integer("enable_expenses", { mode: "boolean" }).notNull().default(true),
   enableControls: integer("enable_controls", { mode: "boolean" }).notNull().default(true),
+  // Module Mobile Money (dépôts et retraits) : facultatif, coupé par défaut.
+  enableMobileMoney: integer("enable_mobile_money", { mode: "boolean" }).notNull().default(false),
   printPromisedDateOnTicket: integer("print_promised_date_on_ticket", { mode: "boolean" })
     .notNull()
     .default(true),

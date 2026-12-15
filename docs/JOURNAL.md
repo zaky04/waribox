@@ -5481,3 +5481,13 @@ les coche pas.
 Vérifié : build et tests verts (dont `DeviceAccess.test.ts`, qui échoue si l'on retire un contrôle), panneau essayé dans
 le navigateur avec un serveur et un appareil simulés. **Pas essayé** : deux vrais appareils, la connexion côté appareil
 relié. Limite : deux personnes cochées sur le même téléphone ne sont pas distinguées.
+
+### 2026-12-14 — Module Mobile Money
+
+Choisi par le propriétaire parmi les métiers manquants. Choix : module ajoutable à toute activité (le Mobile Money se fait
+souvent à côté d'une boutique) plutôt qu'un métier exclusif ; commissions saisies quand l'opérateur les verse (aucun barème
+supposé) ; solde électronique refusé sous zéro. Détail dans CLAUDE.md. Vérifié : build, 956 tests (12 nouveaux), et à
+l'écran installation, ouverture de caisse, compte, solde de départ, dépôt, annulation, compte de résultat, bilan, largeur
+téléphone. **Pas essayé** : retrait et contrôle du solde à l'écran (couverts par les tests), exports PDF/Excel ouverts,
+vrai commerçant, appareil relié. Comptes SYSCOHADA à faire valider. **Trouvé en route** : la base de test du navigateur
+intégré (`localhost:5173`) s'ouvre en `SQLITE_CORRUPT` ; non touchée, cause non recherchée.
