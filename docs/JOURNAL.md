@@ -5481,3 +5481,15 @@ les coche pas.
 Vérifié : build et tests verts (dont `DeviceAccess.test.ts`, qui échoue si l'on retire un contrôle), panneau essayé dans
 le navigateur avec un serveur et un appareil simulés. **Pas essayé** : deux vrais appareils, la connexion côté appareil
 relié. Limite : deux personnes cochées sur le même téléphone ne sont pas distinguées.
+
+
+### 2026-12-15 — Paiements des avoirs du Maître sur l'appareil relié
+
+Défaut signalé, jamais testé, **vérifié par un test à deux appareils** (`MasterPaymentsReplication.test.ts`). Les
+paiements des **ventes** du Maître arrivaient déjà sur l'appareil relié (l'événement de vente les porte) : cette moitié
+du défaut n'existait pas. Seuls ceux des **avoirs** manquaient : un remboursement fait sur le Maître restait sans ligne
+`payments` chez l'appareil relié, dont le journal des ventes SYSCOHADA logeait alors l'avoir au compte 411 Clients au
+lieu de la trésorerie. Correction : les documents (`documents.ts`) transmettent désormais `refundPayments`. **Piège
+évité** : un remboursement fait sur l'appareil relié y a déjà SA ligne de paiement (autre `sync_id` que celle créée par le
+Maître en le rejouant) ; `matchLocal` la reprend au lieu d'en ajouter une seconde (sinon l'argent rendu serait compté
+deux fois, tiroir compris). Le test échoue si l'on retire cette reprise.
