@@ -750,7 +750,9 @@
       "transfer": "Transfert",
       "adjustment": "Ajustement",
       "loss": "Perte",
-      "return": "Retour client"
+      "return": "Retour client",
+      "gas_defective": "Bouteille défectueuse",
+      "gas_defective_return": "Défectueuse remplacée"
     },
     "lossReasons": {
       "repair_free": "Pièces d'une réparation offerte",
@@ -3238,7 +3240,8 @@
       "ticketCancelled": "Ticket {{number}} annulé ({{amount}}) par {{who}}. Motif : {{reason}}.",
       "refund": "Remboursement de {{amount}} sur {{number}} par {{who}}. Motif : {{reason}}.",
       "cashVariance": "Écart de caisse de {{difference}} (attendu {{expected}}, compté {{counted}}) — {{who}}.",
-      "stockLoss": "Perte de stock de {{value}} ({{reason}}) déclarée par {{who}}."
+      "stockLoss": "Perte de stock de {{value}} ({{reason}}) déclarée par {{who}}.",
+      "containersMissing": "Comptage des bouteilles : {{count}} manquante(s), {{value}} de consigne (saisi par {{who}})."
     },
     "test": "Test d'alerte WariBox : si vous lisez ce message, l'envoi automatique fonctionne.",
     "backupNotRestorable": "ATTENTION : la sauvegarde {{file}} a été écrite mais le test de restauration a échoué ({{reason}}). Ne comptez pas dessus ; relancez une sauvegarde."
@@ -4487,14 +4490,19 @@
       "saleMayExist": "Une vente enregistrée ressemble à cette livraison : vérifiez-la avant de remettre la commande en attente.",
       "saleNotCandidate": "Cette vente ne correspond pas à la livraison.",
       "consignedExceedsReceived": "Plus de consignes que de bouteilles reçues.",
-      "depositMethod": "Mode de paiement de la consigne invalide."
+      "depositMethod": "Mode de paiement de la consigne invalide.",
+      "photoRequired": "La photo de la valve ou de la fuite est obligatoire.",
+      "notEnoughFull": "Pas assez de bouteilles pleines en stock (disponibles : {{available}}).",
+      "notEnoughDefective": "Pas assez de bouteilles défectueuses (enregistrées : {{available}}).",
+      "countIncomplete": "Comptez tous les modèles : chacun doit avoir ses trois quantités."
     },
     "nav": {
       "stock": "Bouteilles",
       "deposits": "Consignes",
       "sale": "Vente gaz",
       "deliveries": "Livraisons",
-      "receive": "Réception gaz"
+      "receive": "Réception gaz",
+      "count": "Comptage du soir"
     },
     "common": {
       "close": "Fermer",
@@ -4527,7 +4535,22 @@
       "reason": "Motif (obligatoire)",
       "supplierName": "Fournisseur (facultatif)",
       "recoverFrom": "Consigne récupérée auprès de",
-      "noRecovery": "Aucune (échange : la consigne reste chez le fournisseur)"
+      "noRecovery": "Aucune (échange : la consigne reste chez le fournisseur)",
+      "defectiveCol": "Défectueuses",
+      "atCustomers": "Chez les clients",
+      "park": "Parc total",
+      "declare": "Déclarer une fuite",
+      "declareTitle": "Bouteille défectueuse : {{name}}",
+      "declareHint": "Elle reste dans le parc mais ne peut plus être vendue, jusqu'à son échange chez le fournisseur.",
+      "contentFull": "Pleine",
+      "contentEmpty": "Vide",
+      "photo": "Photo de la valve ou de la fuite",
+      "defectiveNote": "Numéro de série, marquage, défaut constaté",
+      "defectiveTitle": "Défectueuses en attente",
+      "exchanged": "Échangée par le fournisseur",
+      "cancelDeclaration": "Erreur de déclaration",
+      "photoAlt": "Photo de la bouteille défectueuse",
+      "cancelReason": "Motif (obligatoire pour une erreur de déclaration)"
     },
     "deposits": {
       "title": "Consignes en circulation",
@@ -4637,7 +4660,8 @@
     },
     "balance": {
       "deposits": "Consignes à rendre",
-      "supplierDeposits": "Consignes versées aux fournisseurs"
+      "supplierDeposits": "Consignes versées aux fournisseurs",
+      "defective": "Gaz des bouteilles défectueuses à échanger"
     },
     "receipt": {
       "title": "Ticket gaz",
@@ -4659,6 +4683,23 @@
     "journal": {
       "paid": "Consigne de bouteilles versée à {{supplier}}",
       "recovered": "Consigne de bouteilles récupérée de {{supplier}}"
+    },
+    "count": {
+      "title": "Comptage du soir",
+      "hint": "Comptez ce qui est dans le magasin, sans regarder le stock. Validez d'abord les livraisons terminées. Le comptage enregistre l'écart, il ne corrige rien.",
+      "note": "Remarque (facultative)",
+      "submit": "Valider le comptage",
+      "empty": "Aucune bouteille à compter : ajoutez d'abord vos produits gaz dans Stock bouteilles.",
+      "resultOk": "Tout correspond.",
+      "resultMix": "Le total correspond, mais la répartition pleines / vides / défectueuses diffère.",
+      "resultMissing": "Bouteilles manquantes : {{count}}, soit {{value}} de consigne.",
+      "resultExtra": "Il y a des bouteilles en trop.",
+      "expectedCounted": "Attendu / compté",
+      "history": "Comptages précédents",
+      "again": "Nouveau comptage",
+      "noGap": "Sans écart",
+      "gap": "Écart",
+      "missing": "Manquantes : {{count}}"
     }
   },
   "supermarche": {

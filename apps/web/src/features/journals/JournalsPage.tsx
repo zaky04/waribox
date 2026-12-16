@@ -125,6 +125,8 @@ export function JournalsPage() {
     adjustment: t("journals.movementTypes.adjustment"),
     loss: t("journals.movementTypes.loss"),
     return: t("journals.movementTypes.return"),
+    gas_defective: t("journals.movementTypes.gas_defective"),
+    gas_defective_return: t("journals.movementTypes.gas_defective_return"),
   };
 
   const LOSS_REASON_LABELS: Record<string, string> = {

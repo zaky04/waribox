@@ -5524,3 +5524,15 @@ lieu de la trésorerie. Correction : les documents (`documents.ts`) transmettent
 évité** : un remboursement fait sur l'appareil relié y a déjà SA ligne de paiement (autre `sync_id` que celle créée par le
 Maître en le rejouant) ; `matchLocal` la reprend au lieu d'en ajouter une seconde (sinon l'argent rendu serait compté
 deux fois, tiroir compris). Le test échoue si l'on retire cette reprise.
+
+### 2026-12-16 — Gaz : parc de bouteilles, défectueuses et comptage du soir
+
+Suite du cahier des charges du dépôt de gaz. Bouteilles défectueuses suivies à part (photo obligatoire), parc total par
+modèle, comptage du soir à l'aveugle avec historique et alerte sur les manques (migration 71). Détail dans CLAUDE.md.
+Choix : le comptage ne corrige jamais le stock ; une défectueuse n'est pas une perte tant que le fournisseur l'échange.
+Vérifié : build et tests verts (6 nouveaux), et à l'écran avec un dépôt d'essai : déclaration d'une fuite avec photo,
+comptage avec un manque, historique, largeur téléphone. **Pas essayé à l'écran** : échange chez le fournisseur et
+annulation d'une déclaration (couverts par les tests), prise de photo sur un vrai téléphone, envoi de l'alerte. La photo
+est une vignette de 400 px ; sur ordinateur, on peut choisir un fichier existant.
+**Restent** du cahier des charges : troc inter-marques et prêt de bouteille, tournées des livreurs, paie.
+

@@ -87,6 +87,10 @@ export function eventAlertFromAudit(row: AuditRowLite, names: Map<number, string
       text: t("alerts.event.cashVariance", { difference: money(meta.difference), expected: money(meta.expectedAmount), counted: money(meta.closingAmount), who }),
     };
   }
+  // Comptage d'emballages (module gaz) : un manque est une perte de matériel.
+  if (row.action === "container_count" && Number(meta.missing) > 0) {
+    return { severity: "danger", text: t("alerts.event.containersMissing", { count: Number(meta.missing), value: money(meta.value), who }) };
+  }
   if (row.action === "stock_loss" && Number(meta.value) > 0) {
     return { severity: "warning", text: t("alerts.event.stockLoss", { value: money(meta.value), reason: t(`journals.lossReasons.${meta.reason}`, { defaultValue: String(meta.reason ?? "—") }), who }) };
   }

@@ -750,7 +750,9 @@
       "transfer": "Transfer",
       "adjustment": "Adjustment",
       "loss": "Loss",
-      "return": "Customer return"
+      "return": "Customer return",
+      "gas_defective": "Faulty cylinder",
+      "gas_defective_return": "Faulty cylinder replaced"
     },
     "lossReasons": {
       "repair_free": "Parts of a free repair",
@@ -3238,7 +3240,8 @@
       "ticketCancelled": "Ticket {{number}} cancelled ({{amount}}) by {{who}}. Reason: {{reason}}.",
       "refund": "Refund of {{amount}} on {{number}} by {{who}}. Reason: {{reason}}.",
       "cashVariance": "Cash variance of {{difference}} (expected {{expected}}, counted {{counted}}) — {{who}}.",
-      "stockLoss": "Stock loss of {{value}} ({{reason}}) declared by {{who}}."
+      "stockLoss": "Stock loss of {{value}} ({{reason}}) declared by {{who}}.",
+      "containersMissing": "Cylinder count: {{count}} missing, {{value}} in deposits (entered by {{who}})."
     },
     "test": "WariBox alert test: if you read this message, automatic sending works.",
     "backupNotRestorable": "WARNING: backup {{file}} was written but the restore test failed ({{reason}}). Do not rely on it; run another backup."
@@ -4487,14 +4490,19 @@
       "saleMayExist": "A recorded sale looks like this delivery: check it before putting the order back to pending.",
       "saleNotCandidate": "This sale does not match the delivery.",
       "consignedExceedsReceived": "More deposits than bottles received.",
-      "depositMethod": "Invalid deposit payment method."
+      "depositMethod": "Invalid deposit payment method.",
+      "photoRequired": "A photo of the valve or leak is required.",
+      "notEnoughFull": "Not enough full cylinders in stock (available: {{available}}).",
+      "notEnoughDefective": "Not enough faulty cylinders (recorded: {{available}}).",
+      "countIncomplete": "Count every model: each needs its three quantities."
     },
     "nav": {
       "stock": "Bottles",
       "deposits": "Deposits",
       "sale": "Gas sale",
       "deliveries": "Deliveries",
-      "receive": "Gas receiving"
+      "receive": "Gas receiving",
+      "count": "Evening count"
     },
     "common": {
       "close": "Close",
@@ -4527,7 +4535,22 @@
       "reason": "Reason (required)",
       "supplierName": "Supplier (optional)",
       "recoverFrom": "Deposit recovered from",
-      "noRecovery": "None (exchange: the supplier keeps the deposit)"
+      "noRecovery": "None (exchange: the supplier keeps the deposit)",
+      "defectiveCol": "Faulty",
+      "atCustomers": "With customers",
+      "park": "Total fleet",
+      "declare": "Report a leak",
+      "declareTitle": "Faulty cylinder: {{name}}",
+      "declareHint": "It stays in your fleet but can no longer be sold until the supplier exchanges it.",
+      "contentFull": "Full",
+      "contentEmpty": "Empty",
+      "photo": "Photo of the valve or leak",
+      "defectiveNote": "Serial number, marking, fault found",
+      "defectiveTitle": "Faulty cylinders waiting",
+      "exchanged": "Exchanged by supplier",
+      "cancelDeclaration": "Reported by mistake",
+      "photoAlt": "Photo of the faulty cylinder",
+      "cancelReason": "Reason (required for a reporting mistake)"
     },
     "deposits": {
       "title": "Deposits in circulation",
@@ -4637,7 +4660,8 @@
     },
     "balance": {
       "deposits": "Deposits to refund",
-      "supplierDeposits": "Deposits paid to suppliers"
+      "supplierDeposits": "Deposits paid to suppliers",
+      "defective": "Gas in faulty cylinders awaiting exchange"
     },
     "receipt": {
       "title": "Gas receipt",
@@ -4659,6 +4683,23 @@
     "journal": {
       "paid": "Bottle deposit paid to {{supplier}}",
       "recovered": "Bottle deposit recovered from {{supplier}}"
+    },
+    "count": {
+      "title": "Evening count",
+      "hint": "Count what is in the shop without looking at the stock. Confirm finished deliveries first. The count records the gap, it corrects nothing.",
+      "note": "Comment (optional)",
+      "submit": "Confirm the count",
+      "empty": "No cylinders to count: add your gas products in Cylinder stock first.",
+      "resultOk": "Everything matches.",
+      "resultMix": "The total matches, but the full / empty / faulty split differs.",
+      "resultMissing": "Missing cylinders: {{count}}, worth {{value}} in deposits.",
+      "resultExtra": "There are extra cylinders.",
+      "expectedCounted": "Expected / counted",
+      "history": "Previous counts",
+      "again": "New count",
+      "noGap": "No gap",
+      "gap": "Gap",
+      "missing": "Missing: {{count}}"
     }
   },
   "supermarche": {

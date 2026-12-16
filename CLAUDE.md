@@ -580,6 +580,13 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (`gas_supplier_deposit_movements`, migration 70) : `extensions.gaz.lines[].consigned` à la réception, hors facture et
   hors coût, `gas_supplier_deposit` ; créance au bilan ; récupérée au montant moyen seulement par « Rendre au fournisseur »
   avec le fournisseur choisi (un échange la laisse chez lui). Annuler un achat ne la reprend pas.
+  **Parc et comptage du soir** (`GasParkService.ts`, migration 71) : parc = pleines + vides + défectueuses + consignées chez
+  les clients. **Défectueuse** (`gas_defective_movements`, photo obligatoire) : sort du stock vendable (pleine, FEFO, mouvement
+  `gas_defective`) ou des vides sans être une perte ; le gaz d'une pleine garde son coût, à l'actif du bilan ; échangée par
+  le fournisseur ou déclaration annulée (motif) = retour en réserve dans un lot `DEF-<n>` au même coût. **Comptage**
+  (`gas_counts`, onglet « Comptage du soir ») : à l'aveugle, tous les modèles d'un coup ; l'attendu n'est calculé qu'à la
+  validation, rien n'est ajusté, rien ne se modifie ; un manque au total déclenche une alerte (action d'audit
+  `container_count`). Limite : « à l'aveugle » vaut pour cet écran, qui a le droit `manage_stock` voit le stock ailleurs.
 
 ## Environnement de dev (spécifique à cette machine)
 
