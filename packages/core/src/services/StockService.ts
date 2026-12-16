@@ -77,7 +77,7 @@ export interface RecordMovementInput {
   variantId: number;
   locationId: number;
   quantityDelta: number;
-  movementType: "purchase" | "sale" | "transfer" | "adjustment" | "loss" | "return";
+  movementType: "purchase" | "sale" | "transfer" | "adjustment" | "loss" | "return" | "gas_defective" | "gas_defective_return";
   referenceType?: string;
   referenceId?: number;
   batchId?: number;
@@ -806,7 +806,7 @@ export interface ConsumeStockInput {
   variantId: number;
   locationId: number;
   quantity: number;
-  movementType: "sale" | "adjustment" | "loss";
+  movementType: "sale" | "adjustment" | "loss" | "gas_defective";
   referenceType?: string;
   referenceId?: number;
   userId?: number;

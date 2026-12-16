@@ -130,3 +130,37 @@ export const gasSupplierDeposits = sqliteTable("gas_supplier_deposit_movements",
   createdBy: integer("created_by").references(() => users.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
+
+// Bouteilles défectueuses (fuite, valve) : à part du stock vendable jusqu'à leur échange. cost_delta = coût du gaz
+// d'une pleine.
+export const gasDefectiveMovements = sqliteTable("gas_defective_movements", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  productId: integer("product_id")
+    .notNull()
+    .references(() => products.id),
+  storeId: integer("store_id")
+    .notNull()
+    .references(() => stores.id),
+  content: text("content").notNull(), // 'full' | 'empty'
+  quantityDelta: integer("quantity_delta").notNull(),
+  costDelta: real("cost_delta").notNull().default(0),
+  movementType: text("movement_type").notNull(), // 'declared' | 'supplier_exchange' | 'cancelled'
+  photo: text("photo"),
+  note: text("note"),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Comptage du soir : ce qui était attendu et ce qui a été compté, figés (jamais modifiés).
+export const gasCounts = sqliteTable("gas_counts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id")
+    .notNull()
+    .references(() => stores.id),
+  lines: text("lines").notNull(), // JSON : GasCountLine[]
+  missing: integer("missing").notNull().default(0),
+  missingValue: real("missing_value").notNull().default(0),
+  note: text("note"),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});

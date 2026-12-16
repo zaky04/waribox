@@ -1433,6 +1433,35 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_gas_supplier_deposit ON gas_supplier_deposit_movements(supplier_id, product_id)",
     ],
   },
+  {
+    id: 71,
+    statements: [
+      `CREATE TABLE gas_defective_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_id INTEGER NOT NULL REFERENCES products(id),
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        content TEXT NOT NULL,
+        quantity_delta INTEGER NOT NULL,
+        cost_delta REAL NOT NULL DEFAULT 0,
+        movement_type TEXT NOT NULL,
+        photo TEXT,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_defective ON gas_defective_movements(store_id, product_id)",
+      `CREATE TABLE gas_counts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        lines TEXT NOT NULL,
+        missing INTEGER NOT NULL DEFAULT 0,
+        missing_value REAL NOT NULL DEFAULT 0,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

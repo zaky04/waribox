@@ -50,7 +50,8 @@ export async function removeGasProfile(db: Database, productId: number, actingPe
   requirePermission(actingPermissions, "manage_products");
   const hasHistory =
     (await db.select({ id: schema.gasEmptyMovements.id }).from(schema.gasEmptyMovements).where(eq(schema.gasEmptyMovements.productId, productId)).get()) ||
-    (await db.select({ id: schema.gasDepositMovements.id }).from(schema.gasDepositMovements).where(eq(schema.gasDepositMovements.productId, productId)).get());
+    (await db.select({ id: schema.gasDepositMovements.id }).from(schema.gasDepositMovements).where(eq(schema.gasDepositMovements.productId, productId)).get()) ||
+    (await db.select({ id: schema.gasDefectiveMovements.id }).from(schema.gasDefectiveMovements).where(eq(schema.gasDefectiveMovements.productId, productId)).get());
   if (hasHistory) throw new Error(t("gas.errors.profileHasHistory"));
   await db.delete(schema.gasProfiles).where(eq(schema.gasProfiles.productId, productId)).run();
 }
@@ -146,7 +147,7 @@ export interface EmptyMovementInput {
   storeId: number;
   /** Positif = des vides entrent en magasin, négatif = ils en sortent. */
   delta: number;
-  movementType: "exchange" | "exchange_return" | "customer_return" | "supplier_return" | "adjustment";
+  movementType: "exchange" | "exchange_return" | "customer_return" | "supplier_return" | "adjustment" | "defective" | "defective_return";
   referenceType?: string;
   referenceId?: number;
   note?: string;

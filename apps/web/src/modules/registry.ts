@@ -355,6 +355,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         Page: lazy(() => import("../features/gas/GasStockPage").then((m) => ({ default: m.GasStockPage }))),
       },
       {
+        key: "module:gaz:count",
+        labelKey: "gas.nav.count",
+        icon: IconLayers,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/gas/GasCountPage").then((m) => ({ default: m.GasCountPage }))),
+      },
+      {
         key: "module:gaz:sale",
         labelKey: "gas.nav.sale",
         icon: IconCart,

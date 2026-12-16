@@ -26,3 +26,15 @@ registerBalanceAsset("gaz", async ({ db, utcTo }) => {
   const amount = roundMoney(Number(row?.amount ?? 0));
   return amount === 0 ? null : { label: t("gas.balance.supplierDeposits"), amount };
 });
+
+// Le gaz des bouteilles pleines défectueuses, en attente d'échange chez le fournisseur : sorti du stock vendable, toujours
+// à nous.
+registerBalanceAsset("gaz-defective", async ({ db, utcTo }) => {
+  const row = await db
+    .select({ amount: sql<number>`COALESCE(SUM(${schema.gasDefectiveMovements.costDelta}), 0)` })
+    .from(schema.gasDefectiveMovements)
+    .where(lte(schema.gasDefectiveMovements.createdAt, utcTo))
+    .get();
+  const amount = roundMoney(Number(row?.amount ?? 0));
+  return amount === 0 ? null : { label: t("gas.balance.defective"), amount };
+});
