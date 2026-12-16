@@ -29,6 +29,8 @@ interface DocumentSpec {
   omit?: string[];
   /** La table porte un numéro unique : un numéro déjà pris ici reçoit un suffixe. */
   uniqueNumber?: (db: Database, number: string, syncId: string) => Promise<string>;
+  /** Ligne locale déjà là sous un autre `sync_id` (même fait, saisi deux fois) : elle est reprise au lieu d'être doublée. */
+  matchLocal?: (db: Database, row: Record<string, unknown>) => Promise<number | undefined>;
 }
 
 // Ordre = ordre d'application : une ligne référencée précède celles qui la désignent.
@@ -41,6 +43,15 @@ const SPECS: DocumentSpec[] = [
   { key: "serviceOrderItems", table: schema.serviceOrderItems, refs: { serviceOrderId: schema.serviceOrders } },
   // Seulement les paiements de tickets : sans eux le solde à payer serait faux sur l'appareil relié.
   { key: "servicePayments", table: schema.payments, refs: { referenceId: schema.serviceOrders } },
+  // Argent rendu au client (espèces, mobile…) : sans lui, le journal des ventes de l'appareil relié logerait l'avoir au compte
+  // Clients. Un remboursement fait sur l'appareil relié y a déjà SA ligne (autre `sync_id` que celle du Maître) : reprise.
+  {
+    key: "refundPayments",
+    table: schema.payments,
+    refs: { referenceId: schema.refunds },
+    matchLocal: async (db, row) =>
+      (await db.select({ id: schema.payments.id }).from(schema.payments).where(and(eq(schema.payments.referenceType, "refund"), eq(schema.payments.referenceId, row.referenceId as number))).get())?.id,
+  },
   { key: "customerCredits", table: schema.customerCredits, refs: { customerId: schema.customers, saleId: schema.sales, serviceOrderId: schema.serviceOrders } },
   { key: "creditRepayments", table: schema.creditRepayments, refs: { creditId: schema.customerCredits } },
   { key: "purchases", table: schema.purchases, refs: {}, uniqueNumber: uniquePurchaseNumber },
@@ -120,6 +131,7 @@ async function selectRows(db: Database, options: { history: boolean; now: Date }
     saleItems: byId(await rowsWhere(db, schema.saleItems, schema.saleItems.saleId, ids(sales, "id"))),
     refunds: byId(refunds),
     refundItems: byId(await rowsWhere(db, schema.refundItems, schema.refundItems.refundId, ids(refunds, "id"))),
+    refundPayments: byId(await rowsWhere(db, schema.payments, schema.payments.referenceId, ids(refunds, "id"))).filter((p) => p.referenceType === "refund"),
     customerCredits: credits,
     creditRepayments: byId(await rowsWhere(db, schema.creditRepayments, schema.creditRepayments.creditId, ids(credits, "id"))),
     supplierDebts: debts,
@@ -181,6 +193,11 @@ export async function applyDocuments(db: Database, documents: Documents): Promis
         const { syncId: _syncId, number: _number, ...changes } = row;
         await db.update(spec.table).set(changes).where(eq(spec.table.id, (existing as { id: number }).id)).run();
       } else {
+        const local = await spec.matchLocal?.(db, row);
+        if (local != null) {
+          await db.update(spec.table).set(row).where(eq(spec.table.id, local)).run();
+          continue;
+        }
         if (spec.uniqueNumber) row.number = await spec.uniqueNumber(db, row.number as string, source.syncId);
         await db.insert(spec.table).values(row).run();
       }
