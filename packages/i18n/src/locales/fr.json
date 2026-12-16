@@ -61,7 +61,8 @@
     "controls": "Contrôles",
     "approvals": "Demandes",
     "productsSupermarche": "Rayons",
-    "productsHabillement": "Vêtements et chaussures"
+    "productsHabillement": "Vêtements et chaussures",
+    "mobile_money": "Mobile Money"
   },
   "topbar": {
     "impersonatingPrefix": "Connecté en tant que",
@@ -299,7 +300,8 @@
       "sectorGarage": "Garage / mécanique",
       "sectorBoucherie": "Boucherie / poissonnerie",
       "sectorSalon": "Salon de coiffure / beauté",
-      "sectorTelephonie": "Téléphonie / électronique"
+      "sectorTelephonie": "Téléphonie / électronique",
+      "sectorMobileMoney": "Point Mobile Money"
     },
     "appearance": {
       "heading": "Apparence",
@@ -344,7 +346,8 @@
       "quotes": "Devis",
       "expenses": "Dépenses",
       "controls": "Contrôles (anomalies à surveiller)",
-      "showAll": "Afficher aussi les modules qui ne font pas partie de cette activité"
+      "showAll": "Afficher aussi les modules qui ne font pas partie de cette activité",
+      "mobileMoney": "Mobile Money (dépôts et retraits)"
     },
     "serviceDesk": {
       "expressPercent": "Majoration du service express (%)",
@@ -818,7 +821,10 @@
       "update_repair_order": "Ordre de réparation modifié",
       "set_repair_status": "État de réparation changé",
       "add_repair_deposit": "Acompte atelier encaissé",
-      "cancel_repair_order": "Ordre de réparation annulé"
+      "cancel_repair_order": "Ordre de réparation annulé",
+      "save_mobile_money_operator": "Compte Mobile Money enregistré",
+      "record_mobile_money": "Opération Mobile Money",
+      "cancel_mobile_money": "Opération Mobile Money annulée"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1649,7 +1655,8 @@
       "amountPositive": "Saisissez un montant positif."
     },
     "ticketReceivables": "dont tickets non encaissés : {{amount}}",
-    "supplierAdvances": "Avances aux fournisseurs"
+    "supplierAdvances": "Avances aux fournisseurs",
+    "otherIncome": "Autres revenus"
   },
   "reports": {
     "title": "Rapports",
@@ -2379,7 +2386,8 @@
           "expenses": "Charges",
           "netIncome": "Résultat net",
           "category": "Catégorie",
-          "amount": "Montant"
+          "amount": "Montant",
+          "otherIncome": "Autres revenus"
         }
       },
       "tax": {
@@ -2930,7 +2938,9 @@
     "approve_payments": "Approuver les paiements fournisseurs",
     "manage_vat_payments": "Saisir les versements de TVA",
     "manage_service_incidents": "Déclarer les pièces perdues ou abîmées",
-    "manage_insurance": "Gérer le tiers payant (organismes, bordereaux, règlements, rejets)"
+    "manage_insurance": "Gérer le tiers payant (organismes, bordereaux, règlements, rejets)",
+    "manage_mobile_money": "Saisir les opérations Mobile Money",
+    "supervise_mobile_money": "Superviser le Mobile Money (comptes, solde, annulations)"
   },
   "purchasesControls": {
     "invoiceReference": "N° de facture du fournisseur",
@@ -4475,7 +4485,9 @@
       "noEmptyToGiveBack": "Le client avait rapporté une bouteille vide : il faut lui en rendre {{needed}}, mais il n'y en a que {{available}} en magasin. Ajustez les vides (onglet Bouteilles) puis recommencez.",
       "deliveryNotStuck": "Cette livraison n'est pas bloquée.",
       "saleMayExist": "Une vente enregistrée ressemble à cette livraison : vérifiez-la avant de remettre la commande en attente.",
-      "saleNotCandidate": "Cette vente ne correspond pas à la livraison."
+      "saleNotCandidate": "Cette vente ne correspond pas à la livraison.",
+      "consignedExceedsReceived": "Plus de consignes que de bouteilles reçues.",
+      "depositMethod": "Mode de paiement de la consigne invalide."
     },
     "nav": {
       "stock": "Bouteilles",
@@ -4513,7 +4525,9 @@
       "plus": "Ajouter des vides",
       "minus": "Retirer des vides",
       "reason": "Motif (obligatoire)",
-      "supplierName": "Fournisseur (facultatif)"
+      "supplierName": "Fournisseur (facultatif)",
+      "recoverFrom": "Consigne récupérée auprès de",
+      "noRecovery": "Aucune (échange : la consigne reste chez le fournisseur)"
     },
     "deposits": {
       "title": "Consignes en circulation",
@@ -4558,10 +4572,15 @@
       "pickSupplier": "Choisir le fournisseur",
       "emptiesHeld": "{{count}} vide(s) en magasin",
       "fullReceived": "Pleines reçues",
-      "unitCost": "Prix d'achat unitaire",
+      "unitCost": "Prix du gaz par bouteille (sans la consigne)",
       "emptiesReturned": "Vides rendues au fournisseur",
       "submit": "Enregistrer la réception",
-      "done": "Réception enregistrée : {{full}} pleine(s) reçue(s), {{empty}} vide(s) rendue(s)."
+      "done": "Réception enregistrée : {{full}} pleine(s) reçue(s), {{empty}} vide(s) rendue(s).",
+      "consigned": "Dont bouteilles neuves avec consigne",
+      "unitDeposit": "Consigne par bouteille",
+      "depositMethod": "Paiement de la consigne",
+      "depositTotal": "Consigne à payer en plus au fournisseur : {{amount}}",
+      "purchaseMethod": "Paiement du gaz (facture)"
     },
     "deliveries": {
       "title": "Livraisons à domicile",
@@ -4617,7 +4636,8 @@
       "totalReturned": "Consignes rendues (hors chiffre d'affaires)"
     },
     "balance": {
-      "deposits": "Consignes à rendre"
+      "deposits": "Consignes à rendre",
+      "supplierDeposits": "Consignes versées aux fournisseurs"
     },
     "receipt": {
       "title": "Ticket gaz",
@@ -4628,6 +4648,17 @@
       "saveAsPdf": "Enregistrer en PDF",
       "reprint": "Réimprimer le ticket",
       "noSale": "Aucune vente à imprimer."
+    },
+    "panel": {
+      "title": "Bouteilles de gaz",
+      "deposits": "Dont avec consigne (gardées)",
+      "summary": "{{empties}} vide(s) à récupérer · consigne {{amount}}",
+      "toCollect": "Consigne à encaisser en plus : {{amount}}",
+      "customerNeeded": "Une bouteille consignée exige un client."
+    },
+    "journal": {
+      "paid": "Consigne de bouteilles versée à {{supplier}}",
+      "recovered": "Consigne de bouteilles récupérée de {{supplier}}"
     }
   },
   "supermarche": {
@@ -5705,6 +5736,91 @@
         "totalReceived": "Acomptes réparations reçus",
         "totalRefunded": "Acomptes réparations rendus"
       }
+    }
+  },
+  "mobileMoney": {
+    "title": "Mobile Money",
+    "hint": "WariBox enregistre les opérations faites sur le téléphone de l'opérateur : il ne déplace aucun argent.",
+    "relay": "Le Mobile Money se saisit sur l'appareil Maître uniquement.",
+    "noSession": "Aucune caisse ouverte : ouvrez votre caisse pour que les espèces soient comptées.",
+    "low": "Solde bas",
+    "noOperator": "Aucun compte opérateur. Ajoutez-en un (Orange Money, MTN, Moov, Wave…).",
+    "today": "Aujourd'hui : {{deposits}} de dépôts, {{withdrawals}} de retraits, {{fees}} de frais, {{count}} opération(s).",
+    "newOperation": "Nouvelle opération",
+    "operator": "Opérateur",
+    "amount": "Montant",
+    "fee": "Frais payés par le client (espèces)",
+    "phone": "Numéro du client",
+    "reference": "Référence de la transaction",
+    "method": "Argent",
+    "methodCash": "Espèces (caisse)",
+    "methodBank": "Banque",
+    "note": "Motif / note",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "saved": "Opération enregistrée.",
+    "manage": "Comptes et solde",
+    "addOperator": "Ajouter un opérateur",
+    "editOperator": "Modifier",
+    "operatorName": "Nom (ex. Orange Money)",
+    "threshold": "Alerte si le solde descend à",
+    "active": "Actif",
+    "inactive": "Désactivé",
+    "floatOperation": "Mouvement du solde",
+    "check": "Contrôler le solde",
+    "actualBalance": "Solde affiché sur le téléphone",
+    "expected": "Solde attendu par WariBox : {{amount}}",
+    "difference": "Écart : {{amount}}",
+    "history": "Dernières opérations",
+    "noHistory": "Aucune opération.",
+    "cancelOperation": "Annuler l'opération",
+    "cancelReason": "Motif de l'annulation",
+    "confirmCancel": "Confirmer l'annulation",
+    "keep": "Retour",
+    "cancelledBadge": "Annulée : {{reason}}",
+    "balanceAsset": "Solde électronique Mobile Money",
+    "types": {
+      "deposit": "Dépôt",
+      "withdrawal": "Retrait",
+      "supply": "Approvisionnement",
+      "cashout": "Déstockage",
+      "commission": "Commission reçue",
+      "opening": "Solde de départ",
+      "count": "Contrôle du solde"
+    },
+    "errors": {
+      "nameRequired": "Indiquez le nom de l'opérateur.",
+      "nameTaken": "Cet opérateur existe déjà dans cette boutique.",
+      "operatorNotFound": "Compte opérateur introuvable ou désactivé.",
+      "typeInvalid": "Type d'opération non pris en charge.",
+      "methodInvalid": "Mode de paiement non pris en charge.",
+      "insufficientFloat": "Solde {{operator}} insuffisant. Enregistrez un approvisionnement ou contrôlez le solde.",
+      "duplicateReference": "Cette référence est déjà enregistrée pour cet opérateur.",
+      "openingTooLate": "Le solde de départ se saisit avant toute opération. Utilisez « Contrôler le solde ».",
+      "noteRequired": "Il y a un écart : indiquez pourquoi.",
+      "reasonRequired": "Indiquez le motif de l'annulation.",
+      "alreadyCancelled": "Opération introuvable ou déjà annulée.",
+      "cancelInsufficientFloat": "Impossible d'annuler : le solde électronique deviendrait négatif."
+    },
+    "income": {
+      "fees": "Frais Mobile Money",
+      "commissions": "Commissions Mobile Money",
+      "differences": "Écarts de solde Mobile Money"
+    },
+    "accounts": {
+      "commissions": "Commissions Mobile Money",
+      "shortfall": "Écarts de solde (perte)",
+      "surplus": "Écarts de solde (gain)",
+      "opening": "Solde électronique de départ (à reclasser)"
+    },
+    "journal": {
+      "cancelled": "Annulation : {{label}}"
+    },
+    "export": {
+      "sheet": "Mobile Money",
+      "deposits": "Dépôts Mobile Money",
+      "withdrawals": "Retraits Mobile Money",
+      "fee": "Frais"
     }
   }
 }

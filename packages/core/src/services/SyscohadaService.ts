@@ -624,8 +624,9 @@ export async function getJournalOperationsDiverses(
   for (const m of await getMiscEntries({ db, utcFrom: normalized.from, utcTo: normalized.to, storeId })) {
     const value = round2(m.amount);
     if (value <= 0) continue;
-    lines.push(line(utcToLocalDay(m.at), m.piece, m.debit, m.label, value, 0));
-    lines.push(line(utcToLocalDay(m.at), m.piece, m.credit, m.label, 0, value));
+    const account = (a: typeof m.debit) => (a === "mobileMoney" ? accounts.mobileMoney : a);
+    lines.push(line(utcToLocalDay(m.at), m.piece, account(m.debit), m.label, value, 0));
+    lines.push(line(utcToLocalDay(m.at), m.piece, account(m.credit), m.label, 0, value));
   }
   return sortLines(lines);
 }

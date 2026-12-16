@@ -5482,6 +5482,37 @@ Vérifié : build et tests verts (dont `DeviceAccess.test.ts`, qui échoue si l'
 le navigateur avec un serveur et un appareil simulés. **Pas essayé** : deux vrais appareils, la connexion côté appareil
 relié. Limite : deux personnes cochées sur le même téléphone ne sont pas distinguées.
 
+### 2026-12-14 — Module Mobile Money
+
+Choisi par le propriétaire parmi les métiers manquants. Choix : module ajoutable à toute activité (le Mobile Money se fait
+souvent à côté d'une boutique) plutôt qu'un métier exclusif ; commissions saisies quand l'opérateur les verse (aucun barème
+supposé) ; solde électronique refusé sous zéro. Détail dans CLAUDE.md. Vérifié : build, 956 tests (12 nouveaux), et à
+l'écran installation, ouverture de caisse, compte, solde de départ, dépôt, annulation, compte de résultat, bilan, largeur
+téléphone. **Pas essayé** : retrait et contrôle du solde à l'écran (couverts par les tests), exports PDF/Excel ouverts,
+vrai commerçant, appareil relié. Comptes SYSCOHADA à faire valider. **Trouvé en route** : la base de test du navigateur
+intégré (`localhost:5173`) s'ouvre en `SQLITE_CORRUPT` ; non touchée, cause non recherchée.
+
+### 2026-12-16 — Gaz : trois trous de contrôle corrigés
+
+Trouvés en comparant le code au cahier des charges du dépôt de gaz fourni par le propriétaire.
+1. Une bouteille vendue par l'écran Ventes, la caisse simplifiée ou un devis converti ne bougeait ni les vides ni les
+   consignes. La vente gaz est devenue un **crochet** (comme boissons) : sans saisie, échange (recharge simple) ; panneau
+   « Bouteilles de gaz » pour dire combien sont gardées avec consigne (une vente peut mêler les deux).
+2. Vente gaz, retour de consigne et remise d'un livreur se faisaient sans caisse ouverte (argent hors du montant attendu).
+   L'écran demande désormais l'ouverture.
+3. L'achat de bouteilles neuves n'avait qu'un « coût unitaire » : la consigne gonflait le coût du gaz. Grand livre
+   `gas_supplier_deposit_movements` (migration 70), payée à part à la réception, créance au bilan, journal de trésorerie ;
+   récupérée seulement sur un rendu définitif (un échange la laisse chez le fournisseur).
+
+Vérifié : build et tests verts (7 nouveaux), et à l'écran avec un dépôt d'essai (`gaz-test.localhost`) : réception avec
+consigne, refus sans client, vente mixte, refus sans caisse, rendu au fournisseur, panneau en caisse simplifiée. **Pas
+essayé à l'écran** : garde de caisse des consignes et des livraisons, largeur téléphone, ticket. Limites : un appareil
+relié qui vend une bouteille par l'écran Ventes ne bouge toujours rien ; annuler un achat ne reprend pas la consigne.
+**Corrigé ensuite** : quand le livreur était la personne en caisse (aucun livreur désigné, ou lui-même), les espèces
+d'une livraison comptaient au tiroir à la validation puis une seconde fois à la remise. `registerDrawerExclusion`
+(neutre, `paymentKinds.ts`) écarte du tiroir la vente et la consigne d'une livraison : elles n'entrent qu'à la remise.
+Reproduit par un test avant correction. Les caisses déjà clôturées gardent leur montant attendu enregistré.
+
 
 ### 2026-12-15 — Paiements des avoirs du Maître sur l'appareil relié
 

@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { cardStyle, inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
 import { useAuth } from "../auth/useAuth";
+import { OpenCashSessionScreen } from "../sales/OpenCashSessionScreen";
+import { useCashSession } from "../sales/useCashSession";
 
 const secondaryButton = { ...primaryButtonStyle, background: "transparent", border: "1px solid var(--color-border)", color: "var(--color-text)" } as const;
 
@@ -18,6 +20,7 @@ export function GasDepositsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [active, setActive] = useState<CustomerHoldingRow | null>(null);
   const [qty, setQty] = useState("1");
+  const { session, open } = useCashSession(currentStoreId);
 
   const refresh = useCallback(async () => {
     const [holdings, total] = await Promise.all([listCustomerHoldings(db), getDepositLiability(db)]);
@@ -45,6 +48,18 @@ export function GasDepositsPage() {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
+
+  // La consigne rendue sort du tiroir : il faut une caisse ouverte.
+  if (active && session === null) {
+    return (
+      <>
+        <div style={{ padding: "16px 16px 0" }}>
+          <button type="button" style={secondaryButton} onClick={() => setActive(null)}>{t("gas.common.cancel")}</button>
+        </div>
+        <OpenCashSessionScreen onOpen={open} />
+      </>
+    );
+  }
 
   return (
     <div style={pageStyle}>

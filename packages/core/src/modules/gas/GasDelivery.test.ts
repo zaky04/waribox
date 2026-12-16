@@ -131,3 +131,19 @@ describe("livraisons", () => {
     expect(flow.byMonth.reduce((n, m) => n + m.cashIn, 0)).toBe(39000 + 6500 + 10000);
   });
 });
+
+describe("le livreur est la personne qui tient la caisse", () => {
+  it("ses espèces (gaz et consigne) n'entrent au tiroir qu'une fois, à la remise", async () => {
+    const db = device.db!;
+    await createPurchase(db, { userId: biz.admin.id, supplierId, items: [{ variantId, quantity: 5, unitCost: 5000 }], paymentMethod: "card", storeId: biz.storeId }, biz.admin.permissions);
+    await transferStock(db, { variantId, fromLocationId: biz.locations.reserve, toLocationId: biz.locations.surface, quantity: 5, userId: biz.admin.id }, biz.admin.permissions);
+    const before = await drawer();
+    // Sans livreur désigné, la vente est au nom de la personne qui valide.
+    const d = await order(2, { mode: "deposit", driverId: undefined });
+    const { cashDue } = await completeDelivery(db, { deliveryId: d.id, userId: biz.admin.id }, biz.admin.permissions);
+    expect(cashDue).toBe(2 * (6500 + 10000));
+    expect(await drawer()).toBe(before);
+    await settleDriverCash(db, { driverId: biz.admin.id, storeId: biz.storeId, counted: cashDue, userId: biz.admin.id }, biz.admin.permissions);
+    expect(await drawer()).toBe(before + cashDue);
+  });
+});

@@ -340,9 +340,12 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
       },
     ],
   },
+  // Point Mobile Money seul : l'onglet est celui du module générique « mobile_money », ajoutable à toute activité.
+  { id: "mobile_money", labelKey: "settings.business.sectorMobileMoney", tabs: [] },
   {
     id: "gaz",
     labelKey: "settings.business.sectorGaz",
+    SalePanel: lazy(() => import("../features/gas/GasSalePanel").then((m) => ({ default: m.GasSalePanel }))),
     tabs: [
       {
         key: "module:gaz:stock",

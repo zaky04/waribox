@@ -38,6 +38,7 @@ export type CoreNavTab =
   | "quotes"
   | "service_orders"
   | "promotions"
+  | "mobile_money"
   | "products"
   | "stock"
   | "inventory"
@@ -77,6 +78,7 @@ const TABS: TabDef[] = [
   { key: "dashboard", permission: null, icon: IconDashboard },
   { key: "sales", permission: "manage_sales", icon: IconCart, group: "sales" },
   { key: "sales_history", permission: "view_reports", moduleKey: "sales", icon: IconClock, group: "sales" },
+  { key: "mobile_money", permission: "manage_mobile_money", icon: IconCoins, group: "sales" },
   { key: "quotes", permission: "manage_quotes", icon: IconFileText, group: "sales" },
   { key: "service_orders", permission: "manage_service_orders", icon: IconTicket, group: "sales" },
   { key: "promotions", permission: "manage_promotions", icon: IconPercent, group: "sales" },
@@ -115,7 +117,8 @@ export type ModuleTab =
   | "customers"
   | "quotes"
   | "expenses"
-  | "controls";
+  | "controls"
+  | "mobile_money";
 const MODULE_TABS: ModuleTab[] = [
   "sales",
   "products",
@@ -128,6 +131,7 @@ const MODULE_TABS: ModuleTab[] = [
   "quotes",
   "expenses",
   "controls",
+  "mobile_money",
 ];
 
 // Deux initiales pour la tuile du commerce quand aucun logo n'est chargé.

@@ -20,7 +20,7 @@ export interface TreasuryEntry {
   /** Positif = argent qui entre, négatif = argent rendu. */
   amount: number;
   /** Compte en face de la trésorerie (défaut : Clients) : un compte du cœur nommé, ou le compte propre au module. */
-  counterpart?: JournalAccount | "clients" | "fournisseurs";
+  counterpart?: JournalAccount | "clients" | "fournisseurs" | "mobileMoney";
 }
 
 export interface JournalAccount {
@@ -74,8 +74,9 @@ export interface MiscEntry {
   at: string;
   piece: string;
   label: string;
-  debit: JournalAccount;
-  credit: JournalAccount;
+  /** « mobileMoney » = le compte du solde électronique, celui des réglages SYSCOHADA. */
+  debit: JournalAccount | "mobileMoney";
+  credit: JournalAccount | "mobileMoney";
   amount: number;
 }
 

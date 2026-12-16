@@ -303,11 +303,15 @@ export interface IncomeStatementReportData {
   lossesByReason: { reason: string; amount: number }[];
   expensesTotal: number;
   expensesByCategory: { category: string; amount: number }[];
+  otherIncome?: { label: string; amount: number }[];
+  otherIncomeTotal?: number;
   netIncome: number;
 }
 
 export function buildIncomeStatementReportPdf(data: IncomeStatementReportData): Blob {
   const rows = [
+    // Revenus hors ventes (commissions Mobile Money…) : en tête, pour que le résultat net se retrouve.
+    ...(data.otherIncome ?? []).map((l) => [l.label, formatAmountPlain(l.amount)]),
     ...data.lossesByReason.map((l) => [
       t("documents.reports.incomeStatement.lossRow", { reason: t(`journals.lossReasons.${l.reason}`, { defaultValue: l.reason }) }),
       formatAmountPlain(l.amount),

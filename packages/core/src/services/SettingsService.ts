@@ -65,6 +65,7 @@ export interface UpdateSettingsInput {
   enableQuotes?: boolean;
   enableExpenses?: boolean;
   enableControls?: boolean;
+  enableMobileMoney?: boolean;
   printPromisedDateOnTicket?: boolean;
   // Pressing : majoration du service express (% ; 0 = pas d'express) et délai de relance d'une pièce prête.
   expressSurchargePercent?: number;
@@ -157,6 +158,7 @@ export const ADVANCED_SETTING_KEYS = [
   "enableQuotes",
   "enableExpenses",
   "enableControls",
+  "enableMobileMoney",
   "printPromisedDateOnTicket",
   "multiStoreEnabled",
 ] as const;

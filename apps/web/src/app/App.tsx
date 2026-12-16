@@ -30,6 +30,7 @@ import { NavigationContext } from "./NavigationContext";
 // tout le code de l'application (2,3 Mo d'un seul bloc), ce qui compte sur un
 // téléphone d'entrée de gamme. Hors ligne rien ne change : le service worker
 // met tous les morceaux en cache à l'installation.
+const MobileMoneyPage = lazy(() => import("../features/mobilemoney/MobileMoneyPage").then((m) => ({ default: m.MobileMoneyPage })));
 const InventoryPage = lazy(() => import("../features/inventory/InventoryPage").then((m) => ({ default: m.InventoryPage })));
 const ApprovalsPage = lazy(() => import("../features/approval/ApprovalsPage").then((m) => ({ default: m.ApprovalsPage })));
 const ControlsPage = lazy(() => import("../features/controls/ControlsPage").then((m) => ({ default: m.ControlsPage })));
@@ -66,6 +67,7 @@ const DEFAULT_ENABLED_MODULES: Record<ModuleTab, boolean> = {
   quotes: true,
   expenses: true,
   controls: true,
+  mobile_money: false,
 };
 
 function MainContent() {
@@ -122,6 +124,7 @@ function MainContent() {
         quotes: settings.enableQuotes,
         expenses: settings.enableExpenses,
         controls: settings.enableControls,
+        mobile_money: settings.enableMobileMoney,
       });
       setMultiStoreEnabled(settings.multiStoreEnabled);
       setStores(storeRows);
@@ -189,6 +192,7 @@ function MainContent() {
       <Suspense fallback={<div style={{ padding: 24 }}>{t("app.pageLoading")}</div>}>
       {getModuleTabs(sectorType).map((m) => tab === m.key && <m.Page key={m.key} />)}
       {tab === "dashboard" && <DashboardPage onNavigate={setTab} />}
+      {tab === "mobile_money" && enabledModules.mobile_money && <MobileMoneyPage />}
       {tab === "sales" && enabledModules.sales && <SalesPage />}
       {tab === "sales_history" && enabledModules.sales && <SalesHistoryPage />}
       {tab === "quotes" && enabledModules.sales && <QuotesPage />}

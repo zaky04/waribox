@@ -528,6 +528,20 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   réservées au Maître ; trois tables dans l'instantané, sans clé étrangère vers les clients (numérotation différente). Limites :
   un seul acompte rendu en bloc, prix figé au devis
   (sous le catalogue = approbation).
+- **Mobile Money** ([modules/mobilemoney](packages/core/src/modules/mobilemoney), onglet « Mobile Money », migration 69) :
+  l'application **enregistre** les opérations faites sur le téléphone de l'opérateur, elle ne déplace aucun argent.
+  Module **générique** (`enableMobileMoney`, coupé par défaut, ajoutable à toute activité) + activité `mobile_money` pour un
+  point qui ne fait que cela. Comptes par opérateur et par boutique ; le **solde électronique** n'est jamais stocké (somme de
+  `float_delta` des opérations non annulées) et ne descend jamais sous zéro. **Dépôt** : solde -, caisse + ; **retrait** :
+  l'inverse ; approvisionnement / déstockage (espèces ou banque) ; commission reçue, solde de départ (une fois, avant tout) ;
+  **contrôle du solde** : l'écart avec le téléphone est enregistré, motif obligatoire. L'argent des clients n'est **pas du
+  chiffre d'affaires** (paiements `mobile_money_in/out` : tiroir et trésorerie) ; frais, commissions et écarts sont des
+  « Autres revenus » (`registerOtherIncome`, neutre, balanceExtensions.ts) compris dans le résultat net. Le solde est à
+  l'actif du bilan. Journaux : contrepartie au compte Mobile Money des réglages SYSCOHADA, commissions 7072, écarts 658/758,
+  solde de départ 471 (**comptes non validés par un comptable**). Annuler = motif, rien n'est supprimé, mouvements inverses
+  datés du jour dans la caisse de qui annule. Droits `manage_mobile_money` (dépôt, retrait) et `supervise_mobile_money`
+  (tout le reste). La page exige une caisse ouverte. Limites : Maître seulement (tables hors instantané), aucun barème de
+  commission calculé, les ventes payées « mobile money » n'entrent pas dans le solde de l'agent, pas de ticket.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un
@@ -551,6 +565,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   **Livraisons** ([GasDeliveryService.ts](packages/core/src/modules/gas/GasDeliveryService.ts)) : une commande « en attente »
   réserve sans toucher au stock ; `completeDelivery` crée la vente via `createSale` (sa propre transaction, non réentrante :
   on « prend » d'abord la commande en `delivering`, et un échec la remet en `pending`), attribuée au LIVREUR — ses espèces
+  (vente et consigne, écartées par `registerDrawerExclusion`, même si le livreur est le caissier)
   ne sont pas dans le tiroir de la caisse tant que `settleDriverCash` (`gas_driver_settlement`, ignoré par `getCashFlow` pour
   ne pas compter deux fois) ne les a pas remises. Le passage à « livrée » s'écrit DANS la transaction de la vente
   (`extensions.gaz.delivery`) : une commande restée en `delivering` après un plantage n'a donc pas de vente, et le bouton
@@ -558,6 +573,13 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `listRecoveryCandidates` la propose pour la rattacher (écarter cette proposition demande un second choix explicite). La
   reprise ne crée jamais de vente. **Achats** : `createPurchase(..., extensions: { gaz: { lines: [{ variantId, emptiesReturned }] } })` sort les vides
   rendues dans la même transaction. **Frais de livraison** (migration 40, `gas_deliveries.delivery_fee`, 0 par défaut) : saisis sur la commande, passés à `createSale({ deliveryFee })` à la validation ; ils sont dans `sales.total` (recette, TVA nulle, pas de points de fidélité), dans les espèces du livreur si payés en espèces, jamais à crédit ni consigne. **Ticket gaz** : [GasReceiptService.ts](packages/core/src/modules/gas/GasReceiptService.ts) relit frais, vides reprises et consigne dans les grands livres ; la consigne est imprimée sous le paiement, hors total ; ils passent par le ticket commun (`registerReceiptExtras`) : même ticket depuis Vente gaz, Livraisons et l'historique des ventes. Pas de tournées multi-arrêts, ni acompte à la commande.
+  **Toute vente** (écran Ventes, caisse simplifiée, devis converti) : la sortie des bouteilles est un **crochet**
+  (`registerSaleHook`, activité gaz) ; sans saisie c'est un échange, le panneau `GasSalePanel` dit combien sont consignées
+  (`lines[].deposits`, mélange possible). Appareil relié sans saisie : rien n'est écrit. **Caisse ouverte** exigée par les
+  écrans Vente gaz, retour de consigne et remise du livreur (garde d'écran, pas de service). **Consigne fournisseur**
+  (`gas_supplier_deposit_movements`, migration 70) : `extensions.gaz.lines[].consigned` à la réception, hors facture et
+  hors coût, `gas_supplier_deposit` ; créance au bilan ; récupérée au montant moyen seulement par « Rendre au fournisseur »
+  avec le fournisseur choisi (un échange la laisse chez lui). Annuler un achat ne la reprend pas.
 
 ## Environnement de dev (spécifique à cette machine)
 
