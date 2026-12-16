@@ -4874,7 +4874,7 @@
       "pricing": "Cartons et gros"
     },
     "title": "Conditionnements et prix de gros",
-    "hint": "Le stock reste compté à l'unité de base (pièce, mètre, kg). Un carton, un paquet ou un rouleau retire autant d'unités qu'il en contient.",
+    "hint": "Le stock reste compté à l'unité de base (pièce, mètre, kg). Un carton, un pack ou un rouleau retire autant d'unités qu'il en contient.",
     "pickProduct": "Choisir un produit",
     "retail": "Prix au détail : {{price}} / {{unit}}",
     "packagingsTitle": "Conditionnements",

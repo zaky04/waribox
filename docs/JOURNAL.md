@@ -5493,3 +5493,23 @@ lieu de la trésorerie. Correction : les documents (`documents.ts`) transmettent
 évité** : un remboursement fait sur l'appareil relié y a déjà SA ligne de paiement (autre `sync_id` que celle créée par le
 Maître en le rejouant) ; `matchLocal` la reprend au lieu d'en ajouter une seconde (sinon l'argent rendu serait compté
 deux fois, tiroir compris). Le test échoue si l'on retire cette reprise.
+
+### 2026-12-16 — Conditionnements en boutique et au supermarché
+
+Le mécanisme de la quincaillerie (carton, pack, rouleau ; prix de gros) est ouvert à la boutique et au supermarché
+(`hasPackagings`, `pricing.ts`) : onglet « Cartons et gros », tuiles en caisse, scan du code-barres du carton, achat et
+devis au carton. Aucune migration : mêmes tables, déjà dans l'instantané. La marque « client professionnel » reste
+propre à la quincaillerie.
+
+Deux défauts trouvés en ouvrant le mécanisme, corrigés avec leurs tests (`Detail.test.ts`) :
+- un carton en **promotion**, sur un produit dont le prix de gros est plus bas que le carton, était refusé comme remise
+  hors promotion (la promotion était mesurée sur le prix de gros) ; la quincaillerie ne proposant pas les promotions,
+  cela ne se voyait pas ;
+- un produit pouvait reprendre le **code-barres d'un carton** (la caisse lisant d'abord les produits, elle aurait vendu
+  une pièce) : `registerBarcodeCheck` (`barcodeExtensions.ts`).
+
+Affichage : hors quincaillerie, le panier montrait les unités (48) au lieu des cartons (1).
+
+Essayé à l'écran en boutique (création du carton, vente, stock 200 → 152, lecture du code-barres). Pas essayé à
+l'écran : supermarché, achat au carton, deux appareils. Non fait : affichage du stock en cartons ; les cartons créés
+auparavant comme produits séparés (« déconditionnement ») ne sont pas convertis.

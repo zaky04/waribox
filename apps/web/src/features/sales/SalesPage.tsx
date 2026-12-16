@@ -22,6 +22,7 @@ import {
   resolveScaleBarcode,
   cartLinePrice,
   getHardwarePricing,
+  hasPackagings,
   totalsByVariant,
   type Packaging,
   type Wholesale,
@@ -85,7 +86,7 @@ type Customer = typeof schema.customers.$inferSelect;
 interface CartLine {
   /** Identifie la ligne : la variante, plus le conditionnement pour une ligne « carton » (quincaillerie). */
   key: string;
-  /** Quincaillerie : ligne vendue par conditionnement ; `quantity` reste en unité de base. */
+  /** Ligne vendue par conditionnement (carton, pack) ; `quantity` reste en unité de base. */
   pack?: { id: number; name: string; factor: number };
   variantId: number;
   productId: number;
@@ -171,7 +172,7 @@ export function SalesPage() {
   const [rawCart, setCart] = useState<CartLine[]>([]);
   // Matières premières des fiches et recettes : sans prix de vente, elles ne sont pas proposées à la vente.
   const [ingredientIds, setIngredientIds] = useState<Set<number>>(new Set());
-  // Quincaillerie : conditionnements et prix de gros (vide pour les autres activités).
+  // Conditionnements et prix de gros (vide pour les activités qui n'en ont pas).
   const [hardware, setHardware] = useState<{ packagings: Packaging[]; wholesale: Wholesale[] }>({ packagings: [], wholesale: [] });
   const [customerId, setCustomerId] = useState<string>("");
   const [newCustomerName, setNewCustomerName] = useState("");
@@ -218,7 +219,7 @@ export function SalesPage() {
     setCustomers(customersRows);
     setLoyaltyRatio(settings.loyaltyPointsRatio);
     setBusinessSettings(settings);
-    setHardware(settings.sectorType === "quincaillerie" ? await getHardwarePricing(db) : { packagings: [], wholesale: [] });
+    setHardware(hasPackagings(settings.sectorType) ? await getHardwarePricing(db) : { packagings: [], wholesale: [] });
     setTrackedProducts(
       new Set(settings.sectorType === "telephonie" ? (await listSerialProfiles(db)).filter((p) => p.trackSerial).map((p) => p.productId) : []),
     );
@@ -1116,7 +1117,7 @@ export function SalesPage() {
                   <SearchableSelect
                     value=""
                     onChange={(id) => {
-                      // « pack:<id> » : un conditionnement (quincaillerie) ; sinon un produit.
+                      // « pack:<id> » : un conditionnement ; sinon un produit.
                       const tile = id.startsWith("pack:") ? saleTiles.find((x) => `pack:${x.pack?.id}` === id) : undefined;
                       if (tile) return addVariantToCart(tile.variant, tile.product, 1, tile.pack);
                       const product = products.find((p) => p.id === Number(id));
@@ -1250,7 +1251,7 @@ export function SalesPage() {
                               />
                             ) : (
                               <span style={{ ...amountStyle, minWidth: 22, textAlign: "center", fontSize: 13, fontWeight: 600 }}>
-                                {line.quantity}
+                                {shownQuantity(line)}
                               </span>
                             )}
                             <button

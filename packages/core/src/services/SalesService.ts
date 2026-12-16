@@ -121,11 +121,16 @@ export async function computeUnauthorizedDiscountForItems(
   return computeUnauthorizedDiscount({
     lines: items.map((item, index) => {
       const row = catalogByVariant.get(item.variantId);
+      const listPrice = row ? (row.priceOverride ?? row.salePrice) : item.unitPrice;
+      const floor = authorized[index];
+      // Référence de la ligne. Avec un prix autorisé par un module, un prix demandé plus haut (carton alors que le gros
+      // est moins cher) reste la base de calcul de la promotion, sinon elle serait jugée trop forte.
+      const reference = floor == null ? listPrice : Math.min(listPrice, Math.max(floor, item.unitPrice));
       return {
         quantity: item.quantity,
         unitPrice: item.unitPrice,
         discount: item.discount,
-        catalogPrice: row ? Math.min(row.priceOverride ?? row.salePrice, authorized[index] ?? Infinity) : item.unitPrice,
+        catalogPrice: row ? reference : item.unitPrice,
         promoPercent: row ? productPromoPercent(row.productId) : 0,
       };
     }),

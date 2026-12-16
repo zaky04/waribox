@@ -26,6 +26,13 @@ export interface PricedQuantity {
 
 const EPSILON = 1e-6;
 
+/** Activités qui achètent et vendent par conditionnement (carton, pack, rouleau) et au prix de gros. */
+const PACKAGING_SECTORS: readonly string[] = ["quincaillerie", "boutique", "supermarche"];
+
+export function hasPackagings(sectorType: string | null | undefined): boolean {
+  return PACKAGING_SECTORS.includes(sectorType ?? "");
+}
+
 /** Vrai si `quantity` est un nombre entier (≥ 1) de conditionnements de `factor` unités. */
 export function isWholePacks(quantity: number, factor: number): boolean {
   const packs = quantity / factor;
