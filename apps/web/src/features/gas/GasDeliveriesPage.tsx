@@ -13,7 +13,9 @@ import { saveGeneratedFile } from "../../lib/saveFile";
 import { useAuth } from "../auth/useAuth";
 import { PrinterPanel } from "../printer/PrinterPanel";
 import { usePrinter } from "../printer/usePrinter";
+import { OpenCashSessionScreen } from "../sales/OpenCashSessionScreen";
 import { buildSaleReceiptData } from "../sales/saleReceipt";
+import { useCashSession } from "../sales/useCashSession";
 
 type Customer = typeof schema.customers.$inferSelect;
 type Row = GasDelivery & { customerName: string; driverName: string | null };
@@ -34,6 +36,7 @@ export function GasDeliveriesPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [counting, setCounting] = useState<DriverCashRow | null>(null);
+  const { session, open } = useCashSession(currentStoreId);
   const [counted, setCounted] = useState("");
   const [recovering, setRecovering] = useState<{ row: Row; sales: RecoveryCandidate[] } | null>(null);
 
@@ -87,6 +90,18 @@ export function GasDeliveriesPage() {
     });
   };
   const productName = (id: number) => { const r = stock.find((s) => s.productId === id); return r ? `${r.brand || r.name} ${r.sizeKg} kg` : String(id); };
+
+  // La remise du livreur entre dans le tiroir : il faut une caisse ouverte pour la recevoir.
+  if (counting && session === null) {
+    return (
+      <>
+        <div style={{ padding: "16px 16px 0" }}>
+          <button type="button" style={secondary} onClick={() => setCounting(null)}>{t("gas.common.cancel")}</button>
+        </div>
+        <OpenCashSessionScreen onOpen={open} />
+      </>
+    );
+  }
 
   return (
     <div style={pageStyle}>

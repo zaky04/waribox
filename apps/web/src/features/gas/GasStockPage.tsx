@@ -1,4 +1,4 @@
-import { adjustEmpties, listGasStock, listProducts, removeGasProfile, returnEmptiesToSupplier, upsertGasProfile, type GasStockRow } from "@gestion-boutique/core";
+import { adjustEmpties, listGasStock, listProducts, listSuppliers, removeGasProfile, returnEmptiesToSupplier, upsertGasProfile, type GasStockRow, type GasDepositMethod } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,14 +29,19 @@ export function GasStockPage() {
   const [qty, setQty] = useState("1");
   const [reason, setReason] = useState("");
   const [sign, setSign] = useState<1 | -1>(1);
+  const [suppliers, setSuppliers] = useState<(typeof schema.suppliers.$inferSelect)[]>([]);
+  // Vide = échange (la consigne reste chez le fournisseur) ; choisi = rendu définitif, consigne récupérée.
+  const [recoverFrom, setRecoverFrom] = useState("");
+  const [recoverMethod, setRecoverMethod] = useState<GasDepositMethod>("cash");
 
   const permissions = user?.permissions ?? {};
   const storeId = currentStoreId ?? undefined;
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
-    const [stock, allProducts] = await Promise.all([listGasStock(db, storeId), listProducts(db)]);
+    const [stock, allProducts, allSuppliers] = await Promise.all([listGasStock(db, storeId), listProducts(db), listSuppliers(db)]);
     setRows(stock);
+    setSuppliers(allSuppliers);
     setProducts(allProducts);
   }, [db, storeId]);
 
@@ -138,7 +143,7 @@ export function GasStockPage() {
                   <td style={tdStyle}>{r.depositAmount}</td>
                   <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
                     <button type="button" style={secondaryButton} onClick={() => { setAction({ kind: "adjust", row: r }); setQty("1"); setReason(""); setSign(1); }}>{t("gas.stock.adjust")}</button>{" "}
-                    <button type="button" style={secondaryButton} onClick={() => { setAction({ kind: "supplier", row: r }); setQty("1"); }}>{t("gas.stock.toSupplier")}</button>{" "}
+                    <button type="button" style={secondaryButton} onClick={() => { setAction({ kind: "supplier", row: r }); setQty("1"); setReason(""); setRecoverFrom(""); }}>{t("gas.stock.toSupplier")}</button>{" "}
                     <button type="button" style={secondaryButton} onClick={() => openEdit(r)}>{t("gas.common.edit")}</button>{" "}
                     <button type="button" style={secondaryButton} onClick={() => void run(() => removeGasProfile(db, r.productId, permissions), () => undefined)}>{t("gas.common.remove")}</button>
                   </td>
@@ -159,7 +164,19 @@ export function GasStockPage() {
               () =>
                 action.kind === "adjust"
                   ? adjustEmpties(db, { productId: row.productId, storeId, delta: sign * Number(qty), reason, userId: user?.id }, permissions)
-                  : returnEmptiesToSupplier(db, { productId: row.productId, storeId, quantity: Number(qty), supplierName: reason || undefined, userId: user?.id }, permissions),
+                  : returnEmptiesToSupplier(
+                      db,
+                      {
+                        productId: row.productId,
+                        storeId,
+                        quantity: Number(qty),
+                        supplierName: suppliers.find((s) => String(s.id) === recoverFrom)?.name ?? (reason || undefined),
+                        supplierId: recoverFrom ? Number(recoverFrom) : undefined,
+                        method: recoverMethod,
+                        userId: user?.id,
+                      },
+                      permissions,
+                    ),
               () => setAction(null),
             );
           }}
@@ -175,6 +192,24 @@ export function GasStockPage() {
             {t("gas.common.bottles")}
             <input style={inputStyle} type="number" min="1" step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
           </label>
+          {action.kind === "supplier" && (
+            <>
+              <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+                {t("gas.stock.recoverFrom")}
+                <select style={inputStyle} value={recoverFrom} onChange={(e) => setRecoverFrom(e.target.value)}>
+                  <option value="">{t("gas.stock.noRecovery")}</option>
+                  {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </label>
+              {recoverFrom && (
+                <select style={inputStyle} aria-label={t("gas.receive.depositMethod")} value={recoverMethod} onChange={(e) => setRecoverMethod(e.target.value as GasDepositMethod)}>
+                  <option value="cash">{t("gas.sale.cash")}</option>
+                  <option value="mobile_money">{t("gas.sale.mobileMoney")}</option>
+                  <option value="card">{t("gas.sale.card")}</option>
+                </select>
+              )}
+            </>
+          )}
           <input style={inputStyle} placeholder={action.kind === "adjust" ? t("gas.stock.reason") : t("gas.stock.supplierName")} value={reason} onChange={(e) => setReason(e.target.value)} required={action.kind === "adjust"} />
           <div style={{ display: "flex", gap: 8 }}>
             <button type="submit" style={primaryButtonStyle}>{t("gas.common.save")}</button>

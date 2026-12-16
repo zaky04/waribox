@@ -9,7 +9,9 @@ import { saveGeneratedFile } from "../../lib/saveFile";
 import { useAuth } from "../auth/useAuth";
 import { PrinterPanel } from "../printer/PrinterPanel";
 import { usePrinter } from "../printer/usePrinter";
+import { OpenCashSessionScreen } from "../sales/OpenCashSessionScreen";
 import { buildSaleReceiptData } from "../sales/saleReceipt";
+import { useCashSession } from "../sales/useCashSession";
 
 type Customer = typeof schema.customers.$inferSelect;
 type Mode = "exchange" | "deposit";
@@ -33,6 +35,7 @@ export function GasSalePage() {
   const [lastSaleId, setLastSaleId] = useState<number | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const printer = usePrinter();
+  const { session, open } = useCashSession(currentStoreId);
 
   const refresh = useCallback(async () => {
     if (currentStoreId == null) return;
@@ -91,6 +94,10 @@ export function GasSalePage() {
       setBusy(false);
     }
   };
+
+  if (session === undefined) return <div style={{ padding: 24 }}>{t("sales.loading")}</div>;
+  // Gaz et consigne passent par le tiroir : sans caisse ouverte, l'argent ne serait compté nulle part.
+  if (!session) return <OpenCashSessionScreen onOpen={open} />;
 
   return (
     <div style={pageStyle}>

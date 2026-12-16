@@ -345,6 +345,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
   {
     id: "gaz",
     labelKey: "settings.business.sectorGaz",
+    SalePanel: lazy(() => import("../features/gas/GasSalePanel").then((m) => ({ default: m.GasSalePanel }))),
     tabs: [
       {
         key: "module:gaz:stock",

@@ -1414,6 +1414,25 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_mobile_money_operations_date ON mobile_money_operations(created_at)",
     ],
   },
+  // Gaz : consignes de bouteilles versées aux fournisseurs (grand livre).
+  {
+    id: 70,
+    statements: [
+      `CREATE TABLE gas_supplier_deposit_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        supplier_id INTEGER NOT NULL REFERENCES suppliers(id),
+        product_id INTEGER NOT NULL REFERENCES products(id),
+        bottles_delta INTEGER NOT NULL,
+        amount_delta REAL NOT NULL,
+        movement_type TEXT NOT NULL,
+        reference_type TEXT,
+        reference_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_supplier_deposit ON gas_supplier_deposit_movements(supplier_id, product_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

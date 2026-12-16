@@ -2,18 +2,30 @@ import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { and, eq, inArray } from "drizzle-orm";
 import { roundMoney } from "../../domain/money";
-import { assertMasterOnly } from "../../domain/relayGuard";
-import { registerPurchaseExtension, registerRefundExtension, registerSaleExtension } from "../../services/saleExtensions";
-import { getCustomerHolding, getEmptyBalance, recordDepositIssuedInTx, recordEmptyMovementInTx, recordExchangeInTx } from "./GasService";
+import { assertMasterOnly, isRelayDevice } from "../../domain/relayGuard";
+import { registerPurchaseExtension, registerRefundExtension, registerSaleHook } from "../../services/saleExtensions";
+import {
+  getCustomerHolding,
+  getEmptyBalance,
+  payGasSupplierDepositInTx,
+  recordDepositIssuedInTx,
+  recordEmptyMovementInTx,
+  recordExchangeInTx,
+  type GasDepositMethod,
+} from "./GasService";
 
 export const GAS_MODULE_ID = "gaz";
 
-// Données que l'écran de vente gaz joint à `createSale` (clé `extensions.gaz`).
+// Bouteilles d'une vente de gaz (clé `extensions.gaz`), une entrée par variante :
 //  - « exchange » : le client rapporte une vide ; elle entre en stock, pas de consigne.
 //  - « deposit »  : le client garde la bouteille ; sa consigne est encaissée À PART du prix du gaz
 //    (jamais dans le total de la vente, qui reste du chiffre d'affaires) et rattachée au client.
+//  - `deposits` : nombre de bouteilles consignées quand la vente mêle les deux (le reste est échangé).
+//
+// C'est un CROCHET : il s'applique à toute vente d'un dépôt de gaz, d'où qu'elle vienne. Une bouteille sans entrée
+// (devis converti, autre écran) est un échange, la recharge simple.
 export interface GasSaleData {
-  lines: { variantId: number; mode: "exchange" | "deposit" }[];
+  lines: { variantId: number; mode: "exchange" | "deposit"; deposits?: number }[];
   /**
    * Vente issue d'une livraison (voir GasDeliveryService) : la commande passe à « livrée » DANS la transaction de la
    * vente, de sorte qu'un arrêt brutal laisse soit les deux, soit aucun des deux, et qu'elle ne soit vendue qu'une fois.
@@ -21,12 +33,22 @@ export interface GasSaleData {
   delivery?: { id: number; driverId: number; collectedCash: number };
 }
 
-registerSaleExtension(GAS_MODULE_ID, async (ctx) => {
-  const data = ctx.data as GasSaleData;
-  if (!data || !Array.isArray(data.lines) || data.lines.length === 0) return;
-  // Ces écritures ne sont pas répliquées vers un appareil relié.
-  assertMasterOnly("operation");
-  if (data.delivery) {
+registerSaleHook(GAS_MODULE_ID, async (ctx) => {
+  const data = ctx.data as GasSaleData | undefined;
+  const given = data && Array.isArray(data.lines) && data.lines.length > 0 ? data.lines : null;
+  if (given) {
+    // Ces écritures ne sont pas répliquées vers un appareil relié.
+    assertMasterOnly("operation");
+    // Deux entrées pour une même variante compteraient deux fois les mêmes bouteilles.
+    if (new Set(given.map((l) => l.variantId)).size !== given.length) throw new Error(t("gas.errors.lineNotInSale"));
+    if (given.some((l) => !ctx.items.some((i) => i.variantId === l.variantId))) throw new Error(t("gas.errors.lineNotInSale"));
+  } else {
+    // Sans saisie : l'appareil relié ne tient pas les grands livres, et une autre activité ne suit pas les bouteilles.
+    if (isRelayDevice()) return;
+    const settings = await ctx.db.select({ sectorType: schema.businessSettings.sectorType }).from(schema.businessSettings).get();
+    if (settings?.sectorType !== GAS_MODULE_ID) return;
+  }
+  if (data?.delivery) {
     const { id, driverId, collectedCash } = data.delivery;
     const row = await ctx.db.select().from(schema.gasDeliveries).where(eq(schema.gasDeliveries.id, id)).get();
     if (!row || row.status !== "delivering") throw new Error(t("gas.errors.deliveryNotPending"));
@@ -39,21 +61,32 @@ registerSaleExtension(GAS_MODULE_ID, async (ctx) => {
   // Le crédit ne s'applique pas à la consigne : elle est payée tout de suite, en espèces par défaut.
   const method = ctx.paymentMethod === "credit" ? "cash" : ctx.paymentMethod;
 
-  for (const line of data.lines) {
-    const item = ctx.items.find((i) => i.variantId === line.variantId);
-    if (!item) throw new Error(t("gas.errors.lineNotInSale"));
-    const variant = await ctx.db.select().from(schema.productVariants).where(eq(schema.productVariants.id, line.variantId)).get();
-    if (!variant) throw new Error(t("gas.errors.productNotFound"));
-    const productId = variant.productId;
+  for (const variantId of new Set(ctx.items.map((i) => i.variantId))) {
+    const entry = given?.find((l) => l.variantId === variantId);
+    const variant = await ctx.db.select().from(schema.productVariants).where(eq(schema.productVariants.id, variantId)).get();
+    const profile = variant
+      ? await ctx.db.select().from(schema.gasProfiles).where(eq(schema.gasProfiles.productId, variant.productId)).get()
+      : undefined;
+    if (!profile) {
+      if (entry) throw new Error(t("gas.errors.notGasProduct"));
+      continue;
+    }
+    const bottles = ctx.items.filter((i) => i.variantId === variantId).reduce((n, i) => n + i.quantity, 0);
+    const deposits = entry?.deposits ?? (entry?.mode === "deposit" ? bottles : 0);
+    if (!Number.isInteger(bottles) || !Number.isInteger(deposits) || deposits < 0 || deposits > bottles) {
+      throw new Error(t("gas.errors.quantityPositive"));
+    }
+    const productId = profile.productId;
 
-    if (line.mode === "exchange") {
-      await recordExchangeInTx(ctx.db, { productId, storeId: ctx.storeId, quantity: item.quantity, referenceType: "sale", referenceId: ctx.saleId, userId: ctx.userId });
-    } else {
+    if (bottles > deposits) {
+      await recordExchangeInTx(ctx.db, { productId, storeId: ctx.storeId, quantity: bottles - deposits, referenceType: "sale", referenceId: ctx.saleId, userId: ctx.userId });
+    }
+    if (deposits > 0) {
       if (ctx.customerId == null) throw new Error(t("gas.errors.customerRequired"));
       await recordDepositIssuedInTx(ctx.db, {
         customerId: ctx.customerId,
         productId,
-        quantity: item.quantity,
+        quantity: deposits,
         referenceType: "sale",
         referenceId: ctx.saleId,
         userId: ctx.userId,
@@ -64,29 +97,51 @@ registerSaleExtension(GAS_MODULE_ID, async (ctx) => {
 });
 
 // Réception de gaz chez le fournisseur : les bouteilles pleines entrent par l'achat normal ; les VIDES rendues
-// en échange sortent du magasin dans la même transaction (impossible d'en rendre plus qu'on n'en a).
+// en échange sortent du magasin dans la même transaction (impossible d'en rendre plus qu'on n'en a). La consigne des
+// bouteilles neuves (achat sans vide à rendre) est payée à part : hors facture, hors coût du gaz et hors charges.
 export interface GasPurchaseData {
-  lines: { variantId: number; emptiesReturned: number }[];
+  lines: { variantId: number; emptiesReturned: number; consigned?: number; unitDeposit?: number }[];
+  /** Mode de paiement des consignes ; espèces par défaut. */
+  depositMethod?: GasDepositMethod;
 }
 
 registerPurchaseExtension(GAS_MODULE_ID, async (ctx) => {
   const data = ctx.data as GasPurchaseData;
   if (!data || !Array.isArray(data.lines)) return;
   assertMasterOnly("operation");
+  const purchase = await ctx.db.select({ supplierId: schema.purchases.supplierId }).from(schema.purchases).where(eq(schema.purchases.id, ctx.purchaseId)).get();
   for (const line of data.lines) {
-    if (!line.emptiesReturned) continue;
-    if (!ctx.items.some((i) => i.variantId === line.variantId)) throw new Error(t("gas.errors.lineNotInSale"));
+    if (!line.emptiesReturned && !line.consigned) continue;
+    const item = ctx.items.find((i) => i.variantId === line.variantId);
+    if (!item) throw new Error(t("gas.errors.lineNotInSale"));
     const variant = await ctx.db.select().from(schema.productVariants).where(eq(schema.productVariants.id, line.variantId)).get();
     if (!variant) throw new Error(t("gas.errors.productNotFound"));
-    await recordEmptyMovementInTx(ctx.db, {
-      productId: variant.productId,
-      storeId: ctx.storeId,
-      delta: -line.emptiesReturned,
-      movementType: "supplier_return",
-      referenceType: "purchase",
-      referenceId: ctx.purchaseId,
-      userId: ctx.userId,
-    });
+    if (line.emptiesReturned) {
+      await recordEmptyMovementInTx(ctx.db, {
+        productId: variant.productId,
+        storeId: ctx.storeId,
+        delta: -line.emptiesReturned,
+        movementType: "supplier_return",
+        referenceType: "purchase",
+        referenceId: ctx.purchaseId,
+        userId: ctx.userId,
+      });
+    }
+    if (line.consigned) {
+      const received = ctx.items.filter((i) => i.variantId === line.variantId).reduce((n, i) => n + i.quantity, 0);
+      if (line.consigned > received) throw new Error(t("gas.errors.consignedExceedsReceived"));
+      await payGasSupplierDepositInTx(ctx.db, {
+        supplierId: purchase!.supplierId,
+        productId: variant.productId,
+        storeId: ctx.storeId,
+        quantity: line.consigned,
+        unitDeposit: line.unitDeposit,
+        method: data.depositMethod ?? "cash",
+        userId: ctx.userId,
+        referenceType: "purchase",
+        referenceId: ctx.purchaseId,
+      });
+    }
   }
 });
 

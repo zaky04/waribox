@@ -4485,7 +4485,9 @@
       "noEmptyToGiveBack": "The customer had brought back an empty bottle: {{needed}} must be given back, but only {{available}} are in store. Adjust the empties (Bottles tab) and try again.",
       "deliveryNotStuck": "This delivery is not stuck.",
       "saleMayExist": "A recorded sale looks like this delivery: check it before putting the order back to pending.",
-      "saleNotCandidate": "This sale does not match the delivery."
+      "saleNotCandidate": "This sale does not match the delivery.",
+      "consignedExceedsReceived": "More deposits than bottles received.",
+      "depositMethod": "Invalid deposit payment method."
     },
     "nav": {
       "stock": "Bottles",
@@ -4523,7 +4525,9 @@
       "plus": "Add empties",
       "minus": "Remove empties",
       "reason": "Reason (required)",
-      "supplierName": "Supplier (optional)"
+      "supplierName": "Supplier (optional)",
+      "recoverFrom": "Deposit recovered from",
+      "noRecovery": "None (exchange: the supplier keeps the deposit)"
     },
     "deposits": {
       "title": "Deposits in circulation",
@@ -4568,10 +4572,15 @@
       "pickSupplier": "Pick the supplier",
       "emptiesHeld": "{{count}} empty in store",
       "fullReceived": "Full bottles received",
-      "unitCost": "Unit purchase price",
+      "unitCost": "Gas price per bottle (without the deposit)",
       "emptiesReturned": "Empties returned to supplier",
       "submit": "Record the receipt",
-      "done": "Receipt recorded: {{full}} full received, {{empty}} empty returned."
+      "done": "Receipt recorded: {{full}} full received, {{empty}} empty returned.",
+      "consigned": "Of which new bottles on deposit",
+      "unitDeposit": "Deposit per bottle",
+      "depositMethod": "Deposit payment",
+      "depositTotal": "Deposit to pay the supplier on top: {{amount}}",
+      "purchaseMethod": "Gas payment (invoice)"
     },
     "deliveries": {
       "title": "Home deliveries",
@@ -4627,7 +4636,8 @@
       "totalReturned": "Deposits refunded (not revenue)"
     },
     "balance": {
-      "deposits": "Deposits to refund"
+      "deposits": "Deposits to refund",
+      "supplierDeposits": "Deposits paid to suppliers"
     },
     "receipt": {
       "title": "Gas receipt",
@@ -4638,6 +4648,17 @@
       "saveAsPdf": "Save as PDF",
       "reprint": "Reprint receipt",
       "noSale": "No sale to print."
+    },
+    "panel": {
+      "title": "Gas bottles",
+      "deposits": "Of which on deposit (kept)",
+      "summary": "{{empties}} empty bottle(s) to collect · deposit {{amount}}",
+      "toCollect": "Deposit to collect on top: {{amount}}",
+      "customerNeeded": "A bottle on deposit requires a customer."
+    },
+    "journal": {
+      "paid": "Bottle deposit paid to {{supplier}}",
+      "recovered": "Bottle deposit recovered from {{supplier}}"
     }
   },
   "supermarche": {

@@ -4485,7 +4485,9 @@
       "noEmptyToGiveBack": "Le client avait rapporté une bouteille vide : il faut lui en rendre {{needed}}, mais il n'y en a que {{available}} en magasin. Ajustez les vides (onglet Bouteilles) puis recommencez.",
       "deliveryNotStuck": "Cette livraison n'est pas bloquée.",
       "saleMayExist": "Une vente enregistrée ressemble à cette livraison : vérifiez-la avant de remettre la commande en attente.",
-      "saleNotCandidate": "Cette vente ne correspond pas à la livraison."
+      "saleNotCandidate": "Cette vente ne correspond pas à la livraison.",
+      "consignedExceedsReceived": "Plus de consignes que de bouteilles reçues.",
+      "depositMethod": "Mode de paiement de la consigne invalide."
     },
     "nav": {
       "stock": "Bouteilles",
@@ -4523,7 +4525,9 @@
       "plus": "Ajouter des vides",
       "minus": "Retirer des vides",
       "reason": "Motif (obligatoire)",
-      "supplierName": "Fournisseur (facultatif)"
+      "supplierName": "Fournisseur (facultatif)",
+      "recoverFrom": "Consigne récupérée auprès de",
+      "noRecovery": "Aucune (échange : la consigne reste chez le fournisseur)"
     },
     "deposits": {
       "title": "Consignes en circulation",
@@ -4568,10 +4572,15 @@
       "pickSupplier": "Choisir le fournisseur",
       "emptiesHeld": "{{count}} vide(s) en magasin",
       "fullReceived": "Pleines reçues",
-      "unitCost": "Prix d'achat unitaire",
+      "unitCost": "Prix du gaz par bouteille (sans la consigne)",
       "emptiesReturned": "Vides rendues au fournisseur",
       "submit": "Enregistrer la réception",
-      "done": "Réception enregistrée : {{full}} pleine(s) reçue(s), {{empty}} vide(s) rendue(s)."
+      "done": "Réception enregistrée : {{full}} pleine(s) reçue(s), {{empty}} vide(s) rendue(s).",
+      "consigned": "Dont bouteilles neuves avec consigne",
+      "unitDeposit": "Consigne par bouteille",
+      "depositMethod": "Paiement de la consigne",
+      "depositTotal": "Consigne à payer en plus au fournisseur : {{amount}}",
+      "purchaseMethod": "Paiement du gaz (facture)"
     },
     "deliveries": {
       "title": "Livraisons à domicile",
@@ -4627,7 +4636,8 @@
       "totalReturned": "Consignes rendues (hors chiffre d'affaires)"
     },
     "balance": {
-      "deposits": "Consignes à rendre"
+      "deposits": "Consignes à rendre",
+      "supplierDeposits": "Consignes versées aux fournisseurs"
     },
     "receipt": {
       "title": "Ticket gaz",
@@ -4638,6 +4648,17 @@
       "saveAsPdf": "Enregistrer en PDF",
       "reprint": "Réimprimer le ticket",
       "noSale": "Aucune vente à imprimer."
+    },
+    "panel": {
+      "title": "Bouteilles de gaz",
+      "deposits": "Dont avec consigne (gardées)",
+      "summary": "{{empties}} vide(s) à récupérer · consigne {{amount}}",
+      "toCollect": "Consigne à encaisser en plus : {{amount}}",
+      "customerNeeded": "Une bouteille consignée exige un client."
+    },
+    "journal": {
+      "paid": "Consigne de bouteilles versée à {{supplier}}",
+      "recovered": "Consigne de bouteilles récupérée de {{supplier}}"
     }
   },
   "supermarche": {

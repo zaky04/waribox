@@ -3,6 +3,7 @@ import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { customers } from "./customers";
 import { products } from "./products";
 import { stores } from "./stores";
+import { suppliers } from "./suppliers";
 import { users } from "./users";
 
 // Module « Dépôt de gaz » (voir packages/core/src/modules/gas). Le stock de bouteilles PLEINES reste celui de
@@ -106,6 +107,26 @@ export const gasDriverSettlements = sqliteTable("gas_driver_settlements", {
   difference: real("difference").notNull(),
   deliveriesCount: integer("deliveries_count").notNull(),
   note: text("note"),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Grand livre des consignes VERSÉES aux fournisseurs : payées à part pour les bouteilles neuves, récupérées quand
+// les vides repartent définitivement.
+export const gasSupplierDeposits = sqliteTable("gas_supplier_deposit_movements", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  supplierId: integer("supplier_id")
+    .notNull()
+    .references(() => suppliers.id),
+  productId: integer("product_id")
+    .notNull()
+    .references(() => products.id),
+  bottlesDelta: integer("bottles_delta").notNull(),
+  amountDelta: real("amount_delta").notNull(),
+  // 'deposit_paid' | 'deposit_recovered'
+  movementType: text("movement_type").notNull(),
+  referenceType: text("reference_type"),
+  referenceId: integer("reference_id"),
   createdBy: integer("created_by").references(() => users.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });

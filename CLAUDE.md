@@ -565,6 +565,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   **Livraisons** ([GasDeliveryService.ts](packages/core/src/modules/gas/GasDeliveryService.ts)) : une commande « en attente »
   réserve sans toucher au stock ; `completeDelivery` crée la vente via `createSale` (sa propre transaction, non réentrante :
   on « prend » d'abord la commande en `delivering`, et un échec la remet en `pending`), attribuée au LIVREUR — ses espèces
+  (vente et consigne, écartées par `registerDrawerExclusion`, même si le livreur est le caissier)
   ne sont pas dans le tiroir de la caisse tant que `settleDriverCash` (`gas_driver_settlement`, ignoré par `getCashFlow` pour
   ne pas compter deux fois) ne les a pas remises. Le passage à « livrée » s'écrit DANS la transaction de la vente
   (`extensions.gaz.delivery`) : une commande restée en `delivering` après un plantage n'a donc pas de vente, et le bouton
@@ -572,6 +573,13 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `listRecoveryCandidates` la propose pour la rattacher (écarter cette proposition demande un second choix explicite). La
   reprise ne crée jamais de vente. **Achats** : `createPurchase(..., extensions: { gaz: { lines: [{ variantId, emptiesReturned }] } })` sort les vides
   rendues dans la même transaction. **Frais de livraison** (migration 40, `gas_deliveries.delivery_fee`, 0 par défaut) : saisis sur la commande, passés à `createSale({ deliveryFee })` à la validation ; ils sont dans `sales.total` (recette, TVA nulle, pas de points de fidélité), dans les espèces du livreur si payés en espèces, jamais à crédit ni consigne. **Ticket gaz** : [GasReceiptService.ts](packages/core/src/modules/gas/GasReceiptService.ts) relit frais, vides reprises et consigne dans les grands livres ; la consigne est imprimée sous le paiement, hors total ; ils passent par le ticket commun (`registerReceiptExtras`) : même ticket depuis Vente gaz, Livraisons et l'historique des ventes. Pas de tournées multi-arrêts, ni acompte à la commande.
+  **Toute vente** (écran Ventes, caisse simplifiée, devis converti) : la sortie des bouteilles est un **crochet**
+  (`registerSaleHook`, activité gaz) ; sans saisie c'est un échange, le panneau `GasSalePanel` dit combien sont consignées
+  (`lines[].deposits`, mélange possible). Appareil relié sans saisie : rien n'est écrit. **Caisse ouverte** exigée par les
+  écrans Vente gaz, retour de consigne et remise du livreur (garde d'écran, pas de service). **Consigne fournisseur**
+  (`gas_supplier_deposit_movements`, migration 70) : `extensions.gaz.lines[].consigned` à la réception, hors facture et
+  hors coût, `gas_supplier_deposit` ; créance au bilan ; récupérée au montant moyen seulement par « Rendre au fournisseur »
+  avec le fournisseur choisi (un échange la laisse chez lui). Annuler un achat ne la reprend pas.
 
 ## Environnement de dev (spécifique à cette machine)
 
