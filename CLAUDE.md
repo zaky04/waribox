@@ -642,7 +642,22 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (`createExpense` seulement : les versements de commission en sont dispensés). Le plafond de caisse reste celui des
   **approbations existantes** (seuil + PIN ou validation ultérieure) : pas d'OTP à distance. Limites : la photo reste sur
   l'appareil (non répliquée), l'appareil photo n'est imposé que sur téléphone (`capture`), la consigne et le remboursement payés
-  en mobile n'ont pas d'opérateur, pas de provision de charges fixes, pas de rattachement de la dépense à un véhicule.
+  en mobile n'ont pas d'opérateur, pas de rattachement de la dépense à un véhicule.
+  **Paie** ([GasPayrollService.ts](packages/core/src/modules/gas/GasPayrollService.ts), onglet « Paie », droit **`manage_payroll`**
+  — Admin et Propriétaire seulement par défaut —, Maître seulement, migration 75, tables hors instantané) : employés
+  (`gas_payroll_staff`, pas forcément des comptes : `user_id` ne sert qu'à lire les commissions de livraison), **avance** = sortie
+  immédiate (dépense « Salaires », tiroir si espèces) plafonnée à `business_settings.gas_advance_max_percent` (50 %) du salaire de
+  base sauf pour un responsable (`approve_actions`), jamais au-delà de base + primes du mois ; **prime** manuelle avec motif ;
+  **retenue** jamais automatique : proposée depuis un comptage avec manque (`listCountShortfalls`, plafonnée à sa valeur, le comptage
+  n'est pas modifié) ou saisie avec motif, prise par tranches d'au plus **1/3 du net du mois** (`DEDUCTION_CAP_RATIO`), reste reporté
+  (`getPendingDeductions` = décidé − déjà pris sur les fiches payées). **Fiche** : net = base + primes − avances − retenues ; payer =
+  une dépense « Salaires » du NET (les avances sont déjà sorties : la charge se compte à mesure des sorties, pas d'accrual), chiffres
+  figés dans `gas_payroll_slips`, une fiche active par employé et mois ; une fiche payée bloque avances/primes de ce mois (annuler la
+  fiche d'abord). Annuler ne supprime rien : motif, dépense retirée, ligne gardée ; dépenses verrouillées (`registerExpenseLock`).
+  Les **commissions de livraison** restent versées par Tournées : la fiche les affiche sans les ajouter au net (aucun double
+  paiement). **Provision** = lecture seule : (charges fixes `gas_fixed_charges` + salaires de base actifs) ÷ 30 par jour, comparée à
+  la marge brute du mois (`getTwoCashView`), rien n'est bloqué. Audit : ids et période seulement, jamais de nom ni de montant.
+  Limites : pas de cotisations sociales (CNPS) calculées, pas de fiche imprimable, pas de congés ni d'heures, Maître seulement.
 
 ## Environnement de dev (spécifique à cette machine)
 

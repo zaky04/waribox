@@ -1576,6 +1576,90 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    id: 75,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN gas_advance_max_percent REAL NOT NULL DEFAULT 50",
+      `CREATE TABLE gas_payroll_staff (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        job TEXT,
+        user_id INTEGER,
+        base_salary REAL NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE gas_payroll_advances (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        staff_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        method TEXT NOT NULL,
+        expense_id INTEGER NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancel_reason TEXT,
+        cancelled_by INTEGER
+      )`,
+      `CREATE TABLE gas_payroll_bonuses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        staff_id INTEGER NOT NULL,
+        period TEXT NOT NULL,
+        amount REAL NOT NULL,
+        reason TEXT NOT NULL,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancel_reason TEXT,
+        cancelled_by INTEGER
+      )`,
+      `CREATE TABLE gas_payroll_deductions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        staff_id INTEGER NOT NULL,
+        count_id INTEGER,
+        amount REAL NOT NULL,
+        reason TEXT NOT NULL,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancel_reason TEXT,
+        cancelled_by INTEGER
+      )`,
+      `CREATE TABLE gas_payroll_slips (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        staff_id INTEGER NOT NULL,
+        period TEXT NOT NULL,
+        base_salary REAL NOT NULL,
+        bonuses REAL NOT NULL,
+        advances REAL NOT NULL,
+        deductions REAL NOT NULL,
+        net REAL NOT NULL,
+        method TEXT NOT NULL,
+        expense_id INTEGER,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancel_reason TEXT,
+        cancelled_by INTEGER
+      )`,
+      `CREATE TABLE gas_fixed_charges (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        monthly_amount REAL NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_payroll_advances_staff ON gas_payroll_advances(staff_id)",
+      "CREATE INDEX idx_gas_payroll_slips_staff ON gas_payroll_slips(staff_id, period)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

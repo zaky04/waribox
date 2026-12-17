@@ -5580,3 +5580,16 @@ Détail dans `CLAUDE.md` (section Gaz, « Caisse et trésorerie »), tests `GasT
 - Choix : les versements ne touchent pas la trésorerie (l'argent reste à l'entreprise), seulement le tiroir : le bilan n'a donc pas
   de ligne « coffre » à ajouter.
 - Non fait : OTP à distance, provision des charges fixes, rattachement des dépenses à un véhicule, bon de sortie imprimable.
+
+## 2026-12-17 — Gaz, lot 4 : paie
+
+Branche `feat/gaz-paie`, créée depuis `origin/main` (lots 1 à 3 fusionnés). Règles validées avec l'utilisateur (toutes la proposition
+recommandée) : droit explicite **`manage_payroll`** ; avance plafonnée à un % du salaire de base (50 % par défaut, réglable),
+au-delà par un responsable ; retenue d'un manque **proposée, jamais automatique**, par tranches d'au plus 1/3 du net, reste reporté ;
+primes manuelles, commissions de livraison affichées sans être ajoutées ; pas de CNPS ; provision en lecture seule.
+Détail dans `CLAUDE.md` (section Gaz, « Paie »), migration 75, tests `GasPayroll.test.ts` (8, données fictives).
+
+- Choix : pas d'accrual des salaires (contrairement aux commissions) : la charge « Salaires » naît des sorties d'argent (avances, puis
+  net de la fiche), ce qui évite un compte de dette de plus pour des salaires payés dans le mois.
+- Choix : la dépense créée porte une note sans le nom de l'employé et l'audit ne garde que des identifiants.
+- Non fait : cotisations sociales, fiche de paie imprimable/PDF, congés. Reste au plan : lot 5 (audits et indicateurs).
