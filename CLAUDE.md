@@ -591,7 +591,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `lines[].loans`), sans plafond ni échéance. Page Consignes (droit `manage_stock`) : soldé par le retour d'une vide du même
   modèle, ou par le paiement de la consigne au tarif du jour (bouteille perdue ou gardée : elle devient consignée,
   `gas_deposit` avec `reference_type` « loan »). Rembourser la vente solde ce qui est encore prêté. Ni créance en argent ni
-  dette au bilan. Limites : ni troc ni prêt sur une livraison, pas de troc depuis l'écran Ventes ou un devis.
+  dette au bilan. Limites : pas de troc depuis l'écran Ventes ni un devis (la livraison, elle, les gère : voir Tournées).
   **Parc et comptage du soir** (`GasParkService.ts`, migration 71) : parc = pleines + vides + défectueuses + consignées et
   prêtées chez les clients. **Défectueuse** (`gas_defective_movements`, photo obligatoire) : sort du stock vendable (pleine, FEFO, mouvement
   `gas_defective`) ou des vides sans être une perte ; le gaz d'une pleine garde son coût, à l'actif du bilan ; échangée par
@@ -599,6 +599,31 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (`gas_counts`, onglet « Comptage du soir ») : à l'aveugle, tous les modèles d'un coup ; l'attendu n'est calculé qu'à la
   validation, rien n'est ajusté, rien ne se modifie ; un manque au total déclenche une alerte (action d'audit
   `container_count`). Limite : « à l'aveugle » vaut pour cet écran, qui a le droit `manage_stock` voit le stock ailleurs.
+  **Livraisons : troc et prêt par ligne** : `DeliveryItem.mode` (`exchange|deposit|loan|troc`, absent = `gas_deliveries.mode`) et
+  `trocProductId` ; un modèle ne figure qu'une fois par commande (le crochet lit une entrée par variante). Le troc se contrôle
+  à la commande ET à la validation ; le supplément du modèle rendu est ajouté au prix unitaire de la vente. La consigne ne se
+  compte (et n'entre en espèces du livreur) que pour les lignes en consigne.
+  **Tournées** ([GasTourService.ts](packages/core/src/modules/gas/GasTourService.ts), onglet « Tournées », migration 73,
+  `gas_tours`) : le livreur emporte des commandes en attente (+ des pleines en plus pour vendre en route). Les bouteilles
+  **ne quittent pas le stock** : elles restent à la surface de vente, seulement « à bord » donc réservées
+  (`getReservedByProduct` compte, par tournée ouverte, chargé − livré, et ignore les commandes de la tournée) ; la vente d'une
+  livraison les sort comme d'habitude. Une seule tournée ouverte par livreur (verrou). **PIN du livreur** = son PIN de compte
+  (6 à 8 chiffres, `verifyPin`, compteur d'essais), vérifié HORS transaction au départ et au retour ; pas de PIN à 4 chiffres.
+  **Clôture** (`closeTour`, une transaction) : refusée tant qu'une commande est en attente ou en cours ; compare par modèle
+  pleines attendues (chargé − livré) et vides attendues (mouvements `exchange`/`troc` des ventes de la tournée) à ce qui est
+  compté, enregistre l'écart (`gap_full`, `gap_empty`, seuls les manques) et l'alerte d'audit `gas_tour_gap`, **sans rien
+  ajuster** (le comptage du soir relèvera le manque ; aucune retenue : c'est la paie) ; si le livreur détient des espèces, la
+  remise est obligatoire et passe par `settleDriverCashInTx` (même transaction, tiroir de qui reçoit ; caisse ouverte exigée
+  à l'écran). `abandonTour` (droit `approve_actions`, motif) : clôture forcée, tout est compté manquant, les commandes en
+  attente sont libérées. Une commande peut être créée dans une tournée (`createDelivery({ tourId })`, prise sur ce qui est à bord).
+  **Commissions des livreurs** ([GasDriverCommissions.ts](packages/core/src/modules/gas/GasDriverCommissions.ts), même schéma
+  que le salon) : barème par livreur `gas_driver_rates` = montant par bouteille + % des frais de livraison (0 par défaut, droit
+  `manage_expenses`) ; une ligne du grand livre `gas_driver_commission_entries` écrite dans la transaction de la vente à la
+  validation (taux figé, livraison avec livreur seulement) ; remboursement = reprise au prorata des bouteilles (les frais ne se
+  reprennent pas). Charge quand elle est gagnée, dette 422 jusqu'au versement (`registerAccruedCharges`, `registerBalanceLiability`),
+  versement = dépense « Salaires » verrouillée (`registerExpenseLock`), annulable avec motif. La commission **ne se déduit pas**
+  des espèces remises (le cahier le suggérait) : elle se verse à part. Limites : tout est réservé au Maître (tables hors
+  instantané), pas de plafond de chargement, un chargement ne se complète pas après le départ (sauf commande créée en route).
 
 ## Environnement de dev (spécifique à cette machine)
 

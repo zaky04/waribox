@@ -5549,3 +5549,20 @@ ou paiement de la consigne. Détail dans `CLAUDE.md` (section Gaz), migration 72
   Bouteilles, comptage, panneau de la page Ventes, anglais et largeur téléphone.
 - Non fait : troc et prêt sur les livraisons (lot 2), troc depuis l'écran Ventes, impression réelle du ticket, mentions de
   prêt dans le dossier comptable. Un prêt soldé par une vide avant le remboursement de la vente ne la rend pas au client.
+
+## 2026-12-17 — Gaz, lot 2 : tournées des livreurs, commissions, troc et prêt en livraison
+
+Règles validées par l'utilisateur : commission = montant par bouteille **et** % des frais de livraison (réglables par
+livreur) ; PIN = celui du compte (6 à 8 chiffres, pas 4) ; un livreur ne repart pas tant que sa tournée n'est pas clôturée
+(clôture forcée par un responsable, motif) ; chargement libre, écart tracé sans retenue. Détail dans `CLAUDE.md` (section
+Gaz), migration 73, tests `GasTours.test.ts` (13).
+
+- Choix : les bouteilles chargées restent dans le stock de la surface (réservées « à bord ») au lieu d'un sous-entrepôt
+  virtuel : la vente d'une livraison les sort sans rien de spécial, et une tournée annulée ne laisse aucun stock à remettre.
+- Choix : l'écart de clôture n'ajuste ni le stock ni les vides (le comptage du soir le relève) ; la commission n'est pas
+  retranchée des espèces remises, elle se verse à part (dépense « Salaires », dette 422).
+- Vérifié à l'écran (navigateur intégré) : barème, départ avec PIN faux puis bon, deux livraisons dont un prêt, ouverture
+  de caisse exigée au retour, clôture avec un manque d'une vide, historique, anglais, largeur téléphone. Build et tests verts.
+- Non fait à l'écran : versement et annulation d'une commission, clôture forcée, troc en livraison (couverts par les tests),
+  impression d'un bon de sortie (cahier : ticket Bluetooth, hors lot). Base d'essai restée dans le navigateur intégré
+  (origine localhost:5173) : à effacer si gênante. Reste au plan : lots 3 (caisse), 4 (paie), 5 (audits).

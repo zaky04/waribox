@@ -3,6 +3,8 @@ export * from "./GasParkService";
 export * from "./GasLoanService";
 export * from "./GasSaleExtension";
 export * from "./GasDeliveryService";
+export * from "./GasTourService";
+export * from "./GasDriverCommissions";
 export * from "./GasReceiptService";
 export * from "./GasAccountantSection";
 export * from "./GasBalanceSection";

@@ -14,6 +14,7 @@ import {
   type GasDepositMethod,
 } from "./GasService";
 import { getCustomerLoan, recordLoanMovementInTx } from "./GasLoanService";
+import { recordDeliveryCommission } from "./GasDriverCommissions";
 
 export const GAS_MODULE_ID = "gaz";
 
@@ -61,6 +62,15 @@ registerSaleHook(GAS_MODULE_ID, async (ctx) => {
       .set({ status: "delivered", saleId: ctx.saleId, collectedCash, driverId, deliveredAt: new Date().toISOString() })
       .where(eq(schema.gasDeliveries.id, id))
       .run();
+    // Commission du livreur, écrite avec la vente (taux figé, repris au prorata si la vente est remboursée).
+    await recordDeliveryCommission(ctx.db, {
+      storeId: ctx.storeId,
+      driverId,
+      deliveryId: id,
+      saleId: ctx.saleId,
+      bottles: (JSON.parse(row.items) as { quantity: number }[]).reduce((n, i) => n + i.quantity, 0),
+      deliveryFee: row.deliveryFee,
+    });
   }
   // Le crédit ne s'applique pas à la consigne : elle est payée tout de suite, en espèces par défaut.
   const method = ctx.paymentMethod === "credit" ? "cash" : ctx.paymentMethod;

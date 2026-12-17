@@ -1484,6 +1484,66 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_gas_loan_customer ON gas_loan_movements(customer_id, product_id)",
     ],
   },
+  // Gaz : tournées des livreurs (chargement, retour, PIN), barème et commissions des livreurs.
+  {
+    id: 73,
+    statements: [
+      "ALTER TABLE gas_deliveries ADD COLUMN tour_id INTEGER",
+      `CREATE TABLE gas_tours (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        driver_id INTEGER NOT NULL REFERENCES users(id),
+        status TEXT NOT NULL DEFAULT 'open',
+        loaded TEXT NOT NULL,
+        closing TEXT,
+        gap_full INTEGER NOT NULL DEFAULT 0,
+        gap_empty INTEGER NOT NULL DEFAULT 0,
+        settlement_id INTEGER,
+        depart_pin_at TEXT NOT NULL,
+        return_pin_at TEXT,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        closed_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_at TEXT
+      )`,
+      "CREATE INDEX idx_gas_tours_driver ON gas_tours(driver_id, status)",
+      "CREATE INDEX idx_gas_deliveries_tour ON gas_deliveries(tour_id)",
+      `CREATE TABLE gas_driver_rates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        driver_id INTEGER NOT NULL UNIQUE REFERENCES users(id),
+        per_bottle REAL NOT NULL DEFAULT 0,
+        fee_percent REAL NOT NULL DEFAULT 0
+      )`,
+      `CREATE TABLE gas_driver_commission_entries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        driver_id INTEGER NOT NULL REFERENCES users(id),
+        delivery_id INTEGER NOT NULL,
+        sale_id INTEGER NOT NULL,
+        refund_id INTEGER,
+        bottles INTEGER NOT NULL,
+        bottle_commission REAL NOT NULL,
+        fee_commission REAL NOT NULL,
+        commission REAL NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_commission_driver ON gas_driver_commission_entries(driver_id)",
+      `CREATE TABLE gas_driver_commission_payouts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        driver_id INTEGER NOT NULL REFERENCES users(id),
+        amount REAL NOT NULL,
+        method TEXT NOT NULL,
+        expense_id INTEGER NOT NULL,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancel_reason TEXT,
+        cancelled_by INTEGER
+      )`,
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
