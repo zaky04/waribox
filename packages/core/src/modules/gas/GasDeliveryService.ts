@@ -185,7 +185,7 @@ export function computeCashDue(method: string, mode: "exchange" | "deposit", gas
   return 0;
 }
 
-export async function completeDelivery(db: Database, input: { deliveryId: number; userId: number }, actingPermissions: PermissionSet) {
+export async function completeDelivery(db: Database, input: { deliveryId: number; userId: number; mobile?: { operator: string; reference: string } }, actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   // 1) Prise de possession atomique : une seule validation peut passer de « pending » à « delivering ».
@@ -218,6 +218,7 @@ export async function completeDelivery(db: Database, input: { deliveryId: number
     const gas: GasSaleData = {
       lines: lines.map((l) => ({ variantId: l.item.variantId, mode: l.mode, ...(l.mode === "troc" ? { trocProductId: l.item.trocProductId } : {}) })),
       delivery: { id: claimed.id, driverId, collectedCash: cashDue },
+      ...(input.mobile ? { mobile: input.mobile } : {}),
     };
     const sale = await createSale(
       db,

@@ -4513,7 +4513,15 @@
       "rateInvalid": "Invalid rate: amounts must be positive, percentage between 0 and 100.",
       "payTooMuch": "The payment exceeds what is due ({{due}}).",
       "payoutNotFound": "Payment not found.",
-      "expenseLocked": "This expense is a driver commission payment: cancel it from the Tours screen."
+      "expenseLocked": "This expense is a driver commission payment: cancel it from the Tours screen.",
+      "mobileOperator": "Choose the mobile payment operator (Wave, Orange Money or MTN MoMo).",
+      "mobileReference": "Enter the transaction reference: the last 4 to 6 characters, letters and digits.",
+      "vaultInvalid": "Invalid transfer.",
+      "vaultInsufficient": "The safe or bank balance does not cover this amount.",
+      "vaultReasonRequired": "Give the reason for the cancellation.",
+      "vaultNotFound": "Transfer not found or already cancelled.",
+      "thresholdInvalid": "The threshold must be zero or a positive amount.",
+      "receiptRequired": "A photo of the receipt is required above {{amount}}."
     },
     "nav": {
       "stock": "Bottles",
@@ -4522,7 +4530,8 @@
       "deliveries": "Deliveries",
       "receive": "Gas receiving",
       "count": "Evening count",
-      "tours": "Tours"
+      "tours": "Tours",
+      "treasury": "Treasury"
     },
     "common": {
       "close": "Close",
@@ -4825,6 +4834,73 @@
       "newOrder": "New order in this tour",
       "inTour": "Tour #{{id}}",
       "back": "Back to home"
+    },
+    "treasury": {
+      "title": "Treasury",
+      "from": "From",
+      "to": "To",
+      "cancel": "Cancel",
+      "twoCash": "Two cash boxes",
+      "roulement": "Working-capital box",
+      "roulementHint": "Cost of the gas sold + deposits collected: used to buy gas and bottles back.",
+      "cogs": "Cost of gas sold",
+      "depositsNet": "Net deposits",
+      "marge": "Margin box",
+      "margeHint": "Sales minus gas cost, then expenses: this is where rent, wages and fuel are paid.",
+      "revenue": "Sales",
+      "grossMargin": "Gross margin",
+      "expenses": "Expenses",
+      "losses": "Losses",
+      "net": "Net result",
+      "viewNote": "Computed over the period: no money moves between the two boxes.",
+      "mobile": "Mobile payments",
+      "mobileHint": "Expected total per operator and references to tick off on the merchant phone.",
+      "operator": {
+        "wave": "Wave",
+        "orange": "Orange Money",
+        "mtn": "MTN MoMo"
+      },
+      "none": "No payment in this period.",
+      "reference": "Reference",
+      "vault": "Safe and bank",
+      "vaultBalance": "Safe",
+      "bankBalance": "Bank",
+      "destination": {
+        "vault": "Safe",
+        "bank": "Bank"
+      },
+      "kind": {
+        "deposit": "Deposit",
+        "withdrawal": "Withdrawal"
+      },
+      "amount": "Amount",
+      "note": "Note",
+      "record": "Record",
+      "history": "History",
+      "cancelled": "Cancelled: {{reason}}",
+      "cancelAction": "Cancel the transfer",
+      "reason": "Reason for the cancellation",
+      "noMovement": "No transfer.",
+      "vaultHint": "A deposit takes cash out of the drawer without being an expense. Managers only.",
+      "needCash": "An open cash register is needed to deposit or take back cash.",
+      "done": "Saved.",
+      "photo": "Expense receipts",
+      "photoHint": "Above this amount, a photo of the receipt is required (0 = never).",
+      "threshold": "Threshold",
+      "save": "Save threshold",
+      "close": "Close"
+    },
+    "mobilePay": {
+      "title": "Mobile payment",
+      "operator": "Operator",
+      "reference": "Reference (4 to 6 characters)",
+      "choose": "Choose"
+    },
+    "expenseReceipt": {
+      "receipt": "Receipt photo",
+      "receiptRequired": "Photo required above {{amount}}",
+      "hasReceipt": "Receipt",
+      "view": "View"
     }
   },
   "supermarche": {

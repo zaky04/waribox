@@ -263,3 +263,31 @@ export const gasDriverCommissionPayouts = sqliteTable("gas_driver_commission_pay
   cancelReason: text("cancel_reason"),
   cancelledBy: integer("cancelled_by"),
 });
+
+// Paiement mobile d'une vente de gaz : opérateur et référence de la transaction (4 à 6 derniers caractères du SMS), pour
+// le pointage du soir sur le téléphone marchand. Une ligne par vente payée en mobile money.
+export const gasMobilePayments = sqliteTable("gas_mobile_payments", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  saleId: integer("sale_id").notNull(),
+  operator: text("operator").notNull(), // 'wave' | 'orange' | 'mtn'
+  reference: text("reference").notNull(),
+  amount: real("amount").notNull(),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Versements du tiroir vers le coffre ou la banque (et retraits). Ce n'est pas une charge. Annuler ne supprime rien.
+export const gasVaultMovements = sqliteTable("gas_vault_movements", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  kind: text("kind").notNull(), // 'deposit' (tiroir -> coffre) | 'withdrawal' (coffre -> tiroir)
+  destination: text("destination").notNull(), // 'vault' | 'bank'
+  amount: real("amount").notNull(),
+  note: text("note"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: integer("cancelled_by"),
+});

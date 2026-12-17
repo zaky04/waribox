@@ -1,7 +1,7 @@
 import type { Permission } from "@gestion-boutique/core";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import type { SalePanelProps } from "./salePanel";
-import { IconBag, IconBox, IconCart, IconHanger, IconLayers, IconPercent, IconPill, IconTruck, IconUtensils, type IconProps } from "../components/icons";
+import { IconBag, IconBox, IconCoins, IconCart, IconHanger, IconLayers, IconPercent, IconPill, IconTruck, IconUtensils, type IconProps } from "../components/icons";
 
 // Registre des modules d'activité côté interface. Pour ajouter un métier (pressing, supermarché…) :
 // 1. écrire ses services dans packages/core/src/modules/<id>/ et ses tables en migration (si le métier en a besoin) ;
@@ -381,6 +381,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         icon: IconTruck,
         permission: "manage_sales",
         Page: lazy(() => import("../features/gas/GasToursPage").then((m) => ({ default: m.GasToursPage }))),
+      },
+      {
+        key: "module:gaz:treasury",
+        labelKey: "gas.nav.treasury",
+        icon: IconCoins,
+        permission: "approve_actions",
+        Page: lazy(() => import("../features/gas/GasTreasuryPage").then((m) => ({ default: m.GasTreasuryPage }))),
       },
       {
         key: "module:gaz:receive",

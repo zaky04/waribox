@@ -624,6 +624,25 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   versement = dépense « Salaires » verrouillée (`registerExpenseLock`), annulable avec motif. La commission **ne se déduit pas**
   des espèces remises (le cahier le suggérait) : elle se verse à part. Limites : tout est réservé au Maître (tables hors
   instantané), pas de plafond de chargement, un chargement ne se complète pas après le départ (sauf commande créée en route).
+  **Caisse et trésorerie** ([GasTreasuryService.ts](packages/core/src/modules/gas/GasTreasuryService.ts), onglet « Trésorerie »,
+  migration 74) : **deux caisses = une LECTURE calculée** sur une période (`getTwoCashView`), jamais deux soldes tenus :
+  roulement = coût du gaz vendu (`getIncomeStatement.cogs`) + consignes nettes, marge = ventes − coût, puis charges, pertes, net ;
+  aucun argent ne passe de l'une à l'autre. **Paiement mobile** : toute vente d'un dépôt de gaz payée en `mobile_money` exige
+  `extensions.gaz.mobile = { operator: wave|orange|mtn, reference }` (4 à 6 lettres/chiffres), vérifié par le crochet de vente
+  (`recordMobilePaymentInTx`, table `gas_mobile_payments`, une ligne par vente) : sans cela toute la vente est refusée. La
+  colonne `payments.method` reste `mobile_money` (aucun changement du cœur, rien dans la synchro) ; `SaleExtensionContext`
+  reçoit `amountPaid` et `SalePanelProps` le mode de paiement. Livraison payée en mobile : `completeDelivery({ mobile })`
+  (saisie par fenêtres de dialogue). `getMobileTotals` = total attendu et références par opérateur, à pointer sur le téléphone
+  marchand. **Coffre / banque** (`gas_vault_movements`, droit `approve_actions`, Maître seulement) : un versement sort des
+  espèces du tiroir sans être une charge (paiements miroir `gas_vault_in` / `gas_vault_out`, `drawer` ±1, `cashFlow: none` : la
+  trésorerie reste la même, donc pas de ligne de bilan à part) ; retrait plafonné au solde ; **annuler ne supprime rien** (motif,
+  ligne miroir inverse datée du jour, refusé si un retrait a repris une partie). **Justificatif des dépenses** : `expenses.receipt_image`
+  (vignette, ≤ 60 000 caractères, jamais renvoyée par `listExpenses` : `hasReceipt` + `getExpenseReceipt`) ; au-dessus de
+  `business_settings.gas_expense_photo_threshold` (réglé dans Trésorerie, 0 = jamais) un dépôt de gaz refuse la dépense sans photo
+  (`createExpense` seulement : les versements de commission en sont dispensés). Le plafond de caisse reste celui des
+  **approbations existantes** (seuil + PIN ou validation ultérieure) : pas d'OTP à distance. Limites : la photo reste sur
+  l'appareil (non répliquée), l'appareil photo n'est imposé que sur téléphone (`capture`), la consigne et le remboursement payés
+  en mobile n'ont pas d'opérateur, pas de provision de charges fixes, pas de rattachement de la dépense à un véhicule.
 
 ## Environnement de dev (spécifique à cette machine)
 

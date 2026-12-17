@@ -5566,3 +5566,17 @@ Gaz), migration 73, tests `GasTours.test.ts` (13).
 - Non fait à l'écran : versement et annulation d'une commission, clôture forcée, troc en livraison (couverts par les tests),
   impression d'un bon de sortie (cahier : ticket Bluetooth, hors lot). Base d'essai restée dans le navigateur intégré
   (origine localhost:5173) : à effacer si gênante. Reste au plan : lots 3 (caisse), 4 (paie), 5 (audits).
+
+## 2026-12-17 — Gaz, lot 3 : caisse et trésorerie
+
+Branche `feat/gaz-caisse-tresorerie`, créée à partir de `feat/gaz-tournees` (PR 54 pas encore fusionnée : la migration 74 suit la 73).
+Règles validées avec l'utilisateur : deux caisses en **vue calculée** (pas deux comptes réels) ; Wave / Orange Money / MTN MoMo =
+**opérateur + référence** (4 à 6 caractères) obligatoires sur le paiement ; versement tiroir → coffre/banque avec retrait possible,
+motif à l'annulation, droit de responsable ; photo du justificatif au-delà d'un seuil réglable, plafond = approbations existantes.
+Détail dans `CLAUDE.md` (section Gaz, « Caisse et trésorerie »), tests `GasTreasury.test.ts` (8).
+
+- Choix : l'opérateur et la référence sont dans une table du module (`gas_mobile_payments`) plutôt qu'en colonnes de `payments` :
+  ni changement de la synchro ni du cœur ; seuls `SaleExtensionContext.amountPaid` et `SalePanelProps.paymentMethod` sont ajoutés.
+- Choix : les versements ne touchent pas la trésorerie (l'argent reste à l'entreprise), seulement le tiroir : le bilan n'a donc pas
+  de ligne « coffre » à ajouter.
+- Non fait : OTP à distance, provision des charges fixes, rattachement des dépenses à un véhicule, bon de sortie imprimable.

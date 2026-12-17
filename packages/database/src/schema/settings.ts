@@ -167,6 +167,8 @@ export const businessSettings = sqliteTable("business_settings", {
   // approbation ; NULL = pas de contrôle.
   approvalDiscountThreshold: real("approval_discount_threshold").default(0),
   approvalExpenseThreshold: real("approval_expense_threshold").default(0),
+  // Dépôt de gaz : une dépense au-dessus de ce montant exige la photo du justificatif (0 = jamais).
+  gasExpensePhotoThreshold: real("gas_expense_photo_threshold").notNull().default(0),
   approvalPointsThreshold: real("approval_points_threshold").default(0),
   // Modification d'un ticket encaissé, annulation, retour arrière d'un retrait (0 par défaut).
   approvalTicketThreshold: real("approval_ticket_threshold").default(0),

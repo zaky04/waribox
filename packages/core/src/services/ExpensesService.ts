@@ -1,6 +1,7 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
-import { and, desc, eq, gte, like, lte, or } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, like, lte, or, sql } from "drizzle-orm";
+import { cleanProductImage } from "../domain/productImage";
 import { logAction } from "./AuditService";
 import { formatMoneyPlain, t } from "@gestion-boutique/i18n";
 import { ApprovalQueuedError, buildApprovalRequestCreatedEvent, checkApproval, createApprovalRequest, requireApproval, requireApprovalDeferrable, verifyApprovalInput, type ApprovalInput } from "./ApprovalService";
@@ -35,6 +36,8 @@ export interface CreateExpenseInput {
   paymentMethod?: string;
   userId?: number;
   storeId?: number;
+  // Photo du justificatif (vignette) : exigée au-delà d'un seuil pour un dépôt de gaz (GasTreasuryService).
+  receiptImage?: string;
   // Approbation d'un responsable (dépense au-delà du plafond de l'utilisateur).
   approval?: ApprovalInput;
 }
@@ -52,6 +55,8 @@ export async function createExpense(
 ) {
   requirePermission(actingPermissions, "manage_expenses");
   assertValidAmount(input.amount);
+  input = { ...input, receiptImage: cleanProductImage(input.receiptImage) ?? undefined };
+  await assertReceiptIfRequired(db, input);
   const { approvedBy, deferred } = await requireApprovalDeferrable(db, {
     kind: "expense",
     amount: input.amount,
@@ -115,6 +120,7 @@ export async function insertExpenseInTransaction(
         paymentMethod: input.paymentMethod,
         userId: input.userId,
         storeId: input.storeId,
+        receiptImage: input.receiptImage ?? null,
       })
       .returning()
       .get();
@@ -308,9 +314,27 @@ export async function listExpenses(db: Database, filters: ExpenseFilters = {}) {
     conditions.push(or(like(schema.expenses.category, pattern), like(schema.expenses.note, pattern)));
   }
 
+  // La photo du justificatif ne suit pas la liste (lourde) : `hasReceipt` + getExpenseReceipt.
+  const { receiptImage: _receiptImage, ...columns } = getTableColumns(schema.expenses);
   const query = db
-    .select()
+    .select({ ...columns, hasReceipt: sql<number>`${schema.expenses.receiptImage} IS NOT NULL` })
     .from(schema.expenses)
     .orderBy(desc(schema.expenses.expenseDate), desc(schema.expenses.id));
   return conditions.length > 0 ? query.where(and(...conditions)) : query;
+}
+
+export async function getExpenseReceipt(db: Database, id: number): Promise<string | null> {
+  const row = await db.select({ image: schema.expenses.receiptImage }).from(schema.expenses).where(eq(schema.expenses.id, id)).get();
+  return row?.image ?? null;
+}
+
+// Dépôt de gaz : au-dessus du seuil réglé (0 = jamais), la dépense exige la photo du reçu ou du compteur.
+async function assertReceiptIfRequired(db: Database, input: CreateExpenseInput): Promise<void> {
+  if (input.receiptImage) return;
+  const settings = await db
+    .select({ sector: schema.businessSettings.sectorType, threshold: schema.businessSettings.gasExpensePhotoThreshold })
+    .from(schema.businessSettings)
+    .get();
+  if (settings?.sector !== "gaz" || !(Number(settings.threshold) > 0)) return;
+  if (input.amount > Number(settings.threshold)) throw new Error(t("gas.errors.receiptRequired", { amount: formatMoneyPlain(Number(settings.threshold)) }));
 }

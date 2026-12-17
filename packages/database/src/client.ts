@@ -1544,6 +1544,38 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  // Gaz : opérateur et référence des paiements mobiles, coffre / banque, photo du justificatif des dépenses.
+  {
+    id: 74,
+    statements: [
+      "ALTER TABLE expenses ADD COLUMN receipt_image TEXT",
+      "ALTER TABLE business_settings ADD COLUMN gas_expense_photo_threshold REAL NOT NULL DEFAULT 0",
+      `CREATE TABLE gas_mobile_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        sale_id INTEGER NOT NULL,
+        operator TEXT NOT NULL,
+        reference TEXT NOT NULL,
+        amount REAL NOT NULL,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_mobile_payments_sale ON gas_mobile_payments(sale_id)",
+      `CREATE TABLE gas_vault_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        destination TEXT NOT NULL,
+        amount REAL NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancel_reason TEXT,
+        cancelled_by INTEGER
+      )`,
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

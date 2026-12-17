@@ -16,6 +16,7 @@ import { usePrinter } from "../printer/usePrinter";
 import { OpenCashSessionScreen } from "../sales/OpenCashSessionScreen";
 import { buildSaleReceiptData } from "../sales/saleReceipt";
 import { useCashSession } from "../sales/useCashSession";
+import { askMobilePayment } from "./MobilePaymentFields";
 
 type Customer = typeof schema.customers.$inferSelect;
 type Row = GasDelivery & { customerName: string; driverName: string | null };
@@ -246,7 +247,7 @@ export function GasDeliveriesPage() {
                     )}
                     {r.status === "pending" && user && (
                       <>
-                        <button type="button" style={primaryButtonStyle} onClick={() => void run(() => completeDelivery(db, { deliveryId: r.id, userId: user.id }, perms), t("gas.deliveries.completed"))}>{t("gas.deliveries.complete")}</button>{" "}
+                        <button type="button" style={primaryButtonStyle} onClick={() => { const mobileData = r.paymentMethod === "mobile_money" ? askMobilePayment(t) : undefined; if (mobileData === null) return; void run(() => completeDelivery(db, { deliveryId: r.id, userId: user.id, mobile: mobileData }, perms), t("gas.deliveries.completed")); }}>{t("gas.deliveries.complete")}</button>{" "}
                         <button type="button" style={secondary} onClick={() => { const reason = window.prompt(t("gas.deliveries.failReason")); if (reason) void run(() => failDelivery(db, r.id, reason, user.id, perms)); }}>{t("gas.deliveries.fail")}</button>{" "}
                         <button type="button" style={secondary} onClick={() => void run(() => cancelDelivery(db, r.id, user.id, perms))}>{t("gas.common.cancel")}</button>
                       </>
