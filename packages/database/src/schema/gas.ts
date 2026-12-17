@@ -291,3 +291,93 @@ export const gasVaultMovements = sqliteTable("gas_vault_movements", {
   cancelReason: text("cancel_reason"),
   cancelledBy: integer("cancelled_by"),
 });
+
+// Paie d'un dépôt de gaz (migration 75). Un employé n'est pas forcément un utilisateur (gardien) : `userId` ne sert qu'à
+// retrouver ses commissions de livraison. Données sensibles, hors instantané réseau (Maître seulement).
+export const gasPayrollStaff = sqliteTable("gas_payroll_staff", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  name: text("name").notNull(),
+  job: text("job"),
+  userId: integer("user_id"),
+  baseSalary: real("base_salary").notNull().default(0),
+  active: integer("active").notNull().default(1),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Avance sur salaire : sortie d'argent immédiate (dépense « Salaires »), reprise sur la fiche de paie du mois.
+export const gasPayrollAdvances = sqliteTable("gas_payroll_advances", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  staffId: integer("staff_id").notNull(),
+  amount: real("amount").notNull(),
+  method: text("method").notNull(),
+  expenseId: integer("expense_id").notNull(),
+  note: text("note"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: integer("cancelled_by"),
+});
+
+// Prime saisie à la main pour un mois (« AAAA-MM »), avec son motif.
+export const gasPayrollBonuses = sqliteTable("gas_payroll_bonuses", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  staffId: integer("staff_id").notNull(),
+  period: text("period").notNull(),
+  amount: real("amount").notNull(),
+  reason: text("reason").notNull(),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: integer("cancelled_by"),
+});
+
+// Retenue : proposée depuis un comptage avec manque (`countId`, jamais plus que la valeur du manque) ou libre avec motif.
+// Elle attend dans le « reste à retenir » et se déduit des fiches de paie, par tranches.
+export const gasPayrollDeductions = sqliteTable("gas_payroll_deductions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  staffId: integer("staff_id").notNull(),
+  countId: integer("count_id"),
+  amount: real("amount").notNull(),
+  reason: text("reason").notNull(),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: integer("cancelled_by"),
+});
+
+// Fiche de paie payée : chiffres figés. Net = base + primes - avances - retenues appliquées (jamais négatif).
+export const gasPayrollSlips = sqliteTable("gas_payroll_slips", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  staffId: integer("staff_id").notNull(),
+  period: text("period").notNull(),
+  baseSalary: real("base_salary").notNull(),
+  bonuses: real("bonuses").notNull(),
+  advances: real("advances").notNull(),
+  deductions: real("deductions").notNull(),
+  net: real("net").notNull(),
+  method: text("method").notNull(),
+  expenseId: integer("expense_id"), // NULL quand le net est nul (tout a été avancé)
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: integer("cancelled_by"),
+});
+
+// Charges fixes mensuelles saisies pour la provision (loyer, électricité, eau...). Les salaires de base s'y ajoutent.
+export const gasFixedCharges = sqliteTable("gas_fixed_charges", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  label: text("label").notNull(),
+  monthlyAmount: real("monthly_amount").notNull(),
+  active: integer("active").notNull().default(1),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
