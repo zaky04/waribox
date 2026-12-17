@@ -19,6 +19,9 @@ export const gasProfiles = sqliteTable("gas_profiles", {
   brand: text("brand").notNull().default(""),
   sizeKg: real("size_kg").notNull().default(0),
   depositAmount: real("deposit_amount").notNull().default(0),
+  // Troc entre marques, quand c'est CE modèle que le client rend vide : supplément par bouteille, ou refus.
+  trocSurcharge: real("troc_surcharge").notNull().default(0),
+  trocRefused: integer("troc_refused", { mode: "boolean" }).notNull().default(false),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 
@@ -32,11 +35,33 @@ export const gasEmptyMovements = sqliteTable("gas_empty_movements", {
     .notNull()
     .references(() => stores.id),
   quantityDelta: integer("quantity_delta").notNull(),
-  // 'exchange' | 'exchange_return' | 'customer_return' | 'supplier_return' | 'adjustment'
+  // 'exchange' | 'troc' | 'exchange_return' | 'customer_return' | 'loan_return' | 'supplier_return' | 'adjustment'
   movementType: text("movement_type").notNull(),
   referenceType: text("reference_type"),
   referenceId: integer("reference_id"),
   note: text("note"),
+  // Troc : productId est le modèle de la vide reçue, swapProductId celui de la pleine vendue contre elle ;
+  // swapFee le supplément facturé (compris dans le prix de la vente).
+  swapProductId: integer("swap_product_id").references(() => products.id),
+  swapFee: real("swap_fee").notNull().default(0),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Grand livre des bouteilles PRÊTÉES : parties sans vide ni consigne, dues par le client jusqu'au retour.
+export const gasLoanMovements = sqliteTable("gas_loan_movements", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  customerId: integer("customer_id")
+    .notNull()
+    .references(() => customers.id),
+  productId: integer("product_id")
+    .notNull()
+    .references(() => products.id),
+  bottlesDelta: integer("bottles_delta").notNull(),
+  // 'loan_sale' | 'returned' | 'paid' (perdue ou gardée : devient consignée) | 'refund'
+  movementType: text("movement_type").notNull(),
+  referenceType: text("reference_type"),
+  referenceId: integer("reference_id"),
   createdBy: integer("created_by").references(() => users.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });

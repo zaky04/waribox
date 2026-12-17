@@ -32,6 +32,8 @@ export function GasStockPage() {
   const [brand, setBrand] = useState("");
   const [sizeKg, setSizeKg] = useState("12.5");
   const [deposit, setDeposit] = useState("0");
+  const [surcharge, setSurcharge] = useState("0");
+  const [refused, setRefused] = useState(false);
   const [qty, setQty] = useState("1");
   const [reason, setReason] = useState("");
   const [sign, setSign] = useState<1 | -1>(1);
@@ -75,6 +77,8 @@ export function GasStockPage() {
     setBrand(row.brand);
     setSizeKg(String(row.sizeKg));
     setDeposit(String(row.depositAmount));
+    setSurcharge(String(row.trocSurcharge));
+    setRefused(row.trocRefused);
     setShowForm(true);
   };
 
@@ -82,7 +86,7 @@ export function GasStockPage() {
     <div style={pageStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <h2 style={{ margin: 0 }}>{t("gas.stock.title")}</h2>
-        <button type="button" style={primaryButtonStyle} onClick={() => setShowForm((v) => !v)}>
+        <button type="button" style={primaryButtonStyle} onClick={() => { if (!showForm) { setProductId(""); setBrand(""); setSurcharge("0"); setRefused(false); } setShowForm((v) => !v); }}>
           {showForm ? t("gas.common.close") : t("gas.stock.addProduct")}
         </button>
       </div>
@@ -95,7 +99,7 @@ export function GasStockPage() {
           onSubmit={(e) => {
             e.preventDefault();
             void run(
-              () => upsertGasProfile(db, { productId: Number(productId), brand, sizeKg: Number(sizeKg), depositAmount: Number(deposit), userId: user?.id }, permissions),
+              () => upsertGasProfile(db, { productId: Number(productId), brand, sizeKg: Number(sizeKg), depositAmount: Number(deposit), trocSurcharge: Number(surcharge), trocRefused: refused, userId: user?.id }, permissions),
               () => { setShowForm(false); setProductId(""); setBrand(""); },
             );
           }}
@@ -114,6 +118,11 @@ export function GasStockPage() {
             {t("gas.stock.deposit")}
             <input style={inputStyle} type="number" min="0" step="1" value={deposit} onChange={(e) => setDeposit(e.target.value)} required />
           </label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+            {t("gas.stock.trocSurcharge")}
+            <input style={inputStyle} type="number" min="0" step="1" value={surcharge} onChange={(e) => setSurcharge(e.target.value)} disabled={refused} required />
+          </label>
+          <label><input type="checkbox" checked={refused} onChange={(e) => setRefused(e.target.checked)} /> {t("gas.stock.trocRefused")}</label>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="submit" style={primaryButtonStyle}>{t("gas.common.save")}</button>
             <button type="button" style={secondaryButton} onClick={() => setShowForm(false)}>{t("gas.common.cancel")}</button>
@@ -134,7 +143,9 @@ export function GasStockPage() {
                 <th style={thStyle}>{t("gas.stock.emptyCol")}</th>
                 <th style={thStyle}>{t("gas.stock.defectiveCol")}</th>
                 <th style={thStyle}>{t("gas.stock.atCustomers")}</th>
+                <th style={thStyle}>{t("gas.stock.lent")}</th>
                 <th style={thStyle}>{t("gas.stock.park")}</th>
+                <th style={thStyle}>{t("gas.stock.trocNet")}</th>
                 <th style={thStyle}>{t("gas.stock.deposit")}</th>
                 <th style={thStyle} />
               </tr>
@@ -152,7 +163,9 @@ export function GasStockPage() {
                   <td style={tdStyle}>{r.empty}</td>
                   <td style={tdStyle}>{r.defective > 0 ? <span style={badgeStyle("warning")}>{r.defective}</span> : 0}</td>
                   <td style={tdStyle}>{r.atCustomers}</td>
+                  <td style={tdStyle}>{r.lent}</td>
                   <td style={tdStyle}><strong>{r.park}</strong></td>
+                  <td style={tdStyle}>{r.trocNet > 0 ? <span style={badgeStyle("warning")}>+{r.trocNet}</span> : r.trocNet}</td>
                   <td style={tdStyle}>{r.depositAmount}</td>
                   <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
                     <button type="button" style={secondaryButton} onClick={() => { setAction({ kind: "adjust", row: r }); setQty("1"); setReason(""); setSign(1); }}>{t("gas.stock.adjust")}</button>{" "}
@@ -167,6 +180,8 @@ export function GasStockPage() {
           </table>
         </div>
       )}
+
+      {rows.some((r) => r.trocNet !== 0) && <p style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("gas.stock.trocHint")}</p>}
 
       {defective.length > 0 && storeId !== undefined && (
         <div style={{ ...cardStyle, flexDirection: "column", alignItems: "stretch", gap: 8, marginTop: 12 }}>
