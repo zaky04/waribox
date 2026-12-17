@@ -43,7 +43,8 @@ export function GasDeliveriesPage() {
   const [customerId, setCustomerId] = useState("");
   const [productId, setProductId] = useState("");
   const [qty, setQty] = useState("1");
-  const [mode, setMode] = useState<"exchange" | "deposit">("exchange");
+  const [mode, setMode] = useState<"exchange" | "deposit" | "loan" | "troc">("exchange");
+  const [trocId, setTrocId] = useState("");
   const [method, setMethod] = useState<"cash" | "card" | "mobile_money" | "credit">("cash");
   const [driverId, setDriverId] = useState("");
   const [address, setAddress] = useState("");
@@ -80,6 +81,8 @@ export function GasDeliveriesPage() {
   };
 
   const perms = user?.permissions ?? {};
+  const selected = stock.find((r) => String(r.productId) === productId);
+  const trocModels = selected ? stock.filter((r) => r.productId !== selected.productId && r.sizeKg === selected.sizeKg && !r.trocRefused) : [];
   const recover = (saleId?: number) => {
     if (!user || !recovering) return;
     const { row, sales } = recovering;
@@ -117,8 +120,8 @@ export function GasDeliveriesPage() {
           e.preventDefault();
           if (!user || storeId === undefined) return;
           void run(async () => {
-            await createDelivery(db, { storeId, customerId: Number(customerId), items: [{ productId: Number(productId), quantity: Number(qty) }], mode, paymentMethod: method, address, slot, driverId: driverId ? Number(driverId) : undefined, deliveryFee: Number(deliveryFee) || 0, userId: user.id }, perms);
-            setProductId(""); setCustomerId(""); setQty("1"); setAddress(""); setDeliveryFee("");
+            await createDelivery(db, { storeId, customerId: Number(customerId), items: [{ productId: Number(productId), quantity: Number(qty), mode, ...(mode === "troc" ? { trocProductId: Number(trocId) } : {}) }], mode: "exchange", paymentMethod: method, address, slot, driverId: driverId ? Number(driverId) : undefined, deliveryFee: Number(deliveryFee) || 0, userId: user.id }, perms);
+            setProductId(""); setTrocId(""); setCustomerId(""); setQty("1"); setAddress(""); setDeliveryFee("");
           });
         }}
       >
@@ -138,7 +141,18 @@ export function GasDeliveriesPage() {
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           <label><input type="radio" checked={mode === "exchange"} onChange={() => setMode("exchange")} /> {t("gas.sale.modeExchange")}</label>
           <label><input type="radio" checked={mode === "deposit"} onChange={() => setMode("deposit")} /> {t("gas.sale.modeDeposit")}</label>
+          <label><input type="radio" checked={mode === "loan"} onChange={() => setMode("loan")} /> {t("gas.sale.modeLoan")}</label>
+          <label><input type="radio" checked={mode === "troc"} onChange={() => setMode("troc")} /> {t("gas.sale.modeTroc")}</label>
         </div>
+        {mode === "troc" && selected && (trocModels.length === 0 ? (
+          <small role="alert">{t("gas.sale.noTrocModel")}</small>
+        ) : (
+          <select style={inputStyle} aria-label={t("gas.sale.trocPick")} value={trocId} onChange={(e) => setTrocId(e.target.value)} required>
+            <option value="">{t("gas.sale.trocPick")}</option>
+            {trocModels.map((r) => <option key={r.productId} value={r.productId}>{`${r.brand || r.name} ${r.sizeKg} kg${r.trocSurcharge > 0 ? ` (+${r.trocSurcharge})` : ""}`}</option>)}
+          </select>
+        ))}
+        {mode === "loan" && <small>{t("gas.sale.loanNote")}</small>}
         <select style={inputStyle} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
           <option value="cash">{t("gas.sale.cash")}</option>
           <option value="mobile_money">{t("gas.sale.mobileMoney")}</option>
@@ -216,7 +230,7 @@ export function GasDeliveriesPage() {
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td style={tdStyle}>{r.customerName}<div style={{ fontSize: 12, color: "var(--color-text-muted)" }}>{[r.address, r.driverName].filter(Boolean).join(" · ")}</div></td>
-                  <td style={tdStyle}>{r.items.map((i) => `${i.quantity} × ${productName(i.productId)}`).join(", ")} ({t(r.mode === "deposit" ? "gas.sale.modeDeposit" : "gas.sale.modeExchange")}){r.deliveryFee > 0 ? ` + ${t("gas.receipt.deliveryFee")} ${r.deliveryFee}` : ""}</td>
+                  <td style={tdStyle}>{r.items.map((i) => `${i.quantity} × ${productName(i.productId)}${i.mode === "troc" && i.trocProductId ? ` (${t("gas.deliveries.lineTrocFrom", { model: productName(i.trocProductId) })})` : ""}`).join(", ")} ({t(`gas.sale.mode${{ exchange: "Exchange", deposit: "Deposit", loan: "Loan", troc: "Troc" }[r.items[0]?.mode ?? (r.mode as "exchange" | "deposit")]}`)}{r.items.length > 1 ? ` · ${t("gas.deliveries.modeMixed")}` : ""}){r.tourId != null ? ` · ${t("gas.deliveries.tourOf", { id: r.tourId })}` : ""}{r.deliveryFee > 0 ? ` + ${t("gas.receipt.deliveryFee")} ${r.deliveryFee}` : ""}</td>
                   <td style={tdStyle}><span style={badgeStyle(r.status === "delivered" ? "ok" : r.status === "failed" ? "danger" : "warning")}>{t(`gas.deliveries.state.${r.status}`)}</span></td>
                   <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
                     {r.status === "delivering" && user && (

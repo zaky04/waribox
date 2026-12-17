@@ -113,6 +113,8 @@ export const gasDeliveries = sqliteTable("gas_deliveries", {
   deliveryFee: real("delivery_fee").notNull().default(0),
   deliveredAt: text("delivered_at"),
   settlementId: integer("settlement_id"),
+  // Tournée (gas_tours) dont cette commande fait partie : ses bouteilles sont déjà sur le véhicule.
+  tourId: integer("tour_id"),
   failedReason: text("failed_reason"),
   createdBy: integer("created_by").references(() => users.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
@@ -188,4 +190,76 @@ export const gasCounts = sqliteTable("gas_counts", {
   note: text("note"),
   createdBy: integer("created_by").references(() => users.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Tournée d'un livreur : bouteilles pleines chargées (JSON [{ productId, variantId, quantity }]), PIN du livreur au
+// départ et au retour, puis bilan de clôture (attendu / compté, par modèle). Une seule tournée ouverte par livreur.
+export const gasTours = sqliteTable("gas_tours", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id")
+    .notNull()
+    .references(() => stores.id),
+  driverId: integer("driver_id")
+    .notNull()
+    .references(() => users.id),
+  status: text("status").notNull().default("open"), // 'open' | 'closed'
+  loaded: text("loaded").notNull(),
+  // JSON : [{ productId, expectedFull, fullReturned, expectedEmpty, emptiesReturned }] (rempli à la clôture)
+  closing: text("closing"),
+  gapFull: integer("gap_full").notNull().default(0),
+  gapEmpty: integer("gap_empty").notNull().default(0),
+  settlementId: integer("settlement_id"),
+  departPinAt: text("depart_pin_at").notNull(),
+  returnPinAt: text("return_pin_at"),
+  note: text("note"),
+  createdBy: integer("created_by").references(() => users.id),
+  closedBy: integer("closed_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  closedAt: text("closed_at"),
+});
+
+// Barème de commission d'un livreur : montant par bouteille livrée + % des frais de livraison (0 = rien).
+export const gasDriverRates = sqliteTable("gas_driver_rates", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  driverId: integer("driver_id")
+    .notNull()
+    .unique()
+    .references(() => users.id),
+  perBottle: real("per_bottle").notNull().default(0),
+  feePercent: real("fee_percent").notNull().default(0),
+});
+
+// Grand livre des commissions gagnées par les livreurs : une ligne par livraison validée, une ligne négative par
+// remboursement (taux figé). Jamais modifié.
+export const gasDriverCommissionEntries = sqliteTable("gas_driver_commission_entries", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  driverId: integer("driver_id")
+    .notNull()
+    .references(() => users.id),
+  deliveryId: integer("delivery_id").notNull(),
+  saleId: integer("sale_id").notNull(),
+  refundId: integer("refund_id"),
+  bottles: integer("bottles").notNull(),
+  bottleCommission: real("bottle_commission").notNull(),
+  feeCommission: real("fee_commission").notNull(),
+  commission: real("commission").notNull(),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Commission versée : adossée à une dépense (trésorerie et tiroir). Annulée = dépense supprimée, ligne gardée.
+export const gasDriverCommissionPayouts = sqliteTable("gas_driver_commission_payouts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  driverId: integer("driver_id")
+    .notNull()
+    .references(() => users.id),
+  amount: real("amount").notNull(),
+  method: text("method").notNull(),
+  expenseId: integer("expense_id").notNull(),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: integer("cancelled_by"),
 });

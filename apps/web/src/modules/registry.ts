@@ -376,6 +376,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         Page: lazy(() => import("../features/gas/GasDeliveriesPage").then((m) => ({ default: m.GasDeliveriesPage }))),
       },
       {
+        key: "module:gaz:tours",
+        labelKey: "gas.nav.tours",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/gas/GasToursPage").then((m) => ({ default: m.GasToursPage }))),
+      },
+      {
         key: "module:gaz:receive",
         labelKey: "gas.nav.receive",
         icon: IconBag,
