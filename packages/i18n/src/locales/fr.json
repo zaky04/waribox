@@ -4513,7 +4513,15 @@
       "rateInvalid": "Barème invalide : montants positifs, pourcentage entre 0 et 100.",
       "payTooMuch": "Le versement dépasse ce qui est dû ({{due}}).",
       "payoutNotFound": "Versement introuvable.",
-      "expenseLocked": "Cette dépense est un versement de commission de livreur : annulez-le depuis l'écran Tournées."
+      "expenseLocked": "Cette dépense est un versement de commission de livreur : annulez-le depuis l'écran Tournées.",
+      "mobileOperator": "Choisissez l'opérateur du paiement mobile (Wave, Orange Money ou MTN MoMo).",
+      "mobileReference": "Saisissez la référence de la transaction : les 4 à 6 derniers caractères, lettres et chiffres.",
+      "vaultInvalid": "Versement invalide.",
+      "vaultInsufficient": "Le solde du coffre ou de la banque ne couvre pas ce montant.",
+      "vaultReasonRequired": "Indiquez le motif de l'annulation.",
+      "vaultNotFound": "Versement introuvable ou déjà annulé.",
+      "thresholdInvalid": "Le seuil doit être un montant positif ou nul.",
+      "receiptRequired": "Photo du justificatif obligatoire au-dessus de {{amount}}."
     },
     "nav": {
       "stock": "Bouteilles",
@@ -4522,7 +4530,8 @@
       "deliveries": "Livraisons",
       "receive": "Réception gaz",
       "count": "Comptage du soir",
-      "tours": "Tournées"
+      "tours": "Tournées",
+      "treasury": "Trésorerie"
     },
     "common": {
       "close": "Fermer",
@@ -4825,6 +4834,73 @@
       "newOrder": "Nouvelle commande dans cette tournée",
       "inTour": "Tournée n° {{id}}",
       "back": "Retour à l'accueil"
+    },
+    "treasury": {
+      "title": "Trésorerie",
+      "from": "Du",
+      "to": "Au",
+      "cancel": "Annuler",
+      "twoCash": "Deux caisses",
+      "roulement": "Caisse Roulement",
+      "roulementHint": "Coût du gaz vendu + consignes encaissées : sert à racheter du gaz et des bouteilles.",
+      "cogs": "Coût du gaz vendu",
+      "depositsNet": "Consignes nettes",
+      "marge": "Caisse Marge",
+      "margeHint": "Ventes moins coût du gaz, puis les charges : c'est ici que se paient loyer, salaires et carburant.",
+      "revenue": "Ventes",
+      "grossMargin": "Marge brute",
+      "expenses": "Charges",
+      "losses": "Pertes",
+      "net": "Résultat net",
+      "viewNote": "Lecture calculée sur la période : aucun argent ne passe d'une caisse à l'autre.",
+      "mobile": "Paiements mobiles",
+      "mobileHint": "Total attendu par opérateur et références à pointer sur le téléphone marchand.",
+      "operator": {
+        "wave": "Wave",
+        "orange": "Orange Money",
+        "mtn": "MTN MoMo"
+      },
+      "none": "Aucun paiement sur la période.",
+      "reference": "Référence",
+      "vault": "Coffre et banque",
+      "vaultBalance": "Coffre",
+      "bankBalance": "Banque",
+      "destination": {
+        "vault": "Coffre",
+        "bank": "Banque"
+      },
+      "kind": {
+        "deposit": "Versement",
+        "withdrawal": "Retrait"
+      },
+      "amount": "Montant",
+      "note": "Note",
+      "record": "Enregistrer",
+      "history": "Historique",
+      "cancelled": "Annulé : {{reason}}",
+      "cancelAction": "Annuler le mouvement",
+      "reason": "Motif de l'annulation",
+      "noMovement": "Aucun mouvement.",
+      "vaultHint": "Un versement sort des espèces du tiroir sans être une charge. Réservé à un responsable.",
+      "needCash": "Une caisse ouverte est nécessaire pour verser ou reprendre des espèces.",
+      "done": "Enregistré.",
+      "photo": "Justificatif des dépenses",
+      "photoHint": "Au-dessus de ce montant, la photo du reçu est obligatoire (0 = jamais).",
+      "threshold": "Seuil",
+      "save": "Enregistrer le seuil",
+      "close": "Fermer"
+    },
+    "mobilePay": {
+      "title": "Paiement mobile",
+      "operator": "Opérateur",
+      "reference": "Référence (4 à 6 caractères)",
+      "choose": "Choisir"
+    },
+    "expenseReceipt": {
+      "receipt": "Photo du justificatif",
+      "receiptRequired": "Photo obligatoire au-dessus de {{amount}}",
+      "hasReceipt": "Justificatif",
+      "view": "Voir"
     }
   },
   "supermarche": {

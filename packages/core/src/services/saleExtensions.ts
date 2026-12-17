@@ -13,6 +13,8 @@ export interface SaleExtensionContext {
   userId: number;
   items: { variantId: number; quantity: number; locationId?: number }[];
   paymentMethod: string;
+  /** Montant encaissé à la vente (plafonné au total ; 0 si tout est à crédit). */
+  amountPaid: number;
   /** Données propres au module, telles que fournies par l'écran de vente. */
   data: unknown;
 }

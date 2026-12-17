@@ -5,17 +5,19 @@ import { useDatabase } from "../../app/DatabaseProvider";
 import { inputStyle } from "../../components/sharedStyles";
 import { formatMoney } from "../../lib/format";
 import type { SalePanelProps } from "../../modules/salePanel";
+import { EMPTY_MOBILE, MobilePaymentFields, toMobileData, type MobileFieldsValue } from "./MobilePaymentFields";
 
 const hintStyle = { color: "var(--color-text-muted)", fontSize: 13 } as const;
 
 // Bouteilles sur l'écran Ventes : échange par défaut (le client rapporte une vide), sauf les bouteilles consignées ou
 // prêtées. Le troc entre marques se fait sur Vente gaz (son supplément change le prix).
-export function GasSalePanel({ storeId, lines, clientPicker, onChange }: SalePanelProps) {
+export function GasSalePanel({ storeId, paymentMethod, lines, clientPicker, onChange }: SalePanelProps) {
   const { t } = useTranslation();
   const db = useDatabase();
   const [rows, setRows] = useState<GasStockRow[]>([]);
   const [deposits, setDeposits] = useState<Record<number, string>>({});
   const [loans, setLoans] = useState<Record<number, string>>({});
+  const [mobile, setMobile] = useState<MobileFieldsValue>(EMPTY_MOBILE);
 
   useEffect(() => {
     void listGasStock(db, storeId).then(setRows);
@@ -34,6 +36,7 @@ export function GasSalePanel({ storeId, lines, clientPicker, onChange }: SalePan
 
   const data: GasSaleData = {
     lines: bottles.map((b) => ({ variantId: b.variantId, mode: b.deposited > 0 ? "deposit" : b.lent > 0 ? "loan" : "exchange", deposits: b.deposited, loans: b.lent })),
+    mobile: toMobileData(paymentMethod ?? "", mobile),
   };
   const key = JSON.stringify(data);
   useEffect(() => {
@@ -79,6 +82,7 @@ export function GasSalePanel({ storeId, lines, clientPicker, onChange }: SalePan
           <span style={hintStyle}>{t("gas.panel.summary", { empties: b.quantity - b.deposited - b.lent, loans: b.lent, amount: formatMoney(b.deposit) })}</span>
         </div>
       ))}
+      {paymentMethod === "mobile_money" && <MobilePaymentFields value={mobile} onChange={setMobile} />}
       {needsCustomer && (
         <>
           {total > 0 && <strong>{t("gas.panel.toCollect", { amount: formatMoney(total) })}</strong>}

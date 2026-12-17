@@ -12,6 +12,7 @@ import { usePrinter } from "../printer/usePrinter";
 import { OpenCashSessionScreen } from "../sales/OpenCashSessionScreen";
 import { buildSaleReceiptData } from "../sales/saleReceipt";
 import { useCashSession } from "../sales/useCashSession";
+import { EMPTY_MOBILE, MobilePaymentFields, toMobileData, type MobileFieldsValue } from "./MobilePaymentFields";
 
 type Customer = typeof schema.customers.$inferSelect;
 type Mode = "exchange" | "deposit" | "loan" | "troc";
@@ -24,6 +25,7 @@ export function GasSalePage() {
   const db = useDatabase();
   const { user, currentStoreId } = useAuth();
   const [rows, setRows] = useState<GasStockRow[]>([]);
+  const [mobile, setMobile] = useState<MobileFieldsValue>(EMPTY_MOBILE);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [productId, setProductId] = useState("");
   const [mode, setMode] = useState<Mode>("exchange");
@@ -71,7 +73,7 @@ export function GasSalePage() {
     setBusy(true);
     try {
       const locations = await ensureLocationsForStore(db, currentStoreId);
-      const gas: GasSaleData = { lines: [{ variantId: row.variantId, mode, trocProductId: troc?.productId }] };
+      const gas: GasSaleData = { lines: [{ variantId: row.variantId, mode, trocProductId: troc?.productId }], mobile: toMobileData(method, mobile) };
       const sale = await createSale(
         db,
         {
@@ -95,6 +97,7 @@ export function GasSalePage() {
       setTrocId("");
       setMode("exchange");
       setCustomerId("");
+      setMobile(EMPTY_MOBILE);
       setQty("1");
       await refresh();
     } catch (err) {
@@ -150,6 +153,7 @@ export function GasSalePage() {
             <option value="card">{t("gas.sale.card")}</option>
             <option value="credit">{t("gas.sale.credit")}</option>
           </select>
+          {method === "mobile_money" && <MobilePaymentFields value={mobile} onChange={setMobile} />}
           {row && (
             <div style={{ borderTop: "1px solid var(--color-border)", paddingTop: 8 }}>
               <div>{t("gas.sale.gasLine", { amount: gasTotal })}</div>

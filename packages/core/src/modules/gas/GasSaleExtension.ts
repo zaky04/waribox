@@ -15,6 +15,7 @@ import {
 } from "./GasService";
 import { getCustomerLoan, recordLoanMovementInTx } from "./GasLoanService";
 import { recordDeliveryCommission } from "./GasDriverCommissions";
+import { recordMobilePaymentInTx } from "./GasTreasuryService";
 
 export const GAS_MODULE_ID = "gaz";
 
@@ -36,6 +37,8 @@ export interface GasSaleData {
    * vente, de sorte qu'un arrêt brutal laisse soit les deux, soit aucun des deux, et qu'elle ne soit vendue qu'une fois.
    */
   delivery?: { id: number; driverId: number; collectedCash: number };
+  /** Paiement mobile (obligatoire quand la vente est payée en mobile money) : opérateur et référence de la transaction. */
+  mobile?: { operator: string; reference: string };
 }
 
 registerSaleHook(GAS_MODULE_ID, async (ctx) => {
@@ -71,6 +74,10 @@ registerSaleHook(GAS_MODULE_ID, async (ctx) => {
       bottles: (JSON.parse(row.items) as { quantity: number }[]).reduce((n, i) => n + i.quantity, 0),
       deliveryFee: row.deliveryFee,
     });
+  }
+  // Paiement mobile : opérateur et référence obligatoires (pointage du soir sur le téléphone marchand).
+  if (ctx.paymentMethod === "mobile_money" && ctx.amountPaid > 0) {
+    await recordMobilePaymentInTx(ctx.db, { storeId: ctx.storeId, saleId: ctx.saleId, amount: ctx.amountPaid, userId: ctx.userId, data: data?.mobile });
   }
   // Le crédit ne s'applique pas à la consigne : elle est payée tout de suite, en espèces par défaut.
   const method = ctx.paymentMethod === "credit" ? "cash" : ctx.paymentMethod;

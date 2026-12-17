@@ -23,6 +23,8 @@ export const expenses = sqliteTable("expenses", {
   note: text("note"),
   paymentMethod: text("payment_method"), // 'cash' | 'card' | 'mobile_money' | 'bank_transfer' | 'other' | null
   userId: integer("user_id").references(() => users.id),
+  // Photo du justificatif (vignette, voir cleanProductImage), exigée au-delà d'un seuil pour un dépôt de gaz. Locale.
+  receiptImage: text("receipt_image"),
   storeId: integer("store_id").references(() => stores.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });

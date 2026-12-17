@@ -5,6 +5,7 @@ export * from "./GasSaleExtension";
 export * from "./GasDeliveryService";
 export * from "./GasTourService";
 export * from "./GasDriverCommissions";
+export * from "./GasTreasuryService";
 export * from "./GasReceiptService";
 export * from "./GasAccountantSection";
 export * from "./GasBalanceSection";

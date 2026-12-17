@@ -13,6 +13,7 @@ import { useApproval } from "../approval/ApprovalProvider";
 import { useAuth } from "../auth/useAuth";
 import { OpenCashSessionScreen } from "../sales/OpenCashSessionScreen";
 import { useCashSession } from "../sales/useCashSession";
+import { askMobilePayment } from "./MobilePaymentFields";
 
 type Customer = typeof schema.customers.$inferSelect;
 type DeliveryRow = GasDelivery & { customerName: string; driverName: string | null };
@@ -261,7 +262,7 @@ export function GasToursPage() {
                 <span style={badgeStyle(d.status === "delivered" ? "ok" : d.status === "failed" ? "danger" : "warning")}>{t(`gas.deliveries.state.${d.status}`)}</span>
                 {d.status === "pending" && user && (
                   <>
-                    <button type="button" style={primaryButtonStyle} onClick={() => void act(() => completeDelivery(db, { deliveryId: d.id, userId: user.id }, perms), t("gas.deliveries.completed"))}>{t("gas.deliveries.complete")}</button>
+                    <button type="button" style={primaryButtonStyle} onClick={() => { const mobileData = d.paymentMethod === "mobile_money" ? askMobilePayment(t) : undefined; if (mobileData === null) return; void act(() => completeDelivery(db, { deliveryId: d.id, userId: user.id, mobile: mobileData }, perms), t("gas.deliveries.completed")); }}>{t("gas.deliveries.complete")}</button>
                     <button type="button" style={secondary} onClick={() => { const reason = window.prompt(t("gas.deliveries.failReason")); if (reason) void act(() => failDelivery(db, d.id, reason, user.id, perms)); }}>{t("gas.deliveries.fail")}</button>
                   </>
                 )}
