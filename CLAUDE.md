@@ -580,8 +580,20 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (`gas_supplier_deposit_movements`, migration 70) : `extensions.gaz.lines[].consigned` à la réception, hors facture et
   hors coût, `gas_supplier_deposit` ; créance au bilan ; récupérée au montant moyen seulement par « Rendre au fournisseur »
   avec le fournisseur choisi (un échange la laisse chez lui). Annuler un achat ne la reprend pas.
-  **Parc et comptage du soir** (`GasParkService.ts`, migration 71) : parc = pleines + vides + défectueuses + consignées chez
-  les clients. **Défectueuse** (`gas_defective_movements`, photo obligatoire) : sort du stock vendable (pleine, FEFO, mouvement
+  **Troc entre marques** (migration 72) : sur l'écran Vente gaz seulement. Le client rend la vide d'un AUTRE modèle de même
+  contenance (`lines[] = { mode: "troc", trocProductId }`), sauf modèle « refusé au troc ». Supplément par bouteille réglé
+  sur la fiche du modèle RENDU (`gas_profiles.troc_surcharge`, 0 par défaut) : il est **compris dans le prix unitaire** de
+  la vente (ticket, TVA, FNE et remboursement suivent sans code propre) et le crochet refuse une vente qui l'oublie (prix
+  avant remise ≥ catalogue + supplément). Mouvement de vides `troc` sur le modèle reçu, `swap_product_id` = modèle vendu ;
+  un remboursement avec remise en stock rend la vide du modèle reçu. La page Bouteilles montre le **solde troc**.
+  **Bouteilles prêtées** ([GasLoanService.ts](packages/core/src/modules/gas/GasLoanService.ts), grand livre
+  `gas_loan_movements`) : ni vide ni consigne, client obligatoire, tout vendeur (Vente gaz ou panneau de la page Ventes,
+  `lines[].loans`), sans plafond ni échéance. Page Consignes (droit `manage_stock`) : soldé par le retour d'une vide du même
+  modèle, ou par le paiement de la consigne au tarif du jour (bouteille perdue ou gardée : elle devient consignée,
+  `gas_deposit` avec `reference_type` « loan »). Rembourser la vente solde ce qui est encore prêté. Ni créance en argent ni
+  dette au bilan. Limites : ni troc ni prêt sur une livraison, pas de troc depuis l'écran Ventes ou un devis.
+  **Parc et comptage du soir** (`GasParkService.ts`, migration 71) : parc = pleines + vides + défectueuses + consignées et
+  prêtées chez les clients. **Défectueuse** (`gas_defective_movements`, photo obligatoire) : sort du stock vendable (pleine, FEFO, mouvement
   `gas_defective`) ou des vides sans être une perte ; le gaz d'une pleine garde son coût, à l'actif du bilan ; échangée par
   le fournisseur ou déclaration annulée (motif) = retour en réserve dans un lot `DEF-<n>` au même coût. **Comptage**
   (`gas_counts`, onglet « Comptage du soir ») : à l'aveugle, tous les modèles d'un coup ; l'attendu n'est calculé qu'à la

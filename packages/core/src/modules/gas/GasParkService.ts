@@ -1,13 +1,14 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { roundMoney } from "../../domain/money";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { cleanProductImage } from "../../domain/productImage";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { logAction } from "../../services/AuditService";
 import { consumeStockFefo, createBatch, getStockLevels, recordMovement } from "../../services/StockService";
+import { getLentByProduct } from "./GasLoanService";
 import { listGasStock, recordEmptyMovementInTx, type GasStockRow } from "./GasService";
 
 // Parc de bouteilles : les défectueuses (fuite, valve cassée) et le comptage du soir.
@@ -221,10 +222,14 @@ export interface GasParkRow extends GasStockRow {
   defective: number;
   /** Bouteilles consignées chez des clients (tous magasins : la consigne suit le client). */
   atCustomers: number;
+  /** Bouteilles prêtées, pas encore rapportées (tous magasins aussi). */
+  lent: number;
+  /** Déséquilibre dû aux trocs dans cette boutique : vides reçues de ce modèle moins pleines vendues contre un autre. */
+  trocNet: number;
   park: number;
 }
 
-/** Parc d'emballages par modèle : pleines + vides + défectueuses + consignées chez les clients. */
+/** Parc d'emballages par modèle : pleines + vides + défectueuses + consignées et prêtées chez les clients. */
 export async function listGasPark(db: Database, storeId: number): Promise<GasParkRow[]> {
   const stock = await listGasStock(db, storeId);
   const defective = await listDefective(db, storeId);
@@ -233,10 +238,19 @@ export async function listGasPark(db: Database, storeId: number): Promise<GasPar
     .from(schema.gasDepositMovements)
     .groupBy(schema.gasDepositMovements.productId);
   const heldByProduct = new Map(held.map((h) => [h.productId, Number(h.bottles)]));
+  const lentByProduct = await getLentByProduct(db);
+  // Les lignes d'un troc (et leurs reprises au remboursement) portent les deux modèles.
+  const swaps = await db
+    .select({ received: schema.gasEmptyMovements.productId, sold: schema.gasEmptyMovements.swapProductId, bottles: schema.gasEmptyMovements.quantityDelta })
+    .from(schema.gasEmptyMovements)
+    .where(and(eq(schema.gasEmptyMovements.storeId, storeId), isNotNull(schema.gasEmptyMovements.swapProductId)));
+  const trocNet = (productId: number) =>
+    swaps.reduce((n, s) => n + (s.received === productId ? s.bottles : 0) - (s.sold === productId ? s.bottles : 0), 0);
   return stock.map((row) => {
     const broken = defective.filter((d) => d.productId === row.productId).reduce((sum, d) => sum + d.bottles, 0);
     const atCustomers = heldByProduct.get(row.productId) ?? 0;
-    return { ...row, defective: broken, atCustomers, park: row.full + row.empty + broken + atCustomers };
+    const lent = lentByProduct.get(row.productId) ?? 0;
+    return { ...row, defective: broken, atCustomers, lent, trocNet: trocNet(row.productId), park: row.full + row.empty + broken + atCustomers + lent };
   });
 }
 
@@ -255,6 +269,9 @@ export interface GasCountLine {
   missing: number;
   /** Consigne unitaire au moment du comptage. */
   depositAmount: number;
+  /** Chez les clients à l'heure du comptage (absents des comptages d'avant le prêt de bouteilles). */
+  atCustomers?: number;
+  lent?: number;
 }
 
 export interface GasCountResult {
@@ -297,6 +314,8 @@ export async function submitGasCount(db: Database, input: SubmitGasCountInput, a
         counted: { full: c.full, empty: c.empty, defective: c.defective },
         missing: expected.full + expected.empty + expected.defective - (c.full + c.empty + c.defective),
         depositAmount: r.depositAmount,
+        atCustomers: r.atCustomers,
+        lent: r.lent,
       };
     });
     const missing = lines.reduce((sum, l) => sum + Math.max(0, l.missing), 0);

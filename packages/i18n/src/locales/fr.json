@@ -4494,7 +4494,14 @@
       "photoRequired": "La photo de la valve ou de la fuite est obligatoire.",
       "notEnoughFull": "Pas assez de bouteilles pleines en stock (disponibles : {{available}}).",
       "notEnoughDefective": "Pas assez de bouteilles défectueuses (enregistrées : {{available}}).",
-      "countIncomplete": "Comptez tous les modèles : chacun doit avoir ses trois quantités."
+      "countIncomplete": "Comptez tous les modèles : chacun doit avoir ses trois quantités.",
+      "surchargeInvalid": "Le supplément de troc ne peut pas être négatif.",
+      "trocModel": "Choisissez la bouteille vide rendue : un autre modèle gaz.",
+      "trocSize": "Le troc exige la même contenance.",
+      "trocRefused": "Les vides de ce modèle ne sont pas reprises au troc.",
+      "trocFeeMissing": "Le supplément de troc ({{amount}}) n'est pas compris dans le prix.",
+      "loanCustomerRequired": "Choisissez le client : une bouteille prêtée doit être rattachée à un client.",
+      "returnExceedsLent": "Ce client ne doit que {{lent}} bouteille(s) de ce modèle."
     },
     "nav": {
       "stock": "Bouteilles",
@@ -4550,7 +4557,12 @@
       "exchanged": "Échangée par le fournisseur",
       "cancelDeclaration": "Erreur de déclaration",
       "photoAlt": "Photo de la bouteille défectueuse",
-      "cancelReason": "Motif (obligatoire pour une erreur de déclaration)"
+      "cancelReason": "Motif (obligatoire pour une erreur de déclaration)",
+      "lent": "Prêtées",
+      "trocNet": "Solde troc",
+      "trocSurcharge": "Supplément de troc (quand le client rend une vide de ce modèle)",
+      "trocRefused": "Refuser ses vides au troc",
+      "trocHint": "Solde troc : vides de ce modèle reçues en troc, moins les pleines de ce modèle vendues contre une autre marque."
     },
     "deposits": {
       "title": "Consignes en circulation",
@@ -4565,11 +4577,22 @@
       "recordReturn": "Enregistrer un retour",
       "returnTitle": "Retour de {{customer}} — {{product}}",
       "refundHint": "Consigne à rembourser : {{amount}}",
-      "returned": "Retour enregistré pour {{customer}}. Consigne à rembourser : {{amount}}."
+      "returned": "Retour enregistré pour {{customer}}. Consigne à rembourser : {{amount}}.",
+      "loansTitle": "Bouteilles prêtées",
+      "loansHint": "Parties sans vide ni consigne. Le prêt se solde au retour d'une vide, ou par le paiement de la consigne si la bouteille est perdue ou gardée.",
+      "loansEmpty": "Aucune bouteille prêtée.",
+      "since": "Depuis le",
+      "loanReturn": "Vide rapportée",
+      "loanPay": "Perdue ou gardée",
+      "loanReturnTitle": "{{customer}} rapporte — {{product}}",
+      "loanPayTitle": "{{customer}} paie la consigne — {{product}}",
+      "loanPayHint": "Consigne à encaisser : {{amount}}. La bouteille devient consignée.",
+      "loanReturned": "Retour enregistré pour {{customer}}.",
+      "loanPaid": "Consigne encaissée pour {{customer}} : {{amount}}."
     },
     "sale": {
       "title": "Vente de gaz",
-      "hint": "Échange : le client rapporte une bouteille vide. Avec consigne : il garde la bouteille et verse une consigne, qui lui sera rendue au retour.",
+      "hint": "Échange : le client rapporte une vide. Avec consigne : il garde la bouteille et verse une consigne, rendue au retour. Prêt : il la doit sans consigne. Troc : il rapporte une vide d'une autre marque.",
       "noProducts": "Aucun produit gaz. Ajoutez-en dans l'onglet Bouteilles.",
       "pickBottle": "Choisir la bouteille",
       "inStock": "{{count}} en rayon",
@@ -4587,7 +4610,13 @@
       "creditNote": "Le gaz ({{amount}}) est mis sur le compte du client ; la consigne est payée tout de suite.",
       "submit": "Enregistrer la vente",
       "done": "Vente enregistrée. Gaz : {{gas}}, consigne : {{deposit}}.",
-      "inReserve": "{{count}} en réserve"
+      "inReserve": "{{count}} en réserve",
+      "modeLoan": "Prêt (bouteille à rapporter)",
+      "modeTroc": "Troc (vide d'une autre marque)",
+      "trocPick": "Vide rendue par le client",
+      "noTrocModel": "Aucune autre marque de même contenance n'est acceptée au troc.",
+      "trocLine": "Dont supplément de troc : {{amount}}",
+      "loanNote": "Ni vide ni consigne : la bouteille reste due par le client."
     },
     "receive": {
       "title": "Réception de gaz",
@@ -4671,14 +4700,18 @@
       "print": "Imprimer le ticket",
       "saveAsPdf": "Enregistrer en PDF",
       "reprint": "Réimprimer le ticket",
-      "noSale": "Aucune vente à imprimer."
+      "noSale": "Aucune vente à imprimer.",
+      "troc": "Troc : {{count}} vide(s) {{brand}} reprise(s)",
+      "trocFee": "Dont supplément de troc : {{amount}}",
+      "loaned": "Bouteille(s) prêtée(s), à rapporter : {{count}}"
     },
     "panel": {
       "title": "Bouteilles de gaz",
       "deposits": "Dont avec consigne (gardées)",
-      "summary": "{{empties}} vide(s) à récupérer · consigne {{amount}}",
+      "summary": "{{empties}} vide(s) à récupérer · {{loans}} prêtée(s) · consigne {{amount}}",
       "toCollect": "Consigne à encaisser en plus : {{amount}}",
-      "customerNeeded": "Une bouteille consignée exige un client."
+      "customerNeeded": "Une bouteille consignée ou prêtée exige un client.",
+      "loans": "Dont prêtées (à rapporter)"
     },
     "journal": {
       "paid": "Consigne de bouteilles versée à {{supplier}}",
@@ -4699,7 +4732,9 @@
       "again": "Nouveau comptage",
       "noGap": "Sans écart",
       "gap": "Écart",
-      "missing": "Manquantes : {{count}}"
+      "missing": "Manquantes : {{count}}",
+      "atCustomers": "Chez les clients (consignées / prêtées)",
+      "park": "Parc total"
     }
   },
   "supermarche": {

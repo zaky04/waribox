@@ -1462,6 +1462,28 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  // Gaz : troc entre marques (supplément, modèle refusé) et bouteilles prêtées.
+  {
+    id: 72,
+    statements: [
+      "ALTER TABLE gas_profiles ADD COLUMN troc_surcharge REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE gas_profiles ADD COLUMN troc_refused INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE gas_empty_movements ADD COLUMN swap_product_id INTEGER REFERENCES products(id)",
+      "ALTER TABLE gas_empty_movements ADD COLUMN swap_fee REAL NOT NULL DEFAULT 0",
+      `CREATE TABLE gas_loan_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL REFERENCES customers(id),
+        product_id INTEGER NOT NULL REFERENCES products(id),
+        bottles_delta INTEGER NOT NULL,
+        movement_type TEXT NOT NULL,
+        reference_type TEXT,
+        reference_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_loan_customer ON gas_loan_movements(customer_id, product_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

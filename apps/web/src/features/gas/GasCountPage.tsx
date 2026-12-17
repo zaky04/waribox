@@ -75,6 +75,8 @@ export function GasCountPage() {
                 <tr>
                   <th style={thStyle}>{t("gas.stock.product")}</th>
                   {FIELDS.map((f) => <th key={f} style={thStyle}>{t(FIELD_KEYS[f])}</th>)}
+                  <th style={thStyle}>{t("gas.count.atCustomers")}</th>
+                  <th style={thStyle}>{t("gas.count.park")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -86,6 +88,9 @@ export function GasCountPage() {
                         <span style={l.expected[f] === l.counted[f] ? undefined : badgeStyle("warning")}>{l.expected[f]} / {l.counted[f]}</span>
                       </td>
                     ))}
+                    {/* Absent des comptages d'avant le prêt de bouteilles. */}
+                    <td style={tdStyle}>{l.lent === undefined ? "—" : `${l.atCustomers} / ${l.lent}`}</td>
+                    <td style={tdStyle}>{l.lent === undefined ? "—" : l.counted.full + l.counted.empty + l.counted.defective + l.atCustomers! + l.lent}</td>
                   </tr>
                 ))}
               </tbody>

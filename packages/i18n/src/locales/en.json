@@ -4494,7 +4494,14 @@
       "photoRequired": "A photo of the valve or leak is required.",
       "notEnoughFull": "Not enough full cylinders in stock (available: {{available}}).",
       "notEnoughDefective": "Not enough faulty cylinders (recorded: {{available}}).",
-      "countIncomplete": "Count every model: each needs its three quantities."
+      "countIncomplete": "Count every model: each needs its three quantities.",
+      "surchargeInvalid": "The swap surcharge cannot be negative.",
+      "trocModel": "Pick the empty bottle handed in: another gas model.",
+      "trocSize": "A brand swap requires the same size.",
+      "trocRefused": "Empties of this model are not accepted for a brand swap.",
+      "trocFeeMissing": "The swap surcharge ({{amount}}) is not included in the price.",
+      "loanCustomerRequired": "Pick the customer: a lent bottle must be tied to a customer.",
+      "returnExceedsLent": "This customer only owes {{lent}} bottle(s) of this model."
     },
     "nav": {
       "stock": "Bottles",
@@ -4550,7 +4557,12 @@
       "exchanged": "Exchanged by supplier",
       "cancelDeclaration": "Reported by mistake",
       "photoAlt": "Photo of the faulty cylinder",
-      "cancelReason": "Reason (required for a reporting mistake)"
+      "cancelReason": "Reason (required for a reporting mistake)",
+      "lent": "Lent",
+      "trocNet": "Swap balance",
+      "trocSurcharge": "Swap surcharge (when the customer hands in an empty of this model)",
+      "trocRefused": "Refuse its empties for swaps",
+      "trocHint": "Swap balance: empties of this model received in swaps, minus full ones of this model sold against another brand."
     },
     "deposits": {
       "title": "Deposits in circulation",
@@ -4565,11 +4577,22 @@
       "recordReturn": "Record a return",
       "returnTitle": "Return from {{customer}} — {{product}}",
       "refundHint": "Deposit to refund: {{amount}}",
-      "returned": "Return recorded for {{customer}}. Deposit to refund: {{amount}}."
+      "returned": "Return recorded for {{customer}}. Deposit to refund: {{amount}}.",
+      "loansTitle": "Lent bottles",
+      "loansHint": "Gone without an empty or a deposit. The loan closes when an empty comes back, or when the deposit is paid for a lost or kept bottle.",
+      "loansEmpty": "No lent bottle.",
+      "since": "Since",
+      "loanReturn": "Empty returned",
+      "loanPay": "Lost or kept",
+      "loanReturnTitle": "{{customer}} returns — {{product}}",
+      "loanPayTitle": "{{customer}} pays the deposit — {{product}}",
+      "loanPayHint": "Deposit to collect: {{amount}}. The bottle becomes a deposit bottle.",
+      "loanReturned": "Return recorded for {{customer}}.",
+      "loanPaid": "Deposit collected for {{customer}}: {{amount}}."
     },
     "sale": {
       "title": "Gas sale",
-      "hint": "Exchange: the customer brings back an empty bottle. With deposit: they keep the bottle and pay a deposit, refunded when they return it.",
+      "hint": "Exchange: the customer brings back an empty. With deposit: they keep the bottle and pay a deposit, refunded on return. Loan: they owe it without a deposit. Brand swap: they bring an empty of another brand.",
       "noProducts": "No gas product. Add some in the Bottles tab.",
       "pickBottle": "Pick the bottle",
       "inStock": "{{count}} on the shop floor",
@@ -4587,7 +4610,13 @@
       "creditNote": "The gas ({{amount}}) goes on the customer's account; the deposit is paid now.",
       "submit": "Record the sale",
       "done": "Sale recorded. Gas: {{gas}}, deposit: {{deposit}}.",
-      "inReserve": "{{count}} in storage"
+      "inReserve": "{{count}} in storage",
+      "modeLoan": "Loan (bottle to bring back)",
+      "modeTroc": "Brand swap (empty of another brand)",
+      "trocPick": "Empty handed in by the customer",
+      "noTrocModel": "No other brand of the same size is accepted for a swap.",
+      "trocLine": "Including swap surcharge: {{amount}}",
+      "loanNote": "No empty and no deposit: the customer still owes the bottle."
     },
     "receive": {
       "title": "Gas receiving",
@@ -4671,14 +4700,18 @@
       "print": "Print receipt",
       "saveAsPdf": "Save as PDF",
       "reprint": "Reprint receipt",
-      "noSale": "No sale to print."
+      "noSale": "No sale to print.",
+      "troc": "Brand swap: {{count}} {{brand}} empty(ies) taken",
+      "trocFee": "Including swap surcharge: {{amount}}",
+      "loaned": "Lent bottle(s), to bring back: {{count}}"
     },
     "panel": {
       "title": "Gas bottles",
       "deposits": "Of which on deposit (kept)",
-      "summary": "{{empties}} empty bottle(s) to collect · deposit {{amount}}",
+      "summary": "{{empties}} empty(ies) to collect · {{loans}} lent · deposit {{amount}}",
       "toCollect": "Deposit to collect on top: {{amount}}",
-      "customerNeeded": "A bottle on deposit requires a customer."
+      "customerNeeded": "A bottle on deposit or lent requires a customer.",
+      "loans": "Of which lent (to bring back)"
     },
     "journal": {
       "paid": "Bottle deposit paid to {{supplier}}",
@@ -4699,7 +4732,9 @@
       "again": "New count",
       "noGap": "No gap",
       "gap": "Gap",
-      "missing": "Missing: {{count}}"
+      "missing": "Missing: {{count}}",
+      "atCustomers": "At customers (deposit / lent)",
+      "park": "Total fleet"
     }
   },
   "supermarche": {

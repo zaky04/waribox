@@ -5536,3 +5536,16 @@ annulation d'une déclaration (couverts par les tests), prise de photo sur un vr
 est une vignette de 400 px ; sur ordinateur, on peut choisir un fichier existant.
 **Restent** du cahier des charges : troc inter-marques et prêt de bouteille, tournées des livreurs, paie.
 
+## 2026-12-16 — Gaz, lot 1 : troc entre marques et bouteilles prêtées
+
+Règles validées par l'utilisateur : troc à contenance égale, supplément fixe par bouteille sur la fiche du modèle rendu,
+modèle refusable ; prêt par tout vendeur, client obligatoire, sans plafond ni échéance ; fin de prêt par retour d'une vide
+ou paiement de la consigne. Détail dans `CLAUDE.md` (section Gaz), migration 72, tests `GasTrocAndLoan.test.ts`.
+
+- Le supplément est dans le prix unitaire plutôt qu'en paiement à part : c'est de la recette, avec TVA et FNE. Contrepartie :
+  une vente en troc négociée sous « catalogue + supplément » est refusée, même avec l'accord d'un responsable (utiliser une
+  remise).
+- Vérifié à l'écran (navigateur intégré, base d'essai effacée ensuite) : troc, prêt, retour, paiement de la consigne, page
+  Bouteilles, comptage, panneau de la page Ventes, anglais et largeur téléphone.
+- Non fait : troc et prêt sur les livraisons (lot 2), troc depuis l'écran Ventes, impression réelle du ticket, mentions de
+  prêt dans le dossier comptable. Un prêt soldé par une vide avant le remboursement de la vente ne la rend pas au client.

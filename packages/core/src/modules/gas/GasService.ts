@@ -1,7 +1,7 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { roundMoney } from "../../domain/money";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly } from "../../domain/relayGuard";
@@ -23,6 +23,10 @@ export interface GasProfileInput {
   brand: string;
   sizeKg: number;
   depositAmount: number;
+  /** Troc : supplément par bouteille quand le client rend une vide de ce modèle. Absent = inchangé. */
+  trocSurcharge?: number;
+  /** Troc : les vides de ce modèle ne sont pas reprises. Absent = inchangé. */
+  trocRefused?: boolean;
   userId?: number;
 }
 
@@ -31,14 +35,22 @@ export async function upsertGasProfile(db: Database, input: GasProfileInput, act
   requirePermission(actingPermissions, "manage_products");
   if (!Number.isFinite(input.sizeKg) || input.sizeKg <= 0) throw new Error(t("gas.errors.sizeInvalid"));
   if (!Number.isFinite(input.depositAmount) || input.depositAmount < 0) throw new Error(t("gas.errors.depositInvalid"));
+  if (input.trocSurcharge !== undefined && (!Number.isFinite(input.trocSurcharge) || input.trocSurcharge < 0)) throw new Error(t("gas.errors.surchargeInvalid"));
   const product = await db.select().from(schema.products).where(eq(schema.products.id, input.productId)).get();
   if (!product) throw new Error(t("gas.errors.productNotFound"));
 
-  const values = { productId: input.productId, brand: input.brand.trim(), sizeKg: input.sizeKg, depositAmount: input.depositAmount };
+  const values = {
+    productId: input.productId,
+    brand: input.brand.trim(),
+    sizeKg: input.sizeKg,
+    depositAmount: input.depositAmount,
+    ...(input.trocSurcharge === undefined ? {} : { trocSurcharge: roundMoney(input.trocSurcharge) }),
+    ...(input.trocRefused === undefined ? {} : { trocRefused: input.trocRefused }),
+  };
   const profile = await db
     .insert(schema.gasProfiles)
     .values(values)
-    .onConflictDoUpdate({ target: schema.gasProfiles.productId, set: { brand: values.brand, sizeKg: values.sizeKg, depositAmount: values.depositAmount } })
+    .onConflictDoUpdate({ target: schema.gasProfiles.productId, set: values })
     .returning()
     .get();
   await logAction(db, { userId: input.userId, action: "upsert_gas_profile", entity: "gas_profile", entityId: profile.id, metadata: values });
@@ -49,9 +61,10 @@ export async function removeGasProfile(db: Database, productId: number, actingPe
   assertMasterOnly("catalog");
   requirePermission(actingPermissions, "manage_products");
   const hasHistory =
-    (await db.select({ id: schema.gasEmptyMovements.id }).from(schema.gasEmptyMovements).where(eq(schema.gasEmptyMovements.productId, productId)).get()) ||
+    (await db.select({ id: schema.gasEmptyMovements.id }).from(schema.gasEmptyMovements).where(or(eq(schema.gasEmptyMovements.productId, productId), eq(schema.gasEmptyMovements.swapProductId, productId))).get()) ||
     (await db.select({ id: schema.gasDepositMovements.id }).from(schema.gasDepositMovements).where(eq(schema.gasDepositMovements.productId, productId)).get()) ||
-    (await db.select({ id: schema.gasDefectiveMovements.id }).from(schema.gasDefectiveMovements).where(eq(schema.gasDefectiveMovements.productId, productId)).get());
+    (await db.select({ id: schema.gasDefectiveMovements.id }).from(schema.gasDefectiveMovements).where(eq(schema.gasDefectiveMovements.productId, productId)).get()) ||
+    (await db.select({ id: schema.gasLoanMovements.id }).from(schema.gasLoanMovements).where(eq(schema.gasLoanMovements.productId, productId)).get());
   if (hasHistory) throw new Error(t("gas.errors.profileHasHistory"));
   await db.delete(schema.gasProfiles).where(eq(schema.gasProfiles.productId, productId)).run();
 }
@@ -71,6 +84,8 @@ export interface GasStockRow {
   brand: string;
   sizeKg: number;
   depositAmount: number;
+  trocSurcharge: number;
+  trocRefused: boolean;
   /** Variante vendue au comptoir (la variante de base) et son prix de vente TTC. */
   variantId: number | null;
   salePrice: number;
@@ -121,6 +136,8 @@ export async function listGasStock(db: Database, storeId: number): Promise<GasSt
         brand: profile.brand,
         sizeKg: profile.sizeKg,
         depositAmount: profile.depositAmount,
+        trocSurcharge: profile.trocSurcharge,
+        trocRefused: profile.trocRefused,
         variantId: variants.filter((v) => v.productId === profile.productId).sort((a, b) => a.id - b.id)[0]?.id ?? null,
         salePrice: variants.filter((v) => v.productId === profile.productId).sort((a, b) => a.id - b.id)[0]?.priceOverride ?? product?.salePrice ?? 0,
         full: fullByProduct.get(profile.productId) ?? 0,
@@ -147,7 +164,9 @@ export interface EmptyMovementInput {
   storeId: number;
   /** Positif = des vides entrent en magasin, négatif = ils en sortent. */
   delta: number;
-  movementType: "exchange" | "exchange_return" | "customer_return" | "supplier_return" | "adjustment" | "defective" | "defective_return";
+  movementType: "exchange" | "troc" | "exchange_return" | "customer_return" | "loan_return" | "supplier_return" | "adjustment" | "defective" | "defective_return";
+  swapProductId?: number;
+  swapFee?: number;
   referenceType?: string;
   referenceId?: number;
   note?: string;
@@ -171,6 +190,8 @@ export async function recordEmptyMovementInTx(db: Database, input: EmptyMovement
       referenceType: input.referenceType ?? null,
       referenceId: input.referenceId ?? null,
       note: input.note ?? null,
+      swapProductId: input.swapProductId ?? null,
+      swapFee: input.swapFee ?? 0,
       createdBy: input.userId ?? null,
     })
     .run();
