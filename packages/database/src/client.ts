@@ -1660,6 +1660,35 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_gas_payroll_slips_staff ON gas_payroll_slips(staff_id, period)",
     ],
   },
+  {
+    // Lot 5 gaz : contrôles quotidiens / hebdomadaires / mensuels (validation humaine) et relance des bouteilles prêtées.
+    id: 76,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN gas_fuel_max_per_bottle REAL NOT NULL DEFAULT 150",
+      "ALTER TABLE business_settings ADD COLUMN gas_slow_stock_days REAL NOT NULL DEFAULT 30",
+      "ALTER TABLE business_settings ADD COLUMN gas_loan_reminder_hours REAL NOT NULL DEFAULT 48",
+      `CREATE TABLE gas_audit_signoffs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        level TEXT NOT NULL,
+        period_key TEXT NOT NULL,
+        flags INTEGER NOT NULL DEFAULT 0,
+        note TEXT,
+        signed_by INTEGER,
+        signed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE UNIQUE INDEX idx_gas_audit_signoffs_period ON gas_audit_signoffs(store_id, level, period_key)",
+      `CREATE TABLE gas_loan_reminders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL,
+        product_id INTEGER NOT NULL,
+        note TEXT,
+        handled_by INTEGER,
+        handled_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_loan_reminders_loan ON gas_loan_reminders(customer_id, product_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

@@ -3242,7 +3242,9 @@
       "refund": "Refund of {{amount}} on {{number}} by {{who}}. Reason: {{reason}}.",
       "cashVariance": "Cash variance of {{difference}} (expected {{expected}}, counted {{counted}}) — {{who}}.",
       "stockLoss": "Stock loss of {{value}} ({{reason}}) declared by {{who}}.",
-      "containersMissing": "Cylinder count: {{count}} missing, {{value}} in deposits (entered by {{who}})."
+      "containersMissing": "Cylinder count: {{count}} missing, {{value}} in deposits (entered by {{who}}).",
+      "gasLoanOverdue": "Cylinder loan: {{customer}} has kept {{count}} {{product}} cylinder(s) for {{hours}} h without returning them.",
+      "gasTourGap": "Tour closed with a shortfall: {{driver}} did not bring back {{full}} full and {{empty}} empty cylinder(s)."
     },
     "test": "WariBox alert test: if you read this message, automatic sending works.",
     "backupNotRestorable": "WARNING: backup {{file}} was written but the restore test failed ({{reason}}). Do not rely on it; run another backup."
@@ -4544,7 +4546,11 @@
       "slipNotFound": "Payslip not found.",
       "chargeLabel": "Enter the name of the charge.",
       "chargeNotFound": "Charge not found.",
-      "payrollExpenseLocked": "This expense comes from payroll (advance or salary): cancel it from the Payroll screen."
+      "payrollExpenseLocked": "This expense comes from payroll (advance or salary): cancel it from the Payroll screen.",
+      "auditNotDue": "This check is not due yet: a day is signed off that evening, a week or month once it is over.",
+      "auditNoteRequired": "This check has discrepancies: add a note (loss accepted, deduction decided, explanation).",
+      "auditAlreadySigned": "This check is already signed off.",
+      "loanNone": "This customer no longer owes bottles of this model."
     },
     "nav": {
       "stock": "Bottles",
@@ -4555,7 +4561,8 @@
       "count": "Evening count",
       "tours": "Tours",
       "treasury": "Treasury",
-      "payroll": "Payroll"
+      "payroll": "Payroll",
+      "audit": "Audits"
     },
     "common": {
       "close": "Close",
@@ -5008,6 +5015,103 @@
       "linkedUserHint": "The linked account is used to find a driver's delivery commissions.",
       "advanceNote": "Payroll: salary advance",
       "slipNote": "Payroll: salary {{period}}"
+    },
+    "audit": {
+      "title": "Audits and indicators",
+      "noAccess": "This screen requires the “Approve actions” permission.",
+      "intro": "Everything is computed from the counts, the cash drawer, tours, treasury, payroll and loans: nothing is typed here except signing off a check and marking a reminder done.",
+      "kpi": {
+        "title": "Indicators",
+        "park": "Value of the cylinder fleet",
+        "parkHint": "{{bottles}} cylinders (full, empty, defective, at customers) at the deposit price.",
+        "coverage": "Fixed charges covered",
+        "coverageHint": "This month's gross margin against fixed charges and base salaries (needs the “Manage payroll” permission).",
+        "net": "Net result this month",
+        "netHint": "From {{from}} to {{to}}: gross margin {{margin}}, expenses {{expenses}}, losses {{losses}}.",
+        "alerts": "Active alerts",
+        "alertsHint": "{{audits}} overdue check(s), {{loans}} reminder(s) to make.",
+        "rotation": "Turnover by brand",
+        "rotationHint": "Days to sell the full cylinders at the pace of the last 30 days (slow beyond {{days}} days).",
+        "days": "{{count}} d",
+        "noSales": "no sales",
+        "slow": "slow",
+        "noBrand": "No gas model."
+      },
+      "agenda": {
+        "title": "Checks to do",
+        "hint": "Day: sign off that evening. Week (Monday → Sunday): due from Monday. Month: due from the 1st of the next month. Nothing is blocked: an unsigned check becomes overdue.",
+        "daily": "Day",
+        "weekly": "Week",
+        "monthly": "Month",
+        "signed": "Signed off",
+        "todo": "To do",
+        "overdue": "Overdue",
+        "open": "Open",
+        "none": "No check to show."
+      },
+      "period": {
+        "daily": "Check for day {{key}}",
+        "weekly": "Check for the week from {{from}} to {{to}}",
+        "monthly": "Check for month {{key}}",
+        "close": "Close",
+        "signedBy": "Signed off on {{date}} ({{flags}} discrepancy(ies) noted)",
+        "note": "Sign-off note",
+        "notePlaceholder": "Required when there are discrepancies: loss accepted, deduction decided…",
+        "sign": "Sign off this check",
+        "signed": "Check signed off.",
+        "flags": "{{count}} point(s) to look at"
+      },
+      "check": {
+        "countMissing": "The evening count was not done.",
+        "countGap": "Count: {{count}} cylinder(s) missing, {{value}} in deposits.",
+        "countOk": "Evening count done, nothing missing.",
+        "cashVariance": "Cash: {{amount}} difference between expected and counted ({{sessions}} closed session(s)).",
+        "cashOk": "Cash closed without a difference ({{sessions}} session(s)).",
+        "cashOpen": "{{sessions}} cash drawer(s) still open.",
+        "toursOpen": "{{count}} tour(s) not closed yet.",
+        "toursGap": "Tours: {{count}} cylinder(s) not brought back at closing ({{tours}} tour(s)).",
+        "toursOk": "{{tours}} tour(s) closed without a gap.",
+        "mobileTotals": "Mobile payments: {{count}} payment(s), {{amount}} to tick off on the merchant phone (Treasury).",
+        "suppliersWeek": "Suppliers: {{purchases}} purchase(s) received for {{bought}}, {{paid}} paid on debts this week.",
+        "suppliersOverdue": "{{count}} overdue supplier debt(s), {{amount}} to pay.",
+        "trocPiling": "Swaps: empties are piling up without turnover for {{names}}.",
+        "trocOk": "Swaps: no pile-up of empties.",
+        "fuelNoDelivery": "Fuel: {{amount}} spent with no cylinder delivered.",
+        "fuelHigh": "Fuel: {{ratio}} per delivered cylinder, above {{max}} ({{amount}} for {{bottles}} cylinder(s)).",
+        "fuelOk": "Fuel: {{ratio}} per delivered cylinder (limit {{max}}).",
+        "vaultNone": "Nothing paid into the safe or the bank this week although sales are {{revenue}}.",
+        "vaultOk": "Paid into the safe or the bank this week: {{amount}}.",
+        "parkValue": "Cylinder fleet: {{bottles}} cylinder(s), worth {{value}} at the deposit price (to be certified by a count).",
+        "countsMissing": "Counts this month ({{days}} day(s)): {{count}} cylinder(s) missing, {{value}} in deposits.",
+        "countsMonth": "Counts this month: {{days}} day(s) counted, nothing missing.",
+        "result": "Result for the month: sales {{revenue}}, gross margin {{margin}}, expenses {{expenses}}, net {{net}}.",
+        "payrollUnpaid": "Payroll: {{count}} of {{staff}} payslip(s) not paid yet.",
+        "payrollOk": "Payroll: every payslip of the month is paid ({{staff}}).",
+        "coverage": "Fixed charges covered at {{percent}}% (margin {{margin}} for {{monthly}} of charges)."
+      },
+      "loans": {
+        "title": "Lent cylinders to chase",
+        "hint": "A single alert goes to the owner after {{hours}} h of an unreturned loan. “Reminder done” snoozes the line for the same delay. Nothing is sent to the customer.",
+        "none": "No lent cylinder waiting.",
+        "since": "Since",
+        "due": "To chase",
+        "snoozed": "Chased",
+        "pending": "Not yet",
+        "age": "{{hours}} h",
+        "message": "Message to customer",
+        "done": "Reminder done",
+        "notePrompt": "Note about the reminder (optional)",
+        "doneNotice": "Reminder recorded.",
+        "text": "Hello {{customer}}, you have had {{count}} {{product}} cylinder(s) on loan for {{hours}} h. Please bring them back or pay the deposit."
+      },
+      "settings": {
+        "title": "Thresholds",
+        "fuel": "Maximum fuel per delivered cylinder",
+        "slow": "Days of stock after which a brand is slow",
+        "hours": "Hours before a loan reminder",
+        "save": "Save",
+        "saved": "Thresholds saved."
+      }
     }
   },
   "supermarche": {

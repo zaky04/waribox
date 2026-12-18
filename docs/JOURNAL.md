@@ -5593,3 +5593,24 @@ Détail dans `CLAUDE.md` (section Gaz, « Paie »), migration 75, tests `GasPayr
   net de la fiche), ce qui évite un compte de dette de plus pour des salaires payés dans le mois.
 - Choix : la dépense créée porte une note sans le nom de l'employé et l'audit ne garde que des identifiants.
 - Non fait : cotisations sociales, fiche de paie imprimable/PDF, congés. Reste au plan : lot 5 (audits et indicateurs).
+
+## 2026-12-17 — Gaz, lot 5 : audits et indicateurs
+
+Branche `feat/gaz-audits`, créée depuis `origin/main` (lots 1 à 4 fusionnés). Règles posées à l'utilisateur, une proposition chacune, toutes
+acceptées : seuils du cahier réglables (carburant 150 par bouteille, marque lente à 30 jours de stock, relance à 48 h) ; jour / semaine
+lundi → dimanche (due dès le lundi) / mois civil (dû dès le 1er suivant), « en retard » sans rien bloquer ; relance à 48 h = écran + alerte
+unique chez le propriétaire (file d'alertes existante) + message WhatsApp préparé, rien d'automatique vers le client ; écran réservé à
+`approve_actions` (aucun nouveau droit), chiffres de paie avec `manage_payroll` seulement. Détail dans `CLAUDE.md` (section Gaz,
+« Audits et indicateurs »), migration 76, tests `GasAudit.test.ts` (14).
+
+- Choix : tout est calculé, rien n'est dupliqué ; deux tables seulement pour les actions humaines (validation d'un contrôle, relance faite).
+  Valider un contrôle qui porte des écarts exige une note : c'est la trace de « perte acceptée » ou « retenue décidée » du cahier ; la retenue
+  elle-même reste dans Paie (proposée depuis le comptage).
+- Choix : carburant = catégories de dépense dont le nom contient carburant / essence / gasoil, faute de rattachement à un véhicule.
+- Piège vu à l'essai : la relance « faite » se met en veille à partir de l'heure de la relance, pas de l'âge du prêt ; en test, antidater le prêt.
+- Essai navigateur : serveur Vite sur `[::1]:5180` (le port 5173 de `127.0.0.1` sert une autre application), compte d'essai aux valeurs de
+  `seed.ts`, données semées par la console ; FR, EN, largeur téléphone (le tableau des prêts a été remplacé par des lignes empilées).
+  Base d'essai restée dans le navigateur intégré (origine `[::1]:5180`).
+- Non fait : rattachement des dépenses à un véhicule, envoi aux gérants, remboursements retranchés des ventes de rotation. C'était le dernier
+  lot du plan gaz ; restent à décider : chaîne de hachage, Telegram / WhatsApp, imprimante Bluetooth, multi-site propre au gaz.
+

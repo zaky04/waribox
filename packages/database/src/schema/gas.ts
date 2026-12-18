@@ -381,3 +381,26 @@ export const gasFixedCharges = sqliteTable("gas_fixed_charges", {
   active: integer("active").notNull().default(1),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
+
+// Lot 5 (migration 76). Validation humaine d'un contrôle : « jour » AAAA-MM-JJ, « semaine » = le lundi AAAA-MM-JJ, « mois »
+// AAAA-MM. Une ligne par (boutique, niveau, période), jamais modifiée ni supprimée ; `flags` = écarts relevés à la validation.
+export const gasAuditSignoffs = sqliteTable("gas_audit_signoffs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  level: text("level").notNull(), // 'daily' | 'weekly' | 'monthly'
+  periodKey: text("period_key").notNull(),
+  flags: integer("flags").notNull().default(0),
+  note: text("note"),
+  signedBy: integer("signed_by"),
+  signedAt: text("signed_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Relance « faite » d'un prêt de bouteilles : met la relance en veille pour la durée du délai. Rien n'est envoyé au client.
+export const gasLoanReminders = sqliteTable("gas_loan_reminders", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  customerId: integer("customer_id").notNull(),
+  productId: integer("product_id").notNull(),
+  note: text("note"),
+  handledBy: integer("handled_by"),
+  handledAt: text("handled_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});

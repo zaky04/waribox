@@ -390,6 +390,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         Page: lazy(() => import("../features/gas/GasTreasuryPage").then((m) => ({ default: m.GasTreasuryPage }))),
       },
       {
+        key: "module:gaz:audit",
+        labelKey: "gas.nav.audit",
+        icon: IconLayers,
+        permission: "approve_actions",
+        Page: lazy(() => import("../features/gas/GasAuditPage").then((m) => ({ default: m.GasAuditPage }))),
+      },
+      {
         key: "module:gaz:payroll",
         labelKey: "gas.nav.payroll",
         icon: IconCoins,
