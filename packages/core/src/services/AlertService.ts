@@ -91,6 +91,13 @@ export function eventAlertFromAudit(row: AuditRowLite, names: Map<number, string
   if (row.action === "container_count" && Number(meta.missing) > 0) {
     return { severity: "danger", text: t("alerts.event.containersMissing", { count: Number(meta.missing), value: money(meta.value), who }) };
   }
+  // Tournée de gaz clôturée avec des bouteilles qui ne sont pas revenues (rien n'est ajusté : le comptage du soir les relèvera).
+  if (row.action === "gas_tour_gap" && Number(meta.gapFull) + Number(meta.gapEmpty) > 0) {
+    return {
+      severity: "danger",
+      text: t("alerts.event.gasTourGap", { driver: (meta.driverId != null ? names.get(Number(meta.driverId)) : undefined) ?? t("alerts.someone"), full: Number(meta.gapFull) || 0, empty: Number(meta.gapEmpty) || 0 }),
+    };
+  }
   if (row.action === "stock_loss" && Number(meta.value) > 0) {
     return { severity: "warning", text: t("alerts.event.stockLoss", { value: money(meta.value), reason: t(`journals.lossReasons.${meta.reason}`, { defaultValue: String(meta.reason ?? "—") }), who }) };
   }

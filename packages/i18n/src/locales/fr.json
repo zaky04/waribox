@@ -3242,7 +3242,9 @@
       "refund": "Remboursement de {{amount}} sur {{number}} par {{who}}. Motif : {{reason}}.",
       "cashVariance": "Écart de caisse de {{difference}} (attendu {{expected}}, compté {{counted}}) — {{who}}.",
       "stockLoss": "Perte de stock de {{value}} ({{reason}}) déclarée par {{who}}.",
-      "containersMissing": "Comptage des bouteilles : {{count}} manquante(s), {{value}} de consigne (saisi par {{who}})."
+      "containersMissing": "Comptage des bouteilles : {{count}} manquante(s), {{value}} de consigne (saisi par {{who}}).",
+      "gasLoanOverdue": "Prêt de bouteilles : {{customer}} garde {{count}} bouteille(s) {{product}} depuis {{hours}} h sans les rendre.",
+      "gasTourGap": "Tournée clôturée avec un manque : {{driver}} n'a pas rapporté {{full}} pleine(s) et {{empty}} vide(s)."
     },
     "test": "Test d'alerte WariBox : si vous lisez ce message, l'envoi automatique fonctionne.",
     "backupNotRestorable": "ATTENTION : la sauvegarde {{file}} a été écrite mais le test de restauration a échoué ({{reason}}). Ne comptez pas dessus ; relancez une sauvegarde."
@@ -4544,7 +4546,11 @@
       "slipNotFound": "Fiche de paie introuvable.",
       "chargeLabel": "Indiquez le nom de la charge.",
       "chargeNotFound": "Charge introuvable.",
-      "payrollExpenseLocked": "Cette dépense vient de la paie (avance ou salaire) : annulez-la depuis l'écran Paie."
+      "payrollExpenseLocked": "Cette dépense vient de la paie (avance ou salaire) : annulez-la depuis l'écran Paie.",
+      "auditNotDue": "Ce contrôle n'est pas encore échu : la journée se valide le soir même, la semaine et le mois une fois écoulés.",
+      "auditNoteRequired": "Ce contrôle porte des écarts : indiquez la note (perte acceptée, retenue décidée, explication).",
+      "auditAlreadySigned": "Ce contrôle est déjà validé.",
+      "loanNone": "Ce client ne doit plus de bouteilles de ce modèle."
     },
     "nav": {
       "stock": "Bouteilles",
@@ -4555,7 +4561,8 @@
       "count": "Comptage du soir",
       "tours": "Tournées",
       "treasury": "Trésorerie",
-      "payroll": "Paie"
+      "payroll": "Paie",
+      "audit": "Audits"
     },
     "common": {
       "close": "Fermer",
@@ -5008,6 +5015,103 @@
       "linkedUserHint": "Le compte lié sert à retrouver les commissions de livraison d'un livreur.",
       "advanceNote": "Paie : avance sur salaire",
       "slipNote": "Paie : salaire {{period}}"
+    },
+    "audit": {
+      "title": "Audits et indicateurs",
+      "noAccess": "Cet écran est réservé au droit « Approuver les actions ».",
+      "intro": "Tout est calculé à partir des comptages, de la caisse, des tournées, de la trésorerie, de la paie et des prêts : rien n'est saisi ici, sauf la validation d'un contrôle et la relance faite.",
+      "kpi": {
+        "title": "Indicateurs",
+        "park": "Valeur du parc d'emballages",
+        "parkHint": "{{bottles}} bouteilles (pleines, vides, défectueuses, chez les clients) au prix de la consigne.",
+        "coverage": "Charges fixes couvertes",
+        "coverageHint": "Marge brute du mois face aux charges fixes et aux salaires de base (réservé au droit « Gérer la paie »).",
+        "net": "Résultat net du mois",
+        "netHint": "Du {{from}} au {{to}} : marge brute {{margin}}, charges {{expenses}}, pertes {{losses}}.",
+        "alerts": "Alertes actives",
+        "alertsHint": "{{audits}} contrôle(s) en retard, {{loans}} relance(s) à faire.",
+        "rotation": "Rotation par marque",
+        "rotationHint": "Jours pour écouler les pleines au rythme des 30 derniers jours (lent au-delà de {{days}} jours).",
+        "days": "{{count}} j",
+        "noSales": "aucune vente",
+        "slow": "lent",
+        "noBrand": "Aucun modèle de gaz."
+      },
+      "agenda": {
+        "title": "Contrôles à faire",
+        "hint": "Jour : à valider le soir. Semaine (lundi → dimanche) : due dès le lundi. Mois : dû dès le 1er du mois suivant. Rien n'est bloqué : un contrôle non validé passe en retard.",
+        "daily": "Jour",
+        "weekly": "Semaine",
+        "monthly": "Mois",
+        "signed": "Validé",
+        "todo": "À faire",
+        "overdue": "En retard",
+        "open": "Ouvrir",
+        "none": "Aucun contrôle à afficher."
+      },
+      "period": {
+        "daily": "Contrôle du jour {{key}}",
+        "weekly": "Contrôle de la semaine du {{from}} au {{to}}",
+        "monthly": "Contrôle du mois {{key}}",
+        "close": "Fermer",
+        "signedBy": "Validé le {{date}} ({{flags}} écart(s) relevé(s))",
+        "note": "Note de validation",
+        "notePlaceholder": "Obligatoire s'il y a des écarts : perte acceptée, retenue décidée…",
+        "sign": "Valider ce contrôle",
+        "signed": "Contrôle validé.",
+        "flags": "{{count}} point(s) à regarder"
+      },
+      "check": {
+        "countMissing": "Le comptage du soir n'a pas été fait.",
+        "countGap": "Comptage : {{count}} bouteille(s) manquante(s), soit {{value}} de consigne.",
+        "countOk": "Comptage du soir fait, sans manque.",
+        "cashVariance": "Caisse : écart de {{amount}} entre l'attendu et le compté ({{sessions}} session(s) fermée(s)).",
+        "cashOk": "Caisse fermée sans écart ({{sessions}} session(s)).",
+        "cashOpen": "{{sessions}} caisse(s) encore ouverte(s).",
+        "toursOpen": "{{count}} tournée(s) pas encore clôturée(s).",
+        "toursGap": "Tournées : {{count}} bouteille(s) non revenue(s) à la clôture ({{tours}} tournée(s)).",
+        "toursOk": "{{tours}} tournée(s) clôturée(s) sans écart.",
+        "mobileTotals": "Paiements mobiles : {{count}} paiement(s), {{amount}} à pointer sur le téléphone marchand (Trésorerie).",
+        "suppliersWeek": "Fournisseurs : {{purchases}} achat(s) reçu(s) pour {{bought}}, {{paid}} réglé(s) sur les dettes cette semaine.",
+        "suppliersOverdue": "{{count}} dette(s) fournisseur échue(s), {{amount}} à régler.",
+        "trocPiling": "Trocs : des vides s'accumulent sans rotation pour {{names}}.",
+        "trocOk": "Trocs : pas d'accumulation de vides.",
+        "fuelNoDelivery": "Carburant : {{amount}} dépensé(s) sans aucune bouteille livrée.",
+        "fuelHigh": "Carburant : {{ratio}} par bouteille livrée, au-dessus de {{max}} ({{amount}} pour {{bottles}} bouteille(s)).",
+        "fuelOk": "Carburant : {{ratio}} par bouteille livrée (seuil {{max}}).",
+        "vaultNone": "Aucun versement au coffre ou à la banque cette semaine alors que les ventes sont de {{revenue}}.",
+        "vaultOk": "Versé au coffre ou à la banque cette semaine : {{amount}}.",
+        "parkValue": "Parc d'emballages : {{bottles}} bouteille(s), valeur {{value}} au prix de la consigne (à certifier par un comptage).",
+        "countsMissing": "Comptages du mois ({{days}} jour(s)) : {{count}} bouteille(s) manquante(s), {{value}} de consigne.",
+        "countsMonth": "Comptages du mois : {{days}} jour(s) comptés, sans manque.",
+        "result": "Résultat du mois : ventes {{revenue}}, marge brute {{margin}}, charges {{expenses}}, net {{net}}.",
+        "payrollUnpaid": "Paie : {{count}} fiche(s) sur {{staff}} pas encore payée(s).",
+        "payrollOk": "Paie : toutes les fiches du mois sont payées ({{staff}}).",
+        "coverage": "Charges fixes couvertes à {{percent}} % (marge {{margin}} pour {{monthly}} de charges)."
+      },
+      "loans": {
+        "title": "Bouteilles prêtées à relancer",
+        "hint": "Une alerte unique part chez le propriétaire dès {{hours}} h de prêt non rendu. « Relance faite » met la ligne en veille pour le même délai. Rien n'est envoyé au client.",
+        "none": "Aucune bouteille prêtée en attente.",
+        "since": "Depuis",
+        "due": "À relancer",
+        "snoozed": "Relancé",
+        "pending": "Pas encore",
+        "age": "{{hours}} h",
+        "message": "Message au client",
+        "done": "Relance faite",
+        "notePrompt": "Note sur la relance (facultatif)",
+        "doneNotice": "Relance enregistrée.",
+        "text": "Bonjour {{customer}}, vous avez {{count}} bouteille(s) {{product}} prêtée(s) depuis {{hours}} h. Merci de la/les rapporter ou de régler la consigne."
+      },
+      "settings": {
+        "title": "Seuils",
+        "fuel": "Carburant maximal par bouteille livrée",
+        "slow": "Jours de stock au-delà desquels une marque est lente",
+        "hours": "Heures avant la relance d'un prêt",
+        "save": "Enregistrer",
+        "saved": "Seuils enregistrés."
+      }
     }
   },
   "supermarche": {

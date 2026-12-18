@@ -10,3 +10,4 @@ export * from "./GasPayrollService";
 export * from "./GasReceiptService";
 export * from "./GasAccountantSection";
 export * from "./GasBalanceSection";
+export * from "./GasAuditService";
