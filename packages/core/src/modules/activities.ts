@@ -138,6 +138,14 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["quotes", "multi_store", "promotions", "mobile_money"],
   },
   {
+    // Auberge / petit hôtel : chambres à la nuit ou au passage, boissons et produits portés sur la note puis sortis du
+    // stock à l'encaissement.
+    id: "auberge",
+    required: [...RETAIL_CORE, "stock"],
+    suggested: ["suppliers", "purchases", ...EVERYDAY],
+    optional: ["promotions", "multi_store", "quotes", "mobile_money"],
+  },
+  {
     // Point Mobile Money seul (sans commerce à côté) ; sinon le module s'ajoute à n'importe quelle activité.
     id: "mobile_money",
     required: ["mobile_money"],
