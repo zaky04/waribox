@@ -145,6 +145,13 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["quotes", "multi_store", "promotions", "mobile_money"],
   },
   {
+    // Couture / tailleur : commandes sur mesure ; le tissu de l'atelier sort du stock à la livraison.
+    id: "couture",
+    required: [...RETAIL_CORE, "stock", "customers"],
+    suggested: ["suppliers", "purchases", "expenses", "controls"],
+    optional: ["quotes", "multi_store", "promotions", "mobile_money"],
+  },
+  {
     // Point Mobile Money seul (sans commerce à côté) ; sinon le module s'ajoute à n'importe quelle activité.
     id: "mobile_money",
     required: ["mobile_money"],

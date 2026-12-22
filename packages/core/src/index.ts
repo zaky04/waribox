@@ -93,6 +93,7 @@ export * from "./modules/salon";
 export * from "./services/expenseLocks";
 export * from "./modules/boucherie";
 export * from "./modules/garage";
+export * from "./modules/couture";
 export * from "./modules/mobilemoney";
 export * from "./modules/materiaux";
 export type { ActivityModuleManifest, ActivityProfile, GenericModuleKey } from "./modules/types";

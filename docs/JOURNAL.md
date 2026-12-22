@@ -5627,3 +5627,16 @@ est la 77). Détail dans `CLAUDE.md` (« Matériaux de construction »), tests `
 - Essai navigateur (FR) : activité, vente avec 7 sur 10 différés, enlèvement de 4, fenêtre de remboursement, inventaire. Anglais, largeur
   téléphone, impression ESC/POS et PDF du bon non essayés à l'écran.
 - Non fait : vente avant arrivage du stock, saisie depuis un devis, prix au carton/à la tonne (onglet de la quincaillerie).
+
+## 2026-12-22 — Couture / tailleur
+
+Branche `feat/couture`, créée depuis `feat/materiaux-enlevements` (migration 77), celle-ci est la 78. Détail dans `CLAUDE.md`
+(« Couture / tailleur »), tests `Couture.test.ts`.
+
+- Choix : le tissu de l'atelier sort à la livraison (comme les pièces du garage) ; la paie du tailleur est une charge quand la pièce est prête.
+- Piège : les registres du bilan sont indexés par identifiant de module ; la paie enregistrée sous `couture` écrasait les acomptes.
+- Attention à la fusion : les branches auberge, élevage, grossiste et lavage auto ont chacune une migration 77. Les numéros doivent rester
+  uniques et sans trou (`integrity.test.ts`) : renuméroter à chaque fusion.
+- Essai navigateur (FR) : base neuve, tailleur, commande, mesures, acompte, pièce prête, livraison, versement, compte de résultat, bilan.
+  Vente du tissu de l'atelier (couverte par les tests), photo, annulation, ticket PDF, WhatsApp et anglais non essayés à l'écran ;
+  largeur téléphone vue seulement sur le haut du formulaire.

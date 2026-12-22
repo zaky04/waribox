@@ -34,6 +34,8 @@ export const businessSettings = sqliteTable("business_settings", {
   telephonieRepairVariantId: integer("telephonie_repair_variant_id"),
   // Article interne (sans stock) sous lequel le garage facture la main-d'œuvre.
   garageLaborVariantId: integer("garage_labor_variant_id"),
+  // Article interne (sans stock) sous lequel l'atelier de couture vend la confection.
+  coutureLaborVariantId: integer("couture_labor_variant_id"),
   // Indicatif pays (ex: "225") utilisé pour compléter les numéros locaux des
   // clients lors de la génération d'un lien wa.me (voir lib/whatsapp.ts).
   whatsappCountryCode: text("whatsapp_country_code"),
