@@ -1232,7 +1232,7 @@ export function SalesPage() {
                             >
                               −
                             </button>
-                            {businessSettings?.sectorType === "quincaillerie" || businessSettings?.sectorType === "boucherie" ? (
+                            {businessSettings?.sectorType === "quincaillerie" || businessSettings?.sectorType === "boucherie" || businessSettings?.sectorType === "volaille" ? (
                               // Saisie directe : 2,5 m, 1,350 kg ou 150 vis sans cliquer 150 fois.
                               <input
                                 key={`${line.key}:${line.quantity}`}

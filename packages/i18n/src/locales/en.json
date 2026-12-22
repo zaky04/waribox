@@ -301,7 +301,8 @@
       "sectorBoucherie": "Butcher / fishmonger",
       "sectorSalon": "Hair and beauty salon",
       "sectorTelephonie": "Phones / electronics",
-      "sectorMobileMoney": "Mobile Money agent"
+      "sectorMobileMoney": "Mobile Money agent",
+      "sectorVolaille": "Poultry farming"
     },
     "appearance": {
       "heading": "Appearance",
@@ -4077,6 +4078,62 @@
           "unit": "unit"
         }
       ]
+    },
+    "volaille": {
+      "categories": [
+        "Chicks",
+        "Feed",
+        "Care and litter",
+        "Eggs",
+        "Poultry"
+      ],
+      "products": [
+        {
+          "name": "Broiler chick",
+          "category": "Chicks",
+          "unit": "unit"
+        },
+        {
+          "name": "Layer chick",
+          "category": "Chicks",
+          "unit": "unit"
+        },
+        {
+          "name": "Starter feed",
+          "category": "Feed",
+          "unit": "kg"
+        },
+        {
+          "name": "Grower feed",
+          "category": "Feed",
+          "unit": "kg"
+        },
+        {
+          "name": "Layer feed",
+          "category": "Feed",
+          "unit": "kg"
+        },
+        {
+          "name": "Vaccine",
+          "category": "Care and litter",
+          "unit": "unit"
+        },
+        {
+          "name": "Tray of 30 eggs",
+          "category": "Eggs",
+          "unit": "unit"
+        },
+        {
+          "name": "Broiler chicken",
+          "category": "Poultry",
+          "unit": "unit"
+        },
+        {
+          "name": "Spent hen",
+          "category": "Poultry",
+          "unit": "unit"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -6274,6 +6331,132 @@
       "deposits": "Mobile Money deposits",
       "withdrawals": "Mobile Money withdrawals",
       "fee": "Fee"
+    }
+  },
+  "volaille": {
+    "nav": {
+      "flocks": "Flocks"
+    },
+    "title": "Poultry farming",
+    "hint": "A flock is birds that arrived together. Record feed, deaths and eggs every day: the app works out the cost price.",
+    "newFlock": "New flock",
+    "createFlock": "Create flock",
+    "created": "Flock created.",
+    "empty": "No flock yet. Buy your chicks and feed first (Purchases), then create the flock.",
+    "name": "Flock name",
+    "kindLabel": "Type",
+    "kind": {
+      "broiler": "Broilers",
+      "layer": "Layers"
+    },
+    "breed": "Breed (optional)",
+    "building": "House (optional)",
+    "arrivalDate": "Arrival date",
+    "initialCount": "Number of birds",
+    "chickProduct": "Chick product taken from stock",
+    "chickHint": "Pick the chick product so their purchase price counts in the cost. Leave empty for a flock already in place: its starting cost will be zero.",
+    "eggProduct": "Product receiving the eggs",
+    "eggsPerUnit": "Eggs per sold unit (30 = tray)",
+    "birdProduct": "Product receiving birds for sale",
+    "pickProduct": "Pick a product",
+    "back": "← All flocks",
+    "arrivedOn": "arrived on {{date}}",
+    "closedOn": "closed on {{date}}, loss {{cost}}",
+    "closedBadge": "closed",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "card": "{{headcount}} birds alive · mortality {{mortality}} %",
+    "indicators": {
+      "headcount": "Birds alive",
+      "mortality": "Mortality",
+      "age": "Flock age",
+      "feed": "Feed used",
+      "capital": "Cost held in the flock",
+      "costPerHead": "Cost per live bird",
+      "eggs": "Good eggs",
+      "broken": "broken",
+      "layingRate": "Laying rate (last 7 recorded days)",
+      "costPerEgg": "Cost price per egg",
+      "costPerSoldHead": "Cost price per bird sent to sale",
+      "fullCost": "Total cost (inputs + linked expenses)"
+    },
+    "actions": {
+      "chicks": "Chicks",
+      "feed": "Feed",
+      "care": "Care",
+      "mortality": "Deaths",
+      "eggs": "Eggs",
+      "birds": "Send to sale",
+      "expense": "Expense"
+    },
+    "hints": {
+      "feed": "Feed leaves stock and its cost is added to the flock.",
+      "care": "Vaccines, medicine, litter: the product leaves stock and its cost is added to the flock.",
+      "mortality": "The flock cost is spread over the remaining birds.",
+      "eggs": "Good eggs go into stock. They carry the feed and care used since laying started.",
+      "birds": "Birds leave the flock and enter stock with their share of the cost. Then sell them on the Sales screen.",
+      "expense": "Link an expense already recorded (power, labour). It counts in the total cost, not in the value of eggs or birds."
+    },
+    "product": "Product",
+    "quantity": "Quantity",
+    "heads": "Number of birds",
+    "stockQuantity": "Quantity added to stock (pieces or kg)",
+    "eggs": "Eggs collected",
+    "broken": "Of which broken",
+    "pickExpense": "Pick the expense",
+    "day": "Date",
+    "note": "Note (optional)",
+    "cause": "Cause (optional)",
+    "save": "Save",
+    "saved": "Saved.",
+    "cancelAction": "Cancel",
+    "close": "Close the flock",
+    "closeConfirm": "Close this flock? The remaining cost ({{cost}}) is booked as a loss.",
+    "confirmClose": "Confirm closing",
+    "closed": "Flock closed.",
+    "history": "Flock log",
+    "noEntry": "No entry yet.",
+    "entry": "Entry",
+    "cost": "Cost",
+    "lines": {
+      "mortality": "{{heads}} dead",
+      "eggs": "{{eggs}} eggs, {{broken}} broken",
+      "birds": "{{heads}} bird(s) → {{quantity}} {{product}}"
+    },
+    "cancelEntry": "Cancel entry",
+    "reason": "Reason",
+    "confirmCancel": "Confirm",
+    "back2": "Back",
+    "cancelled": "Entry cancelled.",
+    "cancelledBadge": "Cancelled: {{reason}}",
+    "balanceAsset": "Flocks in progress",
+    "writeOffIncome": "Losses on closing flocks",
+    "errors": {
+      "nameRequired": "Give the flock a name.",
+      "kindInvalid": "Unknown flock type.",
+      "headsInvalid": "The number of birds must be a whole number above 0.",
+      "eggsPerUnitInvalid": "Eggs per unit must be a whole number above 0.",
+      "dayInvalid": "The date is invalid or in the future.",
+      "beforeArrival": "The date is before the flock arrived.",
+      "productNotFound": "Product not found.",
+      "flockNotFound": "Flock not found.",
+      "closed": "This flock is closed.",
+      "notEnough": "Not enough “{{name}}” in stock: {{available}} available.",
+      "quantityInvalid": "The quantity must be above 0.",
+      "tooManyHeads": "The flock only has {{headcount}} bird(s) left.",
+      "eggsInvalid": "Enter a whole number of eggs; broken ones cannot exceed collected ones.",
+      "notLayer": "Only a layer flock records eggs.",
+      "eggProductMissing": "No egg product is set for this flock.",
+      "birdProductMissing": "No sale product is set for this flock.",
+      "expenseNotFound": "Expense not found.",
+      "expenseTaken": "This expense is already linked to a flock.",
+      "reasonRequired": "Give a reason for cancelling.",
+      "operationNotFound": "Entry not found.",
+      "alreadyCancelled": "This entry is already cancelled.",
+      "chicksNotCancellable": "The chick arrival cannot be cancelled: record the deaths then close the flock.",
+      "costAlreadyPassed": "Cannot cancel: this cost has already moved into eggs, birds or a loss. Cancel those first.",
+      "outputUsed": "Cannot cancel: part of what entered stock has already been sold or moved.",
+      "stillAlive": "{{headcount}} bird(s) remain: send them to sale or record deaths before closing."
     }
   }
 }

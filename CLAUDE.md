@@ -542,6 +542,18 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   datés du jour dans la caisse de qui annule. Droits `manage_mobile_money` (dépôt, retrait) et `supervise_mobile_money`
   (tout le reste). La page exige une caisse ouverte. Limites : Maître seulement (tables hors instantané), aucun barème de
   commission calculé, les ventes payées « mobile money » n'entrent pas dans le solde de l'agent, pas de ticket.
+- **Élevage de volailles** ([modules/volaille](packages/core/src/modules/volaille), activité `volaille`, onglet « Bandes »,
+  migration 77 : `poultry_flocks`, `poultry_operations`). **Aucun argent ne passe par le module** : poussins, aliment et soins
+  sont des produits achetés normalement puis SORTIS du stock vers une bande (réserve puis surface, FEFO, lots périmés exclus) ;
+  œufs et volailles ENTRENT en surface de vente dans un lot `VL-<n>` à leur coût de revient et se vendent à la caisse. Effectif,
+  coût et indicateurs se recalculent depuis le carnet (`indicators.ts`). **Coût des œufs** : aliment + soins depuis le premier
+  jour de ponte, pas encore répercutés (l'élevage d'avant la ponte reste sur les poules) ; `eggs_per_unit` (30 = plateau) donne
+  la quantité entrée. **Volailles sorties** : coût de la bande au prorata des sujets. Le coût non répercuté est à l'actif
+  (`registerBalanceAsset` « Élevage en cours ») ; la **clôture** (effectif nul) passe le reste en perte (`registerOtherIncome`
+  négatif, droit `record_stock_losses`). **Dépenses rattachées** : coût total seulement, la charge reste à sa date. Annulation
+  avec motif (mouvements inverses), refusée si les œufs/volailles ont bougé ou si le coût est déjà parti ; l'arrivée des
+  poussins ne s'annule pas. Droit `manage_stock`, Maître seulement, tables hors instantané. Limites : pas de calendrier de
+  vaccination ni d'alerte, pas d'indice de consommation, le journal SYSCOHADA ne passe pas d'écriture pour la perte de clôture.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

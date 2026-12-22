@@ -241,6 +241,20 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "volaille",
+    labelKey: "settings.business.sectorVolaille",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:volaille:flocks",
+        labelKey: "volaille.nav.flocks",
+        icon: IconLayers,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/volaille/FlocksPage").then((m) => ({ default: m.FlocksPage }))),
+      },
+    ],
+  },
+  {
     id: "quincaillerie",
     labelKey: "settings.business.sectorQuincaillerie",
     starterPack: "generic",

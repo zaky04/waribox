@@ -92,6 +92,7 @@ export * from "./modules/telephonie";
 export * from "./modules/salon";
 export * from "./services/expenseLocks";
 export * from "./modules/boucherie";
+export * from "./modules/volaille";
 export * from "./modules/garage";
 export * from "./modules/mobilemoney";
 export type { ActivityModuleManifest, ActivityProfile, GenericModuleKey } from "./modules/types";

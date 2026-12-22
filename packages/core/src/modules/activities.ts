@@ -88,6 +88,13 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["promotions", "multi_store", "quotes", "mobile_money"],
   },
   {
+    // Élevage de volailles : poussins, aliment et soins sortent du stock vers la bande, œufs et volailles y entrent.
+    id: "volaille",
+    required: [...RETAIL_CORE, "stock"],
+    suggested: ["suppliers", "purchases", ...EVERYDAY],
+    optional: ["multi_store", "quotes", "mobile_money"],
+  },
+  {
     id: "quincaillerie",
     required: RETAIL_CORE,
     suggested: ["stock", "suppliers", "purchases", ...EVERYDAY],

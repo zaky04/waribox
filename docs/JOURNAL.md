@@ -5614,3 +5614,15 @@ unique chez le propriétaire (file d'alertes existante) + message WhatsApp prép
 - Non fait : rattachement des dépenses à un véhicule, envoi aux gérants, remboursements retranchés des ventes de rotation. C'était le dernier
   lot du plan gaz ; restent à décider : chaîne de hachage, Telegram / WhatsApp, imprimante Bluetooth, multi-site propre au gaz.
 
+## 2026-12-22 — Élevage de volailles
+
+Branche `feat/elevage-volailles` (copie de travail séparée, partie de `feat/gaz-audits` : d'autres sessions codaient en même temps
+dans le dossier principal). Demande : « Bandes, mortalité, aliment, ponte, coût de revient ». Détail dans `CLAUDE.md`
+(« Élevage de volailles »), tests `Poultry.test.ts` (8, bilan équilibré à chaque étape).
+
+- Choix : les intrants passent par le stock et les achats existants, donc aucun nouveau flux d'argent ; le coût en cours est un actif.
+- Choix (à confirmer par un éleveur) : l'élevage d'avant la ponte n'est pas amorti sur les œufs, il part avec les poules à la réforme.
+- Migration 77 : les chantiers parallèles peuvent avoir pris le même numéro, à renuméroter à la fusion (le test d'intégrité le verra).
+- Tests complets : 12 échecs sous charge (délais de 5 s dépassés, plus le numéro de migration 80 corrigé en 77) ; les fichiers
+  concernés rejoués seuls passent (40/40).
+- Non fait : essai dans le navigateur (démarrage du serveur d'essai refusé).

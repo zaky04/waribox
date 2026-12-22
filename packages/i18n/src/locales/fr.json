@@ -301,7 +301,8 @@
       "sectorBoucherie": "Boucherie / poissonnerie",
       "sectorSalon": "Salon de coiffure / beauté",
       "sectorTelephonie": "Téléphonie / électronique",
-      "sectorMobileMoney": "Point Mobile Money"
+      "sectorMobileMoney": "Point Mobile Money",
+      "sectorVolaille": "Élevage de volailles"
     },
     "appearance": {
       "heading": "Apparence",
@@ -4077,6 +4078,62 @@
           "unit": "unité"
         }
       ]
+    },
+    "volaille": {
+      "categories": [
+        "Poussins",
+        "Aliments",
+        "Soins et litière",
+        "Œufs",
+        "Volailles"
+      ],
+      "products": [
+        {
+          "name": "Poussin chair",
+          "category": "Poussins",
+          "unit": "unité"
+        },
+        {
+          "name": "Poussin pondeuse",
+          "category": "Poussins",
+          "unit": "unité"
+        },
+        {
+          "name": "Aliment démarrage",
+          "category": "Aliments",
+          "unit": "kg"
+        },
+        {
+          "name": "Aliment croissance",
+          "category": "Aliments",
+          "unit": "kg"
+        },
+        {
+          "name": "Aliment ponte",
+          "category": "Aliments",
+          "unit": "kg"
+        },
+        {
+          "name": "Vaccin",
+          "category": "Soins et litière",
+          "unit": "unité"
+        },
+        {
+          "name": "Plateau de 30 œufs",
+          "category": "Œufs",
+          "unit": "unité"
+        },
+        {
+          "name": "Poulet de chair",
+          "category": "Volailles",
+          "unit": "unité"
+        },
+        {
+          "name": "Poule réformée",
+          "category": "Volailles",
+          "unit": "unité"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -6274,6 +6331,132 @@
       "deposits": "Dépôts Mobile Money",
       "withdrawals": "Retraits Mobile Money",
       "fee": "Frais"
+    }
+  },
+  "volaille": {
+    "nav": {
+      "flocks": "Bandes"
+    },
+    "title": "Élevage de volailles",
+    "hint": "Une bande = des oiseaux arrivés ensemble. Notez chaque jour l'aliment, la mortalité et la ponte : l'application calcule le coût de revient.",
+    "newFlock": "Nouvelle bande",
+    "createFlock": "Créer la bande",
+    "created": "Bande créée.",
+    "empty": "Aucune bande. Achetez d'abord vos poussins et votre aliment (Achats), puis créez la bande.",
+    "name": "Nom de la bande",
+    "kindLabel": "Type",
+    "kind": {
+      "broiler": "Poulets de chair",
+      "layer": "Pondeuses"
+    },
+    "breed": "Souche (facultatif)",
+    "building": "Bâtiment (facultatif)",
+    "arrivalDate": "Date d'arrivée",
+    "initialCount": "Nombre de sujets",
+    "chickProduct": "Produit « poussins » sorti du stock",
+    "chickHint": "Choisissez le produit poussins pour que leur prix d'achat entre dans le coût. Laissez vide pour une bande déjà en place : son coût de départ sera nul.",
+    "eggProduct": "Produit qui reçoit les œufs",
+    "eggsPerUnit": "Œufs par unité vendue (30 = plateau)",
+    "birdProduct": "Produit qui reçoit les volailles vendues",
+    "pickProduct": "Choisir un produit",
+    "back": "← Toutes les bandes",
+    "arrivedOn": "arrivée le {{date}}",
+    "closedOn": "clôturée le {{date}}, perte {{cost}}",
+    "closedBadge": "clôturée",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "card": "{{headcount}} sujets vivants · mortalité {{mortality}} %",
+    "indicators": {
+      "headcount": "Sujets vivants",
+      "mortality": "Mortalité",
+      "age": "Âge de la bande",
+      "feed": "Aliment consommé",
+      "capital": "Coût porté par la bande",
+      "costPerHead": "Coût par sujet vivant",
+      "eggs": "Œufs bons",
+      "broken": "cassés",
+      "layingRate": "Taux de ponte (7 derniers jours saisis)",
+      "costPerEgg": "Coût de revient par œuf",
+      "costPerSoldHead": "Coût de revient par sujet sorti",
+      "fullCost": "Coût total (intrants + dépenses rattachées)"
+    },
+    "actions": {
+      "chicks": "Poussins",
+      "feed": "Aliment",
+      "care": "Soins",
+      "mortality": "Mortalité",
+      "eggs": "Ponte",
+      "birds": "Sortie pour la vente",
+      "expense": "Dépense"
+    },
+    "hints": {
+      "feed": "L'aliment sort du stock et son coût s'ajoute à la bande.",
+      "care": "Vaccins, médicaments, litière : le produit sort du stock et son coût s'ajoute à la bande.",
+      "mortality": "Le coût de la bande se répartit sur les sujets qui restent.",
+      "eggs": "Les œufs bons entrent en stock. Ils portent l'aliment et les soins consommés depuis le début de la ponte.",
+      "birds": "Les sujets quittent la bande et entrent en stock avec leur part du coût. Vendez-les ensuite sur l'écran Ventes.",
+      "expense": "Rattachez une dépense déjà saisie (électricité, main-d'œuvre). Elle compte dans le coût total, pas dans la valeur des œufs ni des volailles."
+    },
+    "product": "Produit",
+    "quantity": "Quantité",
+    "heads": "Nombre de sujets",
+    "stockQuantity": "Quantité entrée en stock (pièces ou kg)",
+    "eggs": "Œufs ramassés",
+    "broken": "Dont cassés",
+    "pickExpense": "Choisir la dépense",
+    "day": "Date",
+    "note": "Note (facultatif)",
+    "cause": "Cause (facultatif)",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "cancelAction": "Annuler",
+    "close": "Clôturer la bande",
+    "closeConfirm": "Clôturer cette bande ? Le coût restant ({{cost}}) passe en perte.",
+    "confirmClose": "Confirmer la clôture",
+    "closed": "Bande clôturée.",
+    "history": "Carnet de la bande",
+    "noEntry": "Aucune saisie.",
+    "entry": "Saisie",
+    "cost": "Coût",
+    "lines": {
+      "mortality": "{{heads}} sujet(s) mort(s)",
+      "eggs": "{{eggs}} œufs, dont {{broken}} cassés",
+      "birds": "{{heads}} sujet(s) → {{quantity}} {{product}}"
+    },
+    "cancelEntry": "Annuler la saisie",
+    "reason": "Motif",
+    "confirmCancel": "Confirmer",
+    "back2": "Retour",
+    "cancelled": "Saisie annulée.",
+    "cancelledBadge": "Annulée : {{reason}}",
+    "balanceAsset": "Élevage en cours",
+    "writeOffIncome": "Pertes à la clôture des bandes",
+    "errors": {
+      "nameRequired": "Donnez un nom à la bande.",
+      "kindInvalid": "Type de bande inconnu.",
+      "headsInvalid": "Le nombre de sujets doit être un entier supérieur à 0.",
+      "eggsPerUnitInvalid": "Le nombre d'œufs par unité doit être un entier supérieur à 0.",
+      "dayInvalid": "La date est invalide ou dans le futur.",
+      "beforeArrival": "La date est avant l'arrivée de la bande.",
+      "productNotFound": "Produit introuvable.",
+      "flockNotFound": "Bande introuvable.",
+      "closed": "Cette bande est clôturée.",
+      "notEnough": "Pas assez de « {{name}} » en stock : {{available}} disponible(s).",
+      "quantityInvalid": "La quantité doit être supérieure à 0.",
+      "tooManyHeads": "La bande ne compte plus que {{headcount}} sujet(s).",
+      "eggsInvalid": "Saisissez un nombre entier d'œufs ; les cassés ne peuvent pas dépasser les ramassés.",
+      "notLayer": "Seule une bande de pondeuses enregistre une ponte.",
+      "eggProductMissing": "Aucun produit « œufs » n'est choisi pour cette bande.",
+      "birdProductMissing": "Aucun produit de vente n'est choisi pour cette bande.",
+      "expenseNotFound": "Dépense introuvable.",
+      "expenseTaken": "Cette dépense est déjà rattachée à une bande.",
+      "reasonRequired": "Indiquez le motif de l'annulation.",
+      "operationNotFound": "Saisie introuvable.",
+      "alreadyCancelled": "Cette saisie est déjà annulée.",
+      "chicksNotCancellable": "L'arrivée des poussins ne s'annule pas : déclarez la mortalité puis clôturez la bande.",
+      "costAlreadyPassed": "Impossible d'annuler : ce coût est déjà parti dans des œufs, des volailles ou une perte. Annulez d'abord ces sorties.",
+      "outputUsed": "Impossible d'annuler : une partie de ce qui est entré en stock a déjà été vendue ou déplacée.",
+      "stillAlive": "Il reste {{headcount}} sujet(s) : sortez-les ou déclarez la mortalité avant de clôturer."
     }
   }
 }
