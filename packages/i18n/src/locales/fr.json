@@ -301,7 +301,8 @@
       "sectorBoucherie": "Boucherie / poissonnerie",
       "sectorSalon": "Salon de coiffure / beauté",
       "sectorTelephonie": "Téléphonie / électronique",
-      "sectorMobileMoney": "Point Mobile Money"
+      "sectorMobileMoney": "Point Mobile Money",
+      "sectorLavage": "Lavage auto"
     },
     "appearance": {
       "heading": "Apparence",
@@ -4077,6 +4078,34 @@
           "unit": "unité"
         }
       ]
+    },
+    "lavage": {
+      "categories": [
+        "Produits en vente",
+        "Produits de lavage"
+      ],
+      "products": [
+        {
+          "name": "Désodorisant voiture",
+          "category": "Produits en vente",
+          "unit": "unité"
+        },
+        {
+          "name": "Chiffon microfibre",
+          "category": "Produits en vente",
+          "unit": "unité"
+        },
+        {
+          "name": "Shampoing carrosserie 5 L",
+          "category": "Produits de lavage",
+          "unit": "unité"
+        },
+        {
+          "name": "Rénovateur de pneus 1 L",
+          "category": "Produits de lavage",
+          "unit": "unité"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -5876,7 +5905,7 @@
       "points": "Ce client peut échanger au plus {{max}} points sur cet encaissement.",
       "name": "Indiquez un nom.",
       "duration": "La durée doit être un nombre de minutes entre 1 et 1440.",
-      "notAService": "Ce n'est pas une prestation du salon.",
+      "notAService": "Ce n'est pas une prestation.",
       "rate": "Commission invalide : un pourcentage de 0 à 100, ou un montant positif.",
       "staffExists": "Un employé porte déjà ce nom.",
       "staffNotFound": "Employé introuvable dans cette boutique.",
@@ -5900,7 +5929,7 @@
     },
     "services": {
       "title": "Prestations",
-      "hint": "Une prestation se vend sans stock, ici comme à l'écran Ventes. Les produits vendus au salon se créent dans Produits.",
+      "hint": "Une prestation se vend sans stock, ici comme à l'écran Ventes. Les produits vendus se créent dans Produits.",
       "new": "Nouvelle prestation",
       "name": "Nom",
       "price": "Prix",
@@ -6274,6 +6303,52 @@
       "deposits": "Dépôts Mobile Money",
       "withdrawals": "Retraits Mobile Money",
       "fee": "Frais"
+    }
+  },
+  "lavage": {
+    "nav": {
+      "queue": "File des véhicules"
+    },
+    "errors": {
+      "vehicle": "Indiquez l'immatriculation ou décrivez le véhicule.",
+      "notFound": "Véhicule introuvable dans la file.",
+      "closed": "Ce véhicule ne peut plus être modifié.",
+      "changed": "Le ticket a changé entre-temps : rouvrez-le avant d'encaisser.",
+      "washer": "Choisissez d'abord un laveur.",
+      "alreadyQueued": "Ce véhicule est déjà dans la file."
+    },
+    "queue": {
+      "title": "File des véhicules",
+      "new": "Nouveau véhicule",
+      "empty": "Aucun véhicule dans la file.",
+      "closedToday": "Encaissés ou annulés aujourd'hui",
+      "noStaff": "Ajoutez d'abord un laveur dans l'onglet Commissions.",
+      "number": "N° {{number}}",
+      "plate": "Immatriculation",
+      "vehicle": "Véhicule",
+      "vehicleHint": "Ex. : Corolla grise, moto",
+      "washer": "Laveur",
+      "later": "— À choisir plus tard —",
+      "assign": "Démarrer avec…",
+      "known": "Véhicule déjà venu : {{count}} lavage(s) encaissé(s).",
+      "arrived": "Arrivé le {{at}}",
+      "checkoutTitle": "Encaisser le lavage",
+      "status": {
+        "waiting": "En attente",
+        "washing": "En lavage",
+        "done": "Prêt",
+        "paid": "Encaissé",
+        "cancelled": "Annulé"
+      },
+      "setStatus": {
+        "waiting": "Remettre en attente",
+        "washing": "Démarrer le lavage",
+        "done": "Marquer prêt",
+        "cancelled": "Annuler"
+      }
+    },
+    "receipt": {
+      "vehicle": "Véhicule : {{vehicle}}"
     }
   }
 }

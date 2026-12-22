@@ -5614,3 +5614,17 @@ unique chez le propriétaire (file d'alertes existante) + message WhatsApp prép
 - Non fait : rattachement des dépenses à un véhicule, envoi aux gérants, remboursements retranchés des ventes de rotation. C'était le dernier
   lot du plan gaz ; restent à décider : chaîne de hachage, Telegram / WhatsApp, imprimante Bluetooth, multi-site propre au gaz.
 
+
+### 2026-12-22 — Métier « Lavage auto »
+
+**Fait** : activité `lavage`, onglet « File des véhicules » (migration 77), prestations / laveurs / commissions repris du
+salon (mêmes tables et écrans). Encaissement des prestations réservées sorti dans `salon/serviceCheckout.ts`, partagé
+entre rendez-vous et véhicule ; `SalonCheckoutPanel` ne dépend plus du rendez-vous. Détail dans `CLAUDE.md`.
+
+**Vérifié** : build complet ; `WashQueue.test.ts` (7). Suite `core` : seuls 4 fichiers à deux appareils échouaient en
+suite complète (délai de 5 s dépassé, machine chargée), ils passent relancés seuls. Essai navigateur sur base vide :
+installation, laveur, prestation, entrée d'un véhicule, caisse, encaissement, commission de 30 %, largeur téléphone.
+
+**À savoir** : branche partie de `feat/gaz-audits` (PR 57). D'autres métiers sont construits en parallèle : la
+**migration 77 est à renuméroter** si une autre branche l'a prise avant la fusion (les numéros doivent se suivre,
+`integrity.test.ts`). Non essayé à l'écran : remboursement, versement de commission, anglais.
