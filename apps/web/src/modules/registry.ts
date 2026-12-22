@@ -1,7 +1,7 @@
 import type { Permission } from "@gestion-boutique/core";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import type { SalePanelProps } from "./salePanel";
-import { IconBag, IconBox, IconCoins, IconCart, IconHanger, IconLayers, IconPercent, IconPill, IconTruck, IconUtensils, type IconProps } from "../components/icons";
+import { IconBag, IconBox, IconCoins, IconCart, IconHanger, IconLayers, IconPercent, IconPill, IconTruck, IconUsers, IconUtensils, type IconProps } from "../components/icons";
 
 // Registre des modules d'activité côté interface. Pour ajouter un métier (pressing, supermarché…) :
 // 1. écrire ses services dans packages/core/src/modules/<id>/ et ses tables en migration (si le métier en a besoin) ;
@@ -337,6 +337,41 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         icon: IconTruck,
         permission: "manage_sales",
         Page: lazy(() => import("../features/garage/GarageVehiclesPage").then((m) => ({ default: m.GarageVehiclesPage }))),
+      },
+    ],
+  },
+  {
+    id: "grossiste",
+    labelKey: "settings.business.sectorGrossiste",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:grossiste:credit",
+        labelKey: "grossiste.nav.credit",
+        icon: IconUsers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/grossiste/CreditPage").then((m) => ({ default: m.CreditPage }))),
+      },
+      {
+        key: "module:grossiste:orders",
+        labelKey: "grossiste.nav.orders",
+        icon: IconCart,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/grossiste/OrdersPage").then((m) => ({ default: m.OrdersPage }))),
+      },
+      {
+        key: "module:grossiste:tours",
+        labelKey: "grossiste.nav.tours",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/grossiste/ToursPage").then((m) => ({ default: m.ToursPage }))),
+      },
+      {
+        key: "module:grossiste:commissions",
+        labelKey: "grossiste.nav.commissions",
+        icon: IconPercent,
+        permission: "manage_expenses",
+        Page: lazy(() => import("../features/grossiste/CommissionsPage").then((m) => ({ default: m.CommissionsPage }))),
       },
     ],
   },

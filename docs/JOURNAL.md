@@ -5614,3 +5614,21 @@ unique chez le propriétaire (file d'alertes existante) + message WhatsApp prép
 - Non fait : rattachement des dépenses à un véhicule, envoi aux gérants, remboursements retranchés des ventes de rotation. C'était le dernier
   lot du plan gaz ; restent à décider : chaîne de hachage, Telegram / WhatsApp, imprimante Bluetooth, multi-site propre au gaz.
 
+
+## 2026-12-22 — Métier Grossiste / demi-gros
+
+**Décisions de l'utilisateur** : commission réglable (sur l'encaissé ou sur la vente), facture en retard = accord d'un responsable,
+tournées avec commandes ET vente en route.
+
+**Fait** (détail dans CLAUDE.md) : activité `grossiste`, encours clients, commandes, tournées, commerciaux et commissions,
+migration 77. Branche `feat/grossiste`, partie de `feat/gaz-audits`, dans le worktree `.claude/worktrees/grossiste`
+(d'autres métiers étaient en cours dans le dépôt principal).
+
+**Vérifié** : `Grossiste.test.ts` (9 tests) ; suite core 1028 sur 1029 avec des délais allongés (machine chargée : 18 échecs
+par dépassement de 5 s sinon), le seul échec étant un numéro de migration sauté, corrigé puis retesté ; build complet ;
+parcours à l'écran : installation, commande, tournée, livraison, ouverture de caisse, retour avec un manque, commission.
+Non joués à l'écran : vente en route, approbation pour retard, versement d'une commission.
+
+**À la fusion** : la branche matériaux utilise aussi la migration 77 — renuméroter la seconde arrivée.
+
+**Laissé de côté** : appareil relié, PIN du livreur, tarif de gros et cartons, chargement depuis la réserve.
