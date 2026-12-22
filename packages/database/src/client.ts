@@ -1689,9 +1689,123 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_gas_loan_reminders_loan ON gas_loan_reminders(customer_id, product_id)",
     ],
   },
+  {
+    // Matériaux de construction : vendu mais pas encore enlevé (reste à livrer), enlèvements en plusieurs fois.
+    id: 77,
+    statements: [
+      `CREATE TABLE materiaux_holds (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        sale_id INTEGER NOT NULL,
+        sale_item_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL,
+        customer_id INTEGER NOT NULL,
+        quantity REAL NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_materiaux_holds_sale ON materiaux_holds(sale_id)",
+      `CREATE TABLE materiaux_pickups (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        sale_id INTEGER NOT NULL,
+        taker_name TEXT,
+        vehicle TEXT,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_by INTEGER,
+        cancelled_at TEXT,
+        cancel_reason TEXT
+      )`,
+      "CREATE INDEX idx_materiaux_pickups_sale ON materiaux_pickups(sale_id)",
+      `CREATE TABLE materiaux_pickup_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        pickup_id INTEGER NOT NULL,
+        hold_id INTEGER NOT NULL,
+        quantity REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_materiaux_pickup_lines_hold ON materiaux_pickup_lines(hold_id)",
+      `CREATE TABLE materiaux_releases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        hold_id INTEGER NOT NULL,
+        refund_id INTEGER NOT NULL,
+        quantity REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_materiaux_releases_hold ON materiaux_releases(hold_id)",
+    ],
+  },
+  {
+    // Location de matériel : fiches, réservations datées, caution, retours (manquants / cassés), pénalité de retard.
+    id: 78,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN location_late_percent REAL NOT NULL DEFAULT 100",
+      "ALTER TABLE business_settings ADD COLUMN location_rental_variant_id INTEGER",
+      "ALTER TABLE business_settings ADD COLUMN location_penalty_variant_id INTEGER",
+      "ALTER TABLE business_settings ADD COLUMN location_damage_variant_id INTEGER",
+      `CREATE TABLE location_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        variant_id INTEGER NOT NULL UNIQUE,
+        daily_rate REAL NOT NULL,
+        caution_per_unit REAL NOT NULL DEFAULT 0,
+        replacement_price REAL NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1
+      )`,
+      `CREATE TABLE location_bookings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL,
+        store_id INTEGER NOT NULL,
+        customer_id INTEGER NOT NULL,
+        customer_name TEXT NOT NULL,
+        customer_phone TEXT,
+        start_date TEXT NOT NULL,
+        end_date TEXT NOT NULL,
+        days INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'reserved',
+        rental_total REAL NOT NULL,
+        advance REAL NOT NULL DEFAULT 0,
+        advance_method TEXT,
+        advance_outcome TEXT,
+        caution REAL NOT NULL DEFAULT 0,
+        caution_method TEXT,
+        caution_used REAL NOT NULL DEFAULT 0,
+        penalty REAL NOT NULL DEFAULT 0,
+        damages REAL NOT NULL DEFAULT 0,
+        rental_sale_id INTEGER,
+        charges_sale_id INTEGER,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        departed_at TEXT,
+        closed_by INTEGER,
+        closed_at TEXT
+      )`,
+      "CREATE INDEX idx_location_bookings_status ON location_bookings(store_id, status)",
+      `CREATE TABLE location_booking_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        booking_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL,
+        quantity REAL NOT NULL,
+        daily_rate REAL NOT NULL,
+        replacement_price REAL NOT NULL DEFAULT 0
+      )`,
+      "CREATE INDEX idx_location_booking_lines_booking ON location_booking_lines(booking_id)",
+      `CREATE TABLE location_returns (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        booking_id INTEGER NOT NULL,
+        line_id INTEGER NOT NULL,
+        good REAL NOT NULL DEFAULT 0,
+        broken REAL NOT NULL DEFAULT 0,
+        missing REAL NOT NULL DEFAULT 0,
+        late_days INTEGER NOT NULL DEFAULT 0,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_location_returns_booking ON location_returns(booking_id)",
+    ],
+  },
   // Lavage auto : file des véhicules.
   {
-    id: 77,
+    id: 79,
     statements: [
       `CREATE TABLE wash_tickets (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

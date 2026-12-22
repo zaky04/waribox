@@ -5615,9 +5615,35 @@ unique chez le propriétaire (file d'alertes existante) + message WhatsApp prép
   lot du plan gaz ; restent à décider : chaîne de hachage, Telegram / WhatsApp, imprimante Bluetooth, multi-site propre au gaz.
 
 
-### 2026-12-22 — Métier « Lavage auto »
+## 2026-12-22 — Matériaux de construction : payé aujourd'hui, enlevé en plusieurs fois
 
-**Fait** : activité `lavage`, onglet « File des véhicules » (migration 77), prestations / laveurs / commissions repris du
+Branche `feat/materiaux-enlevements`, créée depuis `feat/gaz-audits` (PR 57 pas encore fusionnée : la migration 76 est la sienne, celle-ci
+est la 77). Détail dans `CLAUDE.md` (« Matériaux de construction »), tests `Materiaux.test.ts`.
+
+- Choix : le stock sort à la vente (pas à l'enlèvement) : marges, coûts et contrôle « pas deux fois le même sac » restent ceux du cœur ;
+  le prix est à payer côté inventaire, qui affiche les quantités vendues à ne pas compter.
+- Choix : au remboursement, le non enlevé est annulé en premier ; sans la saisie « rapporté par le client », une marchandise rapportée
+  alors qu'il reste à enlever réduirait à tort le reste dû.
+- Essai navigateur (FR) : activité, vente avec 7 sur 10 différés, enlèvement de 4, fenêtre de remboursement, inventaire. Anglais, largeur
+  téléphone, impression ESC/POS et PDF du bon non essayés à l'écran.
+- Non fait : vente avant arrivage du stock, saisie depuis un devis, prix au carton/à la tonne (onglet de la quincaillerie).
+
+## 2026-12-22 — Location de matériel (chaises, bâches, sonorisation, vaisselle)
+
+Nouvelle activité `location`, migration 78. Détail dans `CLAUDE.md` (« Location de matériel »), tests `Location.test.ts`.
+
+- Choix (faits sans validation préalable, à revoir avec un loueur) : le matériel reste dans le stock et la disponibilité se calcule
+  par date ; la location est facturée à la sortie et non à la réservation ; pénalité = % du tarif du jour par pièce rendue et par
+  jour de retard (100 % par défaut), le manquant n'est payé qu'au prix de remplacement ; cassé = sorti du stock ; pénalité, casse et
+  avance conservée sans TVA ; un responsable pour baisser le tarif, la pénalité ou la casse.
+- Essai navigateur (FR, base vierge `location.localhost:5173`) : installation, fiche, réservation de 50 chaises avec avance, sortie,
+  retour 47 / 1 cassé / 2 manquants, clôture (12 000 F retenus, 13 000 F rendus), historique et stock (197). Non essayés à l'écran :
+  retard, annulation, anglais, téléphone, inventaire, impression.
+- Non fait : livraison, bon de sortie avant départ, réparation d'un article cassé, calendrier visuel, mode réseau.
+
+## 2026-12-22 — Métier « Lavage auto »
+
+**Fait** : activité `lavage`, onglet « File des véhicules » (migration 79), prestations / laveurs / commissions repris du
 salon (mêmes tables et écrans). Encaissement des prestations réservées sorti dans `salon/serviceCheckout.ts`, partagé
 entre rendez-vous et véhicule ; `SalonCheckoutPanel` ne dépend plus du rendez-vous. Détail dans `CLAUDE.md`.
 
@@ -5625,6 +5651,6 @@ entre rendez-vous et véhicule ; `SalonCheckoutPanel` ne dépend plus du rendez-
 suite complète (délai de 5 s dépassé, machine chargée), ils passent relancés seuls. Essai navigateur sur base vide :
 installation, laveur, prestation, entrée d'un véhicule, caisse, encaissement, commission de 30 %, largeur téléphone.
 
-**À savoir** : branche partie de `feat/gaz-audits` (PR 57). D'autres métiers sont construits en parallèle : la
-**migration 77 est à renuméroter** si une autre branche l'a prise avant la fusion (les numéros doivent se suivre,
-`integrity.test.ts`). Non essayé à l'écran : remboursement, versement de commission, anglais.
+**À savoir** : branche partie de `feat/gaz-audits` (PR 57). D'autres métiers sont construits en parallèle : chaque
+fusion impose de renuméroter les migrations en double (ici **79**, après matériaux 77 et location 78 ; les numéros doivent se
+suivre, `integrity.test.ts`). Non essayé à l'écran : remboursement, versement de commission, anglais.
