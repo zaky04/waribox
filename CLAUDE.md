@@ -409,6 +409,19 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   enlevées à ne pas compter (`getHeldQuantities`). Réservé au Maître (tables hors instantané, remboursement compris).
   Limites : on ne vend pas plus que le stock présent (pas de commande avant arrivage), pas d'écran de saisie depuis un devis
   ou un bon de service, chiffre d'affaires compté à la vente et non à l'enlèvement.
+- **Location de matériel** ([modules/location](packages/core/src/modules/location), activité `location`, onglets Réservations /
+  Matériel à louer, migration 78) : le **parc est le stock du cœur** — le matériel loué n'en sort pas (il reste à nous), il
+  est **engagé** sur des dates (`availability.ts`, pic par jour, jours inclus) puis dehors ; un retard bloque jusqu'à
+  aujourd'hui. Fiche par article : tarif/jour, caution, prix de remplacement. **Réservation** (client obligatoire, avance
+  `location_advance`) → **sortie** (vente de la location par `createSale`, avance déduite, caution `location_caution`) →
+  **retours** partiels pointés bon / cassé / manquant (cassé et manquant sortent du stock en perte `rental_damage` au coût
+  des lots) → **clôture** : pénalité de retard (`business_settings.location_late_percent` % du tarif du jour par pièce
+  rendue) et casse vendues sans TVA, imputées sur la caution, reste rendu. Avance et caution ne sont **pas du chiffre
+  d'affaires** (dette au bilan, tiroir, trésorerie, dossier comptable). Ventes sous trois articles internes sans stock ;
+  un crochet refuse de vendre ce qui est chez un client ; l'inventaire indique les quantités dehors à ajouter au comptage.
+  Maître seulement (tables hors instantané). Limites : casse = sortie du stock même si réparable, pas de livraison ni de
+  bon de sortie imprimé avant la sortie, le comptage ne sait pas de quel emplacement le matériel est parti, une clôture
+  ou une sortie ne s'annule pas (rembourser la vente ne rouvre pas la réservation).
 - **Dépôt de boissons / buvette** ([modules/boissons](packages/core/src/modules/boissons), activité `boissons`, onglets Vente /
   Réception / Emballages / Consignes, migration 44) : stock **en bouteilles** ; des **types d'emballages**
   (`boisson_containers` : bouteille ou casier, consigne) partagés par plusieurs boissons, une **fiche** par produit

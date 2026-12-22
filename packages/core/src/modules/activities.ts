@@ -101,6 +101,13 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["promotions", "multi_store", "mobile_money"],
   },
   {
+    // Location de matériel (chaises, bâches, sono, vaisselle) : le stock est le parc loué, chaque réservation a un client.
+    id: "location",
+    required: [...RETAIL_CORE, "stock", "customers"],
+    suggested: ["expenses", "controls"],
+    optional: ["suppliers", "purchases", "quotes", "multi_store", "mobile_money"],
+  },
+  {
     // Habillement / chaussures : le stock se suit par taille et couleur, il n'est pas facultatif.
     id: "habillement",
     required: [...RETAIL_CORE, "stock"],
