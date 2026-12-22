@@ -71,6 +71,7 @@ export interface UpdateSettingsInput {
   expressSurchargePercent?: number;
   serviceReminderDays?: number;
   butcherLossTolerancePercent?: number;
+  locationLatePercent?: number;
   autoLockMinutes?: number;
   enableSales?: boolean;
   enableProducts?: boolean;
@@ -224,6 +225,9 @@ export async function updateSettings(db: Database, input: UpdateSettingsInput, a
   }
   if (values.expressSurchargePercent !== undefined && !(values.expressSurchargePercent >= 0 && values.expressSurchargePercent <= 300)) {
     throw new Error(t("coreErrors.settings.expressPercent"));
+  }
+  if (values.locationLatePercent !== undefined && !(values.locationLatePercent >= 0 && values.locationLatePercent <= 1000)) {
+    throw new Error(t("location.errors.latePercent"));
   }
   if (values.butcherLossTolerancePercent !== undefined && !(values.butcherLossTolerancePercent >= 0 && values.butcherLossTolerancePercent <= 100)) {
     throw new Error(t("coreErrors.settings.lossTolerance"));
