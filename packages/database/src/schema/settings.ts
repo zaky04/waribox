@@ -171,6 +171,11 @@ export const businessSettings = sqliteTable("business_settings", {
   gasExpensePhotoThreshold: real("gas_expense_photo_threshold").notNull().default(0),
   // Dépôt de gaz : une avance sur salaire ne dépasse pas ce % du salaire de base sans responsable.
   gasAdvanceMaxPercent: real("gas_advance_max_percent").notNull().default(50),
+  // Dépôt de gaz, audits : carburant maximal par bouteille livrée, jours de stock au-delà desquels une marque est lente,
+  // heures avant la relance d'une bouteille prêtée.
+  gasFuelMaxPerBottle: real("gas_fuel_max_per_bottle").notNull().default(150),
+  gasSlowStockDays: real("gas_slow_stock_days").notNull().default(30),
+  gasLoanReminderHours: real("gas_loan_reminder_hours").notNull().default(48),
   approvalPointsThreshold: real("approval_points_threshold").default(0),
   // Modification d'un ticket encaissé, annulation, retour arrière d'un retrait (0 par défaut).
   approvalTicketThreshold: real("approval_ticket_threshold").default(0),

@@ -658,6 +658,28 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   paiement). **Provision** = lecture seule : (charges fixes `gas_fixed_charges` + salaires de base actifs) ÷ 30 par jour, comparée à
   la marge brute du mois (`getTwoCashView`), rien n'est bloqué. Audit : ids et période seulement, jamais de nom ni de montant.
   Limites : pas de cotisations sociales (CNPS) calculées, pas de fiche imprimable, pas de congés ni d'heures, Maître seulement.
+  **Audits et indicateurs** ([GasAuditService.ts](packages/core/src/modules/gas/GasAuditService.ts), onglet « Audits », droit
+  `approve_actions`, migration 76) : tout est une **lecture calculée** sur les lots précédents (comptage du soir, sessions de
+  caisse, tournées et leurs écarts, paiements mobiles, coffre, dépenses, dettes fournisseurs, parc, paie) ; seules deux choses se
+  gardent, parce qu'une personne les fait : la **validation** d'un contrôle (`gas_audit_signoffs`, une ligne par boutique, niveau
+  et période, jamais modifiée ; **une note est obligatoire s'il y a des écarts**) et la **relance faite** (`gas_loan_reminders`).
+  Trois niveaux : **jour** (journée locale, validée le soir), **semaine** (lundi → dimanche, due dès le lundi, validable une fois
+  écoulée), **mois civil** (dû dès le 1er suivant) ; un contrôle non validé après son échéance est « en retard », rien n'est
+  bloqué (agenda : 7 jours, 4 semaines, 3 mois, sans remonter avant la première fiche gaz). Jour : comptage fait / manque, écart de
+  caisse (au-delà de `cashVarianceThreshold`), caisses et tournées encore ouvertes, écarts de clôture de tournée, total mobile à
+  pointer. Semaine : achats reçus / règlements / dettes échues, trocs qui s'accumulent (vides reçues par troc > 2 × ventes des 30
+  jours, `TROC_ACCUMULATION_RATIO`), **carburant par bouteille livrée** (dépenses dont la catégorie contient carburant / essence /
+  gasoil ; 150 par défaut), versement au coffre. Mois : valeur du parc, comptages, résultat, et avec `manage_payroll` seulement
+  fiches de paie impayées et couverture des charges fixes. **Indicateurs** : valeur du parc au prix de la consigne, couverture
+  (masquée sans le droit de paie ou sans charge saisie), résultat net du mois, **rotation par marque** (jours pour écouler les
+  pleines au rythme des 30 derniers jours, lent au-delà de 30), alertes actives. Seuils réglables (`business_settings.gas_fuel_max_per_bottle`,
+  `gas_slow_stock_days`, `gas_loan_reminder_hours`, droit `manage_settings`). **Relance à 48 h** des bouteilles prêtées : liste dans
+  l'écran, bouton « Message au client » (WhatsApp prérempli, rien n'est envoyé seul), une alerte unique par prêt dans la file du
+  propriétaire (`collectLoanReminderAlerts`, appelé par `useAlertDispatcher` en activité gaz, Maître ou Solo ; clé = client, modèle,
+  date du plus ancien prêt) ; « Relance faite » met la ligne en veille pour le même délai. `gas_tour_gap` (clôture de tournée avec
+  manque) devient aussi une alerte (`eventAlertFromAudit`). Limites : tables hors instantané (Maître seulement), ventes
+  des 30 jours sans retrancher les remboursements, rapprochement des références mobiles = pointage humain avant validation, pas
+  de rattachement des dépenses à un véhicule (carburant = tout le dépôt), pas d'envoi automatique au client ni aux gérants.
 
 ## Environnement de dev (spécifique à cette machine)
 
