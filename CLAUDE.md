@@ -190,6 +190,9 @@ promotions, etc.), miroir des services de `packages/core`.
   remboursement : `POST /external/invoices/{invoice.id}/refund` avec les identifiants de la réponse de certification
   (`sales.fne_invoice_id`, `sale_items.fne_item_id`) ; sans eux (numéro saisi à la main, ancienne vente), avoir « à la main ».
 
+- **Images choisies par l'utilisateur** : toujours les charger par [loadImageFile](apps/web/src/lib/loadImage.ts) (adresse
+  `data:`), jamais par `URL.createObjectURL` : la CSP de l'application installée (`img-src 'self' data:`) refuse `blob:`, et
+  le serveur de développement, sans CSP, ne le montre pas.
 - **Pas d'écran sans sortie** : tout écran, étape, panneau ou modale doit offrir un retour visible (Annuler / Fermer /
   « Retour à l'accueil »). Pour un écran qui bloque la page (ouverture de caisse, porte du code avancé), utiliser
   [BackToHomeButton](apps/web/src/components/BackToHomeButton.tsx) (via `NavigationContext`) ; pour un panneau ou
