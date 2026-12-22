@@ -5614,3 +5614,16 @@ unique chez le propriétaire (file d'alertes existante) + message WhatsApp prép
 - Non fait : rattachement des dépenses à un véhicule, envoi aux gérants, remboursements retranchés des ventes de rotation. C'était le dernier
   lot du plan gaz ; restent à décider : chaîne de hachage, Telegram / WhatsApp, imprimante Bluetooth, multi-site propre au gaz.
 
+
+## 2026-12-22 — Matériaux de construction : payé aujourd'hui, enlevé en plusieurs fois
+
+Branche `feat/materiaux-enlevements`, créée depuis `feat/gaz-audits` (PR 57 pas encore fusionnée : la migration 76 est la sienne, celle-ci
+est la 77). Détail dans `CLAUDE.md` (« Matériaux de construction »), tests `Materiaux.test.ts`.
+
+- Choix : le stock sort à la vente (pas à l'enlèvement) : marges, coûts et contrôle « pas deux fois le même sac » restent ceux du cœur ;
+  le prix est à payer côté inventaire, qui affiche les quantités vendues à ne pas compter.
+- Choix : au remboursement, le non enlevé est annulé en premier ; sans la saisie « rapporté par le client », une marchandise rapportée
+  alors qu'il reste à enlever réduirait à tort le reste dû.
+- Essai navigateur (FR) : activité, vente avec 7 sur 10 différés, enlèvement de 4, fenêtre de remboursement, inventaire. Anglais, largeur
+  téléphone, impression ESC/POS et PDF du bon non essayés à l'écran.
+- Non fait : vente avant arrivage du stock, saisie depuis un devis, prix au carton/à la tonne (onglet de la quincaillerie).

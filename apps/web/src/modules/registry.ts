@@ -256,6 +256,21 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "materiaux",
+    labelKey: "settings.business.sectorMateriaux",
+    starterPack: "generic",
+    SalePanel: lazy(() => import("../features/materiaux/MateriauxSalePanel").then((m) => ({ default: m.MateriauxSalePanel }))),
+    tabs: [
+      {
+        key: "module:materiaux:pickups",
+        labelKey: "materiaux.nav.pickups",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/materiaux/MateriauxPickupsPage").then((m) => ({ default: m.MateriauxPickupsPage }))),
+      },
+    ],
+  },
+  {
     id: "salon",
     labelKey: "settings.business.sectorSalon",
     starterPack: "generic",

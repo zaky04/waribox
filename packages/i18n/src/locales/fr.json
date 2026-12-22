@@ -301,7 +301,8 @@
       "sectorBoucherie": "Boucherie / poissonnerie",
       "sectorSalon": "Salon de coiffure / beauté",
       "sectorTelephonie": "Téléphonie / électronique",
-      "sectorMobileMoney": "Point Mobile Money"
+      "sectorMobileMoney": "Point Mobile Money",
+      "sectorMateriaux": "Matériaux de construction"
     },
     "appearance": {
       "heading": "Apparence",
@@ -6274,6 +6275,81 @@
       "deposits": "Dépôts Mobile Money",
       "withdrawals": "Retraits Mobile Money",
       "fee": "Frais"
+    }
+  },
+  "materiaux": {
+    "nav": {
+      "pickups": "Enlèvements"
+    },
+    "title": "Reste à livrer",
+    "intro": "Ce que les clients ont acheté et pas encore enlevé. Le stock est déjà sorti à la vente : ces quantités sont encore sur votre parc et ne se revendent pas.",
+    "onlyCustomer": "Client",
+    "allCustomers": "Tous les clients",
+    "showDone": "Afficher aussi les ventes entièrement enlevées",
+    "empty": "Rien à livrer.",
+    "totalsTitle": "À mettre de côté",
+    "sale": "Vente {{number}} · {{date}}",
+    "due": "Reste à payer : {{amount}}",
+    "done": "Tout enlevé",
+    "product": "Article",
+    "sold": "Acheté",
+    "picked": "Enlevé",
+    "remaining": "Reste",
+    "now": "Enlève maintenant",
+    "takeAll": "Tout enlever",
+    "taker": "Nom de la personne qui enlève",
+    "vehicle": "Véhicule (immatriculation)",
+    "note": "Note",
+    "record": "Enregistrer l'enlèvement",
+    "recorded": "Enlèvement enregistré.",
+    "history": "Passages",
+    "hideHistory": "Masquer les passages",
+    "cancelPickup": "Annuler cet enlèvement",
+    "cancelReason": "Motif de l'annulation",
+    "confirmCancel": "Confirmer l'annulation",
+    "back": "Retour",
+    "cancelled": "Annulé : {{reason}}",
+    "printSlip": "Imprimer le bon",
+    "pdfSlip": "Bon en PDF",
+    "panel": {
+      "title": "Enlèvement",
+      "later": "Le client enlève plus tard",
+      "laterQty": "{{name}} : à enlever plus tard (sur {{quantity}})",
+      "customerNeeded": "Choisissez un client : le reste à livrer est tenu à son nom.",
+      "customer": "Client"
+    },
+    "refund": {
+      "pending": "{{quantity}} pas encore enlevé(s)",
+      "returned": "dont rapporté par le client",
+      "hint": "Ce qui n'a pas été enlevé est annulé en premier et doit être remis en stock. N'indiquez ici que les marchandises que le client rapporte."
+    },
+    "inventory": {
+      "held": "+ {{quantity}} vendu(s) non enlevé(s) : ne pas compter"
+    },
+    "receipt": {
+      "title": "Reste à enlever :",
+      "line": "{{name}} × {{quantity}}"
+    },
+    "slip": {
+      "title": "BON D'ENLÈVEMENT",
+      "sale": "Vente {{number}}",
+      "taker": "Enlevé par : {{name}}",
+      "vehicle": "Véhicule : {{vehicle}}",
+      "taken": "Enlevé ce jour",
+      "remaining": "Reste à enlever",
+      "nothing": "Tout a été enlevé.",
+      "signature": "Signature :"
+    },
+    "errors": {
+      "customerRequired": "Choisissez un client : ce qui reste à enlever doit être à son nom.",
+      "quantity": "Quantité à enlever incorrecte.",
+      "nothingToPick": "Indiquez au moins une quantité à enlever.",
+      "tooMuch": "Ce client ne peut pas enlever plus que ce qui lui reste.",
+      "reasonRequired": "Le motif est obligatoire.",
+      "alreadyCancelled": "Cet enlèvement est déjà annulé.",
+      "pickupReturned": "Impossible : ces marchandises ont depuis été rapportées et remboursées.",
+      "returnedTooMuch": "Le client ne détient pas autant : une partie n'a jamais été enlevée.",
+      "mustRestock": "La marchandise non enlevée est toujours sur le parc : cochez « Remettre en stock »."
     }
   }
 }

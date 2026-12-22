@@ -395,6 +395,17 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (un Maître plus ancien l'ignore). Limites : les opérations d'avant la migration 36 restent en unités, étiquettes à
   l'unité (une par carton saisi), la fenêtre de remboursement et les
   rapports restent en unité de base.
+- **Matériaux de construction** ([modules/materiaux](packages/core/src/modules/materiaux), activité `materiaux`, onglet
+  « Enlèvements », migration 77) : payé à la caisse, enlevé en plusieurs fois. La vente est **ordinaire** : le stock
+  **sort à l'encaissement** (la marchandise ne peut plus être vendue) ; le **reste à livrer** n'est jamais stocké
+  (`materiaux_holds` − enlèvements non annulés − `materiaux_releases`). Saisie sur l'écran Ventes (`MateriauxSalePanel`,
+  « Le client enlève plus tard », `extensions.materiaux`), **client obligatoire**. Enlèvements (`manage_sales`) avec nom et
+  véhicule, bon imprimé ou PDF ; annulation avec motif (`approve_actions`). **Remboursement** : le non enlevé est annulé en
+  premier et doit être remis en stock ; la fenêtre demande la part « rapportée par le client »
+  (`MateriauxRefundData.returned`). **Inventaire** : le comptage de la surface de vente indique les quantités vendues non
+  enlevées à ne pas compter (`getHeldQuantities`). Réservé au Maître (tables hors instantané, remboursement compris).
+  Limites : on ne vend pas plus que le stock présent (pas de commande avant arrivage), pas d'écran de saisie depuis un devis
+  ou un bon de service, chiffre d'affaires compté à la vente et non à l'enlèvement.
 - **Dépôt de boissons / buvette** ([modules/boissons](packages/core/src/modules/boissons), activité `boissons`, onglets Vente /
   Réception / Emballages / Consignes, migration 44) : stock **en bouteilles** ; des **types d'emballages**
   (`boisson_containers` : bouteille ou casier, consigne) partagés par plusieurs boissons, une **fiche** par produit

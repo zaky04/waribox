@@ -1689,6 +1689,51 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_gas_loan_reminders_loan ON gas_loan_reminders(customer_id, product_id)",
     ],
   },
+  {
+    // Matériaux de construction : vendu mais pas encore enlevé (reste à livrer), enlèvements en plusieurs fois.
+    id: 77,
+    statements: [
+      `CREATE TABLE materiaux_holds (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        sale_id INTEGER NOT NULL,
+        sale_item_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL,
+        customer_id INTEGER NOT NULL,
+        quantity REAL NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_materiaux_holds_sale ON materiaux_holds(sale_id)",
+      `CREATE TABLE materiaux_pickups (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        sale_id INTEGER NOT NULL,
+        taker_name TEXT,
+        vehicle TEXT,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_by INTEGER,
+        cancelled_at TEXT,
+        cancel_reason TEXT
+      )`,
+      "CREATE INDEX idx_materiaux_pickups_sale ON materiaux_pickups(sale_id)",
+      `CREATE TABLE materiaux_pickup_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        pickup_id INTEGER NOT NULL,
+        hold_id INTEGER NOT NULL,
+        quantity REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_materiaux_pickup_lines_hold ON materiaux_pickup_lines(hold_id)",
+      `CREATE TABLE materiaux_releases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        hold_id INTEGER NOT NULL,
+        refund_id INTEGER NOT NULL,
+        quantity REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_materiaux_releases_hold ON materiaux_releases(hold_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
