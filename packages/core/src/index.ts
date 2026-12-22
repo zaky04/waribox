@@ -96,6 +96,7 @@ export * from "./modules/garage";
 export * from "./modules/couture";
 export * from "./modules/mobilemoney";
 export * from "./modules/materiaux";
+export * from "./modules/location";
 export type { ActivityModuleManifest, ActivityProfile, GenericModuleKey } from "./modules/types";
 export * from "./modules/activities";
 export * from "./domain/paymentKinds";

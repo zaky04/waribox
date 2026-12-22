@@ -13,7 +13,7 @@ import { t } from "@gestion-boutique/i18n";
 // par `uniqueNumber` (ex. VTE-2026-000004-A1B2) comptent aussi, leur début étant
 // le numéro d'origine.
 
-type NumberedTable = typeof schema.sales | typeof schema.purchases | typeof schema.quotes | typeof schema.serviceOrders | typeof schema.bakeryOrders | typeof schema.telephonieRepairs | typeof schema.garageOrders | typeof schema.coutureOrders;
+type NumberedTable = typeof schema.sales | typeof schema.purchases | typeof schema.quotes | typeof schema.serviceOrders | typeof schema.bakeryOrders | typeof schema.telephonieRepairs | typeof schema.locationBookings | typeof schema.garageOrders | typeof schema.coutureOrders;
 
 export function formatDocumentNumber(prefix: string, year: number, seq: number): string {
   return `${prefix}-${year}-${String(seq).padStart(6, "0")}`;

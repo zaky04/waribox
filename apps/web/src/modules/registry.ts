@@ -271,6 +271,27 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "location",
+    labelKey: "settings.business.sectorLocation",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:location:bookings",
+        labelKey: "location.nav.bookings",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/location/LocationBookingsPage").then((m) => ({ default: m.LocationBookingsPage }))),
+      },
+      {
+        key: "module:location:items",
+        labelKey: "location.nav.items",
+        icon: IconLayers,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/location/LocationItemsPage").then((m) => ({ default: m.LocationItemsPage }))),
+      },
+    ],
+  },
+  {
     id: "salon",
     labelKey: "settings.business.sectorSalon",
     starterPack: "generic",

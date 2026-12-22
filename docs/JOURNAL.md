@@ -5628,14 +5628,27 @@ est la 77). Détail dans `CLAUDE.md` (« Matériaux de construction »), tests `
   téléphone, impression ESC/POS et PDF du bon non essayés à l'écran.
 - Non fait : vente avant arrivage du stock, saisie depuis un devis, prix au carton/à la tonne (onglet de la quincaillerie).
 
+## 2026-12-22 — Location de matériel (chaises, bâches, sonorisation, vaisselle)
+
+Nouvelle activité `location`, migration 78. Détail dans `CLAUDE.md` (« Location de matériel »), tests `Location.test.ts`.
+
+- Choix (faits sans validation préalable, à revoir avec un loueur) : le matériel reste dans le stock et la disponibilité se calcule
+  par date ; la location est facturée à la sortie et non à la réservation ; pénalité = % du tarif du jour par pièce rendue et par
+  jour de retard (100 % par défaut), le manquant n'est payé qu'au prix de remplacement ; cassé = sorti du stock ; pénalité, casse et
+  avance conservée sans TVA ; un responsable pour baisser le tarif, la pénalité ou la casse.
+- Essai navigateur (FR, base vierge `location.localhost:5173`) : installation, fiche, réservation de 50 chaises avec avance, sortie,
+  retour 47 / 1 cassé / 2 manquants, clôture (12 000 F retenus, 13 000 F rendus), historique et stock (197). Non essayés à l'écran :
+  retard, annulation, anglais, téléphone, inventaire, impression.
+- Non fait : livraison, bon de sortie avant départ, réparation d'un article cassé, calendrier visuel, mode réseau.
+
 ## 2026-12-22 — Couture / tailleur
 
-Branche `feat/couture`, créée depuis `feat/materiaux-enlevements` (migration 77), celle-ci est la 78. Détail dans `CLAUDE.md`
+Branche `feat/couture`, créée depuis `feat/materiaux-enlevements` (migration 77), celle-ci est la 79. Détail dans `CLAUDE.md`
 (« Couture / tailleur »), tests `Couture.test.ts`.
 
 - Choix : le tissu de l'atelier sort à la livraison (comme les pièces du garage) ; la paie du tailleur est une charge quand la pièce est prête.
 - Piège : les registres du bilan sont indexés par identifiant de module ; la paie enregistrée sous `couture` écrasait les acomptes.
-- Attention à la fusion : les branches auberge, élevage, grossiste et lavage auto ont chacune une migration 77. Les numéros doivent rester
+- Attention à la fusion : la location de matériel a pris la 78 ; les branches auberge, élevage, grossiste et lavage auto ont une migration 77. Les numéros doivent rester
   uniques et sans trou (`integrity.test.ts`) : renuméroter à chaque fusion.
 - Essai navigateur (FR) : base neuve, tailleur, commande, mesures, acompte, pièce prête, livraison, versement, compte de résultat, bilan.
   Vente du tissu de l'atelier (couverte par les tests), photo, annulation, ticket PDF, WhatsApp et anglais non essayés à l'écran ;

@@ -190,6 +190,9 @@ promotions, etc.), miroir des services de `packages/core`.
   remboursement : `POST /external/invoices/{invoice.id}/refund` avec les identifiants de la réponse de certification
   (`sales.fne_invoice_id`, `sale_items.fne_item_id`) ; sans eux (numéro saisi à la main, ancienne vente), avoir « à la main ».
 
+- **Images choisies par l'utilisateur** : toujours les charger par [loadImageFile](apps/web/src/lib/loadImage.ts) (adresse
+  `data:`), jamais par `URL.createObjectURL` : la CSP de l'application installée (`img-src 'self' data:`) refuse `blob:`, et
+  le serveur de développement, sans CSP, ne le montre pas.
 - **Pas d'écran sans sortie** : tout écran, étape, panneau ou modale doit offrir un retour visible (Annuler / Fermer /
   « Retour à l'accueil »). Pour un écran qui bloque la page (ouverture de caisse, porte du code avancé), utiliser
   [BackToHomeButton](apps/web/src/components/BackToHomeButton.tsx) (via `NavigationContext`) ; pour un panneau ou
@@ -406,6 +409,19 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   enlevées à ne pas compter (`getHeldQuantities`). Réservé au Maître (tables hors instantané, remboursement compris).
   Limites : on ne vend pas plus que le stock présent (pas de commande avant arrivage), pas d'écran de saisie depuis un devis
   ou un bon de service, chiffre d'affaires compté à la vente et non à l'enlèvement.
+- **Location de matériel** ([modules/location](packages/core/src/modules/location), activité `location`, onglets Réservations /
+  Matériel à louer, migration 78) : le **parc est le stock du cœur** — le matériel loué n'en sort pas (il reste à nous), il
+  est **engagé** sur des dates (`availability.ts`, pic par jour, jours inclus) puis dehors ; un retard bloque jusqu'à
+  aujourd'hui. Fiche par article : tarif/jour, caution, prix de remplacement. **Réservation** (client obligatoire, avance
+  `location_advance`) → **sortie** (vente de la location par `createSale`, avance déduite, caution `location_caution`) →
+  **retours** partiels pointés bon / cassé / manquant (cassé et manquant sortent du stock en perte `rental_damage` au coût
+  des lots) → **clôture** : pénalité de retard (`business_settings.location_late_percent` % du tarif du jour par pièce
+  rendue) et casse vendues sans TVA, imputées sur la caution, reste rendu. Avance et caution ne sont **pas du chiffre
+  d'affaires** (dette au bilan, tiroir, trésorerie, dossier comptable). Ventes sous trois articles internes sans stock ;
+  un crochet refuse de vendre ce qui est chez un client ; l'inventaire indique les quantités dehors à ajouter au comptage.
+  Maître seulement (tables hors instantané). Limites : casse = sortie du stock même si réparable, pas de livraison ni de
+  bon de sortie imprimé avant la sortie, le comptage ne sait pas de quel emplacement le matériel est parti, une clôture
+  ou une sortie ne s'annule pas (rembourser la vente ne rouvre pas la réservation).
 - **Dépôt de boissons / buvette** ([modules/boissons](packages/core/src/modules/boissons), activité `boissons`, onglets Vente /
   Réception / Emballages / Consignes, migration 44) : stock **en bouteilles** ; des **types d'emballages**
   (`boisson_containers` : bouteille ou casier, consigne) partagés par plusieurs boissons, une **fiche** par produit
@@ -540,7 +556,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   un seul acompte rendu en bloc, prix figé au devis
   (sous le catalogue = approbation).
 - **Couture / tailleur** ([modules/couture](packages/core/src/modules/couture), activité `couture`, onglets Commandes / Mesures /
-  Tailleurs, migration 78). **Mesures** : une fiche par client et par personne habillée ; la pièce commandée en garde une copie
+  Tailleurs, migration 79). **Mesures** : une fiche par client et par personne habillée ; la pièce commandée en garde une copie
   texte (`measurements`), corriger la fiche ne change pas les commandes prises. **Commande** (`couture_orders` + `couture_order_items`) :
   date promise, vêtements (photo du modèle, tissu du client) et tissu de l'atelier (variantes du catalogue). Étapes **par pièce**
   (à couper → couture → essayage → retouches → prêt) ; la commande est prête quand toutes le sont. **Livraison**
