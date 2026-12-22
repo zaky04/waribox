@@ -190,6 +190,9 @@ promotions, etc.), miroir des services de `packages/core`.
   remboursement : `POST /external/invoices/{invoice.id}/refund` avec les identifiants de la réponse de certification
   (`sales.fne_invoice_id`, `sale_items.fne_item_id`) ; sans eux (numéro saisi à la main, ancienne vente), avoir « à la main ».
 
+- **Images choisies par l'utilisateur** : toujours les charger par [loadImageFile](apps/web/src/lib/loadImage.ts) (adresse
+  `data:`), jamais par `URL.createObjectURL` : la CSP de l'application installée (`img-src 'self' data:`) refuse `blob:`, et
+  le serveur de développement, sans CSP, ne le montre pas.
 - **Pas d'écran sans sortie** : tout écran, étape, panneau ou modale doit offrir un retour visible (Annuler / Fermer /
   « Retour à l'accueil »). Pour un écran qui bloque la page (ouverture de caisse, porte du code avancé), utiliser
   [BackToHomeButton](apps/web/src/components/BackToHomeButton.tsx) (via `NavigationContext`) ; pour un panneau ou
@@ -395,6 +398,30 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (un Maître plus ancien l'ignore). Limites : les opérations d'avant la migration 36 restent en unités, étiquettes à
   l'unité (une par carton saisi), la fenêtre de remboursement et les
   rapports restent en unité de base.
+- **Matériaux de construction** ([modules/materiaux](packages/core/src/modules/materiaux), activité `materiaux`, onglet
+  « Enlèvements », migration 77) : payé à la caisse, enlevé en plusieurs fois. La vente est **ordinaire** : le stock
+  **sort à l'encaissement** (la marchandise ne peut plus être vendue) ; le **reste à livrer** n'est jamais stocké
+  (`materiaux_holds` − enlèvements non annulés − `materiaux_releases`). Saisie sur l'écran Ventes (`MateriauxSalePanel`,
+  « Le client enlève plus tard », `extensions.materiaux`), **client obligatoire**. Enlèvements (`manage_sales`) avec nom et
+  véhicule, bon imprimé ou PDF ; annulation avec motif (`approve_actions`). **Remboursement** : le non enlevé est annulé en
+  premier et doit être remis en stock ; la fenêtre demande la part « rapportée par le client »
+  (`MateriauxRefundData.returned`). **Inventaire** : le comptage de la surface de vente indique les quantités vendues non
+  enlevées à ne pas compter (`getHeldQuantities`). Réservé au Maître (tables hors instantané, remboursement compris).
+  Limites : on ne vend pas plus que le stock présent (pas de commande avant arrivage), pas d'écran de saisie depuis un devis
+  ou un bon de service, chiffre d'affaires compté à la vente et non à l'enlèvement.
+- **Location de matériel** ([modules/location](packages/core/src/modules/location), activité `location`, onglets Réservations /
+  Matériel à louer, migration 78) : le **parc est le stock du cœur** — le matériel loué n'en sort pas (il reste à nous), il
+  est **engagé** sur des dates (`availability.ts`, pic par jour, jours inclus) puis dehors ; un retard bloque jusqu'à
+  aujourd'hui. Fiche par article : tarif/jour, caution, prix de remplacement. **Réservation** (client obligatoire, avance
+  `location_advance`) → **sortie** (vente de la location par `createSale`, avance déduite, caution `location_caution`) →
+  **retours** partiels pointés bon / cassé / manquant (cassé et manquant sortent du stock en perte `rental_damage` au coût
+  des lots) → **clôture** : pénalité de retard (`business_settings.location_late_percent` % du tarif du jour par pièce
+  rendue) et casse vendues sans TVA, imputées sur la caution, reste rendu. Avance et caution ne sont **pas du chiffre
+  d'affaires** (dette au bilan, tiroir, trésorerie, dossier comptable). Ventes sous trois articles internes sans stock ;
+  un crochet refuse de vendre ce qui est chez un client ; l'inventaire indique les quantités dehors à ajouter au comptage.
+  Maître seulement (tables hors instantané). Limites : casse = sortie du stock même si réparable, pas de livraison ni de
+  bon de sortie imprimé avant la sortie, le comptage ne sait pas de quel emplacement le matériel est parti, une clôture
+  ou une sortie ne s'annule pas (rembourser la vente ne rouvre pas la réservation).
 - **Dépôt de boissons / buvette** ([modules/boissons](packages/core/src/modules/boissons), activité `boissons`, onglets Vente /
   Réception / Emballages / Consignes, migration 44) : stock **en bouteilles** ; des **types d'emballages**
   (`boisson_containers` : bouteille ou casier, consigne) partagés par plusieurs boissons, une **fiche** par produit
@@ -543,7 +570,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (tout le reste). La page exige une caisse ouverte. Limites : Maître seulement (tables hors instantané), aucun barème de
   commission calculé, les ventes payées « mobile money » n'entrent pas dans le solde de l'agent, pas de ticket.
 - **Grossiste / demi-gros** ([modules/grossiste](packages/core/src/modules/grossiste), activité `grossiste`, onglets Encours
-  clients / Commandes / Tournées / Commerciaux, migration 77). **Crédit** : le plafond reste celui du cœur ; une créance
+  clients / Commandes / Tournées / Commerciaux, migration 79). **Crédit** : le plafond reste celui du cœur ; une créance
   échue (date de la créance + délai du client, sinon réglage, 30 j) fait tomber le droit à zéro, donc **accord d'un
   responsable** pour tout nouveau crédit (point d'extension neutre `registerCreditBlockRule`,
   [creditRules.ts](packages/core/src/services/creditRules.ts), lu par `checkCreditApproval`). **Tournées** : commandes en

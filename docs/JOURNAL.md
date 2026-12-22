@@ -5615,13 +5615,39 @@ unique chez le propriétaire (file d'alertes existante) + message WhatsApp prép
   lot du plan gaz ; restent à décider : chaîne de hachage, Telegram / WhatsApp, imprimante Bluetooth, multi-site propre au gaz.
 
 
+## 2026-12-22 — Matériaux de construction : payé aujourd'hui, enlevé en plusieurs fois
+
+Branche `feat/materiaux-enlevements`, créée depuis `feat/gaz-audits` (PR 57 pas encore fusionnée : la migration 76 est la sienne, celle-ci
+est la 77). Détail dans `CLAUDE.md` (« Matériaux de construction »), tests `Materiaux.test.ts`.
+
+- Choix : le stock sort à la vente (pas à l'enlèvement) : marges, coûts et contrôle « pas deux fois le même sac » restent ceux du cœur ;
+  le prix est à payer côté inventaire, qui affiche les quantités vendues à ne pas compter.
+- Choix : au remboursement, le non enlevé est annulé en premier ; sans la saisie « rapporté par le client », une marchandise rapportée
+  alors qu'il reste à enlever réduirait à tort le reste dû.
+- Essai navigateur (FR) : activité, vente avec 7 sur 10 différés, enlèvement de 4, fenêtre de remboursement, inventaire. Anglais, largeur
+  téléphone, impression ESC/POS et PDF du bon non essayés à l'écran.
+- Non fait : vente avant arrivage du stock, saisie depuis un devis, prix au carton/à la tonne (onglet de la quincaillerie).
+
+## 2026-12-22 — Location de matériel (chaises, bâches, sonorisation, vaisselle)
+
+Nouvelle activité `location`, migration 78. Détail dans `CLAUDE.md` (« Location de matériel »), tests `Location.test.ts`.
+
+- Choix (faits sans validation préalable, à revoir avec un loueur) : le matériel reste dans le stock et la disponibilité se calcule
+  par date ; la location est facturée à la sortie et non à la réservation ; pénalité = % du tarif du jour par pièce rendue et par
+  jour de retard (100 % par défaut), le manquant n'est payé qu'au prix de remplacement ; cassé = sorti du stock ; pénalité, casse et
+  avance conservée sans TVA ; un responsable pour baisser le tarif, la pénalité ou la casse.
+- Essai navigateur (FR, base vierge `location.localhost:5173`) : installation, fiche, réservation de 50 chaises avec avance, sortie,
+  retour 47 / 1 cassé / 2 manquants, clôture (12 000 F retenus, 13 000 F rendus), historique et stock (197). Non essayés à l'écran :
+  retard, annulation, anglais, téléphone, inventaire, impression.
+- Non fait : livraison, bon de sortie avant départ, réparation d'un article cassé, calendrier visuel, mode réseau.
+
 ## 2026-12-22 — Métier Grossiste / demi-gros
 
 **Décisions de l'utilisateur** : commission réglable (sur l'encaissé ou sur la vente), facture en retard = accord d'un responsable,
 tournées avec commandes ET vente en route.
 
 **Fait** (détail dans CLAUDE.md) : activité `grossiste`, encours clients, commandes, tournées, commerciaux et commissions,
-migration 77. Branche `feat/grossiste`, partie de `feat/gaz-audits`, dans le worktree `.claude/worktrees/grossiste`
+migration 79. Branche `feat/grossiste`, partie de `feat/gaz-audits`, dans le worktree `.claude/worktrees/grossiste`
 (d'autres métiers étaient en cours dans le dépôt principal).
 
 **Vérifié** : `Grossiste.test.ts` (9 tests) ; suite core 1028 sur 1029 avec des délais allongés (machine chargée : 18 échecs
@@ -5629,6 +5655,6 @@ par dépassement de 5 s sinon), le seul échec étant un numéro de migration sa
 parcours à l'écran : installation, commande, tournée, livraison, ouverture de caisse, retour avec un manque, commission.
 Non joués à l'écran : vente en route, approbation pour retard, versement d'une commission.
 
-**À la fusion** : la branche matériaux utilise aussi la migration 77 — renuméroter la seconde arrivée.
+**À la fusion** : `main` avait pris 77 (matériaux) et 78 (location) ; la migration du grossiste est devenue la 79.
 
 **Laissé de côté** : appareil relié, PIN du livreur, tarif de gros et cartons, chargement depuis la réserve.
