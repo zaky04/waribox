@@ -88,6 +88,13 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["promotions", "multi_store", "quotes", "mobile_money"],
   },
   {
+    // Élevage de volailles : poussins, aliment et soins sortent du stock vers la bande, œufs et volailles y entrent.
+    id: "volaille",
+    required: [...RETAIL_CORE, "stock"],
+    suggested: ["suppliers", "purchases", ...EVERYDAY],
+    optional: ["multi_store", "quotes", "mobile_money"],
+  },
+  {
     id: "quincaillerie",
     required: RETAIL_CORE,
     suggested: ["stock", "suppliers", "purchases", ...EVERYDAY],
@@ -166,6 +173,13 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     required: [...RETAIL_CORE, "stock"],
     suggested: ["suppliers", "purchases", ...EVERYDAY],
     optional: ["promotions", "multi_store", "quotes", "mobile_money"],
+  },
+  {
+    // Grossiste / demi-gros : vente à crédit, commandes et tournées de livraison : clients, stock et achats sont le métier.
+    id: "grossiste",
+    required: [...RETAIL_CORE, "stock", "suppliers", "purchases", "customers"],
+    suggested: ["expenses", "controls", "quotes"],
+    optional: ["promotions", "multi_store", "mobile_money"],
   },
   {
     // Point Mobile Money seul (sans commerce à côté) ; sinon le module s'ajoute à n'importe quelle activité.

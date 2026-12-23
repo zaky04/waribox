@@ -295,6 +295,7 @@
       "sectorBoulangerie": "Bakery / pastry",
       "sectorQuincaillerie": "Hardware / building materials",
       "sectorGaz": "Gas depot",
+      "sectorGrossiste": "Wholesale",
       "sectorSupermarche": "Supermarket / grocery",
       "sectorHabillement": "Clothing and shoes",
       "sectorBoissons": "Drinks depot / bar",
@@ -306,7 +307,8 @@
       "sectorMateriaux": "Building materials",
       "sectorLocation": "Equipment rental",
       "sectorAuberge": "Guesthouse / small hotel",
-      "sectorLavage": "Car wash"
+      "sectorLavage": "Car wash",
+      "sectorVolaille": "Poultry farming"
     },
     "appearance": {
       "heading": "Appearance",
@@ -4194,6 +4196,62 @@
           "unit": "unit"
         }
       ]
+    },
+    "volaille": {
+      "categories": [
+        "Chicks",
+        "Feed",
+        "Care and litter",
+        "Eggs",
+        "Poultry"
+      ],
+      "products": [
+        {
+          "name": "Broiler chick",
+          "category": "Chicks",
+          "unit": "unit"
+        },
+        {
+          "name": "Layer chick",
+          "category": "Chicks",
+          "unit": "unit"
+        },
+        {
+          "name": "Starter feed",
+          "category": "Feed",
+          "unit": "kg"
+        },
+        {
+          "name": "Grower feed",
+          "category": "Feed",
+          "unit": "kg"
+        },
+        {
+          "name": "Layer feed",
+          "category": "Feed",
+          "unit": "kg"
+        },
+        {
+          "name": "Vaccine",
+          "category": "Care and litter",
+          "unit": "unit"
+        },
+        {
+          "name": "Tray of 30 eggs",
+          "category": "Eggs",
+          "unit": "unit"
+        },
+        {
+          "name": "Broiler chicken",
+          "category": "Poultry",
+          "unit": "unit"
+        },
+        {
+          "name": "Spent hen",
+          "category": "Poultry",
+          "unit": "unit"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -6411,6 +6469,183 @@
       "fee": "Fee"
     }
   },
+  "grossiste": {
+    "nav": {
+      "credit": "Customer balances",
+      "orders": "Orders",
+      "tours": "Delivery rounds",
+      "commissions": "Sales reps"
+    },
+    "common": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "close": "Close",
+      "edit": "Edit",
+      "add": "Add",
+      "remove": "Remove",
+      "saved": "Saved.",
+      "customer": "Customer",
+      "pickCustomer": "Pick a customer",
+      "pickArticle": "Pick an item",
+      "quantity": "Quantity",
+      "articles": "Items",
+      "available": "{{count}} available",
+      "note": "Note",
+      "reason": "Reason",
+      "total": "Total: {{amount}}"
+    },
+    "methods": {
+      "cash": "Cash",
+      "mobile_money": "Mobile Money",
+      "card": "Card",
+      "credit": "On credit"
+    },
+    "credit": {
+      "title": "Customer balances",
+      "totals": "Total outstanding: {{total}} · overdue: {{late}}",
+      "filter": {
+        "credit": "Owing",
+        "late": "Overdue",
+        "all": "All"
+      },
+      "search": "Search a customer",
+      "outstanding": "Owes",
+      "limit": "Limit",
+      "available": "Available",
+      "overdue": "Overdue",
+      "unlimited": "Unlimited",
+      "lateBadge": "{{amount}} overdue ({{count}} d)",
+      "rep": "Sales rep",
+      "noRep": "No sales rep",
+      "term": "Payment term (days, empty = general term)",
+      "limitHint": "The credit limit is set on the customer record (Customers module).",
+      "empty": "No customer to show."
+    },
+    "rules": {
+      "open": "Credit and commission rules",
+      "defaultTerm": "General payment term (days)",
+      "basis": "Sales reps earn commission",
+      "collected": "on money collected",
+      "sale": "on the sale, even on credit",
+      "hint": "An overdue invoice makes any new credit require a manager's approval. Changing the rule does not affect past sales."
+    },
+    "orders": {
+      "title": "Orders",
+      "new": "New order",
+      "created": "Order saved.",
+      "owes": "This customer owes {{amount}}.",
+      "empty": "No orders.",
+      "cancel": "Cancel order",
+      "confirmCancel": "Confirm cancellation",
+      "cancelledFor": "Cancelled: {{reason}}",
+      "status": {
+        "pending": "Pending",
+        "inTour": "Out for delivery",
+        "delivered": "Delivered",
+        "cancelled": "Cancelled"
+      }
+    },
+    "tours": {
+      "title": "Delivery rounds",
+      "new": "New round",
+      "driver": "Driver",
+      "pickDriver": "Pick the driver",
+      "orders": "Orders to deliver",
+      "noOrders": "No pending order.",
+      "extra": "Extra goods, to sell on the road",
+      "start": "Load and leave",
+      "started": "Round started.",
+      "heading": "Round #{{id}} — {{driver}}",
+      "onBoard": "On board",
+      "onBoardLine": "{{onBoard}} on board, {{free}} free",
+      "cashDue": "Cash to hand over: {{amount}}",
+      "deliver": "Deliver",
+      "postpone": "Postpone",
+      "deliverTo": "Delivery to {{name}}",
+      "ordered": "ordered: {{count}}",
+      "roadSale": "Road sale",
+      "walkIn": "Walk-in customer",
+      "method": "Payment",
+      "paid": "Amount received (empty = all)",
+      "confirmSale": "Confirm sale",
+      "sold": "Sale saved.",
+      "return": "Truck return",
+      "expected": "should come back: {{count}}",
+      "counted": "Cash counted (expected: {{amount}})",
+      "confirmReturn": "Close the round",
+      "closed": "Round closed.",
+      "returnedOf": "{{returned}} returned out of {{expected}}",
+      "missing": "Missing: {{count}}",
+      "empty": "No rounds.",
+      "status": {
+        "open": "Open",
+        "closed": "Closed"
+      }
+    },
+    "commissions": {
+      "title": "Sales reps and commissions",
+      "from": "From",
+      "to": "To",
+      "empty": "No sales rep yet. Add one, then assign customers to them in \"Customer balances\".",
+      "newRep": "New sales rep",
+      "name": "Name",
+      "phone": "Phone",
+      "percent": "Commission (%)",
+      "base": "Base excl. tax",
+      "earned": "Earned",
+      "due": "Still due",
+      "inactive": "inactive",
+      "active": "Active",
+      "statement": "Statement of {{name}}",
+      "noLines": "Nothing in this period.",
+      "sale": "Sale",
+      "event": "Source",
+      "commission": "Commission",
+      "kind": {
+        "sale": "Sale",
+        "payment": "Payment",
+        "repayment": "Credit repayment",
+        "refund": "Return"
+      },
+      "pay": "Pay out",
+      "amount": "Amount",
+      "paid": "Commission paid.",
+      "confirmPay": "Pay {{amount}} to {{name}}?",
+      "cancelPayout": "Cancel this payout",
+      "confirmCancel": "Confirm",
+      "expenseNote": "Commission of {{name}}"
+    },
+    "accounting": {
+      "payableAccount": "Commissions owed to sales reps",
+      "balance": "Commissions owed to sales reps"
+    },
+    "errors": {
+      "termDays": "The payment term must be a number of days from 0 to 365.",
+      "basis": "Unknown commission rule.",
+      "repName": "The sales rep name is required.",
+      "percent": "Commission must be between 0 and 100%.",
+      "repExists": "A sales rep already has this name.",
+      "repNotFound": "Sales rep not found.",
+      "quantity": "Invalid quantity.",
+      "empty": "Add at least one item.",
+      "article": "Item not found.",
+      "customer": "Customer not found.",
+      "reason": "Give a reason.",
+      "orderNotPending": "This order is no longer pending.",
+      "driver": "Driver not found or inactive.",
+      "tourAlreadyOpen": "This driver already has an open round.",
+      "stock": "Not enough stock on the sales floor for {{name}} (available: {{available}}).",
+      "tourNotOpen": "This round is no longer open.",
+      "notOnBoard": "Not enough on board for this sale (free: {{available}}).",
+      "onTruck": "Part of this stock is on a truck ({{quantity}}): it cannot be sold at the counter.",
+      "openOrders": "Deliver or postpone the remaining orders first ({{count}}).",
+      "cashRequired": "Count the driver's cash ({{amount}} expected).",
+      "nothingToSettle": "This driver has no cash to hand over.",
+      "payTooMuch": "The amount exceeds what is due ({{due}}).",
+      "payoutNotFound": "Payout not found or already cancelled.",
+      "expenseLocked": "This expense is a commission payout: cancel it from \"Sales reps\"."
+    }
+  },
   "materiaux": {
     "nav": {
       "pickups": "Pick-ups"
@@ -6829,5 +7064,142 @@
     "receipt": {
       "vehicle": "Vehicle: {{vehicle}}"
     }
+  },
+  "volaille": {
+    "nav": {
+      "flocks": "Flocks",
+      "packs": "Trays and bulk"
+    },
+    "title": "Poultry farming",
+    "hint": "A flock is birds that arrived together. Record feed, deaths and eggs every day: the app works out the cost price.",
+    "newFlock": "New flock",
+    "createFlock": "Create flock",
+    "created": "Flock created.",
+    "empty": "No flock yet. Buy your chicks and feed first (Purchases), then create the flock.",
+    "name": "Flock name",
+    "kindLabel": "Type",
+    "kind": {
+      "broiler": "Broilers",
+      "layer": "Layers"
+    },
+    "breed": "Breed (optional)",
+    "building": "House (optional)",
+    "arrivalDate": "Arrival date",
+    "initialCount": "Number of birds",
+    "chickProduct": "Chick product taken from stock",
+    "chickHint": "Pick the chick product so their purchase price counts in the cost. Leave empty for a flock already in place: its starting cost will be zero.",
+    "eggProduct": "Product receiving the eggs",
+    "eggsPerUnit": "Eggs per stock unit",
+    "birdProduct": "Product receiving birds for sale",
+    "pickProduct": "Pick a product",
+    "back": "← All flocks",
+    "arrivedOn": "arrived on {{date}}",
+    "closedOn": "closed on {{date}}, loss {{cost}}",
+    "closedBadge": "closed",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "card": "{{headcount}} birds alive · mortality {{mortality}} %",
+    "indicators": {
+      "headcount": "Birds alive",
+      "mortality": "Mortality",
+      "age": "Flock age",
+      "feed": "Feed used",
+      "capital": "Cost held in the flock",
+      "costPerHead": "Cost per live bird",
+      "eggs": "Good eggs",
+      "broken": "broken",
+      "layingRate": "Laying rate (last 7 recorded days)",
+      "costPerEgg": "Cost price per egg",
+      "costPerSoldHead": "Cost price per bird sent to sale",
+      "fullCost": "Total cost (inputs + linked expenses)",
+      "revenue": "Flock sales",
+      "soldMargin": "Margin on what is sold",
+      "unsold": "Unsold stock (at cost)",
+      "result": "Result to date"
+    },
+    "actions": {
+      "chicks": "Chicks",
+      "feed": "Feed",
+      "care": "Care",
+      "mortality": "Deaths",
+      "eggs": "Eggs",
+      "birds": "Send to sale",
+      "expense": "Expense"
+    },
+    "hints": {
+      "feed": "Feed leaves stock and its cost is added to the flock.",
+      "care": "Vaccines, medicine, litter: the product leaves stock and its cost is added to the flock.",
+      "mortality": "The flock cost is spread over the remaining birds.",
+      "eggs": "Good eggs go into stock. They carry the feed and care used since laying started.",
+      "birds": "Birds leave the flock and enter stock with their share of the cost. Then sell them on the Sales screen.",
+      "expense": "Link an expense already recorded (power, labour). It counts in the total cost, not in the value of eggs or birds."
+    },
+    "product": "Product",
+    "quantity": "Quantity",
+    "heads": "Number of birds",
+    "stockQuantity": "Quantity added to stock (pieces or kg)",
+    "eggs": "Eggs collected",
+    "broken": "Of which broken",
+    "pickExpense": "Pick the expense",
+    "day": "Date",
+    "note": "Note (optional)",
+    "cause": "Cause (optional)",
+    "save": "Save",
+    "saved": "Saved.",
+    "cancelAction": "Cancel",
+    "close": "Close the flock",
+    "closeConfirm": "Close this flock? The remaining cost ({{cost}}) is booked as a loss.",
+    "confirmClose": "Confirm closing",
+    "closed": "Flock closed.",
+    "history": "Flock log",
+    "noEntry": "No entry yet.",
+    "entry": "Entry",
+    "cost": "Cost",
+    "lines": {
+      "mortality": "{{heads}} dead",
+      "eggs": "{{eggs}} eggs, {{broken}} broken",
+      "birds": "{{heads}} bird(s) → {{quantity}} {{product}}"
+    },
+    "cancelEntry": "Cancel entry",
+    "reason": "Reason",
+    "confirmCancel": "Confirm",
+    "back2": "Back",
+    "cancelled": "Entry cancelled.",
+    "cancelledBadge": "Cancelled: {{reason}}",
+    "balanceAsset": "Flocks in progress",
+    "writeOffIncome": "Losses on closing flocks",
+    "errors": {
+      "nameRequired": "Give the flock a name.",
+      "kindInvalid": "Unknown flock type.",
+      "headsInvalid": "The number of birds must be a whole number above 0.",
+      "eggsPerUnitInvalid": "Eggs per unit must be a whole number above 0.",
+      "dayInvalid": "The date is invalid or in the future.",
+      "beforeArrival": "The date is before the flock arrived.",
+      "productNotFound": "Product not found.",
+      "flockNotFound": "Flock not found.",
+      "closed": "This flock is closed.",
+      "notEnough": "Not enough “{{name}}” in stock: {{available}} available.",
+      "quantityInvalid": "The quantity must be above 0.",
+      "tooManyHeads": "The flock only has {{headcount}} bird(s) left.",
+      "eggsInvalid": "Enter a whole number of eggs; broken ones cannot exceed collected ones.",
+      "notLayer": "Only a layer flock records eggs.",
+      "eggProductMissing": "No egg product is set for this flock.",
+      "birdProductMissing": "No sale product is set for this flock.",
+      "expenseNotFound": "Expense not found.",
+      "expenseTaken": "This expense is already linked to a flock.",
+      "reasonRequired": "Give a reason for cancelling.",
+      "operationNotFound": "Entry not found.",
+      "alreadyCancelled": "This entry is already cancelled.",
+      "chicksNotCancellable": "The chick arrival cannot be cancelled: record the deaths then close the flock.",
+      "costAlreadyPassed": "Cannot cancel: this cost has already moved into eggs, birds or a loss. Cancel those first.",
+      "outputUsed": "Cannot cancel: part of what entered stock has already been sold or moved.",
+      "stillAlive": "{{headcount}} bird(s) remain: send them to sale or record deaths before closing.",
+      "shelfInvalid": "The shelf life must be a whole number of days.",
+      "expenseOtherStore": "This expense belongs to another store."
+    },
+    "eggShelfDays": "Eggs keep for (days, empty = no date)",
+    "eggHint": "Keep 1 egg per unit to sell single eggs, then add a tray of 30 and its price under “Trays and bulk”. Past the date, the till will not sell the eggs without a manager.",
+    "resultHint": "Sales before tax of this flock's eggs and birds, credit included. The result to date takes off the whole cost: it rises as sales come in.",
+    "expenseDeleted": "Expense deleted: it no longer counts."
   }
 }

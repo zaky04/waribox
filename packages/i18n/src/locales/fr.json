@@ -295,6 +295,7 @@
       "sectorBoulangerie": "Boulangerie / pâtisserie",
       "sectorQuincaillerie": "Quincaillerie / matériaux",
       "sectorGaz": "Dépôt de gaz",
+      "sectorGrossiste": "Grossiste / demi-gros",
       "sectorSupermarche": "Supermarché / épicerie",
       "sectorHabillement": "Habillement et chaussures",
       "sectorBoissons": "Dépôt de boissons / buvette",
@@ -306,7 +307,8 @@
       "sectorMateriaux": "Matériaux de construction",
       "sectorLocation": "Location de matériel",
       "sectorAuberge": "Auberge / petit hôtel",
-      "sectorLavage": "Lavage auto"
+      "sectorLavage": "Lavage auto",
+      "sectorVolaille": "Élevage de volailles"
     },
     "appearance": {
       "heading": "Apparence",
@@ -4194,6 +4196,62 @@
           "unit": "unité"
         }
       ]
+    },
+    "volaille": {
+      "categories": [
+        "Poussins",
+        "Aliments",
+        "Soins et litière",
+        "Œufs",
+        "Volailles"
+      ],
+      "products": [
+        {
+          "name": "Poussin chair",
+          "category": "Poussins",
+          "unit": "unité"
+        },
+        {
+          "name": "Poussin pondeuse",
+          "category": "Poussins",
+          "unit": "unité"
+        },
+        {
+          "name": "Aliment démarrage",
+          "category": "Aliments",
+          "unit": "kg"
+        },
+        {
+          "name": "Aliment croissance",
+          "category": "Aliments",
+          "unit": "kg"
+        },
+        {
+          "name": "Aliment ponte",
+          "category": "Aliments",
+          "unit": "kg"
+        },
+        {
+          "name": "Vaccin",
+          "category": "Soins et litière",
+          "unit": "unité"
+        },
+        {
+          "name": "Plateau de 30 œufs",
+          "category": "Œufs",
+          "unit": "unité"
+        },
+        {
+          "name": "Poulet de chair",
+          "category": "Volailles",
+          "unit": "unité"
+        },
+        {
+          "name": "Poule réformée",
+          "category": "Volailles",
+          "unit": "unité"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -6411,6 +6469,183 @@
       "fee": "Frais"
     }
   },
+  "grossiste": {
+    "nav": {
+      "credit": "Encours clients",
+      "orders": "Commandes",
+      "tours": "Tournées",
+      "commissions": "Commerciaux"
+    },
+    "common": {
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "edit": "Modifier",
+      "add": "Ajouter",
+      "remove": "Retirer",
+      "saved": "Enregistré.",
+      "customer": "Client",
+      "pickCustomer": "Choisir un client",
+      "pickArticle": "Choisir un article",
+      "quantity": "Quantité",
+      "articles": "Articles",
+      "available": "{{count}} disponibles",
+      "note": "Note",
+      "reason": "Motif",
+      "total": "Total : {{amount}}"
+    },
+    "methods": {
+      "cash": "Espèces",
+      "mobile_money": "Mobile Money",
+      "card": "Carte",
+      "credit": "À crédit"
+    },
+    "credit": {
+      "title": "Encours clients",
+      "totals": "Encours total : {{total}} · dont en retard : {{late}}",
+      "filter": {
+        "credit": "Qui doivent",
+        "late": "En retard",
+        "all": "Tous"
+      },
+      "search": "Chercher un client",
+      "outstanding": "Doit",
+      "limit": "Plafond",
+      "available": "Disponible",
+      "overdue": "En retard",
+      "unlimited": "Illimité",
+      "lateBadge": "{{amount}} en retard ({{count}} j)",
+      "rep": "Commercial",
+      "noRep": "Aucun commercial",
+      "term": "Délai de paiement (jours, vide = délai général)",
+      "limitHint": "Le plafond de crédit se règle sur la fiche du client (module Clients).",
+      "empty": "Aucun client à afficher."
+    },
+    "rules": {
+      "open": "Règles du crédit et des commissions",
+      "defaultTerm": "Délai de paiement général (jours)",
+      "basis": "Les commerciaux sont commissionnés",
+      "collected": "sur l'argent encaissé",
+      "sale": "sur la vente, même à crédit",
+      "hint": "Une facture en retard fait exiger l'accord d'un responsable pour tout nouveau crédit. Le changement de règle ne touche pas les ventes déjà faites."
+    },
+    "orders": {
+      "title": "Commandes",
+      "new": "Nouvelle commande",
+      "created": "Commande enregistrée.",
+      "owes": "Ce client doit {{amount}}.",
+      "empty": "Aucune commande.",
+      "cancel": "Annuler la commande",
+      "confirmCancel": "Confirmer l'annulation",
+      "cancelledFor": "Annulé : {{reason}}",
+      "status": {
+        "pending": "En attente",
+        "inTour": "En tournée",
+        "delivered": "Livrée",
+        "cancelled": "Annulée"
+      }
+    },
+    "tours": {
+      "title": "Tournées de livraison",
+      "new": "Nouvelle tournée",
+      "driver": "Livreur",
+      "pickDriver": "Choisir le livreur",
+      "orders": "Commandes à livrer",
+      "noOrders": "Aucune commande en attente.",
+      "extra": "Marchandises en plus, à vendre en route",
+      "start": "Charger et partir",
+      "started": "Tournée partie.",
+      "heading": "Tournée n° {{id}} — {{driver}}",
+      "onBoard": "À bord",
+      "onBoardLine": "{{onBoard}} à bord, dont {{free}} libres",
+      "cashDue": "Espèces à remettre : {{amount}}",
+      "deliver": "Livrer",
+      "postpone": "Reporter",
+      "deliverTo": "Livraison à {{name}}",
+      "ordered": "commandé : {{count}}",
+      "roadSale": "Vente en route",
+      "walkIn": "Client de passage",
+      "method": "Paiement",
+      "paid": "Montant reçu (vide = tout)",
+      "confirmSale": "Valider la vente",
+      "sold": "Vente enregistrée.",
+      "return": "Retour du camion",
+      "expected": "doit revenir : {{count}}",
+      "counted": "Espèces comptées (attendu : {{amount}})",
+      "confirmReturn": "Clôturer la tournée",
+      "closed": "Tournée clôturée.",
+      "returnedOf": "{{returned}} revenus sur {{expected}}",
+      "missing": "Manquant : {{count}}",
+      "empty": "Aucune tournée.",
+      "status": {
+        "open": "En cours",
+        "closed": "Clôturée"
+      }
+    },
+    "commissions": {
+      "title": "Commerciaux et commissions",
+      "from": "Du",
+      "to": "Au",
+      "empty": "Aucun commercial. Ajoutez-en un, puis rattachez-lui des clients dans « Encours clients ».",
+      "newRep": "Nouveau commercial",
+      "name": "Nom",
+      "phone": "Téléphone",
+      "percent": "Commission (%)",
+      "base": "Base hors taxe",
+      "earned": "Gagné",
+      "due": "Reste dû",
+      "inactive": "inactif",
+      "active": "Actif",
+      "statement": "Relevé de {{name}}",
+      "noLines": "Rien sur la période.",
+      "sale": "Vente",
+      "event": "Origine",
+      "commission": "Commission",
+      "kind": {
+        "sale": "Vente",
+        "payment": "Paiement",
+        "repayment": "Règlement de crédit",
+        "refund": "Retour"
+      },
+      "pay": "Verser",
+      "amount": "Montant",
+      "paid": "Commission versée.",
+      "confirmPay": "Verser {{amount}} à {{name}} ?",
+      "cancelPayout": "Annuler ce versement",
+      "confirmCancel": "Confirmer",
+      "expenseNote": "Commission de {{name}}"
+    },
+    "accounting": {
+      "payableAccount": "Commissions dues aux commerciaux",
+      "balance": "Commissions dues aux commerciaux"
+    },
+    "errors": {
+      "termDays": "Le délai de paiement doit être un nombre de jours entre 0 et 365.",
+      "basis": "Règle de commission inconnue.",
+      "repName": "Le nom du commercial est obligatoire.",
+      "percent": "La commission doit être entre 0 et 100 %.",
+      "repExists": "Un commercial porte déjà ce nom.",
+      "repNotFound": "Commercial introuvable.",
+      "quantity": "Quantité invalide.",
+      "empty": "Ajoutez au moins un article.",
+      "article": "Article introuvable.",
+      "customer": "Client introuvable.",
+      "reason": "Indiquez un motif.",
+      "orderNotPending": "Cette commande n'est plus en attente.",
+      "driver": "Livreur introuvable ou inactif.",
+      "tourAlreadyOpen": "Ce livreur a déjà une tournée en cours.",
+      "stock": "Stock insuffisant en surface de vente pour {{name}} (disponible : {{available}}).",
+      "tourNotOpen": "Cette tournée n'est plus en cours.",
+      "notOnBoard": "Pas assez à bord pour cette vente (libre : {{available}}).",
+      "onTruck": "Une partie de ce stock est à bord d'un camion ({{quantity}}) : elle ne peut pas être vendue au comptoir.",
+      "openOrders": "Livrez ou reportez d'abord les commandes restantes ({{count}}).",
+      "cashRequired": "Comptez les espèces du livreur ({{amount}} attendus).",
+      "nothingToSettle": "Ce livreur n'a pas d'espèces à remettre.",
+      "payTooMuch": "Le montant dépasse ce qui est dû ({{due}}).",
+      "payoutNotFound": "Versement introuvable ou déjà annulé.",
+      "expenseLocked": "Cette dépense est un versement de commission : annulez-le depuis « Commerciaux »."
+    }
+  },
   "materiaux": {
     "nav": {
       "pickups": "Enlèvements"
@@ -6829,5 +7064,142 @@
     "receipt": {
       "vehicle": "Véhicule : {{vehicle}}"
     }
+  },
+  "volaille": {
+    "nav": {
+      "flocks": "Bandes",
+      "packs": "Plateaux et gros"
+    },
+    "title": "Élevage de volailles",
+    "hint": "Une bande = des oiseaux arrivés ensemble. Notez chaque jour l'aliment, la mortalité et la ponte : l'application calcule le coût de revient.",
+    "newFlock": "Nouvelle bande",
+    "createFlock": "Créer la bande",
+    "created": "Bande créée.",
+    "empty": "Aucune bande. Achetez d'abord vos poussins et votre aliment (Achats), puis créez la bande.",
+    "name": "Nom de la bande",
+    "kindLabel": "Type",
+    "kind": {
+      "broiler": "Poulets de chair",
+      "layer": "Pondeuses"
+    },
+    "breed": "Souche (facultatif)",
+    "building": "Bâtiment (facultatif)",
+    "arrivalDate": "Date d'arrivée",
+    "initialCount": "Nombre de sujets",
+    "chickProduct": "Produit « poussins » sorti du stock",
+    "chickHint": "Choisissez le produit poussins pour que leur prix d'achat entre dans le coût. Laissez vide pour une bande déjà en place : son coût de départ sera nul.",
+    "eggProduct": "Produit qui reçoit les œufs",
+    "eggsPerUnit": "Œufs par unité de stock",
+    "birdProduct": "Produit qui reçoit les volailles vendues",
+    "pickProduct": "Choisir un produit",
+    "back": "← Toutes les bandes",
+    "arrivedOn": "arrivée le {{date}}",
+    "closedOn": "clôturée le {{date}}, perte {{cost}}",
+    "closedBadge": "clôturée",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "card": "{{headcount}} sujets vivants · mortalité {{mortality}} %",
+    "indicators": {
+      "headcount": "Sujets vivants",
+      "mortality": "Mortalité",
+      "age": "Âge de la bande",
+      "feed": "Aliment consommé",
+      "capital": "Coût porté par la bande",
+      "costPerHead": "Coût par sujet vivant",
+      "eggs": "Œufs bons",
+      "broken": "cassés",
+      "layingRate": "Taux de ponte (7 derniers jours saisis)",
+      "costPerEgg": "Coût de revient par œuf",
+      "costPerSoldHead": "Coût de revient par sujet sorti",
+      "fullCost": "Coût total (intrants + dépenses rattachées)",
+      "revenue": "Ventes de la bande",
+      "soldMargin": "Marge sur ce qui est vendu",
+      "unsold": "Invendu en stock (au coût)",
+      "result": "Résultat à ce jour"
+    },
+    "actions": {
+      "chicks": "Poussins",
+      "feed": "Aliment",
+      "care": "Soins",
+      "mortality": "Mortalité",
+      "eggs": "Ponte",
+      "birds": "Sortie pour la vente",
+      "expense": "Dépense"
+    },
+    "hints": {
+      "feed": "L'aliment sort du stock et son coût s'ajoute à la bande.",
+      "care": "Vaccins, médicaments, litière : le produit sort du stock et son coût s'ajoute à la bande.",
+      "mortality": "Le coût de la bande se répartit sur les sujets qui restent.",
+      "eggs": "Les œufs bons entrent en stock. Ils portent l'aliment et les soins consommés depuis le début de la ponte.",
+      "birds": "Les sujets quittent la bande et entrent en stock avec leur part du coût. Vendez-les ensuite sur l'écran Ventes.",
+      "expense": "Rattachez une dépense déjà saisie (électricité, main-d'œuvre). Elle compte dans le coût total, pas dans la valeur des œufs ni des volailles."
+    },
+    "product": "Produit",
+    "quantity": "Quantité",
+    "heads": "Nombre de sujets",
+    "stockQuantity": "Quantité entrée en stock (pièces ou kg)",
+    "eggs": "Œufs ramassés",
+    "broken": "Dont cassés",
+    "pickExpense": "Choisir la dépense",
+    "day": "Date",
+    "note": "Note (facultatif)",
+    "cause": "Cause (facultatif)",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "cancelAction": "Annuler",
+    "close": "Clôturer la bande",
+    "closeConfirm": "Clôturer cette bande ? Le coût restant ({{cost}}) passe en perte.",
+    "confirmClose": "Confirmer la clôture",
+    "closed": "Bande clôturée.",
+    "history": "Carnet de la bande",
+    "noEntry": "Aucune saisie.",
+    "entry": "Saisie",
+    "cost": "Coût",
+    "lines": {
+      "mortality": "{{heads}} sujet(s) mort(s)",
+      "eggs": "{{eggs}} œufs, dont {{broken}} cassés",
+      "birds": "{{heads}} sujet(s) → {{quantity}} {{product}}"
+    },
+    "cancelEntry": "Annuler la saisie",
+    "reason": "Motif",
+    "confirmCancel": "Confirmer",
+    "back2": "Retour",
+    "cancelled": "Saisie annulée.",
+    "cancelledBadge": "Annulée : {{reason}}",
+    "balanceAsset": "Élevage en cours",
+    "writeOffIncome": "Pertes à la clôture des bandes",
+    "errors": {
+      "nameRequired": "Donnez un nom à la bande.",
+      "kindInvalid": "Type de bande inconnu.",
+      "headsInvalid": "Le nombre de sujets doit être un entier supérieur à 0.",
+      "eggsPerUnitInvalid": "Le nombre d'œufs par unité doit être un entier supérieur à 0.",
+      "dayInvalid": "La date est invalide ou dans le futur.",
+      "beforeArrival": "La date est avant l'arrivée de la bande.",
+      "productNotFound": "Produit introuvable.",
+      "flockNotFound": "Bande introuvable.",
+      "closed": "Cette bande est clôturée.",
+      "notEnough": "Pas assez de « {{name}} » en stock : {{available}} disponible(s).",
+      "quantityInvalid": "La quantité doit être supérieure à 0.",
+      "tooManyHeads": "La bande ne compte plus que {{headcount}} sujet(s).",
+      "eggsInvalid": "Saisissez un nombre entier d'œufs ; les cassés ne peuvent pas dépasser les ramassés.",
+      "notLayer": "Seule une bande de pondeuses enregistre une ponte.",
+      "eggProductMissing": "Aucun produit « œufs » n'est choisi pour cette bande.",
+      "birdProductMissing": "Aucun produit de vente n'est choisi pour cette bande.",
+      "expenseNotFound": "Dépense introuvable.",
+      "expenseTaken": "Cette dépense est déjà rattachée à une bande.",
+      "reasonRequired": "Indiquez le motif de l'annulation.",
+      "operationNotFound": "Saisie introuvable.",
+      "alreadyCancelled": "Cette saisie est déjà annulée.",
+      "chicksNotCancellable": "L'arrivée des poussins ne s'annule pas : déclarez la mortalité puis clôturez la bande.",
+      "costAlreadyPassed": "Impossible d'annuler : ce coût est déjà parti dans des œufs, des volailles ou une perte. Annulez d'abord ces sorties.",
+      "outputUsed": "Impossible d'annuler : une partie de ce qui est entré en stock a déjà été vendue ou déplacée.",
+      "stillAlive": "Il reste {{headcount}} sujet(s) : sortez-les ou déclarez la mortalité avant de clôturer.",
+      "shelfInvalid": "La durée de conservation doit être un nombre entier de jours.",
+      "expenseOtherStore": "Cette dépense est celle d'une autre boutique."
+    },
+    "eggShelfDays": "Les œufs se gardent (jours, vide = sans date)",
+    "eggHint": "Laissez 1 œuf par unité pour vendre à l'unité, puis ajoutez un plateau de 30 et son prix dans « Plateaux et gros ». Passé la date limite, la caisse ne vend plus les œufs sans un responsable.",
+    "resultHint": "Ventes hors taxe des œufs et volailles de cette bande, crédit compris. Le résultat à ce jour retire tout le coût : il monte à mesure des ventes.",
+    "expenseDeleted": "Dépense supprimée : elle ne compte plus."
   }
 }

@@ -97,3 +97,6 @@ export function cartLinePrice(
     ? { unitPrice: wholesale, wholesale: true }
     : { unitPrice: line.retailPrice, wholesale: false };
 }
+
+/** Activités qui vendent un même stock à l'unité et par paquet (carton de quincaillerie, plateau d'œufs). */
+export const sellsPacks = (sectorType: string | null | undefined): boolean => sectorType === "quincaillerie" || sectorType === "volaille";
