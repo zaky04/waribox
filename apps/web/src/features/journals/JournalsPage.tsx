@@ -125,6 +125,8 @@ export function JournalsPage() {
     adjustment: t("journals.movementTypes.adjustment"),
     loss: t("journals.movementTypes.loss"),
     return: t("journals.movementTypes.return"),
+    gas_defective: t("journals.movementTypes.gas_defective"),
+    gas_defective_return: t("journals.movementTypes.gas_defective_return"),
   };
 
   const LOSS_REASON_LABELS: Record<string, string> = {
@@ -167,6 +169,10 @@ export function JournalsPage() {
     update_expense: t("journals.actionLabels.update_expense"),
     delete_expense: t("journals.actionLabels.delete_expense"),
     record_vat_payment: t("journals.actionLabels.record_vat_payment"),
+    record_owner_withdrawal: t("journals.actionLabels.record_owner_withdrawal"),
+    cancel_owner_withdrawal: t("journals.actionLabels.cancel_owner_withdrawal"),
+    gas_day_reopened: t("journals.actionLabels.gas_day_reopened"),
+    gas_mobile_gap: t("journals.actionLabels.gas_mobile_gap"),
     cancel_vat_payment: t("journals.actionLabels.cancel_vat_payment"),
   };
 

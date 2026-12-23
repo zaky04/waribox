@@ -1,4 +1,5 @@
 import {
+  checkoutAppointment,
   listAppointments,
   listCustomers,
   listSalonServices,
@@ -297,10 +298,11 @@ export function SalonAppointmentsPage() {
 
       {charging && (
         <SalonCheckoutPanel
-          appointment={charging}
-          clientName={clientLabel(charging)}
+          title={`${t("salon.checkout.title")} — ${clientLabel(charging)}`}
+          booking={charging}
           services={services}
           customers={customers}
+          checkout={(options) => checkoutAppointment(db, { ...options, appointmentId: charging.id, userId: user!.id }, user!.permissions)}
           onClose={() => setCharging(null)}
           onDone={async (sale) => {
             setCharging(null);

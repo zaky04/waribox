@@ -1,6 +1,6 @@
 import { useApproval } from "../approval/ApprovalProvider";
 import { formatAmount } from "../../lib/format";
-import { getStockExemptVariants, getNothingToRestockVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listRefundsForSale, listSaleItems, planRefundAmounts, previewRefundSplit, listSaleSerials, joinSerials, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
+import { getStockExemptVariants, getNothingToRestockVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listRefundsForSale, listSaleItems, planRefundAmounts, previewRefundSplit, listSaleSerials, joinSerials, getSalePending, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { getCurrency } from "@gestion-boutique/i18n";
 import { useEffect, useState } from "react";
@@ -55,6 +55,9 @@ export function RefundModal({
   // Téléphonie : appareils de la vente encore chez le client, et ceux cochés comme rendus.
   const [soldSerials, setSoldSerials] = useState<SaleSerial[]>([]);
   const [returned, setReturned] = useState<string[]>([]);
+  // Matériaux : ce qui n'a pas encore été enlevé, et la part que le client rapporte.
+  const [pending, setPending] = useState<Map<number, number>>(new Map());
+  const [broughtBack, setBroughtBack] = useState<Record<number, string>>({});
 
   useEffect(() => {
     (async () => {
@@ -62,6 +65,7 @@ export function RefundModal({
       const exempt = await getStockExemptVariants(db, saleItems.map((i) => i.variantId), sale.id);
       setMadeToOrder(exempt);
       setNothingToRestock(await getNothingToRestockVariants(db, saleItems.map((i) => i.variantId), sale.id));
+      setPending(await getSalePending(db, sale.id));
       setSoldSerials((await listSaleSerials(db, sale.id)).filter((s) => !s.refunded));
       setItems(saleItems);
       setRefunded(refundedQty);
@@ -129,6 +133,14 @@ export function RefundModal({
     const refundedVariants = new Set(items.filter((i) => selected.some((l) => l.saleItemId === i.id)).map((i) => i.variantId));
     const serials = soldSerials.filter((s) => refundedVariants.has(s.variantId) && returned.includes(s.serial)).map((s) => s.serial);
 
+    const materiaux = selected
+      .filter((l) => pending.has(l.saleItemId))
+      .map((l) => ({ saleItemId: l.saleItemId, returned: Number(broughtBack[l.saleItemId] ?? 0) || 0 }));
+    const extensions = {
+      ...(serials.length > 0 ? { telephonie: { serials } } : {}),
+      ...(materiaux.length > 0 ? { materiaux: { lines: materiaux } } : {}),
+    };
+
     setSaving(true);
     try {
       await approval.run((a) =>
@@ -141,7 +153,7 @@ export function RefundModal({
             method,
             userId: user.id,
             approval: a,
-            ...(serials.length > 0 ? { extensions: { telephonie: { serials } } } : {}),
+            ...(Object.keys(extensions).length > 0 ? { extensions } : {}),
           },
           user.permissions,
         ),
@@ -231,6 +243,29 @@ export function RefundModal({
             </table>
             {items.some((i) => madeToOrder.has(i.variantId) && !nothingToRestock.has(i.variantId)) && (
               <p style={{ marginTop: 8, fontSize: 13, color: "var(--color-text-muted)" }}>{t("journals.refundModal.madeToOrderHint")}</p>
+            )}
+
+            {pending.size > 0 && (
+              <fieldset style={{ marginTop: 12, border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)" }}>
+                <legend>{t("materiaux.panel.title")}</legend>
+                {items
+                  .filter((i) => pending.has(i.id))
+                  .map((i) => (
+                    <label key={i.id} style={{ display: "flex", gap: 8, padding: "4px 0", alignItems: "center", flexWrap: "wrap" }}>
+                      <span style={{ flex: "1 1 160px" }}>{`${variantLabel(i.variantId)} : ${t("materiaux.refund.pending", { quantity: pending.get(i.id) })}`}</span>
+                      <span>{t("materiaux.refund.returned")}</span>
+                      <input
+                        style={{ ...inputStyle, width: 80 }}
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={broughtBack[i.id] ?? "0"}
+                        onChange={(e) => setBroughtBack((prev) => ({ ...prev, [i.id]: e.target.value }))}
+                      />
+                    </label>
+                  ))}
+                <p style={{ margin: "4px 0", fontSize: 13, color: "var(--color-text-muted)" }}>{t("materiaux.refund.hint")}</p>
+              </fieldset>
             )}
 
             {soldSerials.length > 0 && (

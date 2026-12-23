@@ -65,11 +65,13 @@ export interface UpdateSettingsInput {
   enableQuotes?: boolean;
   enableExpenses?: boolean;
   enableControls?: boolean;
+  enableMobileMoney?: boolean;
   printPromisedDateOnTicket?: boolean;
   // Pressing : majoration du service express (% ; 0 = pas d'express) et délai de relance d'une pièce prête.
   expressSurchargePercent?: number;
   serviceReminderDays?: number;
   butcherLossTolerancePercent?: number;
+  locationLatePercent?: number;
   autoLockMinutes?: number;
   enableSales?: boolean;
   enableProducts?: boolean;
@@ -157,6 +159,7 @@ export const ADVANCED_SETTING_KEYS = [
   "enableQuotes",
   "enableExpenses",
   "enableControls",
+  "enableMobileMoney",
   "printPromisedDateOnTicket",
   "multiStoreEnabled",
 ] as const;
@@ -222,6 +225,9 @@ export async function updateSettings(db: Database, input: UpdateSettingsInput, a
   }
   if (values.expressSurchargePercent !== undefined && !(values.expressSurchargePercent >= 0 && values.expressSurchargePercent <= 300)) {
     throw new Error(t("coreErrors.settings.expressPercent"));
+  }
+  if (values.locationLatePercent !== undefined && !(values.locationLatePercent >= 0 && values.locationLatePercent <= 1000)) {
+    throw new Error(t("location.errors.latePercent"));
   }
   if (values.butcherLossTolerancePercent !== undefined && !(values.butcherLossTolerancePercent >= 0 && values.butcherLossTolerancePercent <= 100)) {
     throw new Error(t("coreErrors.settings.lossTolerance"));

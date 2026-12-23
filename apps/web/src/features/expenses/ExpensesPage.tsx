@@ -3,6 +3,8 @@ import {
   createExpense,
   deleteExpense,
   EXPENSE_CATEGORIES,
+  getExpensePhotoThreshold,
+  getExpenseReceipt,
   hasPermission,
   listExpenses,
   listUsers,
@@ -23,10 +25,11 @@ import {
   tdStyle,
   thStyle,
 } from "../../components/sharedStyles";
+import { fileToThumbnail } from "../../lib/imageThumb";
 import { useApproval } from "../approval/ApprovalProvider";
 import { useAuth } from "../auth/useAuth";
 
-type Expense = typeof schema.expenses.$inferSelect;
+type Expense = Awaited<ReturnType<typeof listExpenses>>[number];
 type User = { id: number; fullName: string };
 
 function isoDate(date: Date): string {
@@ -65,6 +68,10 @@ export function ExpensesPage() {
   const [expenseDate, setExpenseDate] = useState(isoDate(new Date()));
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [note, setNote] = useState("");
+  // Dépôt de gaz : photo du justificatif (prise à l'appareil), exigée au-dessus du seuil réglé dans Trésorerie.
+  const [receipt, setReceipt] = useState("");
+  const [photoThreshold, setPhotoThreshold] = useState(0);
+  const [viewReceipt, setViewReceipt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -95,8 +102,13 @@ export function ExpensesPage() {
     setExpenseDate(isoDate(new Date()));
     setPaymentMethod("cash");
     setNote("");
+    setReceipt("");
     setShowForm(false);
   };
+
+  useEffect(() => {
+    void getExpensePhotoThreshold(db).then(setPhotoThreshold, () => undefined);
+  }, [db]);
 
   const startEdit = (expense: Expense) => {
     setEditingId(expense.id);
@@ -142,6 +154,7 @@ export function ExpensesPage() {
             expenseDate,
             paymentMethod,
             note: note.trim() || undefined,
+            receiptImage: receipt || undefined,
             userId: user?.id,
             storeId: currentStoreId ?? undefined,
             approval: a,
@@ -229,6 +242,24 @@ export function ExpensesPage() {
             {t("expenses.note")}
             <input style={inputStyle} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
+          {photoThreshold > 0 && !editingId && (
+            <label>
+              {t("gas.expenseReceipt.receipt")}
+              {Number(amount) > photoThreshold && <small style={{ display: "block", color: "var(--color-danger)" }}>{t("gas.expenseReceipt.receiptRequired", { amount: formatAmount(photoThreshold) })}</small>}
+              {/* `capture` ouvre directement l'appareil photo sur téléphone ; un ordinateur propose un fichier. */}
+              <input
+                style={inputStyle}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void fileToThumbnail(file, 400).then(setReceipt, () => setError(t("coreErrors.products.imageInvalid")));
+                }}
+              />
+              {receipt && <img src={receipt} alt={t("gas.expenseReceipt.receipt")} style={{ width: 120, height: 120, borderRadius: 6, marginTop: 6 }} />}
+            </label>
+          )}
 
           {error && <p style={{ color: "var(--color-danger)" }}>{error}</p>}
 
@@ -284,7 +315,15 @@ export function ExpensesPage() {
                 <td style={tdStyle}>{expense.expenseDate}</td>
                 <td style={tdStyle}>{expense.category}</td>
                 <td style={tdStyle}>{formatAmount(expense.amount)}</td>
-                <td style={tdStyle}>{expense.note ?? "—"}</td>
+                <td style={tdStyle}>
+                  {expense.note ?? "—"}
+                  {expense.hasReceipt ? (
+                    <>
+                      {" "}
+                      <button type="button" style={{ ...primaryButtonStyle, padding: "2px 8px", fontSize: 12 }} onClick={() => void getExpenseReceipt(db, expense.id).then(setViewReceipt)}>{t("gas.expenseReceipt.hasReceipt")}</button>
+                    </>
+                  ) : null}
+                </td>
                 <td style={tdStyle}>{userName(expense.userId)}</td>
                 <td style={tdStyle}>
                   {(canEdit || canDelete) && (
@@ -328,6 +367,12 @@ export function ExpensesPage() {
           </tbody>
         </table>
       </div>
+      {viewReceipt && (
+        <div role="dialog" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12, zIndex: 50 }}>
+          <img src={viewReceipt} alt={t("gas.expenseReceipt.receipt")} style={{ maxWidth: "90vw", maxHeight: "70vh", borderRadius: 8 }} />
+          <button type="button" style={primaryButtonStyle} onClick={() => setViewReceipt(null)}>{t("gas.treasury.close")}</button>
+        </div>
+      )}
     </main>
   );
 }

@@ -19,7 +19,7 @@ describe("profils d'activité", () => {
   });
 
   it("pressing : bons de service obligatoires, ni stock ni achats proposés, ventes/produits proposés mais décochés", () => {
-    expect(getOfferedModules("pressing")).toEqual(["sales", "products", "service_orders", "multi_store", "customers", "quotes", "expenses", "controls"]);
+    expect(getOfferedModules("pressing")).toEqual(["sales", "products", "service_orders", "multi_store", "customers", "quotes", "expenses", "controls", "mobile_money"]);
     const flags = getInitialModuleFlags("pressing");
     expect(flags.service_orders).toBe(true);
     expect(flags.sales).toBe(false);
@@ -82,6 +82,7 @@ describe("profils d'activité", () => {
       enableQuotes: false,
       enableExpenses: true,
       enableControls: true,
+      enableMobileMoney: false,
     });
   });
 

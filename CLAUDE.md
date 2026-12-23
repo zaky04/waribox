@@ -89,6 +89,15 @@ promotions, etc.), miroir des services de `packages/core`.
   débit 4441 (modifiable) / crédit trésorerie ; la liquidation 443x → 4441 est laissée au comptable. **Annuler ne
   supprime rien** : motif obligatoire, ligne et écriture inverses datées du jour d'annulation ; le tiroir ignore le
   versement annulé (erreur de saisie : l'argent n'est pas sorti).
+- **Retraits du propriétaire** ([OwnerWithdrawalsService.ts](packages/core/src/services/OwnerWithdrawalsService.ts), Comptabilité →
+  Retraits du propriétaire, tous les métiers, droit `manage_owner_withdrawals` : Admin et Propriétaire, Maître seulement,
+  migration 83) : **jamais une charge**. Paiements miroir `owner_withdrawal` / `_cancel` (trésorerie) ; le tiroir les compte
+  depuis `owner_withdrawals` (espèces, non annulés, par celui qui saisit) ; au bilan `ownerWithdrawals` explique l'écart de
+  capitaux propres ; au journal, compte 104 (**non validé par un comptable**). Annuler = motif, rien n'est supprimé. Absents
+  du dossier comptable Excel.
+- **Journée verrouillée** ([dayLocks.ts](packages/core/src/services/dayLocks.ts), neutre) : un module déclare `registerDayLock` ;
+  les dépenses (ajout, correction, suppression, y compris celles des versements de commission et de paie) appellent
+  `assertDayOpen` / `assertExpenseDayOpen`. Tout nouveau `delete` sur `expenses` doit le faire aussi.
 - **Solde de stock jamais stocké** : toujours recalculé depuis le grand livre
   `stock_movements` (`SUM(quantity_delta)`), comme en comptabilité. Idem pour
   le solde par lot (`stock_batches`).
@@ -190,6 +199,9 @@ promotions, etc.), miroir des services de `packages/core`.
   remboursement : `POST /external/invoices/{invoice.id}/refund` avec les identifiants de la réponse de certification
   (`sales.fne_invoice_id`, `sale_items.fne_item_id`) ; sans eux (numéro saisi à la main, ancienne vente), avoir « à la main ».
 
+- **Images choisies par l'utilisateur** : toujours les charger par [loadImageFile](apps/web/src/lib/loadImage.ts) (adresse
+  `data:`), jamais par `URL.createObjectURL` : la CSP de l'application installée (`img-src 'self' data:`) refuse `blob:`, et
+  le serveur de développement, sans CSP, ne le montre pas.
 - **Pas d'écran sans sortie** : tout écran, étape, panneau ou modale doit offrir un retour visible (Annuler / Fermer /
   « Retour à l'accueil »). Pour un écran qui bloque la page (ouverture de caisse, porte du code avancé), utiliser
   [BackToHomeButton](apps/web/src/components/BackToHomeButton.tsx) (via `NavigationContext`) ; pour un panneau ou
@@ -365,6 +377,11 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (parts égales : toute la commande) ; pas de remise sur une partie. `createSale` tolère 1e-9 sur le contrôle de stock.
 - **Matières premières** : un module dont des produits entrent dans une préparation les déclare par
   `registerIngredientSource` (saleExtensions.ts) ; la page Ventes ne propose pas celles qui n'ont pas de prix de vente.
+- **Conditionnements en boutique et supermarché** : tout ce qui suit sur les conditionnements et le prix de gros vaut aussi
+  pour ces deux activités (`sellsPacks`, `pricing.ts`). Restent propres à la quincaillerie : client professionnel, saisie
+  directe des quantités, préremplissage des bons de service. Un produit ne peut pas reprendre le code-barres d'un carton
+  (`registerBarcodeCheck`, `barcodeExtensions.ts`). Avec un prix autorisé (gros), la promotion reste mesurée sur le prix
+  demandé s'il est plus haut (`computeUnauthorizedDiscountForItems`).
 - **Quincaillerie** ([modules/quincaillerie](packages/core/src/modules/quincaillerie), onglet « Cartons et gros ») : le stock
   reste unique, en **unité de base** (pièce, mètre, kg). Un **conditionnement** (`quincaillerie_packagings` : carton,
   rouleau… `factor` unités pour `price`, code-barres propre) se vend comme une ligne de `factor` unités à `price / factor`
@@ -383,7 +400,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `quote_items.pack_name/pack_factor`) : l'écran Devis propose les cartons (`PurchaseUnit.price`), la conversion transporte la
   trace à la vente. **Bons de service** : choisir un article ou un carton préremplit libellé et prix de la ligne, sans aucun
   mouvement de stock (ni prix de gros). Fixer ces prix exige `edit_product_prices` (+ approbation au-delà du seuil). Les deux
-  tables sont dans l'instantané. La saisie directe des quantités dans le panier (2,5 m) est propre à ce métier. Pas de
+  tables sont dans l'instantané. La saisie directe des quantités dans le panier (2,5 m) sert aussi à la boucherie, à la boutique et au supermarché (là, un article à l'unité ou un carton reste entier). Pas de
   liste de réapprovisionnement propre : la page Achats en propose déjà une. **Achat au carton** : point d'extension neutre
   `registerPurchaseUnits` / `listPurchaseUnits` ([purchaseUnits.ts](packages/core/src/services/purchaseUnits.ts)) ; la page
   Achats saisit « N cartons à tel prix » (et compte en cartons à la réception en deux temps) puis convertit en unités de
@@ -395,6 +412,30 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (un Maître plus ancien l'ignore). Limites : les opérations d'avant la migration 36 restent en unités, étiquettes à
   l'unité (une par carton saisi), la fenêtre de remboursement et les
   rapports restent en unité de base.
+- **Matériaux de construction** ([modules/materiaux](packages/core/src/modules/materiaux), activité `materiaux`, onglet
+  « Enlèvements », migration 77) : payé à la caisse, enlevé en plusieurs fois. La vente est **ordinaire** : le stock
+  **sort à l'encaissement** (la marchandise ne peut plus être vendue) ; le **reste à livrer** n'est jamais stocké
+  (`materiaux_holds` − enlèvements non annulés − `materiaux_releases`). Saisie sur l'écran Ventes (`MateriauxSalePanel`,
+  « Le client enlève plus tard », `extensions.materiaux`), **client obligatoire**. Enlèvements (`manage_sales`) avec nom et
+  véhicule, bon imprimé ou PDF ; annulation avec motif (`approve_actions`). **Remboursement** : le non enlevé est annulé en
+  premier et doit être remis en stock ; la fenêtre demande la part « rapportée par le client »
+  (`MateriauxRefundData.returned`). **Inventaire** : le comptage de la surface de vente indique les quantités vendues non
+  enlevées à ne pas compter (`getHeldQuantities`). Réservé au Maître (tables hors instantané, remboursement compris).
+  Limites : on ne vend pas plus que le stock présent (pas de commande avant arrivage), pas d'écran de saisie depuis un devis
+  ou un bon de service, chiffre d'affaires compté à la vente et non à l'enlèvement.
+- **Location de matériel** ([modules/location](packages/core/src/modules/location), activité `location`, onglets Réservations /
+  Matériel à louer, migration 78) : le **parc est le stock du cœur** — le matériel loué n'en sort pas (il reste à nous), il
+  est **engagé** sur des dates (`availability.ts`, pic par jour, jours inclus) puis dehors ; un retard bloque jusqu'à
+  aujourd'hui. Fiche par article : tarif/jour, caution, prix de remplacement. **Réservation** (client obligatoire, avance
+  `location_advance`) → **sortie** (vente de la location par `createSale`, avance déduite, caution `location_caution`) →
+  **retours** partiels pointés bon / cassé / manquant (cassé et manquant sortent du stock en perte `rental_damage` au coût
+  des lots) → **clôture** : pénalité de retard (`business_settings.location_late_percent` % du tarif du jour par pièce
+  rendue) et casse vendues sans TVA, imputées sur la caution, reste rendu. Avance et caution ne sont **pas du chiffre
+  d'affaires** (dette au bilan, tiroir, trésorerie, dossier comptable). Ventes sous trois articles internes sans stock ;
+  un crochet refuse de vendre ce qui est chez un client ; l'inventaire indique les quantités dehors à ajouter au comptage.
+  Maître seulement (tables hors instantané). Limites : casse = sortie du stock même si réparable, pas de livraison ni de
+  bon de sortie imprimé avant la sortie, le comptage ne sait pas de quel emplacement le matériel est parti, une clôture
+  ou une sortie ne s'annule pas (rembourser la vente ne rouvre pas la réservation).
 - **Dépôt de boissons / buvette** ([modules/boissons](packages/core/src/modules/boissons), activité `boissons`, onglets Vente /
   Réception / Emballages / Consignes, migration 44) : stock **en bouteilles** ; des **types d'emballages**
   (`boisson_containers` : bouteille ou casier, consigne) partagés par plusieurs boissons, une **fiche** par produit
@@ -493,6 +534,22 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   ([checkoutPricing.ts](packages/core/src/modules/salon/checkoutPricing.ts), partagé écran / service). **Ticket** : depuis
   Rendez-vous (PDF ou imprimante), par le constructeur commun ci-dessous. Limite : une prestation ne se retire pas du
   catalogue.
+- **Lavage auto** ([modules/lavage](packages/core/src/modules/lavage), activité `lavage`, onglets File des véhicules /
+  Prestations / Commissions, migration 80) : **reprend le salon** pour les prestations sans stock, les laveurs (« employés »),
+  les commissions, versements et écritures (mêmes tables `salon_*`, mêmes écrans). Propre au métier : `wash_tickets` +
+  `wash_ticket_services` (immatriculation ou description, numéro d'arrivée du jour, laveur facultatif à l'entrée,
+  obligatoire pour démarrer et encaisser). États en attente → en lavage → prêt → encaissé (ou annulé) ; un même véhicule
+  n'est pas deux fois dans la file. `checkoutWashTicket` = `sellBookedServices`
+  ([serviceCheckout.ts](packages/core/src/modules/salon/serviceCheckout.ts), partagé avec le rendez-vous du salon) +
+  extension `lavage` qui relit le ticket dans la transaction. L'immatriculation figure sur le ticket de caisse ; un véhicule
+  déjà venu préremplit le client. Maître seulement (tables hors instantané). Limites : un seul laveur par véhicule (pas de
+  partage de commission), pas de tarif par gabarit (une prestation par gabarit), pas de fidélité « Nᵉ lavage offert ».
+  **Contrôles d'argent** (migration 84) : annuler exige un **motif**, et `approve_actions` dès que le lavage a commencé
+  (`started_at`, jamais effacé, même remis en attente). Après le début, retirer ou remplacer une prestation exige le même
+  droit ; toute correction de prestations ou de laveur est journalisée (`wash_ticket_update`). Un **paiement d'avance**
+  lie la vente (`sale_id`) sans sortir le véhicule de la file : prestations et laveur sont figés, « prêt » le clôt, et
+  l'annuler exige que la vente soit entièrement remboursée. **Bilan du jour** (`WashReport.ts`, `approve_actions`) : entrés,
+  lavés, encaissés (remboursements déduits), **lavés non encaissés** (tous jours), annulés avec motif, total par laveur.
 - **Ticket d'une vente enregistrée** : [saleReceipt.ts](apps/web/src/features/sales/saleReceipt.ts)
   (`buildSaleReceiptData`, boutons [SaleReceiptButtons](apps/web/src/components/SaleReceiptButtons.tsx)) sert l'historique
   et les écrans de module. Un module y ajoute ses lignes (frais compris dans le total) et ses mentions par
@@ -528,6 +585,83 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   réservées au Maître ; trois tables dans l'instantané, sans clé étrangère vers les clients (numérotation différente). Limites :
   un seul acompte rendu en bloc, prix figé au devis
   (sous le catalogue = approbation).
+- **Couture / tailleur** ([modules/couture](packages/core/src/modules/couture), activité `couture`, onglets Commandes / Mesures /
+  Tailleurs, migration 81). **Mesures** : une fiche par client et par personne habillée ; la pièce commandée en garde une copie
+  texte (`measurements`), corriger la fiche ne change pas les commandes prises. **Commande** (`couture_orders` + `couture_order_items`) :
+  date promise, vêtements (photo du modèle, tissu du client) et tissu de l'atelier (variantes du catalogue). Étapes **par pièce**
+  (à couper → couture → essayage → retouches → prêt) ; la commande est prête quand toutes le sont. **Livraison**
+  (`deliverCoutureOrder`) = `createSale` + extension `couture` qui relit la commande : le tissu sort du stock à ce moment-là (pas
+  avant), la confection est vendue sous un article interne sans stock (`business_settings.couture_labor_variant_id`). **Acompte**
+  (`couture_order_deposit`) : mêmes règles que le garage. **Paie à la pièce** (`CoutureWages.ts`, grand livre
+  `couture_tailor_entries`) : acquise quand la pièce passe à « prêt » (charge et dette à ce moment), gardée en retouches,
+  reprise si la pièce recule autrement ; une pièce payée ne change plus de tailleur, tarif ni quantité. Versement = dépense
+  « Salaires » verrouillée, annulable avec motif. Bilan : deux dettes, sous des identifiants distincts (`couture`,
+  `couture-wages`). Écran : retard et échéance à 3 jours, message WhatsApp préparé. Limites : Maître seulement (tables hors
+  instantané), le tissu promis à une commande n'est pas réservé, pas d'étiquettes, de fiche de travail pour le tailleur ni de devis PDF.
+  **Suivi** (migration 86) : rendez-vous d'essayage (`fitting_date`, au plus tard à la date promise, signalé le jour même
+  puis dépassé tant qu'une pièce attend) ; `ready_at` posé quand tout est prêt, effacé si une pièce recule ou s'ajoute ;
+  « À retirer » liste les commandes prêtes, « Non retirée » à 7 jours (`UNCOLLECTED_DAYS`), date du dernier message
+  préparé (`reminded_at`, rien n'est envoyé seul). **Reçu** de commande / d'acompte
+  ([coutureOrderTicket.ts](packages/printer/src/coutureOrderTicket.ts), imprimante ou PDF, sans les mesures). Les mesures
+  se saisissent aussi dans la commande (`newMeasures`, fiche écrite dans la même transaction).
+- **Auberge / petit hôtel** ([modules/auberge](packages/core/src/modules/auberge), onglets Chambres / Registre, migration 79) :
+  `auberge_rooms` (prix à la nuit et au passage, 0 = non proposé ; « à nettoyer » après un départ), `auberge_stays` (une seule
+  note ouverte par chambre, prix figé à l'arrivée) et `auberge_stay_items` (consommations). **Le stock ne sort qu'au départ**
+  (`checkoutStay` = `createSale` + extension `auberge` qui relit la note et compare articles et total) ; à l'ajout, le rayon
+  moins ce qui est déjà sur les notes ouvertes doit suffire. Nuitées et passages sont vendus sous deux articles internes sans
+  stock (`business_settings.auberge_night_variant_id` / `auberge_passage_variant_id`). Décompte pur `billing.ts` : nuits =
+  changements de jour local, passages = tranches avec 15 min de tolérance, au moins 1 ; facturer moins que l'écoulé, retirer
+  une consommation ou annuler un séjour exige `approve_actions`. **Avance** (`auberge_deposit`) : hors chiffre d'affaires,
+  dette au bilan, journal de trésorerie, dossier comptable ; jamais au-dessus de la note, à rendre en partie avant
+  d'encaisser une note plus petite ; à l'annulation rendue ou conservée. Écran derrière l'ouverture de caisse. Nom client
+  obligatoire pour une nuitée, pièce d'identité facultative (jamais sur le ticket ni à l'audit). Limites : Maître seulement
+  (tables hors instantané), pas de réservations à l'avance, pas de taxe de séjour ni de fiche de police officielle.
+- **Mobile Money** ([modules/mobilemoney](packages/core/src/modules/mobilemoney), onglet « Mobile Money », migration 69) :
+  l'application **enregistre** les opérations faites sur le téléphone de l'opérateur, elle ne déplace aucun argent.
+  Module **générique** (`enableMobileMoney`, coupé par défaut, ajoutable à toute activité) + activité `mobile_money` pour un
+  point qui ne fait que cela. Comptes par opérateur et par boutique ; le **solde électronique** n'est jamais stocké (somme de
+  `float_delta` des opérations non annulées) et ne descend jamais sous zéro. **Dépôt** : solde -, caisse + ; **retrait** :
+  l'inverse ; approvisionnement / déstockage (espèces ou banque) ; commission reçue, solde de départ (une fois, avant tout) ;
+  **contrôle du solde** : l'écart avec le téléphone est enregistré, motif obligatoire. L'argent des clients n'est **pas du
+  chiffre d'affaires** (paiements `mobile_money_in/out` : tiroir et trésorerie) ; frais, commissions et écarts sont des
+  « Autres revenus » (`registerOtherIncome`, neutre, balanceExtensions.ts) compris dans le résultat net. Le solde est à
+  l'actif du bilan. Journaux : contrepartie au compte Mobile Money des réglages SYSCOHADA, commissions 7072, écarts 658/758,
+  solde de départ 471 (**comptes non validés par un comptable**). Annuler = motif, rien n'est supprimé, mouvements inverses
+  datés du jour dans la caisse de qui annule. Droits `manage_mobile_money` (dépôt, retrait) et `supervise_mobile_money`
+  (tout le reste). La page exige une caisse ouverte. Limites : Maître seulement (tables hors instantané), aucun barème de
+  commission calculé, les ventes payées « mobile money » n'entrent pas dans le solde de l'agent, pas de ticket.
+- **Grossiste / demi-gros** ([modules/grossiste](packages/core/src/modules/grossiste), activité `grossiste`, onglets Encours
+  clients / Commandes / Tournées / Commerciaux, migration 81). **Crédit** : le plafond reste celui du cœur ; une créance
+  échue (date de la créance + délai du client, sinon réglage, 30 j) fait tomber le droit à zéro, donc **accord d'un
+  responsable** pour tout nouveau crédit (point d'extension neutre `registerCreditBlockRule`,
+  [creditRules.ts](packages/core/src/services/creditRules.ts), lu par `checkCreditApproval`). **Tournées** : commandes en
+  attente + marchandises en plus ; rien ne quitte le stock au départ, mais ce qui est à bord ne se vend pas au comptoir
+  (crochet de vente). Livraison (quantités ajustables, prix convenu à la commande) et vente en route = `createSale` au nom
+  du livreur ; ses espèces n'entrent dans un tiroir qu'à la remise (`grossiste_driver_settlement`, `registerDrawerExclusion`).
+  Retour : refusé tant qu'une commande reste (livrer ou reporter), manque tracé (`grossiste_tour_gap`) sans ajustement.
+  **Commissions** : % hors taxe, règle réglable (`collected` par défaut : gagnée au paiement et aux règlements de crédit,
+  reprise sur l'argent rendu ; `sale` : gagnée à la vente, reprise au retour), taux et règle figés sur la vente
+  (`grossiste_sales`), montants toujours recalculés ; charge quand gagnée, dette 422 jusqu'au versement (dépense « Salaires »
+  verrouillée). Le commercial d'une vente = celui de la commande, sinon de la fiche client. Limites : Maître seulement
+  (tables hors instantané, une vente d'appareil relié n'est pas commissionnée), pas de PIN du livreur, pas de tarif de gros
+  par quantité ni de cartons, chargement depuis la surface de vente uniquement.
+- **Élevage de volailles** ([modules/volaille](packages/core/src/modules/volaille), activité `volaille`, onglets « Bandes » / « Plateaux et gros »,
+  migration 82 : `poultry_flocks`, `poultry_operations`). **Aucun argent ne passe par le module** : poussins, aliment et soins
+  sont des produits achetés normalement puis SORTIS du stock vers une bande (réserve puis surface, FEFO, lots périmés exclus) ;
+  œufs et volailles ENTRENT en surface de vente dans un lot `VL-<n>` à leur coût de revient et se vendent à la caisse. Effectif,
+  coût et indicateurs se recalculent depuis le carnet (`indicators.ts`). **Coût des œufs** : aliment + soins depuis le premier
+  jour de ponte, pas encore répercutés (l'élevage d'avant la ponte reste sur les poules) ; `eggs_per_unit` (1 par défaut) donne
+  la quantité entrée. **Plateaux** : stock tenu en œufs, plateau = conditionnement de la quincaillerie (`sellsPacks`, mêmes
+  tables, contrôle de prix, achats, devis et prix de gros). **Date limite** : `egg_shelf_days` (21 proposé, vide = sans date) sur
+  le lot ; passé la date, la vente exige la dérogation habituelle. **Volailles sorties** : coût de la bande au prorata des sujets. Le coût non répercuté est à l'actif
+  (`registerBalanceAsset` « Élevage en cours ») ; la **clôture** (effectif nul) passe le reste en perte (`registerOtherIncome`
+  négatif, droit `record_stock_losses`). **Dépenses rattachées** : coût total seulement, la charge reste à sa date ; le montant est relu dans Dépenses (corrigée =
+  suit, supprimée = ne compte plus). **Résultat par bande** (`results.ts`) : les lots `VL-<n>`, recopiés par les transferts,
+  sont suivis jusqu'aux ventes (HT, remises et remboursements déduits, vente partagée au prorata des quantités) ; résultat à
+  ce jour = ventes − coût total. Annulation
+  avec motif (mouvements inverses), refusée si les œufs/volailles ont bougé ou si le coût est déjà parti ; l'arrivée des
+  poussins ne s'annule pas. Droit `manage_stock`, Maître seulement, tables hors instantané. Limites : pas de calendrier de
+  vaccination ni d'alerte, pas d'indice de consommation, le journal SYSCOHADA ne passe pas d'écriture pour la perte de clôture.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un
@@ -551,6 +685,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   **Livraisons** ([GasDeliveryService.ts](packages/core/src/modules/gas/GasDeliveryService.ts)) : une commande « en attente »
   réserve sans toucher au stock ; `completeDelivery` crée la vente via `createSale` (sa propre transaction, non réentrante :
   on « prend » d'abord la commande en `delivering`, et un échec la remet en `pending`), attribuée au LIVREUR — ses espèces
+  (vente et consigne, écartées par `registerDrawerExclusion`, même si le livreur est le caissier)
   ne sont pas dans le tiroir de la caisse tant que `settleDriverCash` (`gas_driver_settlement`, ignoré par `getCashFlow` pour
   ne pas compter deux fois) ne les a pas remises. Le passage à « livrée » s'écrit DANS la transaction de la vente
   (`extensions.gaz.delivery`) : une commande restée en `delivering` après un plantage n'a donc pas de vente, et le bouton
@@ -558,6 +693,121 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `listRecoveryCandidates` la propose pour la rattacher (écarter cette proposition demande un second choix explicite). La
   reprise ne crée jamais de vente. **Achats** : `createPurchase(..., extensions: { gaz: { lines: [{ variantId, emptiesReturned }] } })` sort les vides
   rendues dans la même transaction. **Frais de livraison** (migration 40, `gas_deliveries.delivery_fee`, 0 par défaut) : saisis sur la commande, passés à `createSale({ deliveryFee })` à la validation ; ils sont dans `sales.total` (recette, TVA nulle, pas de points de fidélité), dans les espèces du livreur si payés en espèces, jamais à crédit ni consigne. **Ticket gaz** : [GasReceiptService.ts](packages/core/src/modules/gas/GasReceiptService.ts) relit frais, vides reprises et consigne dans les grands livres ; la consigne est imprimée sous le paiement, hors total ; ils passent par le ticket commun (`registerReceiptExtras`) : même ticket depuis Vente gaz, Livraisons et l'historique des ventes. Pas de tournées multi-arrêts, ni acompte à la commande.
+  **Toute vente** (écran Ventes, caisse simplifiée, devis converti) : la sortie des bouteilles est un **crochet**
+  (`registerSaleHook`, activité gaz) ; sans saisie c'est un échange, le panneau `GasSalePanel` dit combien sont consignées
+  (`lines[].deposits`, mélange possible). Appareil relié sans saisie : rien n'est écrit. **Caisse ouverte** exigée par les
+  écrans Vente gaz, retour de consigne et remise du livreur (garde d'écran, pas de service). **Consigne fournisseur**
+  (`gas_supplier_deposit_movements`, migration 70) : `extensions.gaz.lines[].consigned` à la réception, hors facture et
+  hors coût, `gas_supplier_deposit` ; créance au bilan ; récupérée au montant moyen seulement par « Rendre au fournisseur »
+  avec le fournisseur choisi (un échange la laisse chez lui). Annuler un achat ne la reprend pas.
+  **Troc entre marques** (migration 72) : sur l'écran Vente gaz seulement. Le client rend la vide d'un AUTRE modèle de même
+  contenance (`lines[] = { mode: "troc", trocProductId }`), sauf modèle « refusé au troc ». Supplément par bouteille réglé
+  sur la fiche du modèle RENDU (`gas_profiles.troc_surcharge`, 0 par défaut) : il est **compris dans le prix unitaire** de
+  la vente (ticket, TVA, FNE et remboursement suivent sans code propre) et le crochet refuse une vente qui l'oublie (prix
+  avant remise ≥ catalogue + supplément). Mouvement de vides `troc` sur le modèle reçu, `swap_product_id` = modèle vendu ;
+  un remboursement avec remise en stock rend la vide du modèle reçu. La page Bouteilles montre le **solde troc**.
+  **Bouteilles prêtées** ([GasLoanService.ts](packages/core/src/modules/gas/GasLoanService.ts), grand livre
+  `gas_loan_movements`) : ni vide ni consigne, client obligatoire, tout vendeur (Vente gaz ou panneau de la page Ventes,
+  `lines[].loans`), sans plafond ni échéance. Page Consignes (droit `manage_stock`) : soldé par le retour d'une vide du même
+  modèle, ou par le paiement de la consigne au tarif du jour (bouteille perdue ou gardée : elle devient consignée,
+  `gas_deposit` avec `reference_type` « loan »). Rembourser la vente solde ce qui est encore prêté. Ni créance en argent ni
+  dette au bilan. Limites : pas de troc depuis l'écran Ventes ni un devis (la livraison, elle, les gère : voir Tournées).
+  **Parc et comptage du soir** (`GasParkService.ts`, migration 71) : parc = pleines + vides + défectueuses + consignées et
+  prêtées chez les clients. **Défectueuse** (`gas_defective_movements`, photo obligatoire) : sort du stock vendable (pleine, FEFO, mouvement
+  `gas_defective`) ou des vides sans être une perte ; le gaz d'une pleine garde son coût, à l'actif du bilan ; échangée par
+  le fournisseur ou déclaration annulée (motif) = retour en réserve dans un lot `DEF-<n>` au même coût. **Comptage**
+  (`gas_counts`, onglet « Comptage du soir ») : à l'aveugle, tous les modèles d'un coup ; l'attendu n'est calculé qu'à la
+  validation, rien n'est ajusté, rien ne se modifie ; un manque au total déclenche une alerte (action d'audit
+  `container_count`). Limite : « à l'aveugle » vaut pour cet écran, qui a le droit `manage_stock` voit le stock ailleurs.
+  **Livraisons : troc et prêt par ligne** : `DeliveryItem.mode` (`exchange|deposit|loan|troc`, absent = `gas_deliveries.mode`) et
+  `trocProductId` ; un modèle ne figure qu'une fois par commande (le crochet lit une entrée par variante). Le troc se contrôle
+  à la commande ET à la validation ; le supplément du modèle rendu est ajouté au prix unitaire de la vente. La consigne ne se
+  compte (et n'entre en espèces du livreur) que pour les lignes en consigne.
+  **Tournées** ([GasTourService.ts](packages/core/src/modules/gas/GasTourService.ts), onglet « Tournées », migration 73,
+  `gas_tours`) : le livreur emporte des commandes en attente (+ des pleines en plus pour vendre en route). Les bouteilles
+  **ne quittent pas le stock** : elles restent à la surface de vente, seulement « à bord » donc réservées
+  (`getReservedByProduct` compte, par tournée ouverte, chargé − livré, et ignore les commandes de la tournée) ; la vente d'une
+  livraison les sort comme d'habitude. Une seule tournée ouverte par livreur (verrou). **PIN du livreur** = son PIN de compte
+  (6 à 8 chiffres, `verifyPin`, compteur d'essais), vérifié HORS transaction au départ et au retour ; pas de PIN à 4 chiffres.
+  **Clôture** (`closeTour`, une transaction) : refusée tant qu'une commande est en attente ou en cours ; compare par modèle
+  pleines attendues (chargé − livré) et vides attendues (mouvements `exchange`/`troc` des ventes de la tournée) à ce qui est
+  compté, enregistre l'écart (`gap_full`, `gap_empty`, seuls les manques) et l'alerte d'audit `gas_tour_gap`, **sans rien
+  ajuster** (le comptage du soir relèvera le manque ; aucune retenue : c'est la paie) ; si le livreur détient des espèces, la
+  remise est obligatoire et passe par `settleDriverCashInTx` (même transaction, tiroir de qui reçoit ; caisse ouverte exigée
+  à l'écran). `abandonTour` (droit `approve_actions`, motif) : clôture forcée, tout est compté manquant, les commandes en
+  attente sont libérées. Une commande peut être créée dans une tournée (`createDelivery({ tourId })`, prise sur ce qui est à bord).
+  **Commissions des livreurs** ([GasDriverCommissions.ts](packages/core/src/modules/gas/GasDriverCommissions.ts), même schéma
+  que le salon) : barème par livreur `gas_driver_rates` = montant par bouteille + % des frais de livraison (0 par défaut, droit
+  `manage_expenses`) ; une ligne du grand livre `gas_driver_commission_entries` écrite dans la transaction de la vente à la
+  validation (taux figé, livraison avec livreur seulement) ; remboursement = reprise au prorata des bouteilles (les frais ne se
+  reprennent pas). Charge quand elle est gagnée, dette 422 jusqu'au versement (`registerAccruedCharges`, `registerBalanceLiability`),
+  versement = dépense « Salaires » verrouillée (`registerExpenseLock`), annulable avec motif. La commission **ne se déduit pas**
+  des espèces remises (le cahier le suggérait) : elle se verse à part. Limites : tout est réservé au Maître (tables hors
+  instantané), pas de plafond de chargement, un chargement ne se complète pas après le départ (sauf commande créée en route).
+  **Caisse et trésorerie** ([GasTreasuryService.ts](packages/core/src/modules/gas/GasTreasuryService.ts), onglet « Trésorerie »,
+  migration 74) : **deux caisses = une LECTURE calculée** sur une période (`getTwoCashView`), jamais deux soldes tenus :
+  roulement = coût du gaz vendu (`getIncomeStatement.cogs`) + consignes nettes, marge = ventes − coût, puis charges, pertes, net ;
+  aucun argent ne passe de l'une à l'autre. **Paiement mobile** : toute vente d'un dépôt de gaz payée en `mobile_money` exige
+  `extensions.gaz.mobile = { operator: wave|orange|mtn, reference }` (4 à 6 lettres/chiffres), vérifié par le crochet de vente
+  (`recordMobilePaymentInTx`, table `gas_mobile_payments`, une ligne par vente) : sans cela toute la vente est refusée. La
+  colonne `payments.method` reste `mobile_money` (aucun changement du cœur, rien dans la synchro) ; `SaleExtensionContext`
+  reçoit `amountPaid` et `SalePanelProps` le mode de paiement. Livraison payée en mobile : `completeDelivery({ mobile })`
+  (saisie par fenêtres de dialogue). `getMobileTotals` = total attendu et références par opérateur, à pointer sur le téléphone
+  marchand. **Coffre / banque** (`gas_vault_movements`, droit `approve_actions`, Maître seulement) : un versement sort des
+  espèces du tiroir sans être une charge (paiements miroir `gas_vault_in` / `gas_vault_out`, `drawer` ±1, `cashFlow: none` : la
+  trésorerie reste la même, donc pas de ligne de bilan à part) ; retrait plafonné au solde ; **annuler ne supprime rien** (motif,
+  ligne miroir inverse datée du jour, refusé si un retrait a repris une partie). **Justificatif des dépenses** : `expenses.receipt_image`
+  (vignette, ≤ 60 000 caractères, jamais renvoyée par `listExpenses` : `hasReceipt` + `getExpenseReceipt`) ; au-dessus de
+  `business_settings.gas_expense_photo_threshold` (réglé dans Trésorerie, 0 = jamais) un dépôt de gaz refuse la dépense sans photo
+  (`createExpense` seulement : les versements de commission en sont dispensés). Le plafond de caisse reste celui des
+  **approbations existantes** (seuil + PIN ou validation ultérieure) : pas d'OTP à distance. Limites : la photo reste sur
+  l'appareil (non répliquée), l'appareil photo n'est imposé que sur téléphone (`capture`), la consigne et le remboursement payés
+  en mobile n'ont pas d'opérateur, pas de rattachement de la dépense à un véhicule.
+  **Paie** ([GasPayrollService.ts](packages/core/src/modules/gas/GasPayrollService.ts), onglet « Paie », droit **`manage_payroll`**
+  — Admin et Propriétaire seulement par défaut —, Maître seulement, migration 75, tables hors instantané) : employés
+  (`gas_payroll_staff`, pas forcément des comptes : `user_id` ne sert qu'à lire les commissions de livraison), **avance** = sortie
+  immédiate (dépense « Salaires », tiroir si espèces) plafonnée à `business_settings.gas_advance_max_percent` (50 %) du salaire de
+  base sauf pour un responsable (`approve_actions`), jamais au-delà de base + primes du mois ; **prime** manuelle avec motif ;
+  **retenue** jamais automatique : proposée depuis un comptage avec manque (`listCountShortfalls`, plafonnée à sa valeur, le comptage
+  n'est pas modifié) ou saisie avec motif, prise par tranches d'au plus **1/3 du net du mois** (`DEDUCTION_CAP_RATIO`), reste reporté
+  (`getPendingDeductions` = décidé − déjà pris sur les fiches payées). **Fiche** : net = base + primes − avances − retenues ; payer =
+  une dépense « Salaires » du NET (les avances sont déjà sorties : la charge se compte à mesure des sorties, pas d'accrual), chiffres
+  figés dans `gas_payroll_slips`, une fiche active par employé et mois ; une fiche payée bloque avances/primes de ce mois (annuler la
+  fiche d'abord). Annuler ne supprime rien : motif, dépense retirée, ligne gardée ; dépenses verrouillées (`registerExpenseLock`).
+  Les **commissions de livraison** restent versées par Tournées : la fiche les affiche sans les ajouter au net (aucun double
+  paiement). **Provision** = lecture seule : (charges fixes `gas_fixed_charges` + salaires de base actifs) ÷ 30 par jour, comparée à
+  la marge brute du mois (`getTwoCashView`), rien n'est bloqué. Audit : ids et période seulement, jamais de nom ni de montant.
+  Limites : pas de cotisations sociales (CNPS) calculées, pas de fiche imprimable, pas de congés ni d'heures, Maître seulement.
+  **Contrôle de l'argent** (migration 83) : la **validation du contrôle du jour** (Audits) verrouille les dépenses de cette
+  date ; `reopenGasDay` (droit `reopen_closed_day`, Admin et Propriétaire, motif, alerte) la rouvre, et on la revalide
+  ensuite. **Restreindre le Gérant** (Paramètres, `GasManagerRights.ts`) : retire prix, inventaire et suppression de dépense,
+  sur clic seulement. **Clôture de caisse** (`GasCashClosing.ts`, point d'extension neutre `registerCashCloseExtension`,
+  dans la transaction de clôture) : totaux Wave / Orange Money / MTN obligatoires (comparés aux ventes mobiles de la
+  boutique depuis l'ouverture, sans bloquer, alerte `gas_mobile_gap`), détail des billets facultatif mais égal au montant
+  compté ; table `gas_cash_closings`. Alertes au propriétaire : dépense supprimée, ou modifiée en montant ou en date
+  (pas un changement de mode de paiement seul).
+  **Audits et indicateurs** ([GasAuditService.ts](packages/core/src/modules/gas/GasAuditService.ts), onglet « Audits », droit
+  `approve_actions`, migration 76) : tout est une **lecture calculée** sur les lots précédents (comptage du soir, sessions de
+  caisse, tournées et leurs écarts, paiements mobiles, coffre, dépenses, dettes fournisseurs, parc, paie) ; seules deux choses se
+  gardent, parce qu'une personne les fait : la **validation** d'un contrôle (`gas_audit_signoffs`, une ligne par boutique, niveau
+  et période, jamais modifiée ; **une note est obligatoire s'il y a des écarts**) et la **relance faite** (`gas_loan_reminders`).
+  Trois niveaux : **jour** (journée locale, validée le soir), **semaine** (lundi → dimanche, due dès le lundi, validable une fois
+  écoulée), **mois civil** (dû dès le 1er suivant) ; un contrôle non validé après son échéance est « en retard », rien n'est
+  bloqué (agenda : 7 jours, 4 semaines, 3 mois, sans remonter avant la première fiche gaz). Jour : comptage fait / manque, écart de
+  caisse (au-delà de `cashVarianceThreshold`), caisses et tournées encore ouvertes, écarts de clôture de tournée, total mobile à
+  pointer. Semaine : achats reçus / règlements / dettes échues, trocs qui s'accumulent (vides reçues par troc > 2 × ventes des 30
+  jours, `TROC_ACCUMULATION_RATIO`), **carburant par bouteille livrée** (dépenses dont la catégorie contient carburant / essence /
+  gasoil ; 150 par défaut), versement au coffre. Mois : valeur du parc, comptages, résultat, et avec `manage_payroll` seulement
+  fiches de paie impayées et couverture des charges fixes. **Indicateurs** : valeur du parc au prix de la consigne, couverture
+  (masquée sans le droit de paie ou sans charge saisie), résultat net du mois, **rotation par marque** (jours pour écouler les
+  pleines au rythme des 30 derniers jours, lent au-delà de 30), alertes actives. Seuils réglables (`business_settings.gas_fuel_max_per_bottle`,
+  `gas_slow_stock_days`, `gas_loan_reminder_hours`, droit `manage_settings`). **Relance à 48 h** des bouteilles prêtées : liste dans
+  l'écran, bouton « Message au client » (WhatsApp prérempli, rien n'est envoyé seul), une alerte unique par prêt dans la file du
+  propriétaire (`collectLoanReminderAlerts`, appelé par `useAlertDispatcher` en activité gaz, Maître ou Solo ; clé = client, modèle,
+  date du plus ancien prêt) ; « Relance faite » met la ligne en veille pour le même délai. `gas_tour_gap` (clôture de tournée avec
+  manque) devient aussi une alerte (`eventAlertFromAudit`). Limites : tables hors instantané (Maître seulement), ventes
+  des 30 jours sans retrancher les remboursements, rapprochement des références mobiles = pointage humain avant validation, pas
+  de rattachement des dépenses à un véhicule (carburant = tout le dépôt), pas d'envoi automatique au client ni aux gérants.
 
 ## Environnement de dev (spécifique à cette machine)
 

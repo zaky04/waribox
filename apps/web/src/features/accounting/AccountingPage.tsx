@@ -32,8 +32,9 @@ import { cardStyle, inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdSty
 import { saveGeneratedFile } from "../../lib/saveFile";
 import { AccountantExportCard } from "./AccountantExportCard";
 import { VatPaymentsPanel } from "./VatPaymentsPanel";
+import { OwnerWithdrawalsPanel } from "./OwnerWithdrawalsPanel";
 
-type SubTab = "income" | "balance" | "vat" | "syscohada";
+type SubTab = "income" | "balance" | "vat" | "withdrawals" | "syscohada";
 type SyscohadaView = "ventes" | "achats" | "tresorerie" | "diverses" | "balance";
 
 function isoDate(date: Date): string {
@@ -54,6 +55,7 @@ export function AccountingPage() {
   const { t, i18n } = useTranslation();
   const { user: authUser } = useAuth();
   const canExport = hasPermission(authUser?.permissions ?? {}, "export_reports");
+  const canWithdraw = hasPermission(authUser?.permissions ?? {}, "manage_owner_withdrawals");
 
   const [subTab, setSubTab] = useState<SubTab>("income");
 
@@ -173,6 +175,7 @@ export function AccountingPage() {
     { key: "income", label: t("accounting.tabs.income") },
     { key: "balance", label: t("accounting.tabs.balance") },
     { key: "vat", label: t("accounting.tabs.vat") },
+    ...(canWithdraw ? [{ key: "withdrawals" as const, label: t("accounting.tabs.withdrawals") }] : []),
     ...(syscohadaEnabled ? [{ key: "syscohada" as const, label: t("accounting.tabs.syscohada") }] : []),
   ];
 
@@ -248,6 +251,24 @@ export function AccountingPage() {
                   </strong>
                 </div>
               </div>
+
+              {incomeStatement.otherIncome && (
+                <>
+                  <strong style={{ display: "block", marginTop: 24 }}>{t("accounting.otherIncome")}</strong>
+                  <div className="table-scroll">
+                    <table style={tableStyle}>
+                      <tbody>
+                        {incomeStatement.otherIncome.map((l) => (
+                          <tr key={l.label}>
+                            <td style={tdStyle}>{l.label}</td>
+                            <td style={tdStyle}>{formatAmount(l.amount)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
 
               {incomeStatement.lossesByReason.length > 0 && (
                 <>
@@ -361,6 +382,12 @@ export function AccountingPage() {
               <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.vatDue")}</span>
               <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.vatDue)}</strong>
             </div>
+            {balanceSheet.ownerWithdrawals !== 0 && (
+              <div style={cardStyle}>
+                <span style={{ color: "var(--color-text-muted)" }}>{t("accounting.ownerWithdrawals")}</span>
+                <strong style={{ fontSize: 22 }}>{formatAmount(balanceSheet.ownerWithdrawals)}</strong>
+              </div>
+            )}
             {balanceSheet.moduleLiabilities.map((l) => (
               <div key={l.id} style={cardStyle}>
                 <span style={{ color: "var(--color-text-muted)" }}>{l.label}</span>
@@ -403,6 +430,8 @@ export function AccountingPage() {
       )}
 
       {subTab === "vat" && <VatPaymentsPanel />}
+
+      {subTab === "withdrawals" && <OwnerWithdrawalsPanel />}
 
       {subTab === "syscohada" && syscohadaEnabled && (
         <>

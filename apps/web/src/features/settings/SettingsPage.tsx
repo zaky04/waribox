@@ -40,6 +40,7 @@ import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { GENERIC_MODULE_LABEL_KEY } from "../../modules/genericModules";
 import { SECTOR_OPTIONS } from "./sectorTypes";
+import { GasManagerRightsBlock } from "./GasManagerRightsBlock";
 import { APPEARANCE_PRESETS, DEFAULT_ACCENT_COLOR } from "./appearancePresets";
 import {
   badgeStyle,
@@ -190,6 +191,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
   const [enableQuotes, setEnableQuotes] = useState(true);
   const [enableExpenses, setEnableExpenses] = useState(true);
   const [enableControls, setEnableControls] = useState(true);
+  const [enableMobileMoney, setEnableMobileMoney] = useState(false);
   const [printPromisedDateOnTicket, setPrintPromisedDateOnTicket] = useState(true);
   const [expressSurchargePercent, setExpressSurchargePercent] = useState("0");
   const [butcherLossTolerance, setButcherLossTolerance] = useState("10");
@@ -358,6 +360,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
     setEnableQuotes(settings.enableQuotes);
     setEnableExpenses(settings.enableExpenses);
     setEnableControls(settings.enableControls);
+    setEnableMobileMoney(settings.enableMobileMoney);
     setPrintPromisedDateOnTicket(settings.printPromisedDateOnTicket);
     setExpressSurchargePercent(String(settings.expressSurchargePercent));
     setButcherLossTolerance(String(settings.butcherLossTolerancePercent));
@@ -381,6 +384,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
       quotes: settings.enableQuotes,
       expenses: settings.enableExpenses,
       controls: settings.enableControls,
+      mobile_money: settings.enableMobileMoney,
     });
     setEnableSyscohada(settings.enableSyscohada);
     setAutoLockMinutes(String(settings.autoLockMinutes));
@@ -569,6 +573,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
           enableQuotes,
           enableExpenses,
           enableControls,
+          enableMobileMoney,
           printPromisedDateOnTicket,
           expressSurchargePercent: Number(expressSurchargePercent) || 0,
           butcherLossTolerancePercent: Number(butcherLossTolerance) || 0,
@@ -1154,6 +1159,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
         </label>
 
         {hasGenericPack(sectorType) && <SectorPackBlock sector={sectorType} />}
+        {sectorType === "gaz" && <GasManagerRightsBlock />}
         {sectorType === "boucherie" && (
           <label>
             {t("settings.butcher.lossTolerance")}
@@ -1401,6 +1407,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
             ["quotes", enableQuotes, setEnableQuotes],
             ["expenses", enableExpenses, setEnableExpenses],
             ["controls", enableControls, setEnableControls],
+            ["mobile_money", enableMobileMoney, setEnableMobileMoney],
           ] as const
         )
           .filter(([key]) => visibleModules.includes(key))

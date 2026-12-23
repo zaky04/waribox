@@ -5490,5 +5490,305 @@ créance réglée en partie puis marchandise rendue (compte Clients soldé, rien
 avoir rendu en entier avant que `createRefund` n'entame la créance (la caisse garde la sortie réelle). Vérifié par
 mutation : l'ancien code et quatre autres altérations font échouer les tests (part assureur : `Insurance.test.ts`).
 
-**Limite (lue dans le code, non testée)** : les paiements de ventes et d'avoirs du Maître ne sont pas transmis à un appareil
+**Limite (lue dans le code, non testée ; corrigée ensuite pour les avoirs par la réplication du paiement des avoirs du Maître)** : les paiements de ventes et d'avoirs du Maître ne sont pas transmis à un appareil
 relié (`sync/documents.ts`) ; sur celui-ci, le journal SYSCOHADA porte donc ces pièces au compte Clients.
+
+### 2026-12-14 — Module Mobile Money
+
+Choisi par le propriétaire parmi les métiers manquants. Choix : module ajoutable à toute activité (le Mobile Money se fait
+souvent à côté d'une boutique) plutôt qu'un métier exclusif ; commissions saisies quand l'opérateur les verse (aucun barème
+supposé) ; solde électronique refusé sous zéro. Détail dans CLAUDE.md. Vérifié : build, 956 tests (12 nouveaux), et à
+l'écran installation, ouverture de caisse, compte, solde de départ, dépôt, annulation, compte de résultat, bilan, largeur
+téléphone. **Pas essayé** : retrait et contrôle du solde à l'écran (couverts par les tests), exports PDF/Excel ouverts,
+vrai commerçant, appareil relié. Comptes SYSCOHADA à faire valider. **Trouvé en route** : la base de test du navigateur
+intégré (`localhost:5173`) s'ouvre en `SQLITE_CORRUPT` ; non touchée, cause non recherchée.
+
+### 2026-12-16 — Gaz : trois trous de contrôle corrigés
+
+Trouvés en comparant le code au cahier des charges du dépôt de gaz fourni par le propriétaire.
+1. Une bouteille vendue par l'écran Ventes, la caisse simplifiée ou un devis converti ne bougeait ni les vides ni les
+   consignes. La vente gaz est devenue un **crochet** (comme boissons) : sans saisie, échange (recharge simple) ; panneau
+   « Bouteilles de gaz » pour dire combien sont gardées avec consigne (une vente peut mêler les deux).
+2. Vente gaz, retour de consigne et remise d'un livreur se faisaient sans caisse ouverte (argent hors du montant attendu).
+   L'écran demande désormais l'ouverture.
+3. L'achat de bouteilles neuves n'avait qu'un « coût unitaire » : la consigne gonflait le coût du gaz. Grand livre
+   `gas_supplier_deposit_movements` (migration 70), payée à part à la réception, créance au bilan, journal de trésorerie ;
+   récupérée seulement sur un rendu définitif (un échange la laisse chez le fournisseur).
+
+Vérifié : build et tests verts (7 nouveaux), et à l'écran avec un dépôt d'essai (`gaz-test.localhost`) : réception avec
+consigne, refus sans client, vente mixte, refus sans caisse, rendu au fournisseur, panneau en caisse simplifiée. **Pas
+essayé à l'écran** : garde de caisse des consignes et des livraisons, largeur téléphone, ticket. Limites : un appareil
+relié qui vend une bouteille par l'écran Ventes ne bouge toujours rien ; annuler un achat ne reprend pas la consigne.
+**Corrigé ensuite** : quand le livreur était la personne en caisse (aucun livreur désigné, ou lui-même), les espèces
+d'une livraison comptaient au tiroir à la validation puis une seconde fois à la remise. `registerDrawerExclusion`
+(neutre, `paymentKinds.ts`) écarte du tiroir la vente et la consigne d'une livraison : elles n'entrent qu'à la remise.
+Reproduit par un test avant correction. Les caisses déjà clôturées gardent leur montant attendu enregistré.
+
+
+### 2026-12-15 — Paiements des avoirs du Maître sur l'appareil relié
+
+Défaut signalé, jamais testé, **vérifié par un test à deux appareils** (`MasterPaymentsReplication.test.ts`). Les
+paiements des **ventes** du Maître arrivaient déjà sur l'appareil relié (l'événement de vente les porte) : cette moitié
+du défaut n'existait pas. Seuls ceux des **avoirs** manquaient : un remboursement fait sur le Maître restait sans ligne
+`payments` chez l'appareil relié, dont le journal des ventes SYSCOHADA logeait alors l'avoir au compte 411 Clients au
+lieu de la trésorerie. Correction : les documents (`documents.ts`) transmettent désormais `refundPayments`. **Piège
+évité** : un remboursement fait sur l'appareil relié y a déjà SA ligne de paiement (autre `sync_id` que celle créée par le
+Maître en le rejouant) ; `matchLocal` la reprend au lieu d'en ajouter une seconde (sinon l'argent rendu serait compté
+deux fois, tiroir compris). Le test échoue si l'on retire cette reprise.
+
+### 2026-12-16 — Conditionnements en boutique et au supermarché
+
+Le mécanisme de la quincaillerie (carton, pack, rouleau ; prix de gros) est ouvert à la boutique et au supermarché
+(`sellsPacks`, `pricing.ts`) : onglet « Cartons et gros », tuiles en caisse, scan du code-barres du carton, achat et
+devis au carton. Aucune migration : mêmes tables, déjà dans l'instantané. La marque « client professionnel » reste
+propre à la quincaillerie.
+
+Deux défauts trouvés en ouvrant le mécanisme, corrigés avec leurs tests (`Detail.test.ts`) :
+- un carton en **promotion**, sur un produit dont le prix de gros est plus bas que le carton, était refusé comme remise
+  hors promotion (la promotion était mesurée sur le prix de gros) ; la quincaillerie ne proposant pas les promotions,
+  cela ne se voyait pas ;
+- un produit pouvait reprendre le **code-barres d'un carton** (la caisse lisant d'abord les produits, elle aurait vendu
+  une pièce) : `registerBarcodeCheck` (`barcodeExtensions.ts`).
+
+Affichage : hors quincaillerie, le panier montrait les unités (48) au lieu des cartons (1).
+
+Essayé à l'écran en boutique (création du carton, vente, stock 200 → 152, lecture du code-barres). Pas essayé à
+l'écran : supermarché, achat au carton, deux appareils. Non fait : affichage du stock en cartons ; les cartons créés
+auparavant comme produits séparés (« déconditionnement ») ne sont pas convertis.
+
+### 2026-12-16 — Gaz : parc de bouteilles, défectueuses et comptage du soir
+
+Suite du cahier des charges du dépôt de gaz. Bouteilles défectueuses suivies à part (photo obligatoire), parc total par
+modèle, comptage du soir à l'aveugle avec historique et alerte sur les manques (migration 71). Détail dans CLAUDE.md.
+Choix : le comptage ne corrige jamais le stock ; une défectueuse n'est pas une perte tant que le fournisseur l'échange.
+Vérifié : build et tests verts (6 nouveaux), et à l'écran avec un dépôt d'essai : déclaration d'une fuite avec photo,
+comptage avec un manque, historique, largeur téléphone. **Pas essayé à l'écran** : échange chez le fournisseur et
+annulation d'une déclaration (couverts par les tests), prise de photo sur un vrai téléphone, envoi de l'alerte. La photo
+est une vignette de 400 px ; sur ordinateur, on peut choisir un fichier existant.
+**Restent** du cahier des charges : troc inter-marques et prêt de bouteille, tournées des livreurs, paie.
+
+## 2026-12-16 — Gaz, lot 1 : troc entre marques et bouteilles prêtées
+
+Règles validées par l'utilisateur : troc à contenance égale, supplément fixe par bouteille sur la fiche du modèle rendu,
+modèle refusable ; prêt par tout vendeur, client obligatoire, sans plafond ni échéance ; fin de prêt par retour d'une vide
+ou paiement de la consigne. Détail dans `CLAUDE.md` (section Gaz), migration 72, tests `GasTrocAndLoan.test.ts`.
+
+- Le supplément est dans le prix unitaire plutôt qu'en paiement à part : c'est de la recette, avec TVA et FNE. Contrepartie :
+  une vente en troc négociée sous « catalogue + supplément » est refusée, même avec l'accord d'un responsable (utiliser une
+  remise).
+- Vérifié à l'écran (navigateur intégré, base d'essai effacée ensuite) : troc, prêt, retour, paiement de la consigne, page
+  Bouteilles, comptage, panneau de la page Ventes, anglais et largeur téléphone.
+- Non fait : troc et prêt sur les livraisons (lot 2), troc depuis l'écran Ventes, impression réelle du ticket, mentions de
+  prêt dans le dossier comptable. Un prêt soldé par une vide avant le remboursement de la vente ne la rend pas au client.
+
+## 2026-12-17 — Gaz, lot 2 : tournées des livreurs, commissions, troc et prêt en livraison
+
+Règles validées par l'utilisateur : commission = montant par bouteille **et** % des frais de livraison (réglables par
+livreur) ; PIN = celui du compte (6 à 8 chiffres, pas 4) ; un livreur ne repart pas tant que sa tournée n'est pas clôturée
+(clôture forcée par un responsable, motif) ; chargement libre, écart tracé sans retenue. Détail dans `CLAUDE.md` (section
+Gaz), migration 73, tests `GasTours.test.ts` (13).
+
+- Choix : les bouteilles chargées restent dans le stock de la surface (réservées « à bord ») au lieu d'un sous-entrepôt
+  virtuel : la vente d'une livraison les sort sans rien de spécial, et une tournée annulée ne laisse aucun stock à remettre.
+- Choix : l'écart de clôture n'ajuste ni le stock ni les vides (le comptage du soir le relève) ; la commission n'est pas
+  retranchée des espèces remises, elle se verse à part (dépense « Salaires », dette 422).
+- Vérifié à l'écran (navigateur intégré) : barème, départ avec PIN faux puis bon, deux livraisons dont un prêt, ouverture
+  de caisse exigée au retour, clôture avec un manque d'une vide, historique, anglais, largeur téléphone. Build et tests verts.
+- Non fait à l'écran : versement et annulation d'une commission, clôture forcée, troc en livraison (couverts par les tests),
+  impression d'un bon de sortie (cahier : ticket Bluetooth, hors lot). Base d'essai restée dans le navigateur intégré
+  (origine localhost:5173) : à effacer si gênante. Reste au plan : lots 3 (caisse), 4 (paie), 5 (audits).
+
+## 2026-12-17 — Gaz, lot 3 : caisse et trésorerie
+
+Branche `feat/gaz-caisse-tresorerie`, créée à partir de `feat/gaz-tournees` (PR 54 pas encore fusionnée : la migration 74 suit la 73).
+Règles validées avec l'utilisateur : deux caisses en **vue calculée** (pas deux comptes réels) ; Wave / Orange Money / MTN MoMo =
+**opérateur + référence** (4 à 6 caractères) obligatoires sur le paiement ; versement tiroir → coffre/banque avec retrait possible,
+motif à l'annulation, droit de responsable ; photo du justificatif au-delà d'un seuil réglable, plafond = approbations existantes.
+Détail dans `CLAUDE.md` (section Gaz, « Caisse et trésorerie »), tests `GasTreasury.test.ts` (8).
+
+- Choix : l'opérateur et la référence sont dans une table du module (`gas_mobile_payments`) plutôt qu'en colonnes de `payments` :
+  ni changement de la synchro ni du cœur ; seuls `SaleExtensionContext.amountPaid` et `SalePanelProps.paymentMethod` sont ajoutés.
+- Choix : les versements ne touchent pas la trésorerie (l'argent reste à l'entreprise), seulement le tiroir : le bilan n'a donc pas
+  de ligne « coffre » à ajouter.
+- Non fait : OTP à distance, provision des charges fixes, rattachement des dépenses à un véhicule, bon de sortie imprimable.
+
+## 2026-12-17 — Gaz, lot 4 : paie
+
+Branche `feat/gaz-paie`, créée depuis `origin/main` (lots 1 à 3 fusionnés). Règles validées avec l'utilisateur (toutes la proposition
+recommandée) : droit explicite **`manage_payroll`** ; avance plafonnée à un % du salaire de base (50 % par défaut, réglable),
+au-delà par un responsable ; retenue d'un manque **proposée, jamais automatique**, par tranches d'au plus 1/3 du net, reste reporté ;
+primes manuelles, commissions de livraison affichées sans être ajoutées ; pas de CNPS ; provision en lecture seule.
+Détail dans `CLAUDE.md` (section Gaz, « Paie »), migration 75, tests `GasPayroll.test.ts` (8, données fictives).
+
+- Choix : pas d'accrual des salaires (contrairement aux commissions) : la charge « Salaires » naît des sorties d'argent (avances, puis
+  net de la fiche), ce qui évite un compte de dette de plus pour des salaires payés dans le mois.
+- Choix : la dépense créée porte une note sans le nom de l'employé et l'audit ne garde que des identifiants.
+- Non fait : cotisations sociales, fiche de paie imprimable/PDF, congés. Reste au plan : lot 5 (audits et indicateurs).
+
+## 2026-12-17 — Gaz, lot 5 : audits et indicateurs
+
+Branche `feat/gaz-audits`, créée depuis `origin/main` (lots 1 à 4 fusionnés). Règles posées à l'utilisateur, une proposition chacune, toutes
+acceptées : seuils du cahier réglables (carburant 150 par bouteille, marque lente à 30 jours de stock, relance à 48 h) ; jour / semaine
+lundi → dimanche (due dès le lundi) / mois civil (dû dès le 1er suivant), « en retard » sans rien bloquer ; relance à 48 h = écran + alerte
+unique chez le propriétaire (file d'alertes existante) + message WhatsApp préparé, rien d'automatique vers le client ; écran réservé à
+`approve_actions` (aucun nouveau droit), chiffres de paie avec `manage_payroll` seulement. Détail dans `CLAUDE.md` (section Gaz,
+« Audits et indicateurs »), migration 76, tests `GasAudit.test.ts` (14).
+
+- Choix : tout est calculé, rien n'est dupliqué ; deux tables seulement pour les actions humaines (validation d'un contrôle, relance faite).
+  Valider un contrôle qui porte des écarts exige une note : c'est la trace de « perte acceptée » ou « retenue décidée » du cahier ; la retenue
+  elle-même reste dans Paie (proposée depuis le comptage).
+- Choix : carburant = catégories de dépense dont le nom contient carburant / essence / gasoil, faute de rattachement à un véhicule.
+- Piège vu à l'essai : la relance « faite » se met en veille à partir de l'heure de la relance, pas de l'âge du prêt ; en test, antidater le prêt.
+- Essai navigateur : serveur Vite sur `[::1]:5180` (le port 5173 de `127.0.0.1` sert une autre application), compte d'essai aux valeurs de
+  `seed.ts`, données semées par la console ; FR, EN, largeur téléphone (le tableau des prêts a été remplacé par des lignes empilées).
+  Base d'essai restée dans le navigateur intégré (origine `[::1]:5180`).
+- Non fait : rattachement des dépenses à un véhicule, envoi aux gérants, remboursements retranchés des ventes de rotation. C'était le dernier
+  lot du plan gaz ; restent à décider : chaîne de hachage, Telegram / WhatsApp, imprimante Bluetooth, multi-site propre au gaz.
+
+
+## 2026-12-22 — Matériaux de construction : payé aujourd'hui, enlevé en plusieurs fois
+
+Branche `feat/materiaux-enlevements`, créée depuis `feat/gaz-audits` (PR 57 pas encore fusionnée : la migration 76 est la sienne, celle-ci
+est la 77). Détail dans `CLAUDE.md` (« Matériaux de construction »), tests `Materiaux.test.ts`.
+
+- Choix : le stock sort à la vente (pas à l'enlèvement) : marges, coûts et contrôle « pas deux fois le même sac » restent ceux du cœur ;
+  le prix est à payer côté inventaire, qui affiche les quantités vendues à ne pas compter.
+- Choix : au remboursement, le non enlevé est annulé en premier ; sans la saisie « rapporté par le client », une marchandise rapportée
+  alors qu'il reste à enlever réduirait à tort le reste dû.
+- Essai navigateur (FR) : activité, vente avec 7 sur 10 différés, enlèvement de 4, fenêtre de remboursement, inventaire. Anglais, largeur
+  téléphone, impression ESC/POS et PDF du bon non essayés à l'écran.
+- Non fait : vente avant arrivage du stock, saisie depuis un devis, prix au carton/à la tonne (onglet de la quincaillerie).
+
+## 2026-12-22 — Location de matériel (chaises, bâches, sonorisation, vaisselle)
+
+Nouvelle activité `location`, migration 78. Détail dans `CLAUDE.md` (« Location de matériel »), tests `Location.test.ts`.
+
+- Choix (faits sans validation préalable, à revoir avec un loueur) : le matériel reste dans le stock et la disponibilité se calcule
+  par date ; la location est facturée à la sortie et non à la réservation ; pénalité = % du tarif du jour par pièce rendue et par
+  jour de retard (100 % par défaut), le manquant n'est payé qu'au prix de remplacement ; cassé = sorti du stock ; pénalité, casse et
+  avance conservée sans TVA ; un responsable pour baisser le tarif, la pénalité ou la casse.
+- Essai navigateur (FR, base vierge `location.localhost:5173`) : installation, fiche, réservation de 50 chaises avec avance, sortie,
+  retour 47 / 1 cassé / 2 manquants, clôture (12 000 F retenus, 13 000 F rendus), historique et stock (197). Non essayés à l'écran :
+  retard, annulation, anglais, téléphone, inventaire, impression.
+- Non fait : livraison, bon de sortie avant départ, réparation d'un article cassé, calendrier visuel, mode réseau.
+
+## 2026-12-22 — Couture / tailleur
+
+Branche `feat/couture`, créée depuis `feat/materiaux-enlevements` (migration 77), celle-ci est la 85 (auberge 79, lavage auto 80, grossiste 81, élevage 82, gaz 83 et contrôles du lavage 84, fusionnés avant). Détail dans `CLAUDE.md`
+(« Couture / tailleur »), tests `Couture.test.ts`.
+
+- Choix : le tissu de l'atelier sort à la livraison (comme les pièces du garage) ; la paie du tailleur est une charge quand la pièce est prête.
+- Piège : les registres du bilan sont indexés par identifiant de module ; la paie enregistrée sous `couture` écrasait les acomptes.
+- Attention à la fusion : la location de matériel a pris la 78 ; les branches auberge, élevage, grossiste et lavage auto ont une migration 77. Les numéros doivent rester
+  uniques et sans trou (`integrity.test.ts`) : renuméroter à chaque fusion.
+- Essai navigateur (FR) : base neuve, tailleur, commande, mesures, acompte, pièce prête, livraison, versement, compte de résultat, bilan.
+  Vente du tissu de l'atelier (couverte par les tests), photo, annulation, ticket PDF, WhatsApp et anglais non essayés à l'écran ;
+  largeur téléphone vue seulement sur le haut du formulaire.
+
+## 2026-12-22 — Métier Auberge / petit hôtel
+
+- Nouveau module `auberge` (branche `feat/auberge`, migration 77) : chambres, séjours à la nuit ou au passage, consommations sur la note, avances, registre des clients. Détails dans CLAUDE.md.
+- Vérifié : tests du monorepo (core : 1029), compilation, et un parcours dans le navigateur (chambre, séjour, consommation, encaissement, registre).
+- **Numéro de migration** : d'autres branches métier ouvertes le même jour prennent aussi le 77 ; la dernière fusionnée doit renuméroter (le test d'intégrité exige des identifiants sans trou).
+- Non fait : réservations à l'avance, appareil relié, taxe de séjour, test sur appareil réel.
+
+Fusion de `main` : la migration de l'auberge passe de 77 à 79 (77 matériaux, 78 location).
+
+## 2026-12-22 — Métier « Lavage auto »
+
+**Fait** : activité `lavage`, onglet « File des véhicules » (migration 80), prestations / laveurs / commissions repris du
+salon (mêmes tables et écrans). Encaissement des prestations réservées sorti dans `salon/serviceCheckout.ts`, partagé
+entre rendez-vous et véhicule ; `SalonCheckoutPanel` ne dépend plus du rendez-vous. Détail dans `CLAUDE.md`.
+
+**Vérifié** : build complet ; `WashQueue.test.ts` (7). Suite `core` : seuls 4 fichiers à deux appareils échouaient en
+suite complète (délai de 5 s dépassé, machine chargée), ils passent relancés seuls. Essai navigateur sur base vide :
+installation, laveur, prestation, entrée d'un véhicule, caisse, encaissement, commission de 30 %, largeur téléphone.
+
+**À savoir** : branche partie de `feat/gaz-audits` (PR 57). D'autres métiers sont construits en parallèle : chaque
+fusion impose de renuméroter les migrations en double (ici **80**, après matériaux 77, location 78 et auberge 79 ; les numéros doivent se
+suivre, `integrity.test.ts`). Non essayé à l'écran : remboursement, versement de commission, anglais.
+
+## 2026-12-22 — Métier Grossiste / demi-gros
+
+**Décisions de l'utilisateur** : commission réglable (sur l'encaissé ou sur la vente), facture en retard = accord d'un responsable,
+tournées avec commandes ET vente en route.
+
+**Fait** (détail dans CLAUDE.md) : activité `grossiste`, encours clients, commandes, tournées, commerciaux et commissions,
+migration 81. Branche `feat/grossiste`, partie de `feat/gaz-audits`, dans le worktree `.claude/worktrees/grossiste`
+(d'autres métiers étaient en cours dans le dépôt principal).
+
+**Vérifié** : `Grossiste.test.ts` (9 tests) ; suite core 1028 sur 1029 avec des délais allongés (machine chargée : 18 échecs
+par dépassement de 5 s sinon), le seul échec étant un numéro de migration sauté, corrigé puis retesté ; build complet ;
+parcours à l'écran : installation, commande, tournée, livraison, ouverture de caisse, retour avec un manque, commission.
+Non joués à l'écran : vente en route, approbation pour retard, versement d'une commission.
+
+**À la fusion** : `main` avait pris 77 (matériaux), 78 (location), 79 (auberge) et 80 (lavage auto) ; la migration du grossiste est devenue la 81.
+
+**Laissé de côté** : appareil relié, PIN du livreur, tarif de gros et cartons, chargement depuis la réserve.
+
+## 2026-12-23 — Vente au poids et au volume en boutique et supermarché
+
+La quantité se saisit directement dans le panier (comme en quincaillerie et boucherie) : 2,5 kg de riz, 1,5 litre d'huile.
+En boutique et supermarché, un article dont l'unité est « unité » et une ligne « carton » n'acceptent qu'un nombre entier.
+Trouvé à l'écran : `useBarcodeScanner` bloque les caractères tapés à moins de 50 ms d'intervalle (pris pour une douchette),
+et « 2,5 » tapé vite devenait 25. La virgule et le point ne sont plus bloqués. Limites : un chiffre tapé à moins de 50 ms
+peut encore être avalé ; la caisse simplifiée garde les boutons − / +.
+Vérifié à l'écran en boutique (2,5 kg à 800 F = 2 000 F, stock 100 → 97,5). Non vérifié à l'écran : supermarché, refus
+d'une fraction sur un article à l'unité.
+## 2026-12-22 — Élevage de volailles
+
+Branche `feat/elevage-volailles` (copie de travail séparée, partie de `feat/gaz-audits` : d'autres sessions codaient en même temps
+dans le dossier principal). Demande : « Bandes, mortalité, aliment, ponte, coût de revient ». Détail dans `CLAUDE.md`
+(« Élevage de volailles »), tests `Poultry.test.ts` (8, bilan équilibré à chaque étape).
+
+- Choix : les intrants passent par le stock et les achats existants, donc aucun nouveau flux d'argent ; le coût en cours est un actif.
+- Choix (à confirmer par un éleveur) : l'élevage d'avant la ponte n'est pas amorti sur les œufs, il part avec les poules à la réforme.
+- Migration 82 (77 à 81 pris par matériaux, location, auberge, lavage auto et grossiste, fusionnés avant) ; les branches encore ouvertes devront renuméroter après 81.
+- Tests complets : 12 échecs sous charge (délais de 5 s dépassés, plus le numéro de migration 80 corrigé en 77) ; les fichiers
+  concernés rejoués seuls passent (40/40).
+- Non fait : essai dans le navigateur (démarrage du serveur d'essai refusé).
+
+## 2026-12-23 — Élevage de volailles : trois défauts et résultat par bande
+
+Suite à la comparaison avec le processus d'un élevage (non validée par un éleveur).
+
+- Dépense rattachée puis corrigée ou supprimée : le montant est maintenant relu dans Dépenses.
+- Œufs : date limite sur les lots (21 jours proposés, choix à confirmer) ; stock en œufs et plateau = conditionnement de la
+  quincaillerie, au lieu de plateaux fractionnés.
+- Résultat par bande (ventes, marge, invendu, résultat à ce jour). Tests `PoultryResults.test.ts`.
+- Essai navigateur (FR, base vierge) : installation, bande, aliment, ponte, plateau, vente de 4 plateaux, chiffres conformes,
+  date limite du lot. Non essayés à l'écran : dépense rattachée, date dépassée à la caisse, clôture, soins, anglais, téléphone.
+- Restent : pesées et indice de consommation, calendrier de vaccination, alertes, calibres, export d'une bande.
+
+## 2026-12-23 — Gaz : contrôle de l'argent (5 manques du cahier des charges)
+
+Règles choisies par le propriétaire du projet : retraits pour tous les métiers ; restriction du Gérant par un bouton ; journée
+verrouillée à la validation du contrôle du jour ; clôture avec billets (facultatif) et totaux mobiles (obligatoires).
+Fait : retraits du propriétaire, bouton « Restreindre le Gérant », verrou de journée et réouverture, alertes sur dépense
+supprimée ou modifiée, clôture de caisse détaillée (migration 83 ; les 80 à 82 sont prises par le lavage auto, le grossiste et l'élevage).
+Vérifié : `pnpm exec turbo run build test` (1055 tests du cœur) ; dans le navigateur (activité gaz) : ouverture et clôture de
+caisse, retrait et bilan, validation, dépense refusée, restriction du Gérant, réouverture en anglais à la largeur téléphone.
+Pas fait : compte 104 non validé par un comptable ; retraits absents du dossier comptable Excel ; la clôture depuis Mobile
+Money demande les totaux mais n'affiche pas leur récapitulatif ; une dépense saisie sur un appareil relié est acceptée par le
+Maître même si sa journée est validée (`applyExpenseCreated` ne contrôle pas le verrou).
+
+## 2026-12-23 — Lavage auto : contrôles d'argent
+
+Après comparaison du déroulé d'une station avec le code : un lavage terminé s'annulait sans motif, une prestation se
+remplaçait sans trace, un paiement d'avance sortait le véhicule de la file, et le patron n'avait pas de vue de la journée.
+Corrigé (migration 84, détail dans `CLAUDE.md`).
+
+- Vérifié : build, suite `core` (1088 après fusion de `main`), essai navigateur en administrateur sur base vide (annulation motivée, paiement
+  d'avance, bilan du jour). Non essayé à l'écran : vue d'un vendeur sans `approve_actions`, téléphone, anglais.
+- Non fait : reçu de dépôt et dégâts à l'arrivée, message « véhicule prêt », plusieurs laveurs, tarifs par gabarit.
+
+## 2026-12-23 — Couture : reçu, mesures à la commande, essayage, commandes non retirées
+
+Branche `feat/couture-suivi`, au-dessus de `feat/couture`, migration 86. Détail dans `CLAUDE.md` (« Couture / tailleur »).
+
+- Choix (à revoir avec un tailleur) : essayage par commande et non par vêtement ; « non retirée » à 7 jours fixes.
+- Essai navigateur (FR) : commande avec nouveau client et mesures, essayage du jour, acompte, reçu PDF (contenu relu),
+  commande prête et filtre « À retirer » ; anglais sur la liste ; largeur téléphone sur la saisie des mesures. Non essayés à
+  l'écran : « Non retirée » (7 jours, couvert par les tests), envoi WhatsApp, impression sur une vraie imprimante.
+- Constaté : un passage de la suite complète, lancée avec les autres paquets, a fait échouer 9 tests de synchro
+  (`RefundReplication`, `SettlementReplication`) ; les mêmes passent seuls et la suite du cœur relancée passe en entier.

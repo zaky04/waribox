@@ -1,13 +1,15 @@
-import { adjustEmpties, listGasStock, listProducts, removeGasProfile, returnEmptiesToSupplier, upsertGasProfile, type GasStockRow } from "@gestion-boutique/core";
+import { adjustEmpties, declareDefective, listDefective, listGasPark, listProducts, listSuppliers, removeGasProfile, resolveDefective, returnEmptiesToSupplier, upsertGasProfile, type GasContent, type GasDefectiveRow, type GasParkRow, type GasDepositMethod } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
+import { formatDateTime } from "../../lib/dateTime";
 import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
+import { fileToThumbnail } from "../../lib/imageThumb";
 import { useAuth } from "../auth/useAuth";
 
 type Product = typeof schema.products.$inferSelect;
-type Action = { kind: "adjust" | "supplier"; row: GasStockRow } | null;
+type Action = { kind: "adjust" | "supplier" | "defective"; row: GasParkRow } | null;
 
 const secondaryButton = { ...primaryButtonStyle, background: "transparent", border: "1px solid var(--color-border)", color: "var(--color-text)" } as const;
 
@@ -16,7 +18,11 @@ export function GasStockPage() {
   const { t } = useTranslation();
   const db = useDatabase();
   const { user, currentStoreId } = useAuth();
-  const [rows, setRows] = useState<GasStockRow[]>([]);
+  const [rows, setRows] = useState<GasParkRow[]>([]);
+  const [defective, setDefective] = useState<GasDefectiveRow[]>([]);
+  const [content, setContent] = useState<GasContent>("full");
+  const [photo, setPhoto] = useState("");
+  const [resolveNote, setResolveNote] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [action, setAction] = useState<Action>(null);
@@ -26,17 +32,25 @@ export function GasStockPage() {
   const [brand, setBrand] = useState("");
   const [sizeKg, setSizeKg] = useState("12.5");
   const [deposit, setDeposit] = useState("0");
+  const [surcharge, setSurcharge] = useState("0");
+  const [refused, setRefused] = useState(false);
   const [qty, setQty] = useState("1");
   const [reason, setReason] = useState("");
   const [sign, setSign] = useState<1 | -1>(1);
+  const [suppliers, setSuppliers] = useState<(typeof schema.suppliers.$inferSelect)[]>([]);
+  // Vide = échange (la consigne reste chez le fournisseur) ; choisi = rendu définitif, consigne récupérée.
+  const [recoverFrom, setRecoverFrom] = useState("");
+  const [recoverMethod, setRecoverMethod] = useState<GasDepositMethod>("cash");
 
   const permissions = user?.permissions ?? {};
   const storeId = currentStoreId ?? undefined;
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
-    const [stock, allProducts] = await Promise.all([listGasStock(db, storeId), listProducts(db)]);
-    setRows(stock);
+    const [park, broken, allProducts, allSuppliers] = await Promise.all([listGasPark(db, storeId), listDefective(db, storeId), listProducts(db), listSuppliers(db)]);
+    setRows(park);
+    setDefective(broken);
+    setSuppliers(allSuppliers);
     setProducts(allProducts);
   }, [db, storeId]);
 
@@ -58,11 +72,13 @@ export function GasStockPage() {
   const gasIds = new Set(rows.map((r) => r.productId));
   const candidates = products.filter((p) => !gasIds.has(p.id) && p.isActive);
 
-  const openEdit = (row: GasStockRow) => {
+  const openEdit = (row: GasParkRow) => {
     setProductId(String(row.productId));
     setBrand(row.brand);
     setSizeKg(String(row.sizeKg));
     setDeposit(String(row.depositAmount));
+    setSurcharge(String(row.trocSurcharge));
+    setRefused(row.trocRefused);
     setShowForm(true);
   };
 
@@ -70,7 +86,7 @@ export function GasStockPage() {
     <div style={pageStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <h2 style={{ margin: 0 }}>{t("gas.stock.title")}</h2>
-        <button type="button" style={primaryButtonStyle} onClick={() => setShowForm((v) => !v)}>
+        <button type="button" style={primaryButtonStyle} onClick={() => { if (!showForm) { setProductId(""); setBrand(""); setSurcharge("0"); setRefused(false); } setShowForm((v) => !v); }}>
           {showForm ? t("gas.common.close") : t("gas.stock.addProduct")}
         </button>
       </div>
@@ -83,7 +99,7 @@ export function GasStockPage() {
           onSubmit={(e) => {
             e.preventDefault();
             void run(
-              () => upsertGasProfile(db, { productId: Number(productId), brand, sizeKg: Number(sizeKg), depositAmount: Number(deposit), userId: user?.id }, permissions),
+              () => upsertGasProfile(db, { productId: Number(productId), brand, sizeKg: Number(sizeKg), depositAmount: Number(deposit), trocSurcharge: Number(surcharge), trocRefused: refused, userId: user?.id }, permissions),
               () => { setShowForm(false); setProductId(""); setBrand(""); },
             );
           }}
@@ -102,6 +118,11 @@ export function GasStockPage() {
             {t("gas.stock.deposit")}
             <input style={inputStyle} type="number" min="0" step="1" value={deposit} onChange={(e) => setDeposit(e.target.value)} required />
           </label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+            {t("gas.stock.trocSurcharge")}
+            <input style={inputStyle} type="number" min="0" step="1" value={surcharge} onChange={(e) => setSurcharge(e.target.value)} disabled={refused} required />
+          </label>
+          <label><input type="checkbox" checked={refused} onChange={(e) => setRefused(e.target.checked)} /> {t("gas.stock.trocRefused")}</label>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="submit" style={primaryButtonStyle}>{t("gas.common.save")}</button>
             <button type="button" style={secondaryButton} onClick={() => setShowForm(false)}>{t("gas.common.cancel")}</button>
@@ -120,6 +141,11 @@ export function GasStockPage() {
                 <th style={thStyle}>{t("gas.stock.product")}</th>
                 <th style={thStyle}>{t("gas.stock.full")}</th>
                 <th style={thStyle}>{t("gas.stock.emptyCol")}</th>
+                <th style={thStyle}>{t("gas.stock.defectiveCol")}</th>
+                <th style={thStyle}>{t("gas.stock.atCustomers")}</th>
+                <th style={thStyle}>{t("gas.stock.lent")}</th>
+                <th style={thStyle}>{t("gas.stock.park")}</th>
+                <th style={thStyle}>{t("gas.stock.trocNet")}</th>
                 <th style={thStyle}>{t("gas.stock.deposit")}</th>
                 <th style={thStyle} />
               </tr>
@@ -135,10 +161,16 @@ export function GasStockPage() {
                     <span style={badgeStyle(r.full <= r.lowStockThreshold ? "warning" : "ok")}>{r.full}</span>
                   </td>
                   <td style={tdStyle}>{r.empty}</td>
+                  <td style={tdStyle}>{r.defective > 0 ? <span style={badgeStyle("warning")}>{r.defective}</span> : 0}</td>
+                  <td style={tdStyle}>{r.atCustomers}</td>
+                  <td style={tdStyle}>{r.lent}</td>
+                  <td style={tdStyle}><strong>{r.park}</strong></td>
+                  <td style={tdStyle}>{r.trocNet > 0 ? <span style={badgeStyle("warning")}>+{r.trocNet}</span> : r.trocNet}</td>
                   <td style={tdStyle}>{r.depositAmount}</td>
                   <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
                     <button type="button" style={secondaryButton} onClick={() => { setAction({ kind: "adjust", row: r }); setQty("1"); setReason(""); setSign(1); }}>{t("gas.stock.adjust")}</button>{" "}
-                    <button type="button" style={secondaryButton} onClick={() => { setAction({ kind: "supplier", row: r }); setQty("1"); }}>{t("gas.stock.toSupplier")}</button>{" "}
+                    <button type="button" style={secondaryButton} onClick={() => { setAction({ kind: "supplier", row: r }); setQty("1"); setReason(""); setRecoverFrom(""); }}>{t("gas.stock.toSupplier")}</button>{" "}
+                    <button type="button" style={secondaryButton} onClick={() => { setAction({ kind: "defective", row: r }); setQty("1"); setReason(""); setPhoto(""); setContent("full"); }}>{t("gas.stock.declare")}</button>{" "}
                     <button type="button" style={secondaryButton} onClick={() => openEdit(r)}>{t("gas.common.edit")}</button>{" "}
                     <button type="button" style={secondaryButton} onClick={() => void run(() => removeGasProfile(db, r.productId, permissions), () => undefined)}>{t("gas.common.remove")}</button>
                   </td>
@@ -146,6 +178,33 @@ export function GasStockPage() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {rows.some((r) => r.trocNet !== 0) && <p style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("gas.stock.trocHint")}</p>}
+
+      {defective.length > 0 && storeId !== undefined && (
+        <div style={{ ...cardStyle, flexDirection: "column", alignItems: "stretch", gap: 8, marginTop: 12 }}>
+          <strong>{t("gas.stock.defectiveTitle")}</strong>
+          {defective.map((d) => {
+            const resolve = (outcome: "supplier_exchange" | "cancelled") =>
+              void run(
+                () => resolveDefective(db, { productId: d.productId, storeId, content: d.content, quantity: d.bottles, outcome, note: resolveNote || undefined, userId: user!.id }, permissions),
+                () => setResolveNote(""),
+              );
+            return (
+              <div key={`${d.productId}:${d.content}`} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                {d.photo && <img src={d.photo} alt={t("gas.stock.photoAlt")} style={{ width: 72, height: 72, borderRadius: 6 }} />}
+                <span style={{ flex: 1, minWidth: 160 }}>
+                  <strong>{d.bottles} × {rows.find((r) => r.productId === d.productId)?.name}</strong> · {t(d.content === "full" ? "gas.stock.contentFull" : "gas.stock.contentEmpty")}
+                  <div style={{ fontSize: 12, color: "var(--color-text-muted)" }}>{[d.declaredAt && formatDateTime(d.declaredAt), d.note].filter(Boolean).join(" · ")}</div>
+                </span>
+                <button type="button" style={primaryButtonStyle} onClick={() => resolve("supplier_exchange")}>{t("gas.stock.exchanged")}</button>
+                <button type="button" style={secondaryButton} onClick={() => resolve("cancelled")}>{t("gas.stock.cancelDeclaration")}</button>
+              </div>
+            );
+          })}
+          <input style={inputStyle} aria-label={t("gas.stock.cancelReason")} placeholder={t("gas.stock.cancelReason")} value={resolveNote} onChange={(e) => setResolveNote(e.target.value)} />
         </div>
       )}
 
@@ -157,14 +216,51 @@ export function GasStockPage() {
             const row = action.row;
             void run(
               () =>
-                action.kind === "adjust"
+                action.kind === "defective"
+                  ? declareDefective(db, { productId: row.productId, storeId, content, quantity: Number(qty), photo, note: reason || undefined, userId: user!.id }, permissions)
+                  : action.kind === "adjust"
                   ? adjustEmpties(db, { productId: row.productId, storeId, delta: sign * Number(qty), reason, userId: user?.id }, permissions)
-                  : returnEmptiesToSupplier(db, { productId: row.productId, storeId, quantity: Number(qty), supplierName: reason || undefined, userId: user?.id }, permissions),
+                  : returnEmptiesToSupplier(
+                      db,
+                      {
+                        productId: row.productId,
+                        storeId,
+                        quantity: Number(qty),
+                        supplierName: suppliers.find((s) => String(s.id) === recoverFrom)?.name ?? (reason || undefined),
+                        supplierId: recoverFrom ? Number(recoverFrom) : undefined,
+                        method: recoverMethod,
+                        userId: user?.id,
+                      },
+                      permissions,
+                    ),
               () => setAction(null),
             );
           }}
         >
-          <strong>{action.kind === "adjust" ? t("gas.stock.adjustTitle", { name: action.row.name }) : t("gas.stock.toSupplierTitle", { name: action.row.name })}</strong>
+          <strong>{t(action.kind === "adjust" ? "gas.stock.adjustTitle" : action.kind === "supplier" ? "gas.stock.toSupplierTitle" : "gas.stock.declareTitle", { name: action.row.name })}</strong>
+          {action.kind === "defective" && (
+            <>
+              <small style={{ color: "var(--color-text-muted)" }}>{t("gas.stock.declareHint")}</small>
+              <select style={inputStyle} value={content} onChange={(e) => setContent(e.target.value as GasContent)}>
+                <option value="full">{t("gas.stock.contentFull")}</option>
+                <option value="empty">{t("gas.stock.contentEmpty")}</option>
+              </select>
+              <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+                {t("gas.stock.photo")}
+                {/* `capture` ouvre directement l'appareil photo sur téléphone ; un ordinateur propose un fichier. */}
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void fileToThumbnail(file, 400).then(setPhoto, () => setError(t("coreErrors.products.imageInvalid")));
+                  }}
+                />
+              </label>
+              {photo && <img src={photo} alt={t("gas.stock.photoAlt")} style={{ width: 120, height: 120, borderRadius: 6 }} />}
+            </>
+          )}
           {action.kind === "adjust" && (
             <select style={inputStyle} value={sign} onChange={(e) => setSign(Number(e.target.value) as 1 | -1)}>
               <option value={1}>{t("gas.stock.plus")}</option>
@@ -175,7 +271,25 @@ export function GasStockPage() {
             {t("gas.common.bottles")}
             <input style={inputStyle} type="number" min="1" step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
           </label>
-          <input style={inputStyle} placeholder={action.kind === "adjust" ? t("gas.stock.reason") : t("gas.stock.supplierName")} value={reason} onChange={(e) => setReason(e.target.value)} required={action.kind === "adjust"} />
+          {action.kind === "supplier" && (
+            <>
+              <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+                {t("gas.stock.recoverFrom")}
+                <select style={inputStyle} value={recoverFrom} onChange={(e) => setRecoverFrom(e.target.value)}>
+                  <option value="">{t("gas.stock.noRecovery")}</option>
+                  {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </label>
+              {recoverFrom && (
+                <select style={inputStyle} aria-label={t("gas.receive.depositMethod")} value={recoverMethod} onChange={(e) => setRecoverMethod(e.target.value as GasDepositMethod)}>
+                  <option value="cash">{t("gas.sale.cash")}</option>
+                  <option value="mobile_money">{t("gas.sale.mobileMoney")}</option>
+                  <option value="card">{t("gas.sale.card")}</option>
+                </select>
+              )}
+            </>
+          )}
+          <input style={inputStyle} placeholder={t(action.kind === "adjust" ? "gas.stock.reason" : action.kind === "supplier" ? "gas.stock.supplierName" : "gas.stock.defectiveNote")} value={reason} onChange={(e) => setReason(e.target.value)} required={action.kind === "adjust"} />
           <div style={{ display: "flex", gap: 8 }}>
             <button type="submit" style={primaryButtonStyle}>{t("gas.common.save")}</button>
             <button type="button" style={secondaryButton} onClick={() => setAction(null)}>{t("gas.common.cancel")}</button>

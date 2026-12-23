@@ -1,3 +1,5 @@
+import { coutureOrderTicketLines, type CoutureOrderTicketData } from "./coutureOrderTicket";
+import { pickupSlipLines, type PickupSlipData } from "./pickupSlip";
 import { t, formatMoneyPlain, formatAmountPlain } from "@gestion-boutique/i18n";
 import { jsPDF } from "jspdf";
 import { padLine, type ReceiptData } from "./receipt";
@@ -310,5 +312,26 @@ export function buildRepairTicketPdf(data: RepairTicketData): Blob {
   const measure = createMeasurer(widthMm, computeFontSize(usableWidthMm, columns));
   const lines: PdfLine[] = [];
   for (const { text, ...style } of repairTicketLines(data)) pushWrapped(lines, measure, text, usableWidthMm * WRAP_SAFETY_MARGIN, style);
+  return renderLines(lines, widthMm, columns);
+}
+
+/** Copie PDF du reçu de commande d'un atelier de couture. */
+export function buildCoutureOrderTicketPdf(data: CoutureOrderTicketData): Blob {
+  const columns = data.columns ?? 32;
+  const widthMm = widthMmFromColumns(columns);
+  const usableWidthMm = widthMm - MARGIN_MM * 2;
+  const measure = createMeasurer(widthMm, computeFontSize(usableWidthMm, columns));
+  const lines: PdfLine[] = [];
+  for (const { text, ...style } of coutureOrderTicketLines(data)) pushWrapped(lines, measure, text, usableWidthMm * WRAP_SAFETY_MARGIN, style);
+  return renderLines(lines, widthMm, columns);
+}
+
+export function buildPickupSlipPdf(data: PickupSlipData): Blob {
+  const columns = data.columns ?? 32;
+  const widthMm = widthMmFromColumns(columns);
+  const usableWidthMm = widthMm - MARGIN_MM * 2;
+  const measure = createMeasurer(widthMm, computeFontSize(usableWidthMm, columns));
+  const lines: PdfLine[] = [];
+  for (const { text, ...style } of pickupSlipLines(data)) pushWrapped(lines, measure, text, usableWidthMm * WRAP_SAFETY_MARGIN, style);
   return renderLines(lines, widthMm, columns);
 }

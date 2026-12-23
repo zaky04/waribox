@@ -34,6 +34,11 @@ export const businessSettings = sqliteTable("business_settings", {
   telephonieRepairVariantId: integer("telephonie_repair_variant_id"),
   // Article interne (sans stock) sous lequel le garage facture la main-d'œuvre.
   garageLaborVariantId: integer("garage_labor_variant_id"),
+  // Article interne (sans stock) sous lequel l'atelier de couture vend la confection.
+  coutureLaborVariantId: integer("couture_labor_variant_id"),
+  // Auberge : articles internes sans stock sous lesquels nuitées et passages sont vendus.
+  aubergeNightVariantId: integer("auberge_night_variant_id"),
+  aubergePassageVariantId: integer("auberge_passage_variant_id"),
   // Indicatif pays (ex: "225") utilisé pour compléter les numéros locaux des
   // clients lors de la génération d'un lien wa.me (voir lib/whatsapp.ts).
   whatsappCountryCode: text("whatsapp_country_code"),
@@ -52,6 +57,8 @@ export const businessSettings = sqliteTable("business_settings", {
   enableQuotes: integer("enable_quotes", { mode: "boolean" }).notNull().default(true),
   enableExpenses: integer("enable_expenses", { mode: "boolean" }).notNull().default(true),
   enableControls: integer("enable_controls", { mode: "boolean" }).notNull().default(true),
+  // Module Mobile Money (dépôts et retraits) : facultatif, coupé par défaut.
+  enableMobileMoney: integer("enable_mobile_money", { mode: "boolean" }).notNull().default(false),
   printPromisedDateOnTicket: integer("print_promised_date_on_ticket", { mode: "boolean" })
     .notNull()
     .default(true),
@@ -165,6 +172,18 @@ export const businessSettings = sqliteTable("business_settings", {
   // approbation ; NULL = pas de contrôle.
   approvalDiscountThreshold: real("approval_discount_threshold").default(0),
   approvalExpenseThreshold: real("approval_expense_threshold").default(0),
+  // Dépôt de gaz : une dépense au-dessus de ce montant exige la photo du justificatif (0 = jamais).
+  gasExpensePhotoThreshold: real("gas_expense_photo_threshold").notNull().default(0),
+  // Dépôt de gaz : une avance sur salaire ne dépasse pas ce % du salaire de base sans responsable.
+  gasAdvanceMaxPercent: real("gas_advance_max_percent").notNull().default(50),
+  // Dépôt de gaz, audits : carburant maximal par bouteille livrée, jours de stock au-delà desquels une marque est lente,
+  // heures avant la relance d'une bouteille prêtée.
+  gasFuelMaxPerBottle: real("gas_fuel_max_per_bottle").notNull().default(150),
+  gasSlowStockDays: real("gas_slow_stock_days").notNull().default(30),
+  // Grossiste : délai de paiement d'un client (jours) et règle des commissions ('collected' | 'sale').
+  grossistePaymentTermDays: integer("grossiste_payment_term_days").notNull().default(30),
+  grossisteCommissionBasis: text("grossiste_commission_basis").notNull().default("collected"),
+  gasLoanReminderHours: real("gas_loan_reminder_hours").notNull().default(48),
   approvalPointsThreshold: real("approval_points_threshold").default(0),
   // Modification d'un ticket encaissé, annulation, retour arrière d'un retrait (0 par défaut).
   approvalTicketThreshold: real("approval_ticket_threshold").default(0),
@@ -185,6 +204,12 @@ export const businessSettings = sqliteTable("business_settings", {
   serviceReminderDays: integer("service_reminder_days").notNull().default(3),
   // Boucherie : part d’une pièce (en %) qu’une découpe peut perdre (os, parures) sans l’approbation d’un responsable.
   butcherLossTolerancePercent: real("butcher_loss_tolerance_percent").notNull().default(10),
+  // Location de matériel : pénalité de retard en % du tarif du jour, et articles internes sous lesquels la location,
+  // la pénalité et la casse sont vendues.
+  locationLatePercent: real("location_late_percent").notNull().default(100),
+  locationRentalVariantId: integer("location_rental_variant_id"),
+  locationPenaltyVariantId: integer("location_penalty_variant_id"),
+  locationDamageVariantId: integer("location_damage_variant_id"),
   // Seuils de signalement du tableau de bord Contrôles (en %).
   alertRefundPercent: real("alert_refund_percent").notNull().default(5),
   alertLossPercent: real("alert_loss_percent").notNull().default(2),

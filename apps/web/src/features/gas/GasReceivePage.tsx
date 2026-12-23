@@ -1,9 +1,10 @@
-import { createPurchase, listGasStock, listSuppliers, type GasPurchaseData, type GasStockRow } from "@gestion-boutique/core";
+import { createPurchase, listGasStock, listSuppliers, type GasPurchaseData, type GasStockRow, type GasDepositMethod } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
+import { formatMoney } from "../../lib/format";
 import { useAuth } from "../auth/useAuth";
 
 type Supplier = typeof schema.suppliers.$inferSelect;
@@ -21,6 +22,9 @@ export function GasReceivePage() {
   const [cost, setCost] = useState("");
   const [empties, setEmpties] = useState("0");
   const [method, setMethod] = useState<"cash" | "card" | "mobile_money" | "credit">("cash");
+  const [consigned, setConsigned] = useState("0");
+  const [unitDeposit, setUnitDeposit] = useState("");
+  const [depositMethod, setDepositMethod] = useState<GasDepositMethod>("cash");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -34,13 +38,19 @@ export function GasReceivePage() {
 
   const row = rows.find((r) => String(r.productId) === productId);
   const returned = Math.max(0, Math.floor(Number(empties) || 0));
+  const bought = Math.max(0, Math.floor(Number(consigned) || 0));
+  // Proposée : la consigne demandée aux clients ; le prix du fournisseur se corrige.
+  const depositPrice = unitDeposit === "" ? (row?.depositAmount ?? 0) : Number(unitDeposit);
 
   const submit = async () => {
     if (!row || row.variantId == null || !user || currentStoreId == null) return;
     setError(null);
     setNotice(null);
     try {
-      const gas: GasPurchaseData = { lines: [{ variantId: row.variantId, emptiesReturned: returned }] };
+      const gas: GasPurchaseData = {
+        lines: [{ variantId: row.variantId, emptiesReturned: returned, consigned: bought, unitDeposit: depositPrice }],
+        depositMethod,
+      };
       await createPurchase(
         db,
         {
@@ -58,6 +68,8 @@ export function GasReceivePage() {
       setProductId("");
       setQty("1");
       setEmpties("0");
+      setConsigned("0");
+      setUnitDeposit("");
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -83,7 +95,22 @@ export function GasReceivePage() {
           <label>{t("gas.receive.fullReceived")}<input style={inputStyle} type="number" min="1" step="1" value={qty} onChange={(e) => setQty(e.target.value)} required /></label>
           <label>{t("gas.receive.unitCost")}<input style={inputStyle} type="number" min="0" step="1" value={cost} onChange={(e) => setCost(e.target.value)} required /></label>
           <label>{t("gas.receive.emptiesReturned")}<input style={inputStyle} type="number" min="0" max={row?.empty ?? 0} step="1" value={empties} onChange={(e) => setEmpties(e.target.value)} /></label>
-          <select style={inputStyle} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+          <label>{t("gas.receive.consigned")}<input style={inputStyle} type="number" min="0" max={Math.floor(Number(qty) || 0)} step="1" value={consigned} onChange={(e) => setConsigned(e.target.value)} /></label>
+          {bought > 0 && (
+            <>
+              <label>{t("gas.receive.unitDeposit")}<input style={inputStyle} type="number" min="0" step="1" value={unitDeposit === "" ? String(row?.depositAmount ?? 0) : unitDeposit} onChange={(e) => setUnitDeposit(e.target.value)} required /></label>
+              <label>{t("gas.receive.depositMethod")}
+                <select style={inputStyle} value={depositMethod} onChange={(e) => setDepositMethod(e.target.value as GasDepositMethod)}>
+                  <option value="cash">{t("gas.sale.cash")}</option>
+                  <option value="mobile_money">{t("gas.sale.mobileMoney")}</option>
+                  <option value="card">{t("gas.sale.card")}</option>
+                </select>
+              </label>
+              <small style={{ color: "var(--color-text-muted)" }}>{t("gas.receive.depositTotal", { amount: formatMoney(bought * depositPrice) })}</small>
+            </>
+          )}
+          <label style={{ fontSize: 13 }}>{t("gas.receive.purchaseMethod")}</label>
+          <select style={inputStyle} aria-label={t("gas.receive.purchaseMethod")} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
             <option value="cash">{t("gas.sale.cash")}</option>
             <option value="mobile_money">{t("gas.sale.mobileMoney")}</option>
             <option value="card">{t("gas.sale.card")}</option>

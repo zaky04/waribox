@@ -135,6 +135,7 @@ export function buildIncomeStatementReportExcel(data: IncomeStatementReportData)
           [t("documents.reports.incomeStatement.excel.cogs")]: data.cogs,
           [t("documents.reports.incomeStatement.excel.losses")]: data.lossesTotal,
           [t("documents.reports.incomeStatement.excel.expenses")]: data.expensesTotal,
+          ...(data.otherIncomeTotal ? { [t("documents.reports.incomeStatement.excel.otherIncome")]: data.otherIncomeTotal } : {}),
           [t("documents.reports.incomeStatement.excel.netIncome")]: data.netIncome,
         },
       ],

@@ -1,4 +1,5 @@
 import type { Database } from "@gestion-boutique/database";
+import { isCreditBlocked } from "./creditRules";
 import { schema } from "@gestion-boutique/database";
 import { formatAmount, t } from "@gestion-boutique/i18n";
 import { eq } from "drizzle-orm";
@@ -322,6 +323,8 @@ export async function checkCreditApproval(
     const outstanding = await getOutstandingCredit(db, input.customerId);
     allowance = Math.max(0, limit - outstanding);
   }
+  // Un module peut refuser tout crédit sans approbation (facture en retard) : le droit restant tombe à zéro.
+  if (await isCreditBlocked(db, input.customerId)) allowance = 0;
   return checkApproval(db, {
     kind: "credit",
     amount: input.creditAmount,

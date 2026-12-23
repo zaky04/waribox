@@ -8,7 +8,7 @@ import { logAction } from "./AuditService";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { assertValidAmount } from "../domain/validation";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
-import { getPaymentKind } from "../domain/paymentKinds";
+import { getDrawerExcludedPayments, getPaymentKind } from "../domain/paymentKinds";
 import { loadActorPermissions } from "../sync/workerApproval";
 import { assertReplayTime } from "../sync/replay";
 import { buildSyncEvent, emitSyncEvent, type CashSessionClosedEventPayload, type CashSessionOpenedEventPayload } from "../sync/syncEvents";
@@ -128,10 +128,12 @@ export async function getExpectedCashAmount(
   ];
   if (session.storeId != null) conditions.push(eq(schema.payments.storeId, session.storeId));
 
-  const cashPayments = await db
+  const recorded = await db
     .select()
     .from(schema.payments)
     .where(and(...conditions));
+  const elsewhere = await getDrawerExcludedPayments(db, recorded);
+  const cashPayments = recorded.filter((p) => !elsewhere.has(p.id));
 
   // Règlements de créances clients encaissés par ce caissier depuis l'ouverture
   // (sans mode de paiement renseigné = espèces, comme au comptoir).
@@ -212,6 +214,22 @@ export async function getExpectedCashAmount(
     );
   for (const v of vatPayments) net -= v.amount;
 
+  // Retraits du propriétaire en espèces : même règle (heure de saisie ; un retrait annulé n'est jamais sorti).
+  const withdrawals = await db
+    .select({ amount: schema.ownerWithdrawals.amount })
+    .from(schema.ownerWithdrawals)
+    .where(
+      and(
+        eq(schema.ownerWithdrawals.method, "cash"),
+        eq(schema.ownerWithdrawals.createdBy, session.userId),
+        isNull(schema.ownerWithdrawals.cancelledAt),
+        gte(schema.ownerWithdrawals.createdAt, session.openedAt),
+        lte(schema.ownerWithdrawals.createdAt, until),
+        ...(session.storeId != null ? [eq(schema.ownerWithdrawals.storeId, session.storeId)] : []),
+      ),
+    );
+  for (const w of withdrawals) net -= w.amount;
+
   return session.openingAmount + net;
 }
 
@@ -221,6 +239,31 @@ export interface CloseSessionInput {
   // Ignoré : le montant attendu est TOUJOURS recalculé ici (un appelant ne doit
   // pas pouvoir choisir sa propre référence pour effacer un écart).
   expectedAmount?: number;
+  /** Saisies propres à un module, par identifiant (voir registerCashCloseExtension). */
+  extensions?: Record<string, unknown>;
+}
+
+/** Ligne de comparaison qu'un module ajoute au résultat de la clôture (montant attendu / saisi). */
+export interface CloseSummaryLine {
+  label: string;
+  expected: number;
+  counted: number;
+}
+
+export interface CashCloseContext {
+  db: Database;
+  session: typeof schema.cashSessions.$inferSelect;
+  data: unknown;
+}
+
+// Exécutée DANS la transaction de la clôture : un refus annule tout, la caisse reste ouverte. Pas appelée quand le
+// Maître rejoue la clôture d'un appareil relié.
+export type CashCloseExtension = (ctx: CashCloseContext) => Promise<CloseSummaryLine[]>;
+
+const closeExtensions = new Map<string, CashCloseExtension>();
+
+export function registerCashCloseExtension(moduleId: string, extension: CashCloseExtension): void {
+  closeExtensions.set(moduleId, extension);
 }
 
 export interface CloseSessionResult {
@@ -229,6 +272,7 @@ export interface CloseSessionResult {
   difference: number;
   // Vrai si |écart| dépasse le seuil des paramètres (tout écart si non défini).
   alert: boolean;
+  summary?: CloseSummaryLine[];
 }
 
 export async function closeSession(
@@ -246,7 +290,12 @@ export async function closeSession(
   if (current.closedAt) throw new Error(t("coreErrors.cashSession.alreadyClosed"));
   assertValidAmount(input.closingAmount, { allowZero: true });
 
-  const result = await closeInTransaction(db, current, input.closingAmount, new Date().toISOString().replace("T", " ").slice(0, 19));
+  const result = await withTransaction(async () => {
+    const closed = await closeInTransaction(db, current, input.closingAmount, new Date().toISOString().replace("T", " ").slice(0, 19));
+    const summary: CloseSummaryLine[] = [];
+    for (const [id, extension] of closeExtensions) summary.push(...(await extension({ db, session: closed.session, data: input.extensions?.[id] })));
+    return { ...closed, summary };
+  });
   const { session } = result;
   emitSyncEvent(
     buildSyncEvent<CashSessionClosedEventPayload>(
