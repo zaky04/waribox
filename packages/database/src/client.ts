@@ -1804,8 +1804,64 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
-    // Grossiste / demi-gros : commerciaux, conditions clients, commandes, tournées, commissions.
+    // Auberge / petit hôtel : chambres, séjours (nuits ou passages) et consommations portées sur la note.
     id: 79,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN auberge_night_variant_id INTEGER",
+      "ALTER TABLE business_settings ADD COLUMN auberge_passage_variant_id INTEGER",
+      `CREATE TABLE auberge_rooms (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        name TEXT NOT NULL,
+        room_type TEXT,
+        night_price REAL NOT NULL DEFAULT 0,
+        passage_price REAL NOT NULL DEFAULT 0,
+        passage_hours INTEGER NOT NULL DEFAULT 3,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        needs_cleaning INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (store_id, name)
+      )`,
+      `CREATE TABLE auberge_stays (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        room_id INTEGER NOT NULL REFERENCES auberge_rooms(id),
+        kind TEXT NOT NULL,
+        guest_name TEXT,
+        guest_phone TEXT,
+        guest_id_number TEXT,
+        guests INTEGER NOT NULL DEFAULT 1,
+        planned_units INTEGER NOT NULL DEFAULT 1,
+        billed_units INTEGER,
+        unit_price REAL NOT NULL,
+        deposit REAL NOT NULL DEFAULT 0,
+        deposit_outcome TEXT,
+        status TEXT NOT NULL DEFAULT 'open',
+        note TEXT,
+        sale_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        check_in_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER REFERENCES users(id),
+        closed_at TEXT
+      )`,
+      "CREATE UNIQUE INDEX idx_auberge_stays_open_room ON auberge_stays(room_id) WHERE status = 'open'",
+      "CREATE INDEX idx_auberge_stays_closed ON auberge_stays(store_id, closed_at)",
+      `CREATE TABLE auberge_stay_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        stay_id INTEGER NOT NULL REFERENCES auberge_stays(id),
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        label TEXT NOT NULL,
+        quantity REAL NOT NULL,
+        unit_price REAL NOT NULL,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_auberge_stay_items_stay ON auberge_stay_items(stay_id)",
+    ],
+  },
+  {
+    // Grossiste / demi-gros : commerciaux, conditions clients, commandes, tournées, commissions.
+    id: 80,
     statements: [
       "ALTER TABLE business_settings ADD COLUMN grossiste_payment_term_days INTEGER NOT NULL DEFAULT 30",
       "ALTER TABLE business_settings ADD COLUMN grossiste_commission_basis TEXT NOT NULL DEFAULT 'collected'",

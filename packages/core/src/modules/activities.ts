@@ -152,6 +152,14 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["quotes", "multi_store", "promotions", "mobile_money"],
   },
   {
+    // Auberge / petit hôtel : chambres à la nuit ou au passage, boissons et produits portés sur la note puis sortis du
+    // stock à l'encaissement.
+    id: "auberge",
+    required: [...RETAIL_CORE, "stock"],
+    suggested: ["suppliers", "purchases", ...EVERYDAY],
+    optional: ["promotions", "multi_store", "quotes", "mobile_money"],
+  },
+  {
     // Grossiste / demi-gros : vente à crédit, commandes et tournées de livraison : clients, stock et achats sont le métier.
     id: "grossiste",
     required: [...RETAIL_CORE, "stock", "suppliers", "purchases", "customers"],

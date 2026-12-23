@@ -5641,13 +5641,22 @@ Nouvelle activité `location`, migration 78. Détail dans `CLAUDE.md` (« Locati
   retard, annulation, anglais, téléphone, inventaire, impression.
 - Non fait : livraison, bon de sortie avant départ, réparation d'un article cassé, calendrier visuel, mode réseau.
 
+## 2026-12-22 — Métier Auberge / petit hôtel
+
+- Nouveau module `auberge` (branche `feat/auberge`, migration 77) : chambres, séjours à la nuit ou au passage, consommations sur la note, avances, registre des clients. Détails dans CLAUDE.md.
+- Vérifié : tests du monorepo (core : 1029), compilation, et un parcours dans le navigateur (chambre, séjour, consommation, encaissement, registre).
+- **Numéro de migration** : d'autres branches métier ouvertes le même jour prennent aussi le 77 ; la dernière fusionnée doit renuméroter (le test d'intégrité exige des identifiants sans trou).
+- Non fait : réservations à l'avance, appareil relié, taxe de séjour, test sur appareil réel.
+
+Fusion de `main` : la migration de l'auberge passe de 77 à 79 (77 matériaux, 78 location).
+
 ## 2026-12-22 — Métier Grossiste / demi-gros
 
 **Décisions de l'utilisateur** : commission réglable (sur l'encaissé ou sur la vente), facture en retard = accord d'un responsable,
 tournées avec commandes ET vente en route.
 
 **Fait** (détail dans CLAUDE.md) : activité `grossiste`, encours clients, commandes, tournées, commerciaux et commissions,
-migration 79. Branche `feat/grossiste`, partie de `feat/gaz-audits`, dans le worktree `.claude/worktrees/grossiste`
+migration 80. Branche `feat/grossiste`, partie de `feat/gaz-audits`, dans le worktree `.claude/worktrees/grossiste`
 (d'autres métiers étaient en cours dans le dépôt principal).
 
 **Vérifié** : `Grossiste.test.ts` (9 tests) ; suite core 1028 sur 1029 avec des délais allongés (machine chargée : 18 échecs
@@ -5655,6 +5664,6 @@ par dépassement de 5 s sinon), le seul échec étant un numéro de migration sa
 parcours à l'écran : installation, commande, tournée, livraison, ouverture de caisse, retour avec un manque, commission.
 Non joués à l'écran : vente en route, approbation pour retard, versement d'une commission.
 
-**À la fusion** : `main` avait pris 77 (matériaux) et 78 (location) ; la migration du grossiste est devenue la 79.
+**À la fusion** : `main` avait pris 77 (matériaux), 78 (location) et 79 (auberge) ; la migration du grossiste est devenue la 80.
 
 **Laissé de côté** : appareil relié, PIN du livreur, tarif de gros et cartons, chargement depuis la réserve.
