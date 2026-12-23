@@ -172,9 +172,9 @@ describe("vente", () => {
     await expect(sell([{ variantId: screws, quantity: 40, unitPrice: 8 }])).rejects.toThrow();
   });
 
-  it("n'autorise rien quand l'activité n'est plus la quincaillerie", async () => {
+  it("n'autorise rien quand l'activité n'a plus de conditionnements", async () => {
     const db = device.db!;
-    await updateSettings(db, { sectorType: "boutique" }, biz.admin.permissions);
+    await updateSettings(db, { sectorType: "restaurant" }, biz.admin.permissions);
     await expect(sell([{ variantId: screws, quantity: 100, unitPrice: 8 }])).rejects.toThrow();
     await updateSettings(db, { sectorType: "quincaillerie" }, biz.admin.permissions);
   });
@@ -201,10 +201,10 @@ describe("achat au conditionnement", () => {
     expect(toBaseQuantity(3, 0.1)).toBe(0.3);
   });
 
-  it("ne propose les conditionnements qu'à la quincaillerie", async () => {
+  it("ne propose les conditionnements qu'aux activités qui les utilisent", async () => {
     const db = device.db!;
     expect((await listPurchaseUnits(db)).map((u) => u.name)).toContain("Boîte de 100");
-    await updateSettings(db, { sectorType: "boutique" }, biz.admin.permissions);
+    await updateSettings(db, { sectorType: "restaurant" }, biz.admin.permissions);
     expect(await listPurchaseUnits(db)).toEqual([]);
     await updateSettings(db, { sectorType: "quincaillerie" }, biz.admin.permissions);
   });
