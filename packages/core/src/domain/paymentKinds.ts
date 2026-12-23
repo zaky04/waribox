@@ -1,3 +1,4 @@
+import type { Database } from "@gestion-boutique/database";
 // Registre des types de paiement propres à un module d'activité.
 //
 // Un paiement porte un `referenceType` (« sale », « purchase », « gas_deposit »…). Le cœur connaît les siens
@@ -28,4 +29,20 @@ export function getPaymentKind(referenceType: string | null | undefined): Paymen
 
 export function listPaymentKinds(): PaymentKind[] {
   return [...kinds.values()];
+}
+
+// Espèces enregistrées au nom d'une personne mais qu'elle ne détient pas dans son tiroir (ex. : vente d'une livraison,
+// encaissée dehors et comptée à la remise du livreur). Le module rend les identifiants des paiements à écarter.
+export type DrawerExclusion = (db: Database, payments: { id: number; referenceType: string; referenceId: number }[]) => Promise<number[]>;
+
+const drawerExclusions = new Map<string, DrawerExclusion>();
+
+export function registerDrawerExclusion(moduleId: string, exclusion: DrawerExclusion): void {
+  drawerExclusions.set(moduleId, exclusion);
+}
+
+export async function getDrawerExcludedPayments(db: Database, payments: Parameters<DrawerExclusion>[1]): Promise<Set<number>> {
+  const excluded = new Set<number>();
+  for (const exclusion of drawerExclusions.values()) for (const id of await exclusion(db, payments)) excluded.add(id);
+  return excluded;
 }

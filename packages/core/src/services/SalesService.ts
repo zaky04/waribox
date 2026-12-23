@@ -465,6 +465,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
       userId: input.userId,
       items: input.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity, locationId: i.locationId })),
       paymentMethod: input.paymentMethod,
+      amountPaid,
     };
     await runSaleHooks(input.extensions, saleContext);
     await runSaleExtensions(input.extensions, saleContext);

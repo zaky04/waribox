@@ -16,6 +16,7 @@ export const ALL_GENERIC_MODULES: readonly GenericModuleKey[] = [
   "quotes",
   "expenses",
   "controls",
+  "mobile_money",
 ];
 
 /** Réglage `business_settings` qui porte chaque module générique. */
@@ -32,6 +33,7 @@ export const MODULE_SETTING_KEY = {
   quotes: "enableQuotes",
   expenses: "enableExpenses",
   controls: "enableControls",
+  mobile_money: "enableMobileMoney",
 } as const satisfies Record<GenericModuleKey, string>;
 
 export type ModuleSettingKey = (typeof MODULE_SETTING_KEY)[GenericModuleKey];
@@ -48,20 +50,20 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     id: "boutique",
     required: RETAIL_CORE,
     suggested: ["stock", "suppliers", "purchases", "promotions", ...EVERYDAY],
-    optional: ["multi_store", "quotes"],
+    optional: ["multi_store", "quotes", "mobile_money"],
   },
   {
     id: "pharmacie",
     required: RETAIL_CORE,
     suggested: ["stock", "suppliers", "purchases", ...EVERYDAY],
-    optional: ["multi_store", "quotes"],
+    optional: ["multi_store", "quotes", "mobile_money"],
   },
   {
     id: "restaurant",
     // Les ingrédients des plats sortent du stock à l'encaissement : le stock n'est pas facultatif ici.
     required: [...RETAIL_CORE, "stock"],
     suggested: ["suppliers", "purchases", "promotions", ...EVERYDAY],
-    optional: ["multi_store", "quotes"],
+    optional: ["multi_store", "quotes", "mobile_money"],
   },
   {
     // Un pressing vit des tickets de service (dépôt/retrait différé), pas du catalogue : Ventes et Produits restent
@@ -69,34 +71,48 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     id: "pressing",
     required: ["service_orders"],
     suggested: [...EVERYDAY],
-    optional: ["sales", "products", "multi_store", "quotes"],
+    optional: ["sales", "products", "multi_store", "quotes", "mobile_money"],
   },
   {
     id: "boulangerie",
     // La production sort les ingrédients et entre le pain en stock : le stock n'est pas facultatif ici.
     required: [...RETAIL_CORE, "stock"],
     suggested: ["suppliers", "purchases", ...EVERYDAY],
-    optional: ["multi_store", "quotes"],
+    optional: ["multi_store", "quotes", "mobile_money"],
   },
   {
     // Boucherie / poissonnerie : découpes et dates limites reposent sur le stock, il n'est pas facultatif.
     id: "boucherie",
     required: [...RETAIL_CORE, "stock"],
     suggested: ["suppliers", "purchases", ...EVERYDAY],
-    optional: ["promotions", "multi_store", "quotes"],
+    optional: ["promotions", "multi_store", "quotes", "mobile_money"],
   },
   {
     id: "quincaillerie",
     required: RETAIL_CORE,
     suggested: ["stock", "suppliers", "purchases", ...EVERYDAY],
-    optional: ["multi_store", "quotes"],
+    optional: ["multi_store", "quotes", "mobile_money"],
+  },
+  {
+    // Matériaux de construction : payé à la caisse, enlevé en plusieurs fois. Le reste à livrer est suivi par client.
+    id: "materiaux",
+    required: [...RETAIL_CORE, "stock", "customers"],
+    suggested: ["suppliers", "purchases", "expenses", "controls", "quotes"],
+    optional: ["promotions", "multi_store", "mobile_money"],
+  },
+  {
+    // Location de matériel (chaises, bâches, sono, vaisselle) : le stock est le parc loué, chaque réservation a un client.
+    id: "location",
+    required: [...RETAIL_CORE, "stock", "customers"],
+    suggested: ["expenses", "controls"],
+    optional: ["suppliers", "purchases", "quotes", "multi_store", "mobile_money"],
   },
   {
     // Habillement / chaussures : le stock se suit par taille et couleur, il n'est pas facultatif.
     id: "habillement",
     required: [...RETAIL_CORE, "stock"],
     suggested: ["suppliers", "purchases", "promotions", ...EVERYDAY],
-    optional: ["multi_store", "quotes"],
+    optional: ["multi_store", "quotes", "mobile_money"],
   },
   {
     // Grande surface : le stock (réserve → rayon, péremptions) et les achats sont le cœur du métier ; promotions et
@@ -104,7 +120,7 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     id: "supermarche",
     required: [...RETAIL_CORE, "stock", "suppliers", "purchases"],
     suggested: ["promotions", ...EVERYDAY],
-    optional: ["multi_store", "quotes"],
+    optional: ["multi_store", "quotes", "mobile_money"],
   },
   {
     // Salon de coiffure / beauté : prestations sans stock et rendez-vous. Le stock ne sert qu'aux produits vendus ;
@@ -112,28 +128,58 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     id: "salon",
     required: RETAIL_CORE,
     suggested: ["stock", "suppliers", "purchases", "promotions", ...EVERYDAY],
-    optional: ["multi_store", "quotes"],
+    optional: ["multi_store", "quotes", "mobile_money"],
+  },
+  {
+    // Lavage auto : file des véhicules ; prestations sans stock et commissions des laveurs (celles du salon). Le stock ne
+    // sert qu'aux produits vendus ou consommés.
+    id: "lavage",
+    required: RETAIL_CORE,
+    suggested: ["stock", "suppliers", "purchases", ...EVERYDAY],
+    optional: ["promotions", "multi_store", "quotes", "mobile_money"],
   },
   {
     // Dépôt de boissons / buvette : boissons en bouteilles et casiers consignés. Les consignes appartiennent à un client.
     id: "boissons",
     required: [...RETAIL_CORE, "stock", "suppliers", "purchases", "customers"],
     suggested: ["expenses", "controls"],
-    optional: ["promotions", "multi_store", "quotes"],
+    optional: ["promotions", "multi_store", "quotes", "mobile_money"],
   },
   {
     // Téléphonie / électronique : chaque appareil sort du stock avec son IMEI ; atelier de réparation.
     id: "telephonie",
     required: [...RETAIL_CORE, "stock"],
     suggested: ["suppliers", "purchases", "promotions", ...EVERYDAY],
-    optional: ["multi_store", "quotes"],
+    optional: ["multi_store", "quotes", "mobile_money"],
   },
   {
     // Garage / mécanique : les pièces sortent du stock à la facturation ; chaque véhicule appartient à un client.
     id: "garage",
     required: [...RETAIL_CORE, "stock", "customers"],
     suggested: ["suppliers", "purchases", "expenses", "controls"],
-    optional: ["quotes", "multi_store", "promotions"],
+    optional: ["quotes", "multi_store", "promotions", "mobile_money"],
+  },
+  {
+    // Auberge / petit hôtel : chambres à la nuit ou au passage, boissons et produits portés sur la note puis sortis du
+    // stock à l'encaissement.
+    id: "auberge",
+    required: [...RETAIL_CORE, "stock"],
+    suggested: ["suppliers", "purchases", ...EVERYDAY],
+    optional: ["promotions", "multi_store", "quotes", "mobile_money"],
+  },
+  {
+    // Grossiste / demi-gros : vente à crédit, commandes et tournées de livraison : clients, stock et achats sont le métier.
+    id: "grossiste",
+    required: [...RETAIL_CORE, "stock", "suppliers", "purchases", "customers"],
+    suggested: ["expenses", "controls", "quotes"],
+    optional: ["promotions", "multi_store", "mobile_money"],
+  },
+  {
+    // Point Mobile Money seul (sans commerce à côté) ; sinon le module s'ajoute à n'importe quelle activité.
+    id: "mobile_money",
+    required: ["mobile_money"],
+    suggested: ["expenses", "controls"],
+    optional: ["sales", "products", "stock", "customers", "multi_store"],
   },
   {
     // Le gaz suit des bouteilles (pleines = stock, vides = grand livre) et se réapprovisionne chez un fournisseur.
@@ -141,7 +187,7 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     // Les consignes appartiennent à un client : le module Clients est obligatoire.
     required: [...RETAIL_CORE, "stock", "suppliers", "purchases", "customers"],
     suggested: ["expenses", "controls"],
-    optional: ["multi_store", "quotes"],
+    optional: ["multi_store", "quotes", "mobile_money"],
   },
 ];
 

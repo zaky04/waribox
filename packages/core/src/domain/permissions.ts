@@ -65,6 +65,11 @@ export const PERMISSIONS = [
   "approve_payments",
   // Saisir et annuler les versements de TVA à l'État.
   "manage_vat_payments",
+  // Mobile Money : saisir les dépôts et retraits ; et superviser (comptes, approvisionnement, contrôle, annulation).
+  "manage_mobile_money",
+  "supervise_mobile_money",
+  // Paie : salaires, avances, primes, retenues, provisions (données sensibles : Admin et Propriétaire par défaut).
+  "manage_payroll",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -75,10 +80,10 @@ export type PermissionOverrides = Partial<Record<Permission, boolean>>;
 // Regroupement pour l'écran de gestion des droits (chaque permission dans une
 // seule catégorie).
 export const PERMISSION_CATEGORIES: { key: string; permissions: Permission[] }[] = [
-  { key: "sales", permissions: ["manage_sales", "open_close_cash", "sell_on_credit", "manage_refunds", "manage_quotes", "edit_quotes", "manage_service_orders", "edit_service_orders", "manage_service_incidents", "manage_promotions", "manage_insurance"] },
+  { key: "sales", permissions: ["manage_sales", "open_close_cash", "sell_on_credit", "manage_refunds", "manage_quotes", "edit_quotes", "manage_service_orders", "edit_service_orders", "manage_service_incidents", "manage_promotions", "manage_insurance", "manage_mobile_money", "supervise_mobile_money"] },
   { key: "stock", permissions: ["manage_products", "edit_product_prices", "view_costs", "manage_stock", "transfer_stock", "record_stock_losses", "manage_inventory"] },
   { key: "people", permissions: ["manage_customers", "edit_customers", "adjust_loyalty_points", "manage_suppliers", "edit_suppliers", "manage_purchases", "receive_purchases"] },
-  { key: "finance", permissions: ["manage_credits", "manage_debts", "manage_expenses", "edit_expenses", "delete_expenses", "manage_vat_payments", "view_margins", "view_accounting"] },
+  { key: "finance", permissions: ["manage_credits", "manage_debts", "manage_expenses", "edit_expenses", "delete_expenses", "manage_vat_payments", "manage_payroll", "view_margins", "view_accounting"] },
   { key: "reports", permissions: ["view_reports", "export_reports", "view_controls", "view_audit_logs"] },
   { key: "approvals", permissions: ["approve_actions", "approve_refunds", "approve_stock", "approve_credit", "approve_discounts", "approve_expenses", "approve_points", "approve_tickets", "approve_prices", "approve_payments"] },
   { key: "admin", permissions: ["manage_settings", "manage_backups", "manage_users", "switch_store"] },
@@ -297,6 +302,8 @@ export const DEFAULT_ROLES: Record<DefaultRoleKey, { name: string; permissions: 
       open_close_cash: true,
       sell_on_credit: true,
       export_reports: true,
+      manage_mobile_money: true,
+      supervise_mobile_money: true,
     },
   },
   vendeur: {
@@ -313,6 +320,7 @@ export const DEFAULT_ROLES: Record<DefaultRoleKey, { name: string; permissions: 
       record_stock_losses: true,
       manage_inventory: true,
       receive_purchases: true,
+      manage_mobile_money: true,
     },
   },
   caissier: {
@@ -323,6 +331,7 @@ export const DEFAULT_ROLES: Record<DefaultRoleKey, { name: string; permissions: 
       manage_quotes: true,
       open_close_cash: true,
       sell_on_credit: true,
+      manage_mobile_money: true,
     },
   },
 };

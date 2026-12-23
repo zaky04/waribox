@@ -261,7 +261,7 @@ describe("reprise d'une livraison bloquée", () => {
     await legacySale(3); // autre quantité
     await legacySale(4, "exchange", { customerId: otherCustomer });
     await legacySale(4, "deposit"); // autre mode gaz
-    await legacySale(4, "exchange", { paymentMethod: "mobile_money" });
+    await legacySale(4, "exchange", { paymentMethod: "mobile_money", extensions: { gaz: { lines: [{ variantId, mode: "exchange" }], mobile: { operator: "wave", reference: "AB12" } } } });
     await legacySale(4, "exchange", { userId: biz.admin.id }); // autre vendeur que le livreur
     await legacySale(4, "exchange", { extensions: undefined }); // vente sans gaz
     expect(await listRecoveryCandidates(db(), d.id)).toEqual([]);

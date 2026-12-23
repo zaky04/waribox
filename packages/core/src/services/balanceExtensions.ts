@@ -48,3 +48,30 @@ export async function getModuleAssets(ctx: BalanceContext): Promise<(BalanceLiab
   }
   return assets;
 }
+
+// Et les produits (revenus) qui ne sont ni des ventes ni des tickets de service (ex. commissions Mobile Money). Le
+// compte de résultat les ajoute au résultat net ; un montant négatif est une perte (écart de solde) ou une reprise.
+export interface OtherIncomeContext {
+  db: Database;
+  utcFrom: string;
+  utcTo: string;
+}
+
+export interface OtherIncomeLine {
+  label: string;
+  amount: number;
+}
+
+export type OtherIncomeProvider = (ctx: OtherIncomeContext) => Promise<OtherIncomeLine[]>;
+
+const incomeProviders = new Map<string, OtherIncomeProvider>();
+
+export function registerOtherIncome(moduleId: string, provider: OtherIncomeProvider): void {
+  incomeProviders.set(moduleId, provider);
+}
+
+export async function getOtherIncome(ctx: OtherIncomeContext): Promise<OtherIncomeLine[]> {
+  const lines: OtherIncomeLine[] = [];
+  for (const provider of incomeProviders.values()) lines.push(...(await provider(ctx)));
+  return lines;
+}

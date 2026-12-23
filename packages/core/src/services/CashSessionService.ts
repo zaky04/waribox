@@ -8,7 +8,7 @@ import { logAction } from "./AuditService";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { assertValidAmount } from "../domain/validation";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
-import { getPaymentKind } from "../domain/paymentKinds";
+import { getDrawerExcludedPayments, getPaymentKind } from "../domain/paymentKinds";
 import { loadActorPermissions } from "../sync/workerApproval";
 import { assertReplayTime } from "../sync/replay";
 import { buildSyncEvent, emitSyncEvent, type CashSessionClosedEventPayload, type CashSessionOpenedEventPayload } from "../sync/syncEvents";
@@ -128,10 +128,12 @@ export async function getExpectedCashAmount(
   ];
   if (session.storeId != null) conditions.push(eq(schema.payments.storeId, session.storeId));
 
-  const cashPayments = await db
+  const recorded = await db
     .select()
     .from(schema.payments)
     .where(and(...conditions));
+  const elsewhere = await getDrawerExcludedPayments(db, recorded);
+  const cashPayments = recorded.filter((p) => !elsewhere.has(p.id));
 
   // Règlements de créances clients encaissés par ce caissier depuis l'ouverture
   // (sans mode de paiement renseigné = espèces, comme au comptoir).

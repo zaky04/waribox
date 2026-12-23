@@ -26,7 +26,8 @@ export type GenericModuleKey =
   | "customers"
   | "quotes"
   | "expenses"
-  | "controls";
+  | "controls"
+  | "mobile_money";
 
 /**
  * Ce qu'une activité propose parmi les modules génériques :

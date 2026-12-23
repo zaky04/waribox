@@ -1,0 +1,560 @@
+import type { Database } from "@gestion-boutique/database";
+import { schema, withTransaction } from "@gestion-boutique/database";
+import { t } from "@gestion-boutique/i18n";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { roundMoney } from "../../domain/money";
+import { inChunks } from "../../domain/periodReads";
+import { requirePermission, type PermissionSet } from "../../domain/permissions";
+import { assertMasterOnly } from "../../domain/relayGuard";
+import { assertValidAmount } from "../../domain/validation";
+import { gridLabel } from "../../domain/variantGrid";
+import { checkApproval, verifyApprovalInput, type ApprovalInput } from "../../services/ApprovalService";
+import { logAction } from "../../services/AuditService";
+import { findOrCreateCustomerByNameAndPhone } from "../../services/CustomersService";
+import { nextDocumentNumber } from "../../services/documentNumber";
+import { getStockExemptVariants } from "../../services/saleExtensions";
+import { createSale } from "../../services/SalesService";
+import { getSettings } from "../../services/SettingsService";
+import { ensureLocationsForStore, getStockLevels } from "../../services/StockService";
+import { AUBERGE_DEPOSIT_KIND, AUBERGE_DEPOSIT_REFUND_KIND, AUBERGE_MODULE_ID, getLodgingVariantIds, type AubergeSaleData } from "./AubergeExtensions";
+import { elapsedUnits, stayTotal, type StayKind } from "./billing";
+
+// Auberge / petit hôtel : chambres, séjours à la nuit ou au passage, consommations portées sur la note. La note est
+// encaissée au départ par une vente ordinaire (`createSale`) : c'est là que les consommations sortent du stock.
+// L'avance n'est pas une vente. Écritures réservées au Maître.
+
+export type Room = typeof schema.aubergeRooms.$inferSelect;
+export type Stay = typeof schema.aubergeStays.$inferSelect;
+export type StayItem = typeof schema.aubergeStayItems.$inferSelect;
+export type StayWithItems = Stay & { items: StayItem[]; roomName: string; passageHours: number };
+export type RoomState = Room & { stay: StayWithItems | null };
+export type AubergePaymentMethod = "cash" | "card" | "mobile_money";
+
+const METHODS: AubergePaymentMethod[] = ["cash", "card", "mobile_money"];
+
+function assertMethod(method: AubergePaymentMethod) {
+  if (!METHODS.includes(method)) throw new Error(t("auberge.errors.methodInvalid"));
+}
+
+function assertCount(value: number, key: string) {
+  if (!Number.isInteger(value) || value < 1 || value > 999) throw new Error(t(key));
+}
+
+// ------------------------------------------------------------------------------------------------------------ Chambres
+
+export interface SaveRoomInput {
+  id?: number;
+  storeId: number;
+  name: string;
+  roomType?: string;
+  nightPrice: number;
+  /** 0 = pas de passage pour cette chambre. */
+  passagePrice: number;
+  passageHours: number;
+  isActive?: boolean;
+  userId: number;
+}
+
+export async function saveRoom(db: Database, input: SaveRoomInput, actingPermissions: PermissionSet): Promise<Room> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_products");
+  const name = input.name.trim();
+  if (!name) throw new Error(t("auberge.errors.roomName"));
+  assertValidAmount(input.nightPrice, { allowZero: true });
+  assertValidAmount(input.passagePrice, { allowZero: true });
+  if (input.nightPrice === 0 && input.passagePrice === 0) throw new Error(t("auberge.errors.priceRequired"));
+  assertCount(input.passageHours, "auberge.errors.passageHours");
+  return withTransaction(async () => {
+    const existing = input.id ? await db.select().from(schema.aubergeRooms).where(eq(schema.aubergeRooms.id, input.id)).get() : undefined;
+    if (input.id && existing?.storeId !== input.storeId) throw new Error(t("auberge.errors.roomMissing"));
+    const nightPrice = roundMoney(input.nightPrice);
+    const passagePrice = roundMoney(input.passagePrice);
+    const priceChanged = !existing || existing.nightPrice !== nightPrice || existing.passagePrice !== passagePrice;
+    if (priceChanged) requirePermission(actingPermissions, "edit_product_prices");
+    const same = (await db.select().from(schema.aubergeRooms).where(eq(schema.aubergeRooms.storeId, input.storeId))).find(
+      (r) => r.name.toLocaleLowerCase() === name.toLocaleLowerCase() && r.id !== input.id,
+    );
+    if (same) throw new Error(t("auberge.errors.roomExists"));
+    const isActive = input.isActive ?? true;
+    if (!isActive && input.id && (await openStayOfRoom(db, input.id))) throw new Error(t("auberge.errors.roomOccupied"));
+    const values = { name, roomType: input.roomType?.trim() || null, nightPrice, passagePrice, passageHours: input.passageHours, isActive };
+    const room = input.id
+      ? await db.update(schema.aubergeRooms).set(values).where(eq(schema.aubergeRooms.id, input.id)).returning().get()
+      : await db.insert(schema.aubergeRooms).values({ ...values, storeId: input.storeId }).returning().get();
+    await logAction(db, { userId: input.userId, action: "save_auberge_room", entity: "auberge_room", entityId: room.id, metadata: values });
+    return room;
+  });
+}
+
+export async function setRoomCleaned(db: Database, input: { roomId: number; userId: number }, actingPermissions: PermissionSet): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  await db.update(schema.aubergeRooms).set({ needsCleaning: false }).where(eq(schema.aubergeRooms.id, input.roomId)).run();
+}
+
+// --------------------------------------------------------------------------------------------------------------- Lecture
+
+async function withItems(db: Database, stays: Stay[]): Promise<StayWithItems[]> {
+  const [items, rooms] = await Promise.all([
+    inChunks(
+      stays.map((s) => s.id),
+      (ids) => db.select().from(schema.aubergeStayItems).where(inArray(schema.aubergeStayItems.stayId, ids)),
+    ),
+    inChunks([...new Set(stays.map((s) => s.roomId))], (ids) => db.select().from(schema.aubergeRooms).where(inArray(schema.aubergeRooms.id, ids))),
+  ]);
+  items.sort((a, b) => a.id - b.id);
+  return stays.map((stay) => {
+    const room = rooms.find((r) => r.id === stay.roomId);
+    return { ...stay, items: items.filter((i) => i.stayId === stay.id), roomName: room?.name ?? "", passageHours: room?.passageHours ?? 1 };
+  });
+}
+
+export async function getStay(db: Database, stayId: number): Promise<StayWithItems | null> {
+  const stay = await db.select().from(schema.aubergeStays).where(eq(schema.aubergeStays.id, stayId)).get();
+  return stay ? (await withItems(db, [stay]))[0]! : null;
+}
+
+async function openStayOfRoom(db: Database, roomId: number) {
+  return db
+    .select()
+    .from(schema.aubergeStays)
+    .where(and(eq(schema.aubergeStays.roomId, roomId), eq(schema.aubergeStays.status, "open")))
+    .get();
+}
+
+/** Toutes les chambres de la boutique avec la note en cours, par nom (ordre naturel : 2 avant 10). */
+export async function listRooms(db: Database, storeId: number): Promise<RoomState[]> {
+  const rooms = await db.select().from(schema.aubergeRooms).where(eq(schema.aubergeRooms.storeId, storeId));
+  const open = await withItems(
+    db,
+    await db
+      .select()
+      .from(schema.aubergeStays)
+      .where(and(eq(schema.aubergeStays.storeId, storeId), eq(schema.aubergeStays.status, "open"))),
+  );
+  return rooms
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    .map((room) => ({ ...room, stay: open.find((s) => s.roomId === room.id) ?? null }));
+}
+
+/** Registre des clients : les séjours, les plus récents d'abord. */
+export async function listStays(db: Database, storeId: number, limit = 200): Promise<StayWithItems[]> {
+  const stays = await db
+    .select()
+    .from(schema.aubergeStays)
+    .where(eq(schema.aubergeStays.storeId, storeId))
+    .orderBy(desc(schema.aubergeStays.checkInAt), desc(schema.aubergeStays.id))
+    .limit(limit);
+  return withItems(db, stays);
+}
+
+// ---------------------------------------------------------------------------------------------------------------- Séjour
+
+async function getOpenStay(db: Database, stayId: number): Promise<StayWithItems> {
+  const stay = await getStay(db, stayId);
+  if (!stay || stay.status !== "open") throw new Error(t("auberge.errors.stayClosed"));
+  return stay;
+}
+
+export interface GuestInput {
+  guestName?: string;
+  guestPhone?: string;
+  guestIdNumber?: string;
+  guests?: number;
+  note?: string;
+}
+
+function guestValues(input: GuestInput, kind: StayKind) {
+  const guestName = input.guestName?.trim() || null;
+  if (kind === "night" && !guestName) throw new Error(t("auberge.errors.guestRequired"));
+  const guests = input.guests ?? 1;
+  assertCount(guests, "auberge.errors.guests");
+  return {
+    guestName,
+    guestPhone: input.guestPhone?.trim() || null,
+    guestIdNumber: input.guestIdNumber?.trim() || null,
+    guests,
+    note: input.note?.trim() || null,
+  };
+}
+
+export interface CheckInInput extends GuestInput {
+  storeId: number;
+  roomId: number;
+  kind: StayKind;
+  /** Nuits ou passages prévus. */
+  units: number;
+  userId: number;
+}
+
+export async function checkIn(db: Database, input: CheckInInput, actingPermissions: PermissionSet): Promise<StayWithItems> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  if (input.kind !== "night" && input.kind !== "passage") throw new Error(t("auberge.errors.kind"));
+  assertCount(input.units, "auberge.errors.units");
+  const guest = guestValues(input, input.kind);
+  const id = await withTransaction(async () => {
+    const room = await db.select().from(schema.aubergeRooms).where(eq(schema.aubergeRooms.id, input.roomId)).get();
+    if (!room || room.storeId !== input.storeId || !room.isActive) throw new Error(t("auberge.errors.roomMissing"));
+    if (await openStayOfRoom(db, room.id)) throw new Error(t("auberge.errors.roomOccupied"));
+    const unitPrice = input.kind === "night" ? room.nightPrice : room.passagePrice;
+    if (!(unitPrice > 0)) throw new Error(t("auberge.errors.notOffered"));
+    const stay = await db
+      .insert(schema.aubergeStays)
+      .values({
+        ...guest,
+        number: await nextDocumentNumber(db, schema.aubergeStays, "SEJ"),
+        storeId: input.storeId,
+        roomId: room.id,
+        kind: input.kind,
+        plannedUnits: input.units,
+        unitPrice,
+        createdBy: input.userId,
+      })
+      .returning()
+      .get();
+    // Une chambre qu'on loue est considérée prête.
+    await db.update(schema.aubergeRooms).set({ needsCleaning: false }).where(eq(schema.aubergeRooms.id, room.id)).run();
+    await logAction(db, {
+      userId: input.userId,
+      action: "auberge_check_in",
+      entity: "auberge_stay",
+      entityId: stay.id,
+      metadata: { number: stay.number, room: room.name, kind: input.kind, units: input.units },
+    });
+    return stay.id;
+  });
+  return (await getStay(db, id))!;
+}
+
+export interface UpdateStayInput extends GuestInput {
+  stayId: number;
+  units: number;
+  /** Changement de chambre (le prix convenu reste). */
+  roomId?: number;
+  userId: number;
+}
+
+export async function updateStay(db: Database, input: UpdateStayInput, actingPermissions: PermissionSet): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  assertCount(input.units, "auberge.errors.units");
+  await withTransaction(async () => {
+    const stay = await getOpenStay(db, input.stayId);
+    const roomId = input.roomId ?? stay.roomId;
+    if (roomId !== stay.roomId) {
+      const room = await db.select().from(schema.aubergeRooms).where(eq(schema.aubergeRooms.id, roomId)).get();
+      if (!room || room.storeId !== stay.storeId || !room.isActive) throw new Error(t("auberge.errors.roomMissing"));
+      if (await openStayOfRoom(db, room.id)) throw new Error(t("auberge.errors.roomOccupied"));
+      await db.update(schema.aubergeRooms).set({ needsCleaning: true }).where(eq(schema.aubergeRooms.id, stay.roomId)).run();
+      await db.update(schema.aubergeRooms).set({ needsCleaning: false }).where(eq(schema.aubergeRooms.id, room.id)).run();
+    }
+    await db
+      .update(schema.aubergeStays)
+      .set({ ...guestValues(input, stay.kind as StayKind), plannedUnits: input.units, roomId })
+      .where(eq(schema.aubergeStays.id, stay.id))
+      .run();
+    await logAction(db, {
+      userId: input.userId,
+      action: "auberge_update_stay",
+      entity: "auberge_stay",
+      entityId: stay.id,
+      metadata: { number: stay.number, units: { from: stay.plannedUnits, to: input.units }, roomId: { from: stay.roomId, to: roomId } },
+    });
+  });
+}
+
+// ------------------------------------------------------------------------------------------------------- Consommations
+
+export async function addStayItem(
+  db: Database,
+  input: { stayId: number; variantId: number; quantity: number; userId: number },
+  actingPermissions: PermissionSet,
+): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  if (!Number.isFinite(input.quantity) || input.quantity <= 0) throw new Error(t("auberge.errors.quantity"));
+  await withTransaction(async () => {
+    const stay = await getOpenStay(db, input.stayId);
+    const product = await db
+      .select({
+        name: schema.products.name,
+        salePrice: schema.products.salePrice,
+        isActive: schema.products.isActive,
+        attributes: schema.productVariants.attributes,
+        override: schema.productVariants.priceOverride,
+      })
+      .from(schema.productVariants)
+      .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+      .where(eq(schema.productVariants.id, input.variantId))
+      .get();
+    const price = product ? (product.override ?? product.salePrice) : 0;
+    if (!product?.isActive || !(price > 0) || (await getLodgingVariantIds(db)).includes(input.variantId)) throw new Error(t("auberge.errors.product"));
+    // Ce qui est déjà porté sur les notes ouvertes de la boutique n'est plus disponible.
+    if (!(await getStockExemptVariants(db, [input.variantId])).has(input.variantId)) {
+      const surface = (await ensureLocationsForStore(db, stay.storeId)).surface_vente;
+      const inStock = (await getStockLevels(db, stay.storeId))
+        .filter((l) => l.variantId === input.variantId && l.locationId === surface)
+        .reduce((sum, l) => sum + l.quantity, 0);
+      const held = await db
+        .select({ quantity: sql<number>`COALESCE(SUM(${schema.aubergeStayItems.quantity}), 0)` })
+        .from(schema.aubergeStayItems)
+        .innerJoin(schema.aubergeStays, eq(schema.aubergeStays.id, schema.aubergeStayItems.stayId))
+        .where(and(eq(schema.aubergeStays.storeId, stay.storeId), eq(schema.aubergeStays.status, "open"), eq(schema.aubergeStayItems.variantId, input.variantId)))
+        .get();
+      const available = inStock - Number(held?.quantity ?? 0);
+      if (input.quantity > available + 1e-9) throw new Error(t("auberge.errors.stock", { name: product.name, available: Math.max(0, available) }));
+    }
+    const grid = gridLabel(product.attributes);
+    await db.insert(schema.aubergeStayItems).values({
+      stayId: stay.id,
+      variantId: input.variantId,
+      label: grid ? `${product.name} (${grid})` : product.name,
+      quantity: input.quantity,
+      unitPrice: roundMoney(price),
+      createdBy: input.userId,
+    });
+  });
+}
+
+/** Retirer une consommation efface de l'argent à encaisser : réservé à un responsable, et tracé. */
+export async function removeStayItem(db: Database, input: { itemId: number; userId: number }, actingPermissions: PermissionSet): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "approve_actions");
+  await withTransaction(async () => {
+    const item = await db.select().from(schema.aubergeStayItems).where(eq(schema.aubergeStayItems.id, input.itemId)).get();
+    if (!item) return;
+    const stay = await getOpenStay(db, item.stayId);
+    await db.delete(schema.aubergeStayItems).where(eq(schema.aubergeStayItems.id, item.id)).run();
+    await logAction(db, {
+      userId: input.userId,
+      action: "auberge_remove_item",
+      entity: "auberge_stay",
+      entityId: stay.id,
+      metadata: { number: stay.number, label: item.label, quantity: item.quantity, unitPrice: item.unitPrice },
+    });
+  });
+}
+
+// --------------------------------------------------------------------------------------------------------------- Avances
+
+export async function addStayDeposit(
+  db: Database,
+  input: { stayId: number; amount: number; method: AubergePaymentMethod; userId: number },
+  actingPermissions: PermissionSet,
+): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  assertMethod(input.method);
+  assertValidAmount(input.amount);
+  const amount = roundMoney(input.amount);
+  await withTransaction(async () => {
+    const stay = await getOpenStay(db, input.stayId);
+    const deposit = roundMoney(stay.deposit + amount);
+    const units = Math.max(stay.plannedUnits, elapsedUnits(stay.kind as StayKind, stay.checkInAt, stay.passageHours));
+    if (deposit > stayTotal(units, stay.unitPrice, stay.items)) throw new Error(t("auberge.errors.depositTooHigh"));
+    await db.update(schema.aubergeStays).set({ deposit }).where(eq(schema.aubergeStays.id, stay.id)).run();
+    await db.insert(schema.payments).values({
+      referenceType: AUBERGE_DEPOSIT_KIND,
+      referenceId: stay.id,
+      method: input.method,
+      amount,
+      receivedBy: input.userId,
+      storeId: stay.storeId,
+    });
+    await logAction(db, { userId: input.userId, action: "auberge_add_deposit", entity: "auberge_stay", entityId: stay.id, metadata: { number: stay.number, amount } });
+  });
+}
+
+/** Rend tout ou partie de l'avance (client parti plus tôt, note plus petite que prévu). */
+export async function refundStayDeposit(
+  db: Database,
+  input: { stayId: number; amount: number; method: AubergePaymentMethod; userId: number; approval?: ApprovalInput },
+  actingPermissions: PermissionSet,
+): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_refunds");
+  assertMethod(input.method);
+  assertValidAmount(input.amount);
+  const amount = roundMoney(input.amount);
+  // Responsable vérifié hors transaction (son compteur d'essais doit survivre à un refus).
+  const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
+  await withTransaction(async () => {
+    const stay = await getOpenStay(db, input.stayId);
+    if (amount > stay.deposit) throw new Error(t("auberge.errors.refundTooHigh"));
+    await checkApproval(db, { kind: "refund", amount, userId: input.userId, actingPermissions, verifiedApproverId });
+    await db.update(schema.aubergeStays).set({ deposit: roundMoney(stay.deposit - amount) }).where(eq(schema.aubergeStays.id, stay.id)).run();
+    await db.insert(schema.payments).values({
+      referenceType: AUBERGE_DEPOSIT_REFUND_KIND,
+      referenceId: stay.id,
+      method: input.method,
+      amount,
+      receivedBy: input.userId,
+      storeId: stay.storeId,
+    });
+    await logAction(db, { userId: input.userId, action: "auberge_refund_deposit", entity: "auberge_stay", entityId: stay.id, metadata: { number: stay.number, amount } });
+  });
+}
+
+// --------------------------------------------------------------------------------------------- Encaissement et annulation
+
+// Les articles sous lesquels nuitées et passages sont vendus : créés au premier départ, sans stock ni prix catalogue.
+async function ensureLodgingVariant(db: Database, kind: StayKind): Promise<number> {
+  return withTransaction(async () => {
+    const settings = await getSettings(db);
+    const current = kind === "night" ? settings.aubergeNightVariantId : settings.aubergePassageVariantId;
+    if (current != null) return current;
+    const product = await db
+      .insert(schema.products)
+      .values({ name: t(`auberge.lodgingProduct.${kind}`), unit: "unite", purchasePrice: 0, salePrice: 0, lowStockThreshold: 0, isActive: false })
+      .returning()
+      .get();
+    const variant = await db.insert(schema.productVariants).values({ productId: product.id, attributes: "{}" }).returning().get();
+    await db
+      .update(schema.businessSettings)
+      .set(kind === "night" ? { aubergeNightVariantId: variant.id } : { aubergePassageVariantId: variant.id })
+      .where(eq(schema.businessSettings.id, settings.id))
+      .run();
+    return variant.id;
+  });
+}
+
+async function taxRates(db: Database, variantIds: number[]): Promise<Map<number, number>> {
+  const settings = await getSettings(db);
+  const rows = await db
+    .select({ variantId: schema.productVariants.id, taxRate: schema.products.taxRate })
+    .from(schema.productVariants)
+    .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+    .where(inArray(schema.productVariants.id, variantIds));
+  return new Map(rows.map((r) => [r.variantId, settings.taxEnabled ? (r.taxRate ?? settings.defaultTaxRate ?? 0) : 0] as const));
+}
+
+export interface CheckoutStayInput {
+  stayId: number;
+  /** Nuits ou passages facturés. */
+  units: number;
+  /** « credit » : le reste devient une créance du client. */
+  paymentMethod: AubergePaymentMethod | "credit";
+  userId: number;
+  discount?: number;
+  approval?: ApprovalInput;
+}
+
+/** Départ : la vente de l'hébergement et des consommations (sorties du stock à ce moment-là), avance déduite. */
+export async function checkoutStay(db: Database, input: CheckoutStayInput, actingPermissions: PermissionSet) {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  if (input.paymentMethod !== "credit") assertMethod(input.paymentMethod);
+  assertCount(input.units, "auberge.errors.units");
+  const stay = await getOpenStay(db, input.stayId);
+  // Compter moins que ce qui est écoulé, c'est offrir des nuits : un responsable.
+  if (input.units < elapsedUnits(stay.kind as StayKind, stay.checkInAt, stay.passageHours)) requirePermission(actingPermissions, "approve_actions");
+  const discount = roundMoney(input.discount ?? 0);
+  if (!Number.isFinite(discount) || discount < 0) throw new Error(t("auberge.errors.discountInvalid"));
+  if (roundMoney(stayTotal(input.units, stay.unitPrice, stay.items) - discount) < stay.deposit) throw new Error(t("auberge.errors.totalBelowDeposit"));
+  // Un crédit a un débiteur : la fiche client se retrouve par téléphone ou par nom, sinon elle est créée.
+  let customerId: number | null = null;
+  if (input.paymentMethod === "credit") {
+    if (!stay.guestName) throw new Error(t("auberge.errors.creditNeedsName"));
+    customerId = (await withTransaction(() => findOrCreateCustomerByNameAndPhone(db, stay.guestName!, stay.guestPhone ?? undefined))).id;
+  }
+  const lodgingId = await ensureLodgingVariant(db, stay.kind as StayKind);
+  const locations = await ensureLocationsForStore(db, stay.storeId);
+  const items = [{ variantId: lodgingId, quantity: input.units, unitPrice: stay.unitPrice }, ...stay.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity, unitPrice: i.unitPrice }))];
+  const rates = await taxRates(db, items.map((i) => i.variantId));
+  // `createSale` ouvre sa propre transaction ; l'extension « auberge » y relit la note, vérifie la vente et la clôt.
+  return createSale(
+    db,
+    {
+      userId: input.userId,
+      customerId,
+      saleMode: "form",
+      items: items.map((i) => ({ ...i, taxRate: rates.get(i.variantId) ?? 0 })),
+      paymentMethod: input.paymentMethod,
+      amountPaid: input.paymentMethod === "credit" ? 0 : undefined,
+      surfaceLocationId: locations.surface_vente,
+      storeId: stay.storeId,
+      discount: discount || undefined,
+      approval: input.approval,
+      extensions: { [AUBERGE_MODULE_ID]: { stayId: stay.id, outcome: "invoiced", units: input.units, discount } satisfies AubergeSaleData },
+    },
+    actingPermissions,
+  );
+}
+
+export interface CancelStayInput {
+  stayId: number;
+  /** Obligatoire si une avance a été versée. */
+  deposit?: "refund" | "keep";
+  refundMethod?: AubergePaymentMethod;
+  reason: string;
+  userId: number;
+  approval?: ApprovalInput;
+}
+
+/** Annule un séjour sans consommation (erreur de chambre, client reparti). Réservé à un responsable. */
+export async function cancelStay(db: Database, input: CancelStayInput, actingPermissions: PermissionSet): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "approve_actions");
+  const reason = input.reason.trim();
+  if (!reason) throw new Error(t("auberge.errors.reasonRequired"));
+  const stay = await getOpenStay(db, input.stayId);
+  if (stay.items.length > 0) throw new Error(t("auberge.errors.cancelWithItems"));
+  if (stay.deposit > 0 && input.deposit !== "refund" && input.deposit !== "keep") throw new Error(t("auberge.errors.depositChoiceRequired"));
+
+  if (stay.deposit > 0 && input.deposit === "keep") {
+    // L'avance conservée est une indemnité : vendue sans TVA ni client.
+    const lodgingId = await ensureLodgingVariant(db, stay.kind as StayKind);
+    const locations = await ensureLocationsForStore(db, stay.storeId);
+    await createSale(
+      db,
+      {
+        userId: input.userId,
+        customerId: null,
+        saleMode: "form",
+        items: [{ variantId: lodgingId, quantity: 1, unitPrice: stay.deposit, taxRate: 0 }],
+        paymentMethod: "cash",
+        surfaceLocationId: locations.surface_vente,
+        storeId: stay.storeId,
+        extensions: { [AUBERGE_MODULE_ID]: { stayId: stay.id, outcome: "kept" } satisfies AubergeSaleData },
+      },
+      actingPermissions,
+    );
+  } else {
+    const refund = stay.deposit > 0;
+    const method = input.refundMethod ?? "cash";
+    if (refund) {
+      requirePermission(actingPermissions, "manage_refunds");
+      assertMethod(method);
+    }
+    const verifiedApproverId = refund ? await verifyApprovalInput(db, input.userId, input.approval) : null;
+    await withTransaction(async () => {
+      const current = await getOpenStay(db, stay.id);
+      if (current.items.length > 0) throw new Error(t("auberge.errors.cancelWithItems"));
+      if (current.deposit > 0) {
+        if (!refund) throw new Error(t("auberge.errors.depositChoiceRequired"));
+        await checkApproval(db, { kind: "refund", amount: current.deposit, userId: input.userId, actingPermissions, verifiedApproverId });
+        await db.insert(schema.payments).values({
+          referenceType: AUBERGE_DEPOSIT_REFUND_KIND,
+          referenceId: current.id,
+          method,
+          amount: current.deposit,
+          receivedBy: input.userId,
+          storeId: current.storeId,
+        });
+      }
+      await db
+        .update(schema.aubergeStays)
+        .set({ status: "cancelled", depositOutcome: refund ? "refunded" : null, closedBy: input.userId, closedAt: sql`CURRENT_TIMESTAMP` })
+        .where(eq(schema.aubergeStays.id, current.id))
+        .run();
+    });
+  }
+  await logAction(db, {
+    userId: input.userId,
+    action: "auberge_cancel_stay",
+    entity: "auberge_stay",
+    entityId: stay.id,
+    metadata: { number: stay.number, reason, deposit: stay.deposit, outcome: stay.deposit > 0 ? input.deposit : null },
+  });
+}

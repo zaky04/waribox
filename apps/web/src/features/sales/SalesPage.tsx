@@ -550,6 +550,7 @@ export function SalesPage() {
       <Suspense fallback={null}>
         <activity.SalePanel
           storeId={currentStoreId}
+          paymentMethod={paymentMethod}
           lines={cart.map((l) => ({ variantId: l.variantId, quantity: l.quantity }))}
           clientPicker={withPicker ? { options: customers.map((c) => ({ value: String(c.id), label: c.fullName })), value: customerId, onChange: setCustomerId } : undefined}
           onChange={setPanelData}

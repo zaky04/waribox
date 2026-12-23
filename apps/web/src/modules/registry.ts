@@ -1,7 +1,7 @@
 import type { Permission } from "@gestion-boutique/core";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import type { SalePanelProps } from "./salePanel";
-import { IconBag, IconBox, IconCart, IconHanger, IconLayers, IconPercent, IconPill, IconTruck, IconUtensils, type IconProps } from "../components/icons";
+import { IconBag, IconBox, IconCoins, IconCart, IconHanger, IconLayers, IconPercent, IconPill, IconTruck, IconUsers, IconUtensils, type IconProps } from "../components/icons";
 
 // Registre des modules d'activité côté interface. Pour ajouter un métier (pressing, supermarché…) :
 // 1. écrire ses services dans packages/core/src/modules/<id>/ et ses tables en migration (si le métier en a besoin) ;
@@ -258,6 +258,42 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     tabs: [packagingTab("quincaillerie")],
   },
   {
+    id: "materiaux",
+    labelKey: "settings.business.sectorMateriaux",
+    starterPack: "generic",
+    SalePanel: lazy(() => import("../features/materiaux/MateriauxSalePanel").then((m) => ({ default: m.MateriauxSalePanel }))),
+    tabs: [
+      {
+        key: "module:materiaux:pickups",
+        labelKey: "materiaux.nav.pickups",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/materiaux/MateriauxPickupsPage").then((m) => ({ default: m.MateriauxPickupsPage }))),
+      },
+    ],
+  },
+  {
+    id: "location",
+    labelKey: "settings.business.sectorLocation",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:location:bookings",
+        labelKey: "location.nav.bookings",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/location/LocationBookingsPage").then((m) => ({ default: m.LocationBookingsPage }))),
+      },
+      {
+        key: "module:location:items",
+        labelKey: "location.nav.items",
+        icon: IconLayers,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/location/LocationItemsPage").then((m) => ({ default: m.LocationItemsPage }))),
+      },
+    ],
+  },
+  {
     id: "salon",
     labelKey: "settings.business.sectorSalon",
     starterPack: "generic",
@@ -278,6 +314,35 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
       },
       {
         key: "module:salon:commissions",
+        labelKey: "salon.nav.commissions",
+        icon: IconPercent,
+        permission: "manage_expenses",
+        Page: lazy(() => import("../features/salon/SalonCommissionsPage").then((m) => ({ default: m.SalonCommissionsPage }))),
+      },
+    ],
+  },
+  {
+    id: "lavage",
+    labelKey: "settings.business.sectorLavage",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:lavage:queue",
+        labelKey: "lavage.nav.queue",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/lavage/WashQueuePage").then((m) => ({ default: m.WashQueuePage }))),
+      },
+      // Prestations et commissions des laveurs : les écrans et les tables du salon.
+      {
+        key: "module:lavage:services",
+        labelKey: "salon.nav.services",
+        icon: IconLayers,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/salon/SalonServicesPage").then((m) => ({ default: m.SalonServicesPage }))),
+      },
+      {
+        key: "module:lavage:commissions",
         labelKey: "salon.nav.commissions",
         icon: IconPercent,
         permission: "manage_expenses",
@@ -343,8 +408,67 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "auberge",
+    labelKey: "settings.business.sectorAuberge",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:auberge:rooms",
+        labelKey: "auberge.nav.rooms",
+        icon: IconLayers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/auberge/AubergeRoomsPage").then((m) => ({ default: m.AubergeRoomsPage }))),
+      },
+      {
+        key: "module:auberge:register",
+        labelKey: "auberge.nav.register",
+        icon: IconBag,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/auberge/AubergeRegisterPage").then((m) => ({ default: m.AubergeRegisterPage }))),
+      },
+    ],
+  },
+  {
+    id: "grossiste",
+    labelKey: "settings.business.sectorGrossiste",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:grossiste:credit",
+        labelKey: "grossiste.nav.credit",
+        icon: IconUsers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/grossiste/CreditPage").then((m) => ({ default: m.CreditPage }))),
+      },
+      {
+        key: "module:grossiste:orders",
+        labelKey: "grossiste.nav.orders",
+        icon: IconCart,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/grossiste/OrdersPage").then((m) => ({ default: m.OrdersPage }))),
+      },
+      {
+        key: "module:grossiste:tours",
+        labelKey: "grossiste.nav.tours",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/grossiste/ToursPage").then((m) => ({ default: m.ToursPage }))),
+      },
+      {
+        key: "module:grossiste:commissions",
+        labelKey: "grossiste.nav.commissions",
+        icon: IconPercent,
+        permission: "manage_expenses",
+        Page: lazy(() => import("../features/grossiste/CommissionsPage").then((m) => ({ default: m.CommissionsPage }))),
+      },
+    ],
+  },
+  // Point Mobile Money seul : l'onglet est celui du module générique « mobile_money », ajoutable à toute activité.
+  { id: "mobile_money", labelKey: "settings.business.sectorMobileMoney", tabs: [] },
+  {
     id: "gaz",
     labelKey: "settings.business.sectorGaz",
+    SalePanel: lazy(() => import("../features/gas/GasSalePanel").then((m) => ({ default: m.GasSalePanel }))),
     tabs: [
       {
         key: "module:gaz:stock",
@@ -352,6 +476,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         icon: IconLayers,
         permission: "manage_stock",
         Page: lazy(() => import("../features/gas/GasStockPage").then((m) => ({ default: m.GasStockPage }))),
+      },
+      {
+        key: "module:gaz:count",
+        labelKey: "gas.nav.count",
+        icon: IconLayers,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/gas/GasCountPage").then((m) => ({ default: m.GasCountPage }))),
       },
       {
         key: "module:gaz:sale",
@@ -366,6 +497,34 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         icon: IconTruck,
         permission: "manage_sales",
         Page: lazy(() => import("../features/gas/GasDeliveriesPage").then((m) => ({ default: m.GasDeliveriesPage }))),
+      },
+      {
+        key: "module:gaz:tours",
+        labelKey: "gas.nav.tours",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/gas/GasToursPage").then((m) => ({ default: m.GasToursPage }))),
+      },
+      {
+        key: "module:gaz:treasury",
+        labelKey: "gas.nav.treasury",
+        icon: IconCoins,
+        permission: "approve_actions",
+        Page: lazy(() => import("../features/gas/GasTreasuryPage").then((m) => ({ default: m.GasTreasuryPage }))),
+      },
+      {
+        key: "module:gaz:audit",
+        labelKey: "gas.nav.audit",
+        icon: IconLayers,
+        permission: "approve_actions",
+        Page: lazy(() => import("../features/gas/GasAuditPage").then((m) => ({ default: m.GasAuditPage }))),
+      },
+      {
+        key: "module:gaz:payroll",
+        labelKey: "gas.nav.payroll",
+        icon: IconCoins,
+        permission: "manage_payroll",
+        Page: lazy(() => import("../features/gas/GasPayrollPage").then((m) => ({ default: m.GasPayrollPage }))),
       },
       {
         key: "module:gaz:receive",

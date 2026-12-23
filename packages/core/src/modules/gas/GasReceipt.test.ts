@@ -97,7 +97,7 @@ describe("ticket gaz", () => {
   it("lit les vides reprises et la consigne, séparés du chiffre d'affaires", async () => {
     const exchange = await order(2, { deliveryFee: 1500 });
     const ex = await completeDelivery(device.db!, { deliveryId: exchange.id, userId: biz.admin.id }, biz.admin.permissions);
-    expect(await getGasReceiptExtras(device.db!, ex.saleId)).toEqual({ deliveryFee: 1500, emptiesTaken: 2, depositBottles: 0, depositAmount: 0 });
+    expect(await getGasReceiptExtras(device.db!, ex.saleId)).toEqual({ deliveryFee: 1500, emptiesTaken: 2, depositBottles: 0, depositAmount: 0, troc: null, loanedBottles: 0 });
     // Le ticket commun (historique des ventes) reprend les frais en ligne et les vides en mention.
     const receipt = await getReceiptExtras(device.db!, ex.saleId);
     expect(receipt.lines).toEqual([{ label: "Frais de livraison", quantity: 1, unitPrice: 1500, total: 1500 }]);
@@ -106,21 +106,21 @@ describe("ticket gaz", () => {
 
     const deposit = await order(1, { mode: "deposit", paymentMethod: "cash" });
     const dep = await completeDelivery(device.db!, { deliveryId: deposit.id, userId: biz.admin.id }, biz.admin.permissions);
-    expect(await getGasReceiptExtras(device.db!, dep.saleId)).toEqual({ deliveryFee: 0, emptiesTaken: 0, depositBottles: 1, depositAmount: 10000 });
+    expect(await getGasReceiptExtras(device.db!, dep.saleId)).toEqual({ deliveryFee: 0, emptiesTaken: 0, depositBottles: 1, depositAmount: 10000, troc: null, loanedBottles: 0 });
     // La consigne n'entre pas dans le total du ticket.
     expect(await saleTotal(dep.saleId)).toBe(6500);
   });
 
   it("une vente sans gaz n'a aucun élément à imprimer", async () => {
     const extras = await getGasReceiptExtras(device.db!, 999999);
-    expect(extras).toEqual({ deliveryFee: 0, emptiesTaken: 0, depositBottles: 0, depositAmount: 0 });
+    expect(extras).toEqual({ deliveryFee: 0, emptiesTaken: 0, depositBottles: 0, depositAmount: 0, troc: null, loanedBottles: 0 });
     expect(gasReceiptNotes(extras)).toEqual([]);
   });
 
   it("une consigne et des vides reprises donnent une ligne chacun sous le paiement", () => {
-    expect(gasReceiptNotes({ deliveryFee: 0, emptiesTaken: 2, depositBottles: 0, depositAmount: 0 })).toHaveLength(1);
-    expect(gasReceiptNotes({ deliveryFee: 1500, emptiesTaken: 0, depositBottles: 1, depositAmount: 10000 })).toHaveLength(1);
-    expect(gasReceiptNotes({ deliveryFee: 0, emptiesTaken: 1, depositBottles: 1, depositAmount: 10000 })).toHaveLength(2);
+    expect(gasReceiptNotes({ deliveryFee: 0, emptiesTaken: 2, depositBottles: 0, depositAmount: 0, troc: null, loanedBottles: 0 })).toHaveLength(1);
+    expect(gasReceiptNotes({ deliveryFee: 1500, emptiesTaken: 0, depositBottles: 1, depositAmount: 10000, troc: null, loanedBottles: 0 })).toHaveLength(1);
+    expect(gasReceiptNotes({ deliveryFee: 0, emptiesTaken: 1, depositBottles: 1, depositAmount: 10000, troc: null, loanedBottles: 0 })).toHaveLength(2);
   });
 });
 

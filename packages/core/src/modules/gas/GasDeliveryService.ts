@@ -11,16 +11,27 @@ import { createSale } from "../../services/SalesService";
 import { ensureLocationsForStore } from "../../services/StockService";
 import { GAS_MODULE_ID, type GasSaleData } from "./GasSaleExtension";
 import { listGasStock, type GasStockRow } from "./GasService";
+import { getTourFree } from "./GasTourService";
 
 // Livraisons de gaz : une commande « en attente » réserve des bouteilles pleines sans toucher au stock ; la
 // validation (livreur sur place) crée la vraie vente (échange ou consigne) et fixe les espèces que le livreur doit
 // remettre à la caisse. La remise du livreur (settleDriverCash) compare l'attendu au compté.
 
 export type DeliveryStatus = "pending" | "delivering" | "delivered" | "failed" | "cancelled";
+export type DeliveryLineMode = "exchange" | "deposit" | "loan" | "troc";
 export interface DeliveryItem {
   productId: number;
   variantId: number;
   quantity: number;
+  /** Mode de cette ligne ; absent = celui de la commande (`mode`). */
+  mode?: DeliveryLineMode;
+  /** Troc : modèle de la vide que le client rend. */
+  trocProductId?: number;
+}
+
+/** Mode effectif d'une ligne : le sien, sinon celui de la commande. */
+export function itemMode(item: DeliveryItem, orderMode: string): DeliveryLineMode {
+  return item.mode ?? (orderMode as DeliveryLineMode);
 }
 export type GasDelivery = Omit<typeof schema.gasDeliveries.$inferSelect, "items"> & { items: DeliveryItem[] };
 
@@ -28,22 +39,44 @@ function parse(row: typeof schema.gasDeliveries.$inferSelect): GasDelivery {
   return { ...row, items: JSON.parse(row.items) as DeliveryItem[] };
 }
 
-/** Bouteilles pleines déjà promises à des livraisons non terminées, par produit. */
+/**
+ * Bouteilles pleines déjà promises, par produit : commandes pas encore validées (hors tournée) et, pour chaque tournée
+ * ouverte, ce qui est chargé et pas encore livré (les commandes de la tournée sont comprises dans le chargement).
+ */
 export async function getReservedByProduct(db: Database, storeId: number): Promise<Map<number, number>> {
   const rows = await db
     .select()
     .from(schema.gasDeliveries)
-    .where(and(eq(schema.gasDeliveries.storeId, storeId), inArray(schema.gasDeliveries.status, ["pending", "delivering"])));
+    .where(and(eq(schema.gasDeliveries.storeId, storeId), inArray(schema.gasDeliveries.status, ["pending", "delivering"]), sql`${schema.gasDeliveries.tourId} IS NULL`));
   const reserved = new Map<number, number>();
   for (const row of rows) for (const item of parse(row).items) reserved.set(item.productId, (reserved.get(item.productId) ?? 0) + item.quantity);
+  const tours = await db.select({ id: schema.gasTours.id }).from(schema.gasTours).where(and(eq(schema.gasTours.storeId, storeId), eq(schema.gasTours.status, "open")));
+  for (const tour of tours) {
+    const { onBoard } = await getTourFree(db, tour.id);
+    for (const [productId, qty] of onBoard) reserved.set(productId, (reserved.get(productId) ?? 0) + qty);
+  }
   return reserved;
+}
+
+// Contrôle du troc à la commande (le crochet de vente le refait à la validation) : même contenance, modèle accepté.
+async function assertTrocAllowed(db: Database, productId: number, trocProductId: number | undefined): Promise<void> {
+  const [profile, other] = await Promise.all([
+    db.select().from(schema.gasProfiles).where(eq(schema.gasProfiles.productId, productId)).get(),
+    trocProductId ? db.select().from(schema.gasProfiles).where(eq(schema.gasProfiles.productId, trocProductId)).get() : undefined,
+  ]);
+  if (!profile || !other || other.productId === productId) throw new Error(t("gas.errors.trocModel"));
+  if (other.sizeKg !== profile.sizeKg) throw new Error(t("gas.errors.trocSize"));
+  if (other.trocRefused) throw new Error(t("gas.errors.trocRefused"));
 }
 
 export interface CreateDeliveryInput {
   storeId: number;
   customerId: number;
-  items: { productId: number; quantity: number }[];
+  items: { productId: number; quantity: number; mode?: DeliveryLineMode; trocProductId?: number }[];
+  /** Mode par défaut des lignes qui n'ont pas le leur. */
   mode: "exchange" | "deposit";
+  /** Commande ajoutée à une tournée ouverte : prise sur ce qui est déjà chargé, au livreur de la tournée. */
+  tourId?: number;
   paymentMethod: "cash" | "card" | "mobile_money" | "credit";
   address?: string;
   area?: string;
@@ -61,16 +94,24 @@ export async function createDelivery(db: Database, input: CreateDeliveryInput, a
   if (input.items.length === 0 || input.items.some((i) => !Number.isInteger(i.quantity) || i.quantity <= 0)) throw new Error(t("gas.errors.quantityPositive"));
   const deliveryFee = input.deliveryFee ?? 0;
   assertValidAmount(deliveryFee, { allowZero: true });
+  // Une variante ne figure qu'une fois par vente (le crochet gaz lit une entrée par variante).
+  if (new Set(input.items.map((i) => i.productId)).size !== input.items.length) throw new Error(t("gas.errors.deliveryDuplicateLine"));
   return withTransaction(async () => {
     const stock = await listGasStock(db, input.storeId);
-    const reserved = await getReservedByProduct(db, input.storeId);
+    const tour = input.tourId != null ? await db.select().from(schema.gasTours).where(eq(schema.gasTours.id, input.tourId)).get() : undefined;
+    if (input.tourId != null && (!tour || tour.status !== "open" || tour.storeId !== input.storeId)) throw new Error(t("gas.errors.tourNotOpen"));
+    // Dans une tournée, la limite est ce qui est chargé et pas encore promis ; sinon le stock moins les réservations.
+    const free = tour ? (await getTourFree(db, tour.id)).free : null;
+    const reserved = free ? null : await getReservedByProduct(db, input.storeId);
     const items: DeliveryItem[] = [];
     for (const line of input.items) {
       const row = stock.find((r) => r.productId === line.productId);
       if (!row || row.variantId == null) throw new Error(t("gas.errors.notGasProduct"));
-      const available = row.full - (reserved.get(line.productId) ?? 0);
+      const available = free ? (free.get(line.productId) ?? 0) : row.full - (reserved!.get(line.productId) ?? 0);
       if (line.quantity > available) throw new Error(t("gas.errors.deliveryStock", { available: Math.max(0, available) }));
-      items.push({ productId: line.productId, variantId: row.variantId, quantity: line.quantity });
+      const mode = line.mode ?? input.mode;
+      if (mode === "troc") await assertTrocAllowed(db, line.productId, line.trocProductId);
+      items.push({ productId: line.productId, variantId: row.variantId, quantity: line.quantity, ...(line.mode ? { mode: line.mode } : {}), ...(mode === "troc" ? { trocProductId: line.trocProductId } : {}) });
     }
     const customer = await db.select().from(schema.customers).where(eq(schema.customers.id, input.customerId)).get();
     if (!customer) throw new Error(t("gas.errors.customerRequired"));
@@ -85,7 +126,8 @@ export async function createDelivery(db: Database, input: CreateDeliveryInput, a
         note: input.note?.trim() || null,
         mode: input.mode,
         paymentMethod: input.paymentMethod,
-        driverId: input.driverId ?? null,
+        driverId: tour ? tour.driverId : (input.driverId ?? null),
+        tourId: tour?.id ?? null,
         deliveryFee,
         items: JSON.stringify(items),
         createdBy: input.userId,
@@ -143,7 +185,7 @@ export function computeCashDue(method: string, mode: "exchange" | "deposit", gas
   return 0;
 }
 
-export async function completeDelivery(db: Database, input: { deliveryId: number; userId: number }, actingPermissions: PermissionSet) {
+export async function completeDelivery(db: Database, input: { deliveryId: number; userId: number; mobile?: { operator: string; reference: string } }, actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   // 1) Prise de possession atomique : une seule validation peut passer de « pending » à « delivering ».
@@ -156,16 +198,27 @@ export async function completeDelivery(db: Database, input: { deliveryId: number
   // 2) La vente a sa propre transaction (non réentrante) : elle ne peut donc pas être imbriquée dans la précédente.
   try {
     const stock = await listGasStock(db, claimed.storeId);
-    const lines = claimed.items.map((item) => ({ item, row: stock.find((r) => r.productId === item.productId) as GasStockRow }));
-    const gasTotal = lines.reduce((n, l) => n + l.row.salePrice * l.item.quantity, 0);
-    const depositTotal = lines.reduce((n, l) => n + l.row.depositAmount * l.item.quantity, 0);
+    const lines = claimed.items.map((item) => ({ item, row: stock.find((r) => r.productId === item.productId) as GasStockRow, mode: itemMode(item, claimed.mode) }));
+    // Troc : le supplément du modèle RENDU est compris dans le prix unitaire (le crochet de vente le vérifie).
+    for (const l of lines) {
+      if (l.mode !== "troc") continue;
+      await assertTrocAllowed(db, l.item.productId, l.item.trocProductId);
+    }
+    const surcharge = new Map<number, number>();
+    for (const l of lines) {
+      if (l.mode === "troc") surcharge.set(l.item.productId, (await db.select().from(schema.gasProfiles).where(eq(schema.gasProfiles.productId, l.item.trocProductId!)).get())!.trocSurcharge);
+    }
+    const unitPrice = (l: (typeof lines)[number]) => l.row.salePrice + (surcharge.get(l.item.productId) ?? 0);
+    const gasTotal = lines.reduce((n, l) => n + unitPrice(l) * l.item.quantity, 0);
+    const depositTotal = lines.filter((l) => l.mode === "deposit").reduce((n, l) => n + l.row.depositAmount * l.item.quantity, 0);
     const driverId = claimed.driverId ?? input.userId;
     const locations = await ensureLocationsForStore(db, claimed.storeId);
     // Les frais de livraison font partie de la vente : espèces du livreur si payé en espèces, jamais à crédit.
-    const cashDue = computeCashDue(claimed.paymentMethod, claimed.mode as "exchange" | "deposit", gasTotal + claimed.deliveryFee, depositTotal);
+    const cashDue = computeCashDue(claimed.paymentMethod, "deposit", gasTotal + claimed.deliveryFee, depositTotal);
     const gas: GasSaleData = {
-      lines: claimed.items.map((i) => ({ variantId: i.variantId, mode: claimed.mode as "exchange" | "deposit" })),
+      lines: lines.map((l) => ({ variantId: l.item.variantId, mode: l.mode, ...(l.mode === "troc" ? { trocProductId: l.item.trocProductId } : {}) })),
       delivery: { id: claimed.id, driverId, collectedCash: cashDue },
+      ...(input.mobile ? { mobile: input.mobile } : {}),
     };
     const sale = await createSale(
       db,
@@ -174,7 +227,7 @@ export async function completeDelivery(db: Database, input: { deliveryId: number
         userId: driverId,
         customerId: claimed.customerId,
         saleMode: "pos",
-        items: lines.map((l) => ({ variantId: l.item.variantId, quantity: l.item.quantity, unitPrice: l.row.salePrice })),
+        items: lines.map((l) => ({ variantId: l.item.variantId, quantity: l.item.quantity, unitPrice: unitPrice(l) })),
         paymentMethod: claimed.paymentMethod as "cash" | "card" | "mobile_money" | "credit",
         amountPaid: claimed.paymentMethod === "credit" ? 0 : undefined,
         deliveryFee: claimed.deliveryFee,
@@ -241,9 +294,11 @@ export async function listRecoveryCandidates(db: Database, deliveryId: number): 
     if (await db.select({ id: schema.gasDeliveries.id }).from(schema.gasDeliveries).where(eq(schema.gasDeliveries.saleId, sale.id)).get()) continue;
     const items = await db.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, sale.id));
     if (!sameQuantities(items, delivery.items)) continue;
-    const gasRows =
-      delivery.mode === "deposit"
-        ? await db.select({ id: schema.gasDepositMovements.id }).from(schema.gasDepositMovements).where(and(eq(schema.gasDepositMovements.referenceType, "sale"), eq(schema.gasDepositMovements.referenceId, sale.id)))
+    const modes = delivery.items.map((i) => itemMode(i, delivery.mode));
+    const gasRows = modes.includes("deposit")
+      ? await db.select({ id: schema.gasDepositMovements.id }).from(schema.gasDepositMovements).where(and(eq(schema.gasDepositMovements.referenceType, "sale"), eq(schema.gasDepositMovements.referenceId, sale.id)))
+      : modes.every((m) => m === "loan")
+        ? await db.select({ id: schema.gasLoanMovements.id }).from(schema.gasLoanMovements).where(and(eq(schema.gasLoanMovements.referenceType, "sale"), eq(schema.gasLoanMovements.referenceId, sale.id)))
         : await db.select({ id: schema.gasEmptyMovements.id }).from(schema.gasEmptyMovements).where(and(eq(schema.gasEmptyMovements.referenceType, "sale"), eq(schema.gasEmptyMovements.referenceId, sale.id)));
     if (gasRows.length === 0) continue;
     if (delivery.paymentMethod === "credit") {
@@ -295,7 +350,7 @@ export async function recoverDelivery(db: Database, input: RecoverDeliveryInput,
         status: "delivered",
         saleId: sale.id,
         driverId: sale.userId,
-        collectedCash: computeCashDue(row.paymentMethod, row.mode as "exchange" | "deposit", sale.total, depositTotal),
+        collectedCash: computeCashDue(row.paymentMethod, "deposit", sale.total, depositTotal),
         // Horodatage UTC « AAAA-MM-JJ HH:MM:SS » de la vente, au format ISO des validations normales.
         deliveredAt: sale.createdAt.includes("T") ? sale.createdAt : `${sale.createdAt.replace(" ", "T")}Z`,
       })
@@ -337,8 +392,15 @@ export async function settleDriverCash(
 ) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "open_close_cash");
+  const result = await withTransaction(() => settleDriverCashInTx(db, input));
+  await logAction(db, { userId: input.userId, action: "gas_settle_driver_cash", entity: "gas_driver_settlement", entityId: result.id, metadata: { expected: result.expected, counted: result.counted, difference: result.difference } });
+  return result;
+}
+
+/** Remise des espèces d'un livreur, à écrire DANS une transaction (la clôture d'une tournée la réutilise). */
+export async function settleDriverCashInTx(db: Database, input: { driverId: number; storeId: number; counted: number; note?: string; userId: number }) {
   if (!Number.isFinite(input.counted) || input.counted < 0) throw new Error(t("gas.errors.countedInvalid"));
-  const result = await withTransaction(async () => {
+  {
     const due = await db
       .select()
       .from(schema.gasDeliveries)
@@ -357,7 +419,5 @@ export async function settleDriverCash(
       await db.insert(schema.payments).values({ referenceType: "gas_driver_settlement", referenceId: settlement.id, method: "cash", amount: input.counted, receivedBy: input.userId, storeId: input.storeId });
     }
     return settlement;
-  });
-  await logAction(db, { userId: input.userId, action: "gas_settle_driver_cash", entity: "gas_driver_settlement", entityId: result.id, metadata: { expected: result.expected, counted: result.counted, difference: result.difference } });
-  return result;
+  }
 }
