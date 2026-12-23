@@ -9,6 +9,7 @@ import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { assertValidAmount } from "../domain/validation";
 import { buildSyncEvent, emitSyncEvent, type ExpenseCreatedEventPayload } from "../sync/syncEvents";
 import { assertMasterOnly } from "../domain/relayGuard";
+import { assertDayOpen } from "./dayLocks";
 import { assertExpenseNotLocked } from "./expenseLocks";
 
 // Suggestions pour un datalist en UI — la catégorie reste un champ texte
@@ -57,6 +58,8 @@ export async function createExpense(
   assertValidAmount(input.amount);
   input = { ...input, receiptImage: cleanProductImage(input.receiptImage) ?? undefined };
   await assertReceiptIfRequired(db, input);
+  // Avant toute demande d'approbation : inutile de mettre en file une dépense datée d'une journée verrouillée.
+  await assertDayOpen(db, input.expenseDate, input.storeId);
   const { approvedBy, deferred } = await requireApprovalDeferrable(db, {
     kind: "expense",
     amount: input.amount,
@@ -108,6 +111,7 @@ export async function insertExpenseInTransaction(
   approvedBy: number | null,
   syncIds?: { expense: string; payment: string },
 ) {
+    await assertDayOpen(db, input.expenseDate, input.storeId);
     const expenseSyncId = syncIds?.expense ?? crypto.randomUUID();
     const expense = await db
       .insert(schema.expenses)
@@ -194,6 +198,9 @@ export async function updateExpense(
   if (input.amount !== undefined) assertValidAmount(input.amount);
   const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
   const before = await db.select().from(schema.expenses).where(eq(schema.expenses.id, id)).get();
+  // Ni l'ancienne date ni la nouvelle ne doivent tomber sur une journée verrouillée.
+  if (before) await assertDayOpen(db, before.expenseDate, before.storeId);
+  if (before && input.expenseDate) await assertDayOpen(db, input.expenseDate, before.storeId);
   // Augmenter une dépense après coup est une sortie d'argent supplémentaire :
   // seule la hausse est soumise au plafond.
   let approvedBy: number | null = null;
@@ -249,6 +256,7 @@ export async function updateExpense(
     metadata: {
       category: expense.category,
       amount: expense.amount,
+      expenseDate: expense.expenseDate,
       // Ancienne valeur conservée : corriger une dépense après coup doit laisser une trace.
       before: before ? { category: before.category, amount: before.amount, expenseDate: before.expenseDate, paymentMethod: before.paymentMethod } : null,
       approvedBy,
@@ -275,6 +283,7 @@ export async function deleteExpense(
   const existing = await db.select().from(schema.expenses).where(eq(schema.expenses.id, id)).get();
   if (!existing) return;
   await assertExpenseNotLocked(db, id);
+  await assertDayOpen(db, existing.expenseDate, existing.storeId);
   // Supprimer une dépense est le moyen classique d'effacer une sortie d'argent :
   // même seuil d'approbation que la saisie d'une dépense de ce montant.
   const approvedBy = await requireApproval(db, { kind: "expense", amount: existing.amount, userId, actingPermissions, approval });
@@ -291,6 +300,12 @@ export async function deleteExpense(
     entityId: id,
     metadata: { category: existing.category, amount: existing.amount, expenseDate: existing.expenseDate, approvedBy },
   });
+}
+
+/** Pour un module qui retire lui-même la dépense d'un versement : refuse si sa journée est verrouillée. */
+export async function assertExpenseDayOpen(db: Database, expenseId: number): Promise<void> {
+  const row = await db.select({ day: schema.expenses.expenseDate, storeId: schema.expenses.storeId }).from(schema.expenses).where(eq(schema.expenses.id, expenseId)).get();
+  if (row) await assertDayOpen(db, row.day, row.storeId);
 }
 
 export interface ExpenseFilters {

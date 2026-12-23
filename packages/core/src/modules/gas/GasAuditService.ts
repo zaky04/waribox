@@ -1,3 +1,4 @@
+import { registerDayLock } from "../../services/dayLocks";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
@@ -303,7 +304,8 @@ export async function getAuditPeriod(db: Database, input: { storeId: number; lev
     .from(schema.gasAuditSignoffs)
     .where(and(eq(schema.gasAuditSignoffs.storeId, input.storeId), eq(schema.gasAuditSignoffs.level, input.level), eq(schema.gasAuditSignoffs.periodKey, input.key)))
     .get();
-  return { level: input.level, key: input.key, from: fromDay, to: toDay, checks, flags: checks.filter((c) => c.status === "warning" || c.status === "danger").length, signoff: signoff ?? null };
+  // Une journée rouverte redevient « à valider ».
+  return { level: input.level, key: input.key, from: fromDay, to: toDay, checks, flags: checks.filter((c) => c.status === "warning" || c.status === "danger").length, signoff: signoff && !signoff.reopenedAt ? signoff : null };
 }
 
 // ---------- validation ----------
@@ -321,16 +323,53 @@ export async function signOffAudit(db: Database, input: { storeId: number; level
   if (period.flags > 0 && !note) throw new Error(t("gas.errors.auditNoteRequired"));
   const row = await withTransaction(async () => {
     const existing = await db
-      .select({ id: schema.gasAuditSignoffs.id })
+      .select({ id: schema.gasAuditSignoffs.id, reopenedAt: schema.gasAuditSignoffs.reopenedAt })
       .from(schema.gasAuditSignoffs)
       .where(and(eq(schema.gasAuditSignoffs.storeId, input.storeId), eq(schema.gasAuditSignoffs.level, input.level), eq(schema.gasAuditSignoffs.periodKey, input.key)))
       .get();
-    if (existing) throw new Error(t("gas.errors.auditAlreadySigned"));
+    if (existing && !existing.reopenedAt) throw new Error(t("gas.errors.auditAlreadySigned"));
+    // Revalidation après réouverture : la même ligne est réécrite, le journal d'audit garde les deux passages.
+    if (existing) {
+      return db
+        .update(schema.gasAuditSignoffs)
+        .set({ flags: period.flags, note, signedBy: input.userId, signedAt: new Date().toISOString().replace("T", " ").slice(0, 19), reopenedAt: null, reopenedBy: null, reopenReason: null })
+        .where(eq(schema.gasAuditSignoffs.id, existing.id))
+        .returning()
+        .get();
+    }
     return db.insert(schema.gasAuditSignoffs).values({ storeId: input.storeId, level: input.level, periodKey: input.key, flags: period.flags, note, signedBy: input.userId }).returning().get();
   });
   await logAction(db, { userId: input.userId, action: "gas_audit_signoff", entity: "gas_audit_signoff", entityId: row.id, metadata: { level: input.level, key: input.key, flags: period.flags } });
   return row;
 }
+
+/** Rouvre une journée validée : ses dépenses redeviennent modifiables jusqu'à la prochaine validation. */
+export async function reopenGasDay(db: Database, input: { storeId: number; day: string; reason: string; userId: number }, permissions: PermissionSet): Promise<void> {
+  requirePermission(permissions, "reopen_closed_day");
+  assertMasterOnly("operation");
+  const reason = input.reason.trim();
+  if (!reason) throw new Error(t("gas.errors.reopenReasonRequired"));
+  const s = schema.gasAuditSignoffs;
+  const row = await db
+    .update(s)
+    .set({ reopenedAt: new Date().toISOString().replace("T", " ").slice(0, 19), reopenedBy: input.userId, reopenReason: reason })
+    .where(and(eq(s.storeId, input.storeId), eq(s.level, "daily"), eq(s.periodKey, input.day), isNull(s.reopenedAt)))
+    .returning()
+    .get();
+  if (!row) throw new Error(t("gas.errors.dayNotLocked"));
+  await logAction(db, { userId: input.userId, action: "gas_day_reopened", entity: "gas_audit_signoff", entityId: row.id, metadata: { day: input.day, reason } });
+}
+
+// Le contrôle du jour validé verrouille les dépenses de ce jour (et de cette boutique).
+registerDayLock("gas", async (db, { day, storeId }) => {
+  const s = schema.gasAuditSignoffs;
+  const locked = await db
+    .select({ id: s.id })
+    .from(s)
+    .where(and(eq(s.level, "daily"), eq(s.periodKey, day), isNull(s.reopenedAt), ...(storeId != null ? [eq(s.storeId, storeId)] : [])))
+    .get();
+  return locked ? t("gas.errors.dayLocked", { day }) : null;
+});
 
 export interface AgendaItem {
   level: AuditLevel;
@@ -348,7 +387,7 @@ export async function getAuditAgenda(db: Database, input: { storeId: number; tod
   const first = await db.select({ at: schema.gasProfiles.createdAt }).from(schema.gasProfiles).orderBy(asc(schema.gasProfiles.id)).limit(1).get();
   const startDay = first ? utcToLocalDay(first.at) : today;
   const signoffs = await db.select().from(schema.gasAuditSignoffs).where(eq(schema.gasAuditSignoffs.storeId, input.storeId));
-  const signed = new Map(signoffs.map((s) => [`${s.level}:${s.periodKey}`, s]));
+  const signed = new Map(signoffs.filter((s) => !s.reopenedAt).map((s) => [`${s.level}:${s.periodKey}`, s]));
   const items: AgendaItem[] = [];
   const add = (level: AuditLevel, key: string, fromDay: string, toDay: string) => {
     if (toDay < startDay) return;

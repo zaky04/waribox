@@ -339,8 +339,8 @@ export function MobileMoneyPage() {
       {!relay && panel === "closeCash" && (
         <CloseCashSessionPanel
           onCancel={() => openPanel(null)}
-          onClose={async (counted) => {
-            const result = await close({ closingAmount: counted });
+          onClose={async (counted, extensions) => {
+            const result = await close({ closingAmount: counted, extensions });
             openPanel(null);
             if (result) setCloseResult(result);
           }}

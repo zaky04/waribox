@@ -88,6 +88,13 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["promotions", "multi_store", "quotes", "mobile_money"],
   },
   {
+    // Élevage de volailles : poussins, aliment et soins sortent du stock vers la bande, œufs et volailles y entrent.
+    id: "volaille",
+    required: [...RETAIL_CORE, "stock"],
+    suggested: ["suppliers", "purchases", ...EVERYDAY],
+    optional: ["multi_store", "quotes", "mobile_money"],
+  },
+  {
     id: "quincaillerie",
     required: RETAIL_CORE,
     suggested: ["stock", "suppliers", "purchases", ...EVERYDAY],
@@ -155,6 +162,13 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
   {
     // Garage / mécanique : les pièces sortent du stock à la facturation ; chaque véhicule appartient à un client.
     id: "garage",
+    required: [...RETAIL_CORE, "stock", "customers"],
+    suggested: ["suppliers", "purchases", "expenses", "controls"],
+    optional: ["quotes", "multi_store", "promotions", "mobile_money"],
+  },
+  {
+    // Couture / tailleur : commandes sur mesure ; le tissu de l'atelier sort du stock à la livraison.
+    id: "couture",
     required: [...RETAIL_CORE, "stock", "customers"],
     suggested: ["suppliers", "purchases", "expenses", "controls"],
     optional: ["quotes", "multi_store", "promotions", "mobile_money"],

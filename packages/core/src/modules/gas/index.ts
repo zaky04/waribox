@@ -11,3 +11,5 @@ export * from "./GasReceiptService";
 export * from "./GasAccountantSection";
 export * from "./GasBalanceSection";
 export * from "./GasAuditService";
+export * from "./GasManagerRights";
+export * from "./GasCashClosing";

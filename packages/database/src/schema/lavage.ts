@@ -7,7 +7,8 @@ import { salonStaff } from "./salon";
 // ceux des tables `salon_*` : seule la file des véhicules est propre à ce métier.
 
 // Véhicule dans la file : « waiting » (en attente) → « washing » (en lavage) → « done » (prêt) → « paid » (encaissé,
-// `sale_id` renseigné) ; ou « cancelled ». `day` est local et `number` le rang d'arrivée du jour dans la boutique.
+// `sale_id` renseigné) ; ou « cancelled ». Un véhicule payé d'avance porte `sale_id` et reste dans la file jusqu'à
+// « prêt », où il passe à « paid ». `started_at` (premier démarrage) n'est jamais effacé. `day` est local et `number` le rang d'arrivée du jour dans la boutique.
 export const washTickets = sqliteTable("wash_tickets", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   storeId: integer("store_id").notNull(),
@@ -25,6 +26,10 @@ export const washTickets = sqliteTable("wash_tickets", {
   createdBy: integer("created_by"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   closedAt: text("closed_at"),
+  startedAt: text("started_at"),
+  doneAt: text("done_at"),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: integer("cancelled_by"),
 });
 
 export const washTicketServices = sqliteTable("wash_ticket_services", {
