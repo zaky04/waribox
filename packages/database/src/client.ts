@@ -2064,9 +2064,21 @@ export const MIGRATIONS: Migration[] = [
       "CREATE UNIQUE INDEX idx_gas_cash_closings_session ON gas_cash_closings(session_id)",
     ],
   },
+  // Lavage auto : contrôles d'argent (heures de début et de fin, motif d'annulation).
+  {
+    id: 84,
+    statements: [
+      "ALTER TABLE wash_tickets ADD COLUMN started_at TEXT",
+      "ALTER TABLE wash_tickets ADD COLUMN done_at TEXT",
+      "ALTER TABLE wash_tickets ADD COLUMN cancel_reason TEXT",
+      "ALTER TABLE wash_tickets ADD COLUMN cancelled_by INTEGER",
+      "UPDATE wash_tickets SET started_at = COALESCE(closed_at, created_at) WHERE status IN ('washing', 'done', 'paid')",
+      "UPDATE wash_tickets SET done_at = COALESCE(closed_at, created_at) WHERE status IN ('done', 'paid')",
+    ],
+  },
   {
     // Couture / tailleur.
-    id: 84,
+    id: 85,
     statements: [
       `CREATE TABLE couture_measurements (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2151,7 +2163,7 @@ export const MIGRATIONS: Migration[] = [
   },
   {
     // Couture : rendez-vous d'essayage et suivi des commandes prêtes non retirées.
-    id: 85,
+    id: 86,
     statements: [
       "ALTER TABLE couture_orders ADD COLUMN fitting_date TEXT",
       "ALTER TABLE couture_orders ADD COLUMN ready_at TEXT",

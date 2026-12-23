@@ -6,7 +6,7 @@ import { todayISO } from "../../domain/expiry";
 import { localDayEndUtc, localDayStartUtc } from "../../domain/localDay";
 import { inChunks } from "../../domain/periodReads";
 import { assertMasterOnly } from "../../domain/relayGuard";
-import { requirePermission, type PermissionSet } from "../../domain/permissions";
+import { hasPermission, PermissionError, requirePermission, type PermissionSet } from "../../domain/permissions";
 import { logAction } from "../../services/AuditService";
 import { registerReceiptExtras } from "../../services/receiptExtensions";
 import { registerSaleExtension } from "../../services/saleExtensions";
@@ -53,6 +53,19 @@ async function getTicketServices(db: Database, ticketId: number) {
   return db.select().from(schema.washTicketServices).where(eq(schema.washTicketServices.ticketId, ticketId)).orderBy(asc(schema.washTicketServices.id));
 }
 
+function quantities(lines: ServiceLineInput[]): Map<number, number> {
+  const map = new Map<number, number>();
+  for (const l of lines) map.set(l.variantId, (map.get(l.variantId) ?? 0) + l.quantity);
+  return map;
+}
+
+/** Tout l'argent d'une vente a été rendu. */
+async function isFullyRefunded(db: Database, saleId: number): Promise<boolean> {
+  const sale = (await db.select({ total: schema.sales.total }).from(schema.sales).where(eq(schema.sales.id, saleId)).get())!;
+  const refunds = await db.select({ total: schema.refunds.total }).from(schema.refunds).where(eq(schema.refunds.saleId, saleId));
+  return refunds.reduce((sum, r) => sum + r.total, 0) >= sale.total - 1e-6;
+}
+
 async function activeWasher(db: Database, staffId: number, storeId: number) {
   const staff = await getStaffOfStore(db, staffId, storeId);
   if (!staff.isActive) throw new Error(t("salon.errors.staffNotFound"));
@@ -89,6 +102,23 @@ export async function saveWashTicket(db: Database, input: SaveWashTicketInput, a
     const existing = input.id ? await getTicketRow(db, input.id) : null;
     if (existing && (existing.storeId !== input.storeId || !isOpen(existing.status))) throw new Error(t("lavage.errors.closed"));
     const staffId = input.staffId ?? null;
+    let change: Record<string, unknown> | null = null;
+    if (existing) {
+      const before = quantities(await getTicketServices(db, existing.id));
+      const after = quantities(input.services);
+      const servicesChanged = before.size !== after.size || [...before].some(([v, q]) => after.get(v) !== q);
+      if (existing.saleId != null && (servicesChanged || staffId !== existing.staffId)) throw new Error(t("lavage.errors.prepaidLocked"));
+      // Une fois le lavage commencé, retirer ou remplacer une prestation revient à encaisser moins que le travail fait.
+      const reduced = [...before].some(([v, q]) => (after.get(v) ?? 0) < q);
+      if (reduced && existing.startedAt != null && !hasPermission(actingPermissions, "approve_actions")) throw new Error(t("lavage.errors.reduceNeedsManager"));
+      if (servicesChanged || staffId !== existing.staffId) {
+        change = {
+          before: { services: [...before], staffId: existing.staffId },
+          after: { services: [...after], staffId },
+          started: existing.startedAt != null,
+        };
+      }
+    }
     // Un laveur désactivé depuis reste sur le ticket qu'il avait ; on ne peut pas en affecter un nouveau inactif.
     if (staffId != null && staffId !== existing?.staffId) await activeWasher(db, staffId, input.storeId);
     if (staffId == null && existing && existing.status !== "waiting") throw new Error(t("lavage.errors.washer"));
@@ -129,13 +159,14 @@ export async function saveWashTicket(db: Database, input: SaveWashTicketInput, a
       id = row.id;
     }
     for (const s of input.services) await db.insert(schema.washTicketServices).values({ ticketId: id, variantId: s.variantId, quantity: s.quantity });
+    if (change) await logAction(db, { userId: input.userId, action: "wash_ticket_update", entity: "wash_ticket", entityId: id, metadata: change });
     return id;
   });
 }
 
 export async function setWashStatus(
   db: Database,
-  input: { ticketId: number; status: WashStatus; userId: number; staffId?: number | null },
+  input: { ticketId: number; status: WashStatus; userId: number; staffId?: number | null; reason?: string },
   actingPermissions: PermissionSet,
 ): Promise<void> {
   assertMasterOnly("operation");
@@ -144,18 +175,40 @@ export async function setWashStatus(
     const ticket = await getTicketRow(db, input.ticketId);
     if (!TRANSITIONS[ticket.status as WashStatus].includes(input.status)) throw new Error(t("lavage.errors.closed"));
     const staffId = input.staffId ?? ticket.staffId;
+    const prepaid = ticket.saleId != null;
+    if (prepaid && staffId !== ticket.staffId) throw new Error(t("lavage.errors.prepaidLocked"));
+    const reason = input.reason?.trim() || null;
+    if (input.status === "cancelled") {
+      if (!reason) throw new Error(t("lavage.errors.reason"));
+      // Un véhicule déjà lavé, même en partie, ne s'annule pas sans responsable (sinon le lavage n'est jamais encaissé).
+      if (ticket.startedAt != null && !hasPermission(actingPermissions, "approve_actions")) throw new PermissionError();
+      if (prepaid && !(await isFullyRefunded(db, ticket.saleId!))) throw new Error(t("lavage.errors.prepaidRefund"));
+    } else if (ticket.status === "cancelled" && prepaid) {
+      throw new Error(t("lavage.errors.closed"));
+    }
     if (input.staffId != null && input.staffId !== ticket.staffId) await activeWasher(db, input.staffId, ticket.storeId);
     if ((input.status === "washing" || input.status === "done") && staffId == null) throw new Error(t("lavage.errors.washer"));
+    // Payé d'avance : « prêt » clôt le ticket.
+    const status: WashStatus = input.status === "done" && prepaid ? "paid" : input.status;
+    const now = nowSql();
     await db
       .update(schema.washTickets)
-      .set({ status: input.status, staffId, closedAt: isOpen(input.status) ? null : nowSql() })
+      .set({
+        status,
+        staffId,
+        closedAt: isOpen(status) ? null : now,
+        startedAt: ticket.startedAt ?? (status === "washing" || input.status === "done" ? now : null),
+        doneAt: input.status === "done" ? now : status === "cancelled" ? ticket.doneAt : null,
+        cancelReason: status === "cancelled" ? reason : null,
+        cancelledBy: status === "cancelled" ? input.userId : null,
+      })
       .where(eq(schema.washTickets.id, ticket.id));
     await logAction(db, {
       userId: input.userId,
       action: "wash_ticket_status",
       entity: "wash_ticket",
       entityId: ticket.id,
-      metadata: { from: ticket.status, to: input.status },
+      metadata: { from: ticket.status, to: status, ...(reason ? { reason } : {}) },
     });
   });
 }
@@ -244,21 +297,25 @@ registerSaleExtension(WASH_MODULE_ID, async ({ db, saleId, storeId, items, data 
   if (ticketId != null) {
     const ticket = await getTicketRow(db, ticketId);
     if (ticket.storeId !== storeId || !isOpen(ticket.status)) throw new Error(t("lavage.errors.closed"));
+    if (ticket.saleId != null) throw new Error(t("lavage.errors.alreadyPaid"));
     // Le ticket a pu être corrigé depuis que l'écran l'a lu : la vente doit porter ses prestations actuelles.
     const booked = await getTicketServices(db, ticketId);
     if (!booked.every((b, i) => items[i]?.variantId === b.variantId && items[i]?.quantity === b.quantity)) throw new Error(t("lavage.errors.changed"));
     if (staffByLine.slice(0, booked.length).some((s) => s !== ticket.staffId)) throw new Error(t("lavage.errors.changed"));
-    await db.update(schema.washTickets).set({ status: "paid", saleId, closedAt: nowSql() }).where(eq(schema.washTickets.id, ticketId));
+    // Encaissé avant la fin du lavage : le véhicule reste dans la file.
+    const closed = ticket.status === "done";
+    await db.update(schema.washTickets).set({ status: closed ? "paid" : ticket.status, saleId, closedAt: closed ? nowSql() : null }).where(eq(schema.washTickets.id, ticketId));
   }
   await recordSaleCommissions(db, saleId, storeId, staffByLine);
 });
 
-/** Encaisse un véhicule : une vente ordinaire qui clôt son ticket et attribue la commission au laveur. */
+/** Encaisse un véhicule : une vente ordinaire liée à son ticket, qui attribue la commission au laveur. */
 export async function checkoutWashTicket(db: Database, input: ServiceCheckoutOptions & { ticketId: number }, actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   const ticket = await getTicketRow(db, input.ticketId);
   if (!isOpen(ticket.status)) throw new Error(t("lavage.errors.closed"));
+  if (ticket.saleId != null) throw new Error(t("lavage.errors.alreadyPaid"));
   if (ticket.staffId == null) throw new Error(t("lavage.errors.washer"));
   return sellBookedServices(
     db,
