@@ -9,7 +9,7 @@ import { IconBag, IconBox, IconCoins, IconCart, IconHanger, IconLayers, IconPerc
 // 3. déclarer son profil de modules génériques dans packages/core/src/modules/activities.ts.
 // Aucun autre fichier du cœur n'a besoin de connaître le module : la navigation, le routage, la liste des activités
 // (features/settings/sectorTypes.ts) et l'écran d'installation lisent ce registre et ces profils.
-// Une activité sans écran propre (boutique, boulangerie…) a simplement `tabs: []` : elle ne fait que préréglage.
+// Une activité sans écran propre (pressing…) a simplement `tabs: []` : elle ne fait que préréglage.
 
 export interface ModuleTabDef {
   /** Clé d'onglet complète, toujours de la forme `module:<id>:<page>`. */
@@ -38,8 +38,17 @@ export interface ActivityModule {
   SalePanel?: LazyExoticComponent<ComponentType<SalePanelProps>>;
 }
 
+// Conditionnements et prix de gros : le même écran pour les activités de `sellsPacks` (core).
+const packagingTab = (sector: "boutique" | "supermarche" | "quincaillerie"): ModuleTabDef => ({
+  key: `module:${sector}:pricing`,
+  labelKey: "quincaillerie.nav.pricing",
+  icon: IconLayers,
+  permission: "manage_products",
+  Page: lazy(() => import("../features/quincaillerie/QuincailleriePricingPage").then((m) => ({ default: m.QuincailleriePricingPage }))),
+});
+
 export const ACTIVITY_MODULES: ActivityModule[] = [
-  { id: "boutique", labelKey: "settings.business.sectorBoutique", tabs: [], starterPack: "generic" },
+  { id: "boutique", labelKey: "settings.business.sectorBoutique", tabs: [packagingTab("boutique")], starterPack: "generic" },
   {
     id: "pharmacie",
     labelKey: "settings.business.sectorPharmacie",
@@ -131,6 +140,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     starterPack: "generic",
     productsTab: { icon: IconCart, labelKey: "nav.productsSupermarche" },
     tabs: [
+      packagingTab("supermarche"),
       {
         key: "module:supermarche:scale",
         labelKey: "supermarche.nav.scale",
@@ -266,15 +276,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     labelKey: "settings.business.sectorQuincaillerie",
     starterPack: "generic",
     professionalCustomers: true,
-    tabs: [
-      {
-        key: "module:quincaillerie:pricing",
-        labelKey: "quincaillerie.nav.pricing",
-        icon: IconLayers,
-        permission: "manage_products",
-        Page: lazy(() => import("../features/quincaillerie/QuincailleriePricingPage").then((m) => ({ default: m.QuincailleriePricingPage }))),
-      },
-    ],
+    tabs: [packagingTab("quincaillerie")],
   },
   {
     id: "materiaux",
