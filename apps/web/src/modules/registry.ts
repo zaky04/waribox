@@ -38,7 +38,7 @@ export interface ActivityModule {
   SalePanel?: LazyExoticComponent<ComponentType<SalePanelProps>>;
 }
 
-// Conditionnements et prix de gros : le même écran pour les activités de `hasPackagings` (core).
+// Conditionnements et prix de gros : le même écran pour les activités de `sellsPacks` (core).
 const packagingTab = (sector: "boutique" | "supermarche" | "quincaillerie"): ModuleTabDef => ({
   key: `module:${sector}:pricing`,
   labelKey: "quincaillerie.nav.pricing",
@@ -247,6 +247,27 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         icon: IconBox,
         permission: "manage_products",
         Page: lazy(() => import("../features/supermarche/SupermarcheScalePage").then((m) => ({ default: m.SupermarcheScalePage }))),
+      },
+    ],
+  },
+  {
+    id: "volaille",
+    labelKey: "settings.business.sectorVolaille",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:volaille:flocks",
+        labelKey: "volaille.nav.flocks",
+        icon: IconLayers,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/volaille/FlocksPage").then((m) => ({ default: m.FlocksPage }))),
+      },
+      {
+        key: "module:volaille:packs",
+        labelKey: "volaille.nav.packs",
+        icon: IconLayers,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/quincaillerie/QuincailleriePricingPage").then((m) => ({ default: m.QuincailleriePricingPage }))),
       },
     ],
   },

@@ -10,9 +10,9 @@ import { registerBarcodeCheck } from "../../services/barcodeExtensions";
 import { registerPurchaseUnits } from "../../services/purchaseUnits";
 import { registerPriceRule } from "../../services/saleExtensions";
 import { getSettings } from "../../services/SettingsService";
-import { authorizedUnitPrice, hasPackagings, totalsByVariant, type HardwarePricing } from "./pricing";
+import { authorizedUnitPrice, sellsPacks, totalsByVariant, type HardwarePricing } from "./pricing";
 
-// Module « Quincaillerie », ouvert aussi à la boutique et au supermarché (`hasPackagings`) : conditionnements (carton, paquet, rouleau) et prix de gros à partir d'une quantité, sur un
+// Module « Quincaillerie », ouvert aussi à la boutique et au supermarché (`sellsPacks`) : conditionnements (carton, paquet, rouleau) et prix de gros à partir d'une quantité, sur un
 // stock unique tenu en unité de base. Vendre un carton = vendre `factor` unités de la variante à `price / factor`.
 // Réglages réservés au Maître (tables incluses dans l'instantané). Fixer un prix sous le catalogue est une décision de
 // prix : droit `edit_product_prices` et, au-delà du seuil, approbation (comme un changement de prix de produit).
@@ -32,7 +32,7 @@ export async function getHardwarePricing(db: Database): Promise<{ packagings: Pa
 // activité à conditionnements : des prix laissés par une activité précédente n'autorisent rien.
 registerPriceRule("quincaillerie", async (db, lines, { customerId }) => {
   const { sectorType } = await getSettings(db);
-  if (!hasPackagings(sectorType)) return lines.map(() => null);
+  if (!sellsPacks(sectorType)) return lines.map(() => null);
   const pricing: HardwarePricing = await getHardwarePricing(db);
   const totals = totalsByVariant(lines);
   // La marque « professionnel » n'a d'effet qu'en quincaillerie (la seule à la proposer sur la fiche et à la caisse).
@@ -46,7 +46,7 @@ registerPriceRule("quincaillerie", async (db, lines, { customerId }) => {
 
 // Les mêmes conditionnements servent à saisir les achats (« 5 cartons »), convertis en unités de base par la page Achats.
 registerPurchaseUnits("quincaillerie", async (db) => {
-  if (!hasPackagings((await getSettings(db)).sectorType)) return [];
+  if (!sellsPacks((await getSettings(db)).sectorType)) return [];
   const rows = await db.select().from(schema.quincailleriePackagings);
   return rows.map(({ id, variantId, name, factor, price }) => ({ id, variantId, name, factor, price }));
 });
@@ -54,7 +54,7 @@ registerPurchaseUnits("quincaillerie", async (db) => {
 // Un produit ne doit pas reprendre le code-barres d'un carton : la caisse lit d'abord les produits et vendrait une
 // pièce au lieu du carton.
 registerBarcodeCheck("quincaillerie", async (db, barcode) => {
-  if (!hasPackagings((await getSettings(db)).sectorType)) return;
+  if (!sellsPacks((await getSettings(db)).sectorType)) return;
   const pack = await db.select().from(schema.quincailleriePackagings).where(eq(schema.quincailleriePackagings.barcode, barcode)).get();
   if (pack) throw new Error(t("quincaillerie.errors.barcodeTaken"));
 });

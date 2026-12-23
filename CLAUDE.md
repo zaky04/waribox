@@ -369,7 +369,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
 - **Matières premières** : un module dont des produits entrent dans une préparation les déclare par
   `registerIngredientSource` (saleExtensions.ts) ; la page Ventes ne propose pas celles qui n'ont pas de prix de vente.
 - **Conditionnements en boutique et supermarché** : tout ce qui suit sur les conditionnements et le prix de gros vaut aussi
-  pour ces deux activités (`hasPackagings`, `pricing.ts`). Restent propres à la quincaillerie : client professionnel, saisie
+  pour ces deux activités (`sellsPacks`, `pricing.ts`). Restent propres à la quincaillerie : client professionnel, saisie
   directe des quantités, préremplissage des bons de service. Un produit ne peut pas reprendre le code-barres d'un carton
   (`registerBarcodeCheck`, `barcodeExtensions.ts`). Avec un prix autorisé (gros), la promotion reste mesurée sur le prix
   demandé s'il est plus haut (`computeUnauthorizedDiscountForItems`).
@@ -611,6 +611,23 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   verrouillée). Le commercial d'une vente = celui de la commande, sinon de la fiche client. Limites : Maître seulement
   (tables hors instantané, une vente d'appareil relié n'est pas commissionnée), pas de PIN du livreur, pas de tarif de gros
   par quantité ni de cartons, chargement depuis la surface de vente uniquement.
+- **Élevage de volailles** ([modules/volaille](packages/core/src/modules/volaille), activité `volaille`, onglets « Bandes » / « Plateaux et gros »,
+  migration 82 : `poultry_flocks`, `poultry_operations`). **Aucun argent ne passe par le module** : poussins, aliment et soins
+  sont des produits achetés normalement puis SORTIS du stock vers une bande (réserve puis surface, FEFO, lots périmés exclus) ;
+  œufs et volailles ENTRENT en surface de vente dans un lot `VL-<n>` à leur coût de revient et se vendent à la caisse. Effectif,
+  coût et indicateurs se recalculent depuis le carnet (`indicators.ts`). **Coût des œufs** : aliment + soins depuis le premier
+  jour de ponte, pas encore répercutés (l'élevage d'avant la ponte reste sur les poules) ; `eggs_per_unit` (1 par défaut) donne
+  la quantité entrée. **Plateaux** : stock tenu en œufs, plateau = conditionnement de la quincaillerie (`sellsPacks`, mêmes
+  tables, contrôle de prix, achats, devis et prix de gros). **Date limite** : `egg_shelf_days` (21 proposé, vide = sans date) sur
+  le lot ; passé la date, la vente exige la dérogation habituelle. **Volailles sorties** : coût de la bande au prorata des sujets. Le coût non répercuté est à l'actif
+  (`registerBalanceAsset` « Élevage en cours ») ; la **clôture** (effectif nul) passe le reste en perte (`registerOtherIncome`
+  négatif, droit `record_stock_losses`). **Dépenses rattachées** : coût total seulement, la charge reste à sa date ; le montant est relu dans Dépenses (corrigée =
+  suit, supprimée = ne compte plus). **Résultat par bande** (`results.ts`) : les lots `VL-<n>`, recopiés par les transferts,
+  sont suivis jusqu'aux ventes (HT, remises et remboursements déduits, vente partagée au prorata des quantités) ; résultat à
+  ce jour = ventes − coût total. Annulation
+  avec motif (mouvements inverses), refusée si les œufs/volailles ont bougé ou si le coût est déjà parti ; l'arrivée des
+  poussins ne s'annule pas. Droit `manage_stock`, Maître seulement, tables hors instantané. Limites : pas de calendrier de
+  vaccination ni d'alerte, pas d'indice de consommation, le journal SYSCOHADA ne passe pas d'écriture pour la perte de clôture.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

@@ -5528,7 +5528,7 @@ deux fois, tiroir compris). Le test échoue si l'on retire cette reprise.
 ### 2026-12-16 — Conditionnements en boutique et au supermarché
 
 Le mécanisme de la quincaillerie (carton, pack, rouleau ; prix de gros) est ouvert à la boutique et au supermarché
-(`hasPackagings`, `pricing.ts`) : onglet « Cartons et gros », tuiles en caisse, scan du code-barres du carton, achat et
+(`sellsPacks`, `pricing.ts`) : onglet « Cartons et gros », tuiles en caisse, scan du code-barres du carton, achat et
 devis au carton. Aucune migration : mêmes tables, déjà dans l'instantané. La marque « client professionnel » reste
 propre à la quincaillerie.
 
@@ -5711,3 +5711,27 @@ et « 2,5 » tapé vite devenait 25. La virgule et le point ne sont plus bloqué
 peut encore être avalé ; la caisse simplifiée garde les boutons − / +.
 Vérifié à l'écran en boutique (2,5 kg à 800 F = 2 000 F, stock 100 → 97,5). Non vérifié à l'écran : supermarché, refus
 d'une fraction sur un article à l'unité.
+## 2026-12-22 — Élevage de volailles
+
+Branche `feat/elevage-volailles` (copie de travail séparée, partie de `feat/gaz-audits` : d'autres sessions codaient en même temps
+dans le dossier principal). Demande : « Bandes, mortalité, aliment, ponte, coût de revient ». Détail dans `CLAUDE.md`
+(« Élevage de volailles »), tests `Poultry.test.ts` (8, bilan équilibré à chaque étape).
+
+- Choix : les intrants passent par le stock et les achats existants, donc aucun nouveau flux d'argent ; le coût en cours est un actif.
+- Choix (à confirmer par un éleveur) : l'élevage d'avant la ponte n'est pas amorti sur les œufs, il part avec les poules à la réforme.
+- Migration 82 (77 à 81 pris par matériaux, location, auberge, lavage auto et grossiste, fusionnés avant) ; les branches encore ouvertes devront renuméroter après 81.
+- Tests complets : 12 échecs sous charge (délais de 5 s dépassés, plus le numéro de migration 80 corrigé en 77) ; les fichiers
+  concernés rejoués seuls passent (40/40).
+- Non fait : essai dans le navigateur (démarrage du serveur d'essai refusé).
+
+## 2026-12-23 — Élevage de volailles : trois défauts et résultat par bande
+
+Suite à la comparaison avec le processus d'un élevage (non validée par un éleveur).
+
+- Dépense rattachée puis corrigée ou supprimée : le montant est maintenant relu dans Dépenses.
+- Œufs : date limite sur les lots (21 jours proposés, choix à confirmer) ; stock en œufs et plateau = conditionnement de la
+  quincaillerie, au lieu de plateaux fractionnés.
+- Résultat par bande (ventes, marge, invendu, résultat à ce jour). Tests `PoultryResults.test.ts`.
+- Essai navigateur (FR, base vierge) : installation, bande, aliment, ponte, plateau, vente de 4 plateaux, chiffres conformes,
+  date limite du lot. Non essayés à l'écran : dépense rattachée, date dépassée à la caisse, clôture, soins, anglais, téléphone.
+- Restent : pesées et indice de consommation, calendrier de vaccination, alertes, calibres, export d'une bande.
