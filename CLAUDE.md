@@ -91,14 +91,14 @@ promotions, etc.), miroir des services de `packages/core`.
   versement annulé (erreur de saisie : l'argent n'est pas sorti).
 - **Retraits du propriétaire** ([OwnerWithdrawalsService.ts](packages/core/src/services/OwnerWithdrawalsService.ts), Comptabilité →
   Retraits du propriétaire, tous les métiers, droit `manage_owner_withdrawals` : Admin et Propriétaire, Maître seulement,
-  migration 82) : **jamais une charge**. Paiements miroir `owner_withdrawal` / `_cancel` (trésorerie) ; le tiroir les compte
+  migration 83) : **jamais une charge**. Paiements miroir `owner_withdrawal` / `_cancel` (trésorerie) ; le tiroir les compte
   depuis `owner_withdrawals` (espèces, non annulés, par celui qui saisit) ; au bilan `ownerWithdrawals` explique l'écart de
   capitaux propres ; au journal, compte 104 (**non validé par un comptable**). Annuler = motif, rien n'est supprimé. Absents
   du dossier comptable Excel.
 - **Journée verrouillée** ([dayLocks.ts](packages/core/src/services/dayLocks.ts), neutre) : un module déclare `registerDayLock` ;
   les dépenses (ajout, correction, suppression, y compris celles des versements de commission et de paie) appellent
   `assertDayOpen`. Tout nouveau `delete` ou contre-passation sur `expenses` doit le faire aussi.
-- **Annulation d'une dépense (dépôt de gaz, migration 83)** : `deleteExpense` refuse ; `cancelExpense` (droit
+- **Annulation d'une dépense (dépôt de gaz, migration 86)** : `deleteExpense` refuse ; `cancelExpense` (droit
   `delete_expenses`, motif, même plafond d'approbation) marque la ligne (`cancelled_at`, motif, auteur) et ajoute une
   **contre-passation** : dépense et paiement `expense` de montant **négatif**, datés du jour (`reverses_expense_id`). Les
   lecteurs qui additionnent se compensent seuls ; le journal SYSCOHADA inverse débit / crédit. Les espèces reviennent au
@@ -385,6 +385,11 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (parts égales : toute la commande) ; pas de remise sur une partie. `createSale` tolère 1e-9 sur le contrôle de stock.
 - **Matières premières** : un module dont des produits entrent dans une préparation les déclare par
   `registerIngredientSource` (saleExtensions.ts) ; la page Ventes ne propose pas celles qui n'ont pas de prix de vente.
+- **Conditionnements en boutique et supermarché** : tout ce qui suit sur les conditionnements et le prix de gros vaut aussi
+  pour ces deux activités (`sellsPacks`, `pricing.ts`). Restent propres à la quincaillerie : client professionnel, saisie
+  directe des quantités, préremplissage des bons de service. Un produit ne peut pas reprendre le code-barres d'un carton
+  (`registerBarcodeCheck`, `barcodeExtensions.ts`). Avec un prix autorisé (gros), la promotion reste mesurée sur le prix
+  demandé s'il est plus haut (`computeUnauthorizedDiscountForItems`).
 - **Quincaillerie** ([modules/quincaillerie](packages/core/src/modules/quincaillerie), onglet « Cartons et gros ») : le stock
   reste unique, en **unité de base** (pièce, mètre, kg). Un **conditionnement** (`quincaillerie_packagings` : carton,
   rouleau… `factor` unités pour `price`, code-barres propre) se vend comme une ligne de `factor` unités à `price / factor`
@@ -403,7 +408,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `quote_items.pack_name/pack_factor`) : l'écran Devis propose les cartons (`PurchaseUnit.price`), la conversion transporte la
   trace à la vente. **Bons de service** : choisir un article ou un carton préremplit libellé et prix de la ligne, sans aucun
   mouvement de stock (ni prix de gros). Fixer ces prix exige `edit_product_prices` (+ approbation au-delà du seuil). Les deux
-  tables sont dans l'instantané. La saisie directe des quantités dans le panier (2,5 m) est propre à ce métier. Pas de
+  tables sont dans l'instantané. La saisie directe des quantités dans le panier (2,5 m) sert aussi à la boucherie, à la boutique et au supermarché (là, un article à l'unité ou un carton reste entier). Pas de
   liste de réapprovisionnement propre : la page Achats en propose déjà une. **Achat au carton** : point d'extension neutre
   `registerPurchaseUnits` / `listPurchaseUnits` ([purchaseUnits.ts](packages/core/src/services/purchaseUnits.ts)) ; la page
   Achats saisit « N cartons à tel prix » (et compte en cartons à la réception en deux temps) puis convertit en unités de
@@ -547,6 +552,12 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   extension `lavage` qui relit le ticket dans la transaction. L'immatriculation figure sur le ticket de caisse ; un véhicule
   déjà venu préremplit le client. Maître seulement (tables hors instantané). Limites : un seul laveur par véhicule (pas de
   partage de commission), pas de tarif par gabarit (une prestation par gabarit), pas de fidélité « Nᵉ lavage offert ».
+  **Contrôles d'argent** (migration 84) : annuler exige un **motif**, et `approve_actions` dès que le lavage a commencé
+  (`started_at`, jamais effacé, même remis en attente). Après le début, retirer ou remplacer une prestation exige le même
+  droit ; toute correction de prestations ou de laveur est journalisée (`wash_ticket_update`). Un **paiement d'avance**
+  lie la vente (`sale_id`) sans sortir le véhicule de la file : prestations et laveur sont figés, « prêt » le clôt, et
+  l'annuler exige que la vente soit entièrement remboursée. **Bilan du jour** (`WashReport.ts`, `approve_actions`) : entrés,
+  lavés, encaissés (remboursements déduits), **lavés non encaissés** (tous jours), annulés avec motif, total par laveur.
 - **Ticket d'une vente enregistrée** : [saleReceipt.ts](apps/web/src/features/sales/saleReceipt.ts)
   (`buildSaleReceiptData`, boutons [SaleReceiptButtons](apps/web/src/components/SaleReceiptButtons.tsx)) sert l'historique
   et les écrans de module. Un module y ajoute ses lignes (frais compris dans le total) et ses mentions par
@@ -582,6 +593,19 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   réservées au Maître ; trois tables dans l'instantané, sans clé étrangère vers les clients (numérotation différente). Limites :
   un seul acompte rendu en bloc, prix figé au devis
   (sous le catalogue = approbation).
+- **Couture / tailleur** ([modules/couture](packages/core/src/modules/couture), activité `couture`, onglets Commandes / Mesures /
+  Tailleurs, migration 81). **Mesures** : une fiche par client et par personne habillée ; la pièce commandée en garde une copie
+  texte (`measurements`), corriger la fiche ne change pas les commandes prises. **Commande** (`couture_orders` + `couture_order_items`) :
+  date promise, vêtements (photo du modèle, tissu du client) et tissu de l'atelier (variantes du catalogue). Étapes **par pièce**
+  (à couper → couture → essayage → retouches → prêt) ; la commande est prête quand toutes le sont. **Livraison**
+  (`deliverCoutureOrder`) = `createSale` + extension `couture` qui relit la commande : le tissu sort du stock à ce moment-là (pas
+  avant), la confection est vendue sous un article interne sans stock (`business_settings.couture_labor_variant_id`). **Acompte**
+  (`couture_order_deposit`) : mêmes règles que le garage. **Paie à la pièce** (`CoutureWages.ts`, grand livre
+  `couture_tailor_entries`) : acquise quand la pièce passe à « prêt » (charge et dette à ce moment), gardée en retouches,
+  reprise si la pièce recule autrement ; une pièce payée ne change plus de tailleur, tarif ni quantité. Versement = dépense
+  « Salaires » verrouillée, annulable avec motif. Bilan : deux dettes, sous des identifiants distincts (`couture`,
+  `couture-wages`). Écran : retard et échéance à 3 jours, message WhatsApp préparé. Limites : Maître seulement (tables hors
+  instantané), le tissu promis à une commande n'est pas réservé, pas d'étiquettes, de fiche imprimable ni de devis PDF.
 - **Auberge / petit hôtel** ([modules/auberge](packages/core/src/modules/auberge), onglets Chambres / Registre, migration 79) :
   `auberge_rooms` (prix à la nuit et au passage, 0 = non proposé ; « à nettoyer » après un départ), `auberge_stays` (une seule
   note ouverte par chambre, prix figé à l'arrivée) et `auberge_stay_items` (consommations). **Le stock ne sort qu'au départ**
@@ -623,6 +647,23 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   verrouillée). Le commercial d'une vente = celui de la commande, sinon de la fiche client. Limites : Maître seulement
   (tables hors instantané, une vente d'appareil relié n'est pas commissionnée), pas de PIN du livreur, pas de tarif de gros
   par quantité ni de cartons, chargement depuis la surface de vente uniquement.
+- **Élevage de volailles** ([modules/volaille](packages/core/src/modules/volaille), activité `volaille`, onglets « Bandes » / « Plateaux et gros »,
+  migration 82 : `poultry_flocks`, `poultry_operations`). **Aucun argent ne passe par le module** : poussins, aliment et soins
+  sont des produits achetés normalement puis SORTIS du stock vers une bande (réserve puis surface, FEFO, lots périmés exclus) ;
+  œufs et volailles ENTRENT en surface de vente dans un lot `VL-<n>` à leur coût de revient et se vendent à la caisse. Effectif,
+  coût et indicateurs se recalculent depuis le carnet (`indicators.ts`). **Coût des œufs** : aliment + soins depuis le premier
+  jour de ponte, pas encore répercutés (l'élevage d'avant la ponte reste sur les poules) ; `eggs_per_unit` (1 par défaut) donne
+  la quantité entrée. **Plateaux** : stock tenu en œufs, plateau = conditionnement de la quincaillerie (`sellsPacks`, mêmes
+  tables, contrôle de prix, achats, devis et prix de gros). **Date limite** : `egg_shelf_days` (21 proposé, vide = sans date) sur
+  le lot ; passé la date, la vente exige la dérogation habituelle. **Volailles sorties** : coût de la bande au prorata des sujets. Le coût non répercuté est à l'actif
+  (`registerBalanceAsset` « Élevage en cours ») ; la **clôture** (effectif nul) passe le reste en perte (`registerOtherIncome`
+  négatif, droit `record_stock_losses`). **Dépenses rattachées** : coût total seulement, la charge reste à sa date ; le montant est relu dans Dépenses (corrigée =
+  suit, supprimée = ne compte plus). **Résultat par bande** (`results.ts`) : les lots `VL-<n>`, recopiés par les transferts,
+  sont suivis jusqu'aux ventes (HT, remises et remboursements déduits, vente partagée au prorata des quantités) ; résultat à
+  ce jour = ventes − coût total. Annulation
+  avec motif (mouvements inverses), refusée si les œufs/volailles ont bougé ou si le coût est déjà parti ; l'arrivée des
+  poussins ne s'annule pas. Droit `manage_stock`, Maître seulement, tables hors instantané. Limites : pas de calendrier de
+  vaccination ni d'alerte, pas d'indice de consommation, le journal SYSCOHADA ne passe pas d'écriture pour la perte de clôture.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un
@@ -739,7 +780,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   paiement). **Provision** = lecture seule : (charges fixes `gas_fixed_charges` + salaires de base actifs) ÷ 30 par jour, comparée à
   la marge brute du mois (`getTwoCashView`), rien n'est bloqué. Audit : ids et période seulement, jamais de nom ni de montant.
   Limites : pas de cotisations sociales (CNPS) calculées, pas de fiche imprimable, pas de congés ni d'heures, Maître seulement.
-  **Contrôle de l'argent** (migration 82) : la **validation du contrôle du jour** (Audits) verrouille les dépenses de cette
+  **Contrôle de l'argent** (migration 83) : la **validation du contrôle du jour** (Audits) verrouille les dépenses de cette
   date ; `reopenGasDay` (droit `reopen_closed_day`, Admin et Propriétaire, motif, alerte) la rouvre, et on la revalide
   ensuite. **Restreindre le Gérant** (Paramètres, `GasManagerRights.ts`) : retire prix, inventaire et suppression de dépense,
   sur clic seulement. **Clôture de caisse** (`GasCashClosing.ts`, point d'extension neutre `registerCashCloseExtension`,

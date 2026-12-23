@@ -63,7 +63,7 @@ const round3 = (n: number) => Math.round(n * 1000) / 1000;
 const CANCEL_REFERENCE = "butcher_cutting_cancel";
 
 /** Coût d'un lot sorti : coût du lot, à défaut le prix d'achat, puis le coût moyen des lots (comme LossesService). */
-async function costOfMovements(db: Database, variantId: number, movements: Array<typeof schema.stockMovements.$inferSelect>) {
+export async function costOfMovements(db: Database, variantId: number, movements: Array<typeof schema.stockMovements.$inferSelect>) {
   const batches = await db.select().from(schema.stockBatches).where(eq(schema.stockBatches.variantId, variantId));
   const product = await db
     .select({ price: schema.products.purchasePrice })

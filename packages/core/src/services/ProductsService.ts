@@ -4,6 +4,7 @@ import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { eq } from "drizzle-orm";
 import { logAction } from "./AuditService";
+import { assertBarcodeAvailable } from "./barcodeExtensions";
 import { requireApproval, type ApprovalInput } from "./ApprovalService";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { assertValidAmount, assertValidTaxRate } from "../domain/validation";
@@ -108,6 +109,7 @@ export async function createProductInTransaction(
   assertValidAmount(input.purchasePrice, { allowZero: true });
   assertValidAmount(input.salePrice, { allowZero: true });
   assertValidTaxRate(input.taxRate);
+  await assertBarcodeAvailable(db, input.barcode);
   const product = await db
     .insert(schema.products)
     .values({
@@ -255,6 +257,7 @@ export async function updateVariantBarcode(
 ) {
   assertMasterOnly("catalog");
   requirePermission(actingPermissions, "manage_products");
+  await assertBarcodeAvailable(db, barcode);
   return db
     .update(schema.productVariants)
     .set({ barcode })
@@ -293,6 +296,7 @@ export async function createVariant(db: Database, input: VariantInput, actingPer
       throw new Error(t("coreErrors.pharmacy.packInvalid"));
     }
   }
+  await assertBarcodeAvailable(db, input.barcode);
   await db
     .update(schema.products)
     .set({ hasVariants: true })
