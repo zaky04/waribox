@@ -530,6 +530,12 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   extension `lavage` qui relit le ticket dans la transaction. L'immatriculation figure sur le ticket de caisse ; un véhicule
   déjà venu préremplit le client. Maître seulement (tables hors instantané). Limites : un seul laveur par véhicule (pas de
   partage de commission), pas de tarif par gabarit (une prestation par gabarit), pas de fidélité « Nᵉ lavage offert ».
+  **Contrôles d'argent** (migration 81) : annuler exige un **motif**, et `approve_actions` dès que le lavage a commencé
+  (`started_at`, jamais effacé, même remis en attente). Après le début, retirer ou remplacer une prestation exige le même
+  droit ; toute correction de prestations ou de laveur est journalisée (`wash_ticket_update`). Un **paiement d'avance**
+  lie la vente (`sale_id`) sans sortir le véhicule de la file : prestations et laveur sont figés, « prêt » le clôt, et
+  l'annuler exige que la vente soit entièrement remboursée. **Bilan du jour** (`WashReport.ts`, `approve_actions`) : entrés,
+  lavés, encaissés (remboursements déduits), **lavés non encaissés** (tous jours), annulés avec motif, total par laveur.
 - **Ticket d'une vente enregistrée** : [saleReceipt.ts](apps/web/src/features/sales/saleReceipt.ts)
   (`buildSaleReceiptData`, boutons [SaleReceiptButtons](apps/web/src/components/SaleReceiptButtons.tsx)) sert l'historique
   et les écrans de module. Un module y ajoute ses lignes (frais compris dans le total) et ses mentions par

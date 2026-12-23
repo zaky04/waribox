@@ -5663,3 +5663,13 @@ installation, laveur, prestation, entrée d'un véhicule, caisse, encaissement, 
 **À savoir** : branche partie de `feat/gaz-audits` (PR 57). D'autres métiers sont construits en parallèle : chaque
 fusion impose de renuméroter les migrations en double (ici **80**, après matériaux 77, location 78 et auberge 79 ; les numéros doivent se
 suivre, `integrity.test.ts`). Non essayé à l'écran : remboursement, versement de commission, anglais.
+
+## 2026-12-23 — Lavage auto : contrôles d'argent
+
+Après comparaison du déroulé d'une station avec le code : un lavage terminé s'annulait sans motif, une prestation se
+remplaçait sans trace, un paiement d'avance sortait le véhicule de la file, et le patron n'avait pas de vue de la journée.
+Corrigé (migration 81, détail dans `CLAUDE.md`).
+
+- Vérifié : build, suite `core` (1054), essai navigateur en administrateur sur base vide (annulation motivée, paiement
+  d'avance, bilan du jour). Non essayé à l'écran : vue d'un vendeur sans `approve_actions`, téléphone, anglais.
+- Non fait : reçu de dépôt et dégâts à l'arrivée, message « véhicule prêt », plusieurs laveurs, tarifs par gabarit.

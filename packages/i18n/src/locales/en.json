@@ -6737,7 +6737,12 @@
       "closed": "This vehicle can no longer be changed.",
       "changed": "The ticket changed in the meantime: reopen it before taking payment.",
       "washer": "Choose a washer first.",
-      "alreadyQueued": "This vehicle is already in the queue."
+      "alreadyQueued": "This vehicle is already in the queue.",
+      "prepaidLocked": "This vehicle is already paid: services and washer can no longer change.",
+      "prepaidRefund": "This vehicle is paid: refund the whole sale first, then cancel.",
+      "alreadyPaid": "This vehicle is already paid.",
+      "reason": "Enter the reason for cancelling.",
+      "reduceNeedsManager": "Washing has started: only a manager can remove or replace a service."
     },
     "queue": {
       "title": "Vehicle queue",
@@ -6767,10 +6772,28 @@
         "washing": "Start washing",
         "done": "Mark ready",
         "cancelled": "Cancel"
-      }
+      },
+      "prepaid": "Paid",
+      "cancelReason": "Reason for cancelling",
+      "confirmCancel": "Confirm cancellation",
+      "back": "Back",
+      "cancelNeedsManager": "Washing started: only a manager can cancel it."
     },
     "receipt": {
       "vehicle": "Vehicle: {{vehicle}}"
+    },
+    "report": {
+      "title": "Day summary",
+      "close": "Close",
+      "day": "Day",
+      "entered": "Arrived: {{count}}",
+      "washed": "Washed: {{count}}",
+      "paid": "Paid: {{count}} ({{amount}})",
+      "unpaid": "Washed but not paid: {{count}}",
+      "cancelled": "Cancelled: {{count}}",
+      "afterStart": "after washing started",
+      "byWasher": "By washer",
+      "washerLine": "{{name}}: {{count}} washed, {{amount}} paid"
     }
   }
 }

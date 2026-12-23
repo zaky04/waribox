@@ -1892,6 +1892,18 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_wash_ticket_services ON wash_ticket_services(ticket_id)",
     ],
   },
+  // Lavage auto : contrôles d'argent (heures de début et de fin, motif d'annulation).
+  {
+    id: 81,
+    statements: [
+      "ALTER TABLE wash_tickets ADD COLUMN started_at TEXT",
+      "ALTER TABLE wash_tickets ADD COLUMN done_at TEXT",
+      "ALTER TABLE wash_tickets ADD COLUMN cancel_reason TEXT",
+      "ALTER TABLE wash_tickets ADD COLUMN cancelled_by INTEGER",
+      "UPDATE wash_tickets SET started_at = COALESCE(closed_at, created_at) WHERE status IN ('washing', 'done', 'paid')",
+      "UPDATE wash_tickets SET done_at = COALESCE(closed_at, created_at) WHERE status IN ('done', 'paid')",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
