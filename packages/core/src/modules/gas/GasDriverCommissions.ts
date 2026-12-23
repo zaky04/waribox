@@ -1,4 +1,4 @@
-import { assertExpenseDayOpen } from "../../services/ExpensesService";
+import { reverseExpenseInTransaction } from "../../services/ExpensesService";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
@@ -198,7 +198,7 @@ export async function payDriverCommission(db: Database, input: PayDriverInput, a
   return payout;
 }
 
-/** Annule un versement saisi par erreur : la dépense est supprimée, la ligne reste avec son motif. */
+/** Annule un versement saisi par erreur : la dépense est contre-passée, la ligne reste avec son motif. */
 export async function cancelDriverPayout(
   db: Database,
   input: { payoutId: number; reason: string; userId: number; approval?: ApprovalInput },
@@ -215,9 +215,7 @@ export async function cancelDriverPayout(
   await withTransaction(async () => {
     const payout = await find();
     if (!payout || payout.cancelledAt) throw new Error(t("gas.errors.payoutNotFound"));
-    await db.delete(schema.payments).where(and(eq(schema.payments.referenceType, "expense"), eq(schema.payments.referenceId, payout.expenseId)));
-    await assertExpenseDayOpen(db, payout.expenseId);
-    await db.delete(schema.expenses).where(eq(schema.expenses.id, payout.expenseId));
+    await reverseExpenseInTransaction(db, payout.expenseId, { reason, userId: input.userId, approvedBy });
     await db
       .update(schema.gasDriverCommissionPayouts)
       .set({ cancelledAt: new Date().toISOString().replace("T", " ").slice(0, 19), cancelReason: reason, cancelledBy: input.userId })

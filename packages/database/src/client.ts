@@ -2170,6 +2170,16 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE couture_orders ADD COLUMN reminded_at TEXT",
     ],
   },
+  {
+    // Gaz : annulation d'une dépense par contre-passation (rien n'est supprimé).
+    id: 87,
+    statements: [
+      "ALTER TABLE expenses ADD COLUMN cancelled_at TEXT",
+      "ALTER TABLE expenses ADD COLUMN cancelled_by INTEGER",
+      "ALTER TABLE expenses ADD COLUMN cancel_reason TEXT",
+      "ALTER TABLE expenses ADD COLUMN reverses_expense_id INTEGER",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

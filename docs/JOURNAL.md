@@ -5781,3 +5781,13 @@ Branche `feat/couture-suivi`, au-dessus de `feat/couture`, migration 86. Détail
   l'écran : « Non retirée » (7 jours, couvert par les tests), envoi WhatsApp, impression sur une vraie imprimante.
 - Constaté : un passage de la suite complète, lancée avec les autres paquets, a fait échouer 9 tests de synchro
   (`RefundReplication`, `SettlementReplication`) ; les mêmes passent seuls et la suite du cœur relancée passe en entier.
+
+## 2026-12-23 — Gaz : trois corrections anti-fraude (dépenses, carburant, stock bas)
+
+Fait : au dépôt de gaz une dépense s'annule au lieu d'être supprimée (contre-passation négative datée du jour, migration
+87), y compris quand on annule une commission de livreur, une avance ou une fiche de paie ; alerte « dépense annulée » ;
+catégorie « Carburant » (l'indicateur carburant ne reconnaît que le nom) ; alerte de stock bas des bouteilles au
+propriétaire, une fois par passage sous le seuil (elle n'existait pas : seulement un envoi WhatsApp manuel depuis Stock).
+Choix à connaître : les espèces annulées reviennent au tiroir de qui avait saisi la dépense, pas de qui annule.
+Pas fait : salon, lavage et grossiste gardent la suppression (hors dépôt de gaz) ; une dépense venue d'un appareil relié
+et annulée sur le Maître n'est pas renvoyée à cet appareil.

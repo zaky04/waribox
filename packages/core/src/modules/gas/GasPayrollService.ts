@@ -1,4 +1,4 @@
-import { assertExpenseDayOpen } from "../../services/ExpensesService";
+import { reverseExpenseInTransaction } from "../../services/ExpensesService";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { formatMoneyPlain, t } from "@gestion-boutique/i18n";
@@ -220,9 +220,7 @@ export async function cancelAdvance(db: Database, input: { advanceId: number; re
     // Une fiche payée du mois de l'avance l'a déjà reprise : annuler la fiche d'abord.
     const period = utcToLocalDay(adv.createdAt).slice(0, 7);
     await assertMonthOpen(db, adv.staffId, period);
-    await db.delete(schema.payments).where(and(eq(schema.payments.referenceType, "expense"), eq(schema.payments.referenceId, adv.expenseId)));
-    await assertExpenseDayOpen(db, adv.expenseId);
-    await db.delete(schema.expenses).where(eq(schema.expenses.id, adv.expenseId));
+    await reverseExpenseInTransaction(db, adv.expenseId, { reason, userId: input.userId });
     await db.update(schema.gasPayrollAdvances).set({ cancelledAt: nowSql(), cancelReason: reason, cancelledBy: input.userId }).where(eq(schema.gasPayrollAdvances.id, adv.id));
     await logAction(db, { userId: input.userId, action: "gas_payroll_advance_cancel", entity: "gas_payroll_advance", entityId: adv.id, metadata: { staffId: adv.staffId } });
   });
@@ -481,9 +479,7 @@ export async function cancelPayslip(db: Database, input: { slipId: number; reaso
     const slip = await db.select().from(schema.gasPayrollSlips).where(eq(schema.gasPayrollSlips.id, input.slipId)).get();
     if (!slip || slip.cancelledAt) throw new Error(t("gas.errors.slipNotFound"));
     if (slip.expenseId != null) {
-      await db.delete(schema.payments).where(and(eq(schema.payments.referenceType, "expense"), eq(schema.payments.referenceId, slip.expenseId)));
-      await assertExpenseDayOpen(db, slip.expenseId);
-      await db.delete(schema.expenses).where(eq(schema.expenses.id, slip.expenseId));
+      await reverseExpenseInTransaction(db, slip.expenseId, { reason, userId: input.userId });
     }
     await db.update(schema.gasPayrollSlips).set({ cancelledAt: nowSql(), cancelReason: reason, cancelledBy: input.userId }).where(eq(schema.gasPayrollSlips.id, slip.id));
     await logAction(db, { userId: input.userId, action: "gas_payroll_slip_cancel", entity: "gas_payroll_slip", entityId: slip.id, metadata: { staffId: slip.staffId, period: slip.period } });
