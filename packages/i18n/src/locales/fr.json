@@ -2532,6 +2532,16 @@
     },
     "fne": {
       "deliveryFee": "Frais de livraison"
+    },
+    "coutureTicket": {
+      "title": "BON DE COMMANDE",
+      "fitting": "Essayage : {{date}}",
+      "promised": "Retrait prévu : {{date}}",
+      "customerFabric": "  Tissu du client : {{fabric}}",
+      "total": "Total : {{amount}}",
+      "deposit": "Acompte du {{date}} : {{amount}}",
+      "balance": "Reste à payer : {{amount}}",
+      "keep": "Reçu à présenter au retrait."
     }
   },
   "roles": {
@@ -6913,7 +6923,8 @@
       "payTooMuch": "Au plus {{due}} restent dus à ce tailleur.",
       "reason": "Indiquez le motif.",
       "payoutNotFound": "Versement introuvable ou déjà annulé.",
-      "expenseLocked": "Cette dépense est un versement à un tailleur : annulez-le dans Tailleurs."
+      "expenseLocked": "Cette dépense est un versement à un tailleur : annulez-le dans Tailleurs.",
+      "fittingDateInvalid": "La date d'essayage doit précéder la date promise."
     },
     "journal": {
       "deposit": "Acompte couture {{customer}}",
@@ -6961,7 +6972,7 @@
       "noMeasures": "Sans mesures",
       "keepMeasures": "Garder : {{measures}}",
       "measuresSelf": "Le client",
-      "noSheet": "Aucune fiche de mesures pour ce client : enregistrez-la dans Mesures.",
+      "noSheet": "Aucune fiche : saisissez les mesures ici.",
       "customerFabric": "Tissu apporté par le client",
       "photo": "Photo du modèle",
       "removePhoto": "Enlever la photo",
@@ -7007,7 +7018,28 @@
       "refunded": "acompte rendu",
       "kept": "acompte conservé",
       "ticketPrint": "Imprimer le ticket",
-      "ticketPdf": "Ticket PDF"
+      "ticketPdf": "Ticket PDF",
+      "fitting": "Essayage (facultatif)",
+      "fittingFor": "Essayage le {{date}}",
+      "fitting_today": "Essayage aujourd'hui",
+      "fitting_passed": "Essayage dépassé",
+      "fittingMessage": "Rappeler l'essayage",
+      "fittingWhatsapp": "Bonjour {{name}}, nous vous attendons le {{date}} pour l'essayage de votre commande {{number}}. {{business}}",
+      "readySince_one": "Prête depuis {{count}} jour",
+      "readySince_other": "Prête depuis {{count}} jours",
+      "uncollected": "Non retirée",
+      "reminded": "Relancé le {{date}}",
+      "toCollect": "À retirer ({{count}})",
+      "allOrders": "Toutes les commandes",
+      "noneToCollect": "Aucune commande à retirer.",
+      "slipPrint": "Imprimer le reçu",
+      "slipPdf": "Reçu PDF",
+      "saved": "Commande {{number}} enregistrée : remettez le reçu au client.",
+      "depositSaved": "Acompte enregistré sur {{number}} : remettez le reçu au client.",
+      "typeMeasures": "Saisir les mesures",
+      "editMeasures": "Modifier les mesures",
+      "dropMeasures": "Abandonner la saisie",
+      "measuresSaved": "La fiche de cette personne sera enregistrée avec la commande."
     },
     "measures": {
       "title": "Mesures des clients",

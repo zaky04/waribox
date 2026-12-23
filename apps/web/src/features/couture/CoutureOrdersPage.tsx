@@ -2,32 +2,39 @@ import {
   addCoutureDeposit,
   cancelCoutureOrder,
   coutureTotal,
+  daysSinceReady,
   deliverCoutureOrder,
   dueState,
   ensureLocationsForStore,
+  fittingState,
   GARMENT_STAGES,
   getCoutureInvoice,
+  getCoutureOrder,
   getSettings,
   getStockLevels,
   hasPermission,
   isOrderReady,
   isRelayDevice,
+  listCoutureDeposits,
   listAllVariants,
   listCoutureOrders,
   listCustomers,
   listMeasurements,
   listProducts,
   listTailors,
+  markCoutureReminded,
   saveCoutureOrder,
   setGarmentStage,
   todayISO,
+  UNCOLLECTED_DAYS,
   type CoutureOrderWithItems,
   type CouturePaymentMethod,
   type GarmentStage,
+  type Measure,
   type MeasurementSheet,
   type Tailor,
 } from "@gestion-boutique/core";
-import { buildReceipt, buildReceiptPdf, type ReceiptData } from "@gestion-boutique/printer";
+import { buildCoutureOrderTicket, buildCoutureOrderTicketPdf, buildReceipt, buildReceiptPdf, type CoutureOrderTicketData, type ReceiptData } from "@gestion-boutique/printer";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
@@ -64,6 +71,8 @@ interface FormLine {
   person: string;
   measurementId: string;
   measurements: string | null;
+  /** Saisie en cours dans la commande ; `null` = aucune. */
+  newMeasures: Measure[] | null;
   customerFabric: string;
   modelImage: string | null;
   tailorId: string;
@@ -73,12 +82,15 @@ interface FormLine {
 type Panel =
   | { kind: "edit"; order: CoutureOrderWithItems | null }
   | { kind: "deposit" | "deliver" | "cancel"; order: CoutureOrderWithItems }
-  | { kind: "delivered"; order: CoutureOrderWithItems }
+  | { kind: "delivered" | "saved" | "depositSaved"; order: CoutureOrderWithItems }
   | null;
+
+// Les dates de la commande sont des jours locaux « AAAA-MM-JJ » : midi évite tout décalage de fuseau.
+const showDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString();
 
 const newLine = (kind: "garment" | "fabric"): FormLine => ({
   key: crypto.randomUUID(), kind, variantId: "", label: "", quantity: "1", unitPrice: "", person: "",
-  measurementId: "", measurements: null, customerFabric: "", modelImage: null, tailorId: "", pieceRate: "",
+  measurementId: "", measurements: null, newMeasures: null, customerFabric: "", modelImage: null, tailorId: "", pieceRate: "",
 });
 
 export function CoutureOrdersPage() {
@@ -99,6 +111,8 @@ export function CoutureOrdersPage() {
   const [phone, setPhone] = useState("");
   const [promised, setPromised] = useState("");
   const [notes, setNotes] = useState("");
+  const [fitting, setFitting] = useState("");
+  const [toCollectOnly, setToCollectOnly] = useState(false);
   const [lines, setLines] = useState<FormLine[]>([]);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<DeliveryMethod>("cash");
@@ -155,6 +169,7 @@ export function CoutureOrdersPage() {
       setPhone("");
       setPromised(o?.promisedDate ?? "");
       setNotes(o?.notes ?? "");
+      setFitting(o?.fittingDate ?? "");
       setLines(
         o?.items.map((i) => ({
           ...newLine(i.kind as "garment" | "fabric"),
@@ -217,6 +232,45 @@ export function CoutureOrdersPage() {
     };
   };
 
+  const slip = async (id: number): Promise<CoutureOrderTicketData> => {
+    const [o, deposits] = await Promise.all([getCoutureOrder(db, id), listCoutureDeposits(db, id)]);
+    const order = o!;
+    return {
+      businessName: settings?.businessName ?? undefined,
+      businessAddress: settings?.address ?? undefined,
+      businessPhone: settings?.phone ?? undefined,
+      columns: settings?.receiptColumns,
+      orderNumber: order.number,
+      date: formatDateTime(order.createdAt),
+      customerName: order.customerName,
+      customerPhone: order.customerPhone ?? undefined,
+      promisedDate: showDay(order.promisedDate),
+      fittingDate: order.fittingDate ? showDay(order.fittingDate) : undefined,
+      lines: order.items.map((i) => ({
+        label: i.label,
+        quantity: i.quantity,
+        total: coutureTotal([i]),
+        person: i.person ?? undefined,
+        customerFabric: i.customerFabric ?? undefined,
+      })),
+      total: order.total,
+      deposits: deposits.map((d) => ({ date: formatDateTime(d.createdAt), amount: d.amount })),
+    };
+  };
+
+  const slipButtons = (o: CoutureOrderWithItems) => (
+    <>
+      {printer.connected && (
+        <button type="button" style={secondaryButton} onClick={() => void slip(o.id).then((data) => printer.print(buildCoutureOrderTicket(data))).catch(fail)}>
+          {t("couture.orders.slipPrint")}
+        </button>
+      )}
+      <button type="button" style={secondaryButton} onClick={() => void slip(o.id).then((data) => saveGeneratedFile(buildCoutureOrderTicketPdf(data), `commande-${o.number}.pdf`)).catch(fail)}>
+        {t("couture.orders.slipPdf")}
+      </button>
+    </>
+  );
+
   const ticketButtons = (o: CoutureOrderWithItems) => (
     <>
       {printer.connected && (
@@ -240,6 +294,34 @@ export function CoutureOrdersPage() {
   const setLine = (key: string, patch: Partial<FormLine>) => setLines((all) => all.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const photoStyle = { width: 56, height: 56, objectFit: "cover", borderRadius: 6 } as const;
 
+  // La fiche choisie, sinon celle qui porte déjà ce nom : on part de ses valeurs pour ne pas l'écraser à l'aveugle.
+  const typeMeasures = (line: FormLine, own: MeasurementSheet[]) => {
+    const sheet = own.find((s) => String(s.id) === line.measurementId) ?? own.find((s) => s.person === line.person.trim());
+    const values = sheet?.values ?? t("couture.measures.defaults").split("|").map((name) => ({ name, value: "" }));
+    setLine(line.key, { newMeasures: [...values, { name: "", value: "" }], person: sheet ? sheet.person : line.person, measurementId: "" });
+  };
+
+  const measureFields = (line: FormLine, values: Measure[]) => {
+    const setValue = (index: number, patch: Partial<Measure>) =>
+      setLine(line.key, { newMeasures: values.map((v, i) => (i === index ? { ...v, ...patch } : v)) });
+    return (
+      <fieldset style={{ flex: "1 1 100%", minWidth: 0, border: "1px solid var(--color-border)", borderRadius: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+        <legend>{t("couture.orders.measures")}</legend>
+        <small style={muted}>{t("couture.orders.measuresSaved")}</small>
+        {values.map((v, i) => (
+          <div key={i} style={{ ...rowStyle, flexWrap: "nowrap" }}>
+            <input style={{ ...control, width: "auto", minWidth: 0, flex: "0 1 220px" }} aria-label={t("couture.measures.name")} placeholder={t("couture.measures.name")} value={v.name} onChange={(e) => setValue(i, { name: e.target.value })} />
+            <input style={{ ...control, width: "auto", minWidth: 0, flex: "0 1 110px" }} aria-label={`${t("couture.measures.value")} ${v.name}`} placeholder={t("couture.measures.value")} inputMode="decimal" value={v.value} onChange={(e) => setValue(i, { value: e.target.value })} />
+          </div>
+        ))}
+        <div style={rowStyle}>
+          <button type="button" style={secondaryButton} onClick={() => setLine(line.key, { newMeasures: [...values, { name: "", value: "" }] })}>{t("couture.measures.add")}</button>
+          <button type="button" style={secondaryButton} onClick={() => setLine(line.key, { newMeasures: null })}>{t("couture.orders.dropMeasures")}</button>
+        </div>
+      </fieldset>
+    );
+  };
+
   const garmentFields = (line: FormLine) => {
     const own = sheets.filter((s) => String(s.customerId) === customerId);
     return (
@@ -252,14 +334,21 @@ export function CoutureOrdersPage() {
           {t("couture.orders.person")}
           <input style={control} value={line.person} onChange={(e) => setLine(line.key, { person: e.target.value })} />
         </label>
-        <label style={{ ...fieldStyle, flex: "2 1 180px" }}>
-          {t("couture.orders.measures")}
-          <select style={control} value={line.measurementId} onChange={(e) => setLine(line.key, { measurementId: e.target.value })}>
-            <option value="">{line.measurements ? t("couture.orders.keepMeasures", { measures: line.measurements }) : t("couture.orders.noMeasures")}</option>
-            {own.map((s) => <option key={s.id} value={s.id}>{s.person || t("couture.orders.measuresSelf")}</option>)}
-          </select>
-          {own.length === 0 && <small style={muted}>{t("couture.orders.noSheet")}</small>}
-        </label>
+        {line.newMeasures ? null : (
+          <div style={{ ...fieldStyle, flex: "2 1 180px" }}>
+            <label style={fieldStyle}>
+              {t("couture.orders.measures")}
+              <select style={control} value={line.measurementId} onChange={(e) => setLine(line.key, { measurementId: e.target.value })}>
+                <option value="">{line.measurements ? t("couture.orders.keepMeasures", { measures: line.measurements }) : t("couture.orders.noMeasures")}</option>
+                {own.map((s) => <option key={s.id} value={s.id}>{s.person || t("couture.orders.measuresSelf")}</option>)}
+              </select>
+            </label>
+            <button type="button" style={secondaryButton} onClick={() => typeMeasures(line, own)}>
+              {t(line.measurementId || own.some((s) => s.person === line.person.trim()) ? "couture.orders.editMeasures" : "couture.orders.typeMeasures")}
+            </button>
+            {own.length === 0 && <small style={muted}>{t("couture.orders.noSheet")}</small>}
+          </div>
+        )}
         <label style={{ ...fieldStyle, flex: "2 1 180px" }}>
           {t("couture.orders.customerFabric")}
           <input style={control} value={line.customerFabric} onChange={(e) => setLine(line.key, { customerFabric: e.target.value })} />
@@ -292,6 +381,7 @@ export function CoutureOrdersPage() {
             <button type="button" style={secondaryButton} onClick={() => setLine(line.key, { modelImage: null })}>{t("couture.orders.removePhoto")}</button>
           </>
         )}
+        {line.newMeasures && measureFields(line, line.newMeasures)}
       </>
     );
   };
@@ -324,7 +414,7 @@ export function CoutureOrdersPage() {
         e.preventDefault();
         if (storeId === undefined || !user) return;
         void run(async () => {
-          await saveCoutureOrder(
+          const saved = await saveCoutureOrder(
             db,
             {
               orderId: editing?.id,
@@ -333,6 +423,7 @@ export function CoutureOrdersPage() {
               customerName,
               customerPhone: phone,
               promisedDate: promised,
+              fittingDate: fitting,
               notes,
               items: lines.map((l) => ({
                 id: l.id,
@@ -343,6 +434,7 @@ export function CoutureOrdersPage() {
                 unitPrice: Number(l.unitPrice || 0),
                 person: l.person,
                 measurementId: l.measurementId ? Number(l.measurementId) : undefined,
+                newMeasures: l.newMeasures ?? undefined,
                 customerFabric: l.customerFabric,
                 modelImage: l.modelImage,
                 tailorId: l.tailorId ? Number(l.tailorId) : null,
@@ -352,6 +444,7 @@ export function CoutureOrdersPage() {
             },
             permissions,
           );
+          return editing ? null : { kind: "saved", order: saved };
         });
       }}
     >
@@ -381,6 +474,10 @@ export function CoutureOrdersPage() {
         <label style={fieldStyle}>
           {t("couture.orders.promised")}
           <input style={control} type="date" value={promised} onChange={(e) => setPromised(e.target.value)} required />
+        </label>
+        <label style={fieldStyle}>
+          {t("couture.orders.fitting")}
+          <input style={control} type="date" max={promised || undefined} value={fitting} onChange={(e) => setFitting(e.target.value)} />
         </label>
       </div>
       <label style={fieldStyle}>
@@ -428,7 +525,10 @@ export function CoutureOrdersPage() {
               type="button"
               style={primaryButtonStyle}
               disabled={busy || !(Number(amount) > 0)}
-              onClick={() => user && void run(() => addCoutureDeposit(db, { orderId: o.id, amount: Number(amount), method: method as CouturePaymentMethod, userId: user.id }, permissions))}
+              onClick={() => user && void run(async () => {
+                await addCoutureDeposit(db, { orderId: o.id, amount: Number(amount), method: method as CouturePaymentMethod, userId: user.id }, permissions);
+                return { kind: "depositSaved", order: o };
+              })}
             >
               {t("couture.orders.depositConfirm")}
             </button>
@@ -532,6 +632,8 @@ export function CoutureOrdersPage() {
   const orderCard = (o: CoutureOrderWithItems) => {
     const ready = isOrderReady(o.items);
     const state = dueState(o.promisedDate, ready, today);
+    const fit = fittingState(o.fittingDate, o.items, today);
+    const waited = daysSinceReady(o.readyAt, today);
     return (
       <div key={o.id} style={{ ...cardStyle, alignItems: "stretch", gap: 6 }}>
         <div style={{ ...rowStyle, justifyContent: "space-between" }}>
@@ -539,14 +641,26 @@ export function CoutureOrdersPage() {
           <span style={muted}>{o.number}{o.customerPhone ? ` · ${o.customerPhone}` : ""}</span>
         </div>
         <div style={rowStyle}>
-          <span>{t("couture.orders.promisedFor", { date: new Date(`${o.promisedDate}T12:00:00`).toLocaleDateString() })}</span>
+          <span>{t("couture.orders.promisedFor", { date: showDay(o.promisedDate) })}</span>
+          {o.fittingDate && !ready && <span>{t("couture.orders.fittingFor", { date: showDay(o.fittingDate) })}</span>}
+          {fit && <span style={badgeStyle("danger")}>{t(`couture.orders.fitting_${fit}`)}</span>}
           {state && <span style={badgeStyle("danger")}>{t(`couture.orders.${state}`)}</span>}
           {ready && <span style={badgeStyle("ok")}>{t("couture.orders.ready")}</span>}
+          {waited != null && waited > 0 && <span>{t("couture.orders.readySince", { count: waited })}</span>}
+          {waited != null && waited >= UNCOLLECTED_DAYS && <span style={badgeStyle("danger")}>{t("couture.orders.uncollected")}</span>}
+          {o.remindedAt && <span style={muted}>{t("couture.orders.reminded", { date: formatDateTime(o.remindedAt) })}</span>}
         </div>
         {o.notes && <div style={{ whiteSpace: "pre-wrap" }}>{o.notes}</div>}
         {itemList(o)}
         <small>{t("couture.orders.summary", { total: formatMoney(o.total), deposit: formatMoney(o.deposit), balance: formatMoney(o.total - o.deposit) })}</small>
-        {panel && (panel.kind === "deposit" || panel.kind === "deliver" || panel.kind === "cancel") && panel.order.id === o.id ? (
+        {panel?.kind === "depositSaved" && panel.order.id === o.id ? (
+          <div style={rowStyle}>
+            <strong>{t("couture.orders.depositSaved", { number: o.number })}</strong>
+            {errorLine}
+            {slipButtons(o)}
+            <button type="button" style={primaryButtonStyle} onClick={() => open(null)}>{t("couture.common.close")}</button>
+          </div>
+        ) : panel && (panel.kind === "deposit" || panel.kind === "deliver" || panel.kind === "cancel") && panel.order.id === o.id ? (
           actionPanel(o)
         ) : (
           <div style={rowStyle}>
@@ -554,11 +668,27 @@ export function CoutureOrdersPage() {
               <button
                 type="button"
                 style={secondaryButton}
-                onClick={() => void openWhatsApp(o.customerPhone!, settings?.whatsappCountryCode, t("couture.orders.whatsapp", { name: o.customerName, number: o.number, business: settings?.businessName ?? "" })).catch(fail)}
+                onClick={() => void openWhatsApp(o.customerPhone!, settings?.whatsappCountryCode, t("couture.orders.whatsapp", { name: o.customerName, number: o.number, business: settings?.businessName ?? "" }))
+                  .then(async () => {
+                    if (relay || !user) return;
+                    await markCoutureReminded(db, { orderId: o.id, userId: user.id }, permissions);
+                    await refresh();
+                  })
+                  .catch(fail)}
               >
                 {t("couture.orders.message")}
               </button>
             )}
+            {!ready && o.customerPhone && o.fittingDate && o.fittingDate >= today && (
+              <button
+                type="button"
+                style={secondaryButton}
+                onClick={() => void openWhatsApp(o.customerPhone!, settings?.whatsappCountryCode, t("couture.orders.fittingWhatsapp", { name: o.customerName, number: o.number, date: showDay(o.fittingDate!), business: settings?.businessName ?? "" })).catch(fail)}
+              >
+                {t("couture.orders.fittingMessage")}
+              </button>
+            )}
+            {slipButtons(o)}
             {!relay && ready && <button type="button" style={primaryButtonStyle} onClick={() => open({ kind: "deliver", order: o })}>{t("couture.orders.deliver")}</button>}
             {!relay && <button type="button" style={secondaryButton} onClick={() => open({ kind: "edit", order: o })}>{t("couture.orders.edit")}</button>}
             {!relay && <button type="button" style={secondaryButton} onClick={() => open({ kind: "deposit", order: o })}>{t("couture.orders.deposit")}</button>}
@@ -568,6 +698,10 @@ export function CoutureOrdersPage() {
       </div>
     );
   };
+
+  // « À retirer » : les commandes prêtes, la plus ancienne d'abord (celles à relancer).
+  const toCollect = list.open.filter((o) => o.readyAt).sort((a, b) => a.readyAt!.localeCompare(b.readyAt!));
+  const shown = toCollectOnly ? toCollect : list.open;
 
   return (
     <div style={pageStyle}>
@@ -587,8 +721,25 @@ export function CoutureOrdersPage() {
         </div>
       )}
 
-      {list.open.length === 0 && <p>{t("couture.orders.empty")}</p>}
-      {list.open.map((o) => (panel?.kind === "edit" && panel.order?.id === o.id ? <div key={o.id}>{orderForm(o)}</div> : orderCard(o)))}
+      {panel?.kind === "saved" && (
+        <div style={{ ...cardStyle, alignItems: "stretch", gap: 8 }}>
+          <strong>{t("couture.orders.saved", { number: panel.order.number })}</strong>
+          {errorLine}
+          <div style={rowStyle}>
+            {slipButtons(panel.order)}
+            <button type="button" style={primaryButtonStyle} onClick={() => open(null)}>{t("couture.common.close")}</button>
+          </div>
+        </div>
+      )}
+
+      {(toCollect.length > 0 || toCollectOnly) && (
+        <div style={rowStyle}>
+          <button type="button" aria-pressed={!toCollectOnly} style={toCollectOnly ? secondaryButton : primaryButtonStyle} onClick={() => setToCollectOnly(false)}>{t("couture.orders.allOrders")}</button>
+          <button type="button" aria-pressed={toCollectOnly} style={toCollectOnly ? primaryButtonStyle : secondaryButton} onClick={() => setToCollectOnly(true)}>{t("couture.orders.toCollect", { count: toCollect.length })}</button>
+        </div>
+      )}
+      {shown.length === 0 && <p>{t(toCollectOnly ? "couture.orders.noneToCollect" : "couture.orders.empty")}</p>}
+      {shown.map((o) => (panel?.kind === "edit" && panel.order?.id === o.id ? <div key={o.id}>{orderForm(o)}</div> : orderCard(o)))}
 
       {list.closed.length > 0 && (
         <>

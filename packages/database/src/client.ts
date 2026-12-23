@@ -2161,6 +2161,15 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE business_settings ADD COLUMN couture_labor_variant_id INTEGER",
     ],
   },
+  {
+    // Couture : rendez-vous d'essayage et suivi des commandes prêtes non retirées.
+    id: 86,
+    statements: [
+      "ALTER TABLE couture_orders ADD COLUMN fitting_date TEXT",
+      "ALTER TABLE couture_orders ADD COLUMN ready_at TEXT",
+      "ALTER TABLE couture_orders ADD COLUMN reminded_at TEXT",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

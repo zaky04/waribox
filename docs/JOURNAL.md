@@ -5770,3 +5770,14 @@ Corrigé (migration 84, détail dans `CLAUDE.md`).
 - Vérifié : build, suite `core` (1088 après fusion de `main`), essai navigateur en administrateur sur base vide (annulation motivée, paiement
   d'avance, bilan du jour). Non essayé à l'écran : vue d'un vendeur sans `approve_actions`, téléphone, anglais.
 - Non fait : reçu de dépôt et dégâts à l'arrivée, message « véhicule prêt », plusieurs laveurs, tarifs par gabarit.
+
+## 2026-12-23 — Couture : reçu, mesures à la commande, essayage, commandes non retirées
+
+Branche `feat/couture-suivi`, au-dessus de `feat/couture`, migration 86. Détail dans `CLAUDE.md` (« Couture / tailleur »).
+
+- Choix (à revoir avec un tailleur) : essayage par commande et non par vêtement ; « non retirée » à 7 jours fixes.
+- Essai navigateur (FR) : commande avec nouveau client et mesures, essayage du jour, acompte, reçu PDF (contenu relu),
+  commande prête et filtre « À retirer » ; anglais sur la liste ; largeur téléphone sur la saisie des mesures. Non essayés à
+  l'écran : « Non retirée » (7 jours, couvert par les tests), envoi WhatsApp, impression sur une vraie imprimante.
+- Constaté : un passage de la suite complète, lancée avec les autres paquets, a fait échouer 9 tests de synchro
+  (`RefundReplication`, `SettlementReplication`) ; les mêmes passent seuls et la suite du cœur relancée passe en entier.
