@@ -24,6 +24,7 @@ import {
   getHardwarePricing,
   totalsByVariant,
   type Packaging,
+  sellsPacks,
   type Wholesale,
   pointsToDiscount,
   roundMoney,
@@ -218,7 +219,7 @@ export function SalesPage() {
     setCustomers(customersRows);
     setLoyaltyRatio(settings.loyaltyPointsRatio);
     setBusinessSettings(settings);
-    setHardware(settings.sectorType === "quincaillerie" ? await getHardwarePricing(db) : { packagings: [], wholesale: [] });
+    setHardware(sellsPacks(settings.sectorType) ? await getHardwarePricing(db) : { packagings: [], wholesale: [] });
     setTrackedProducts(
       new Set(settings.sectorType === "telephonie" ? (await listSerialProfiles(db)).filter((p) => p.trackSerial).map((p) => p.productId) : []),
     );

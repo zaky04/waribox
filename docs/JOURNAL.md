@@ -5676,3 +5676,15 @@ dans le dossier principal). Demande : « Bandes, mortalité, aliment, ponte, co�
 - Tests complets : 12 échecs sous charge (délais de 5 s dépassés, plus le numéro de migration 80 corrigé en 77) ; les fichiers
   concernés rejoués seuls passent (40/40).
 - Non fait : essai dans le navigateur (démarrage du serveur d'essai refusé).
+
+## 2026-12-23 — Élevage de volailles : trois défauts et résultat par bande
+
+Suite à la comparaison avec le processus d'un élevage (non validée par un éleveur).
+
+- Dépense rattachée puis corrigée ou supprimée : le montant est maintenant relu dans Dépenses.
+- Œufs : date limite sur les lots (21 jours proposés, choix à confirmer) ; stock en œufs et plateau = conditionnement de la
+  quincaillerie, au lieu de plateaux fractionnés.
+- Résultat par bande (ventes, marge, invendu, résultat à ce jour). Tests `PoultryResults.test.ts`.
+- Essai navigateur (FR, base vierge) : installation, bande, aliment, ponte, plateau, vente de 4 plateaux, chiffres conformes,
+  date limite du lot. Non essayés à l'écran : dépense rattachée, date dépassée à la caisse, clôture, soins, anglais, téléphone.
+- Restent : pesées et indice de consommation, calendrier de vaccination, alertes, calibres, export d'une bande.

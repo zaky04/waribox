@@ -4,6 +4,7 @@ import {
   closeFlock,
   createFlock,
   listAllVariants,
+  listAttachedExpenseIds,
   listExpenses,
   listFlockOperations,
   listFlocks,
@@ -33,7 +34,7 @@ const muted = { color: "var(--color-text-muted)", fontSize: 13 } as const;
 const row = { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" } as const;
 const field = { flex: "1 1 160px" } as const;
 
-const emptyFlock = { name: "", kind: "broiler" as FlockKind, breed: "", building: "", arrivalDate: "", count: "", chick: "", egg: "", eggsPerUnit: "30", bird: "" };
+const emptyFlock = { name: "", kind: "broiler" as FlockKind, breed: "", building: "", arrivalDate: "", count: "", chick: "", egg: "", eggsPerUnit: "1", shelfDays: "21", bird: "" };
 const emptyEntry = { variantId: "", quantity: "", heads: "", eggs: "", broken: "", expenseId: "", note: "" };
 
 export function FlocksPage() {
@@ -49,6 +50,7 @@ export function FlocksPage() {
   const [selected, setSelected] = useState<number | null>(null);
   const [operations, setOperations] = useState<OperationView[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [attached, setAttached] = useState<number[]>([]);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState(emptyFlock);
   const [action, setAction] = useState<Action>("feed");
@@ -63,18 +65,20 @@ export function FlocksPage() {
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
-    const [f, v, p, o, x] = await Promise.all([
+    const [f, v, p, o, x, a] = await Promise.all([
       listFlocks(db, storeId),
       listAllVariants(db),
       listProducts(db),
       selected === null ? Promise.resolve([]) : listFlockOperations(db, selected),
       permissions.manage_expenses && selected !== null ? listExpenses(db, { storeId }) : Promise.resolve([]),
+      listAttachedExpenseIds(db),
     ]);
     setFlocks(f);
     setVariants(v.filter((item) => item.isActive));
     setProducts(p);
     setOperations(o);
     setExpenses(x);
+    setAttached(a);
   }, [db, storeId, selected, permissions.manage_expenses]);
   useEffect(() => { void refresh(); }, [refresh]);
 
@@ -143,6 +147,7 @@ export function FlocksPage() {
             chickVariantId: form.chick ? Number(form.chick) : null,
             eggVariantId: form.kind === "layer" && form.egg ? Number(form.egg) : null,
             eggsPerUnit: Number(form.eggsPerUnit),
+            eggShelfDays: form.kind === "layer" ? Number(form.shelfDays || 0) : null,
             birdVariantId: form.bird ? Number(form.bird) : null,
             userId: user?.id,
           },
@@ -175,7 +180,7 @@ export function FlocksPage() {
     if (o.type === "mortality") return t("volaille.lines.mortality", { heads: o.heads });
     if (o.type === "eggs") return t("volaille.lines.eggs", { eggs: o.eggs, broken: o.broken });
     if (o.type === "birds") return t("volaille.lines.birds", { heads: o.heads, quantity: round(o.quantity), product: o.productName ?? "" });
-    if (o.type === "expense") return o.note ?? "";
+    if (o.type === "expense") return o.expenseDeleted ? t("volaille.expenseDeleted") : (o.note ?? "");
     return `${o.productName ?? ""} × ${round(o.quantity)}`;
   };
 
@@ -188,6 +193,7 @@ export function FlocksPage() {
 
   if (flock) {
     const i = flock.indicators;
+    const r = flock.result;
     const actions: Action[] = ["feed", "care", "mortality", ...(flock.kind === "layer" ? (["eggs"] as const) : []), "birds", ...(permissions.manage_expenses ? (["expense"] as const) : [])];
     const money = (n: number | null) => (n === null ? "—" : formatMoney(n));
     const tiles: Array<[string, string]> = [
@@ -206,8 +212,12 @@ export function FlocksPage() {
         : []),
       [t("volaille.indicators.costPerSoldHead"), money(i.costPerSoldHead)],
       [t("volaille.indicators.fullCost"), formatMoney(i.fullCost)],
+      [t("volaille.indicators.revenue"), formatMoney(r.revenue)],
+      [t("volaille.indicators.soldMargin"), formatMoney(r.revenue - r.soldCost)],
+      [t("volaille.indicators.unsold"), formatMoney(r.unsoldCost)],
+      [t("volaille.indicators.result"), formatMoney(r.revenue - i.fullCost)],
     ];
-    const linked = new Set(operations.filter((o) => !o.cancelledAt && o.expenseId != null).map((o) => o.expenseId));
+    const linked = new Set(attached);
 
     return (
       <div style={pageStyle}>
@@ -218,6 +228,7 @@ export function FlocksPage() {
           {flock.closedAt && ` · ${t("volaille.closedOn", { date: flock.closedAt.slice(0, 10), cost: formatMoney(flock.writtenOffCost) })}`}
         </p>
         {header}
+        <p style={muted}>{t("volaille.resultHint")}</p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 8 }}>
           {tiles.map(([label, value]) => (
             <div key={label} style={cardStyle}>
@@ -369,8 +380,10 @@ export function FlocksPage() {
           <div style={row}>
             {form.kind === "layer" && variantSelect(t("volaille.eggProduct"), form.egg, (egg) => setForm({ ...form, egg }), true)}
             {form.kind === "layer" && numberField(t("volaille.eggsPerUnit"), form.eggsPerUnit, (eggsPerUnit) => setForm({ ...form, eggsPerUnit }))}
+            {form.kind === "layer" && numberField(t("volaille.eggShelfDays"), form.shelfDays, (shelfDays) => setForm({ ...form, shelfDays }), "1", false)}
             {variantSelect(t("volaille.birdProduct"), form.bird, (bird) => setForm({ ...form, bird }), form.kind === "broiler")}
           </div>
+          {form.kind === "layer" && <p style={muted}>{t("volaille.eggHint")}</p>}
           <div style={row}>
             <button type="submit" style={primaryButtonStyle} disabled={saving}>{t("volaille.createFlock")}</button>
             <button type="button" style={secondaryButton} onClick={() => setCreating(false)}>{t("volaille.cancelAction")}</button>
@@ -386,6 +399,7 @@ export function FlocksPage() {
             <div style={muted}>{t(`volaille.kind.${f.kind}`)} · {t("volaille.days", { count: f.ageDays })}{f.closedAt ? ` · ${t("volaille.closedBadge")}` : ""}</div>
             <div>{t("volaille.card", { headcount: f.indicators.headcount, mortality: f.indicators.mortalityPercent })}</div>
             <div style={muted}>{t("volaille.indicators.capital")} : {formatMoney(f.indicators.capital)}</div>
+            <div style={muted}>{t("volaille.indicators.result")} : {formatMoney(f.result.revenue - f.indicators.fullCost)}</div>
           </button>
         ))}
       </div>

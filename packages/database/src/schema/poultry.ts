@@ -15,7 +15,9 @@ export const poultryFlocks = sqliteTable("poultry_flocks", {
   initialCount: integer("initial_count").notNull(),
   // Produit qui reçoit les œufs, et nombre d'œufs dans une unité vendue (30 = plateau).
   eggVariantId: integer("egg_variant_id"),
-  eggsPerUnit: integer("eggs_per_unit").notNull().default(30),
+  eggsPerUnit: integer("eggs_per_unit").notNull().default(1),
+  // Jours pendant lesquels les œufs se gardent (null = sans date limite).
+  eggShelfDays: integer("egg_shelf_days"),
   // Produit qui reçoit les volailles sorties pour la vente.
   birdVariantId: integer("bird_variant_id"),
   closedAt: text("closed_at"),

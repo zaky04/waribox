@@ -6832,7 +6832,8 @@
   },
   "volaille": {
     "nav": {
-      "flocks": "Flocks"
+      "flocks": "Flocks",
+      "packs": "Trays and bulk"
     },
     "title": "Poultry farming",
     "hint": "A flock is birds that arrived together. Record feed, deaths and eggs every day: the app works out the cost price.",
@@ -6853,7 +6854,7 @@
     "chickProduct": "Chick product taken from stock",
     "chickHint": "Pick the chick product so their purchase price counts in the cost. Leave empty for a flock already in place: its starting cost will be zero.",
     "eggProduct": "Product receiving the eggs",
-    "eggsPerUnit": "Eggs per sold unit (30 = tray)",
+    "eggsPerUnit": "Eggs per stock unit",
     "birdProduct": "Product receiving birds for sale",
     "pickProduct": "Pick a product",
     "back": "← All flocks",
@@ -6875,7 +6876,11 @@
       "layingRate": "Laying rate (last 7 recorded days)",
       "costPerEgg": "Cost price per egg",
       "costPerSoldHead": "Cost price per bird sent to sale",
-      "fullCost": "Total cost (inputs + linked expenses)"
+      "fullCost": "Total cost (inputs + linked expenses)",
+      "revenue": "Flock sales",
+      "soldMargin": "Margin on what is sold",
+      "unsold": "Unsold stock (at cost)",
+      "result": "Result to date"
     },
     "actions": {
       "chicks": "Chicks",
@@ -6953,7 +6958,13 @@
       "chicksNotCancellable": "The chick arrival cannot be cancelled: record the deaths then close the flock.",
       "costAlreadyPassed": "Cannot cancel: this cost has already moved into eggs, birds or a loss. Cancel those first.",
       "outputUsed": "Cannot cancel: part of what entered stock has already been sold or moved.",
-      "stillAlive": "{{headcount}} bird(s) remain: send them to sale or record deaths before closing."
-    }
+      "stillAlive": "{{headcount}} bird(s) remain: send them to sale or record deaths before closing.",
+      "shelfInvalid": "The shelf life must be a whole number of days.",
+      "expenseOtherStore": "This expense belongs to another store."
+    },
+    "eggShelfDays": "Eggs keep for (days, empty = no date)",
+    "eggHint": "Keep 1 egg per unit to sell single eggs, then add a tray of 30 and its price under “Trays and bulk”. Past the date, the till will not sell the eggs without a manager.",
+    "resultHint": "Sales before tax of this flock's eggs and birds, credit included. The result to date takes off the whole cost: it rises as sales come in.",
+    "expenseDeleted": "Expense deleted: it no longer counts."
   }
 }

@@ -69,7 +69,7 @@ afterAll(() => {
 describe("élevage de volailles", () => {
   it("sort les poussins du stock et les porte à l'actif sans toucher au résultat", async () => {
     flockId = (
-      await createFlock(db(), { storeId: biz.storeId, name: "B1", kind: "layer", arrivalDate: "2026-01-01", initialCount: 100, chickVariantId: chick, eggVariantId: egg, birdVariantId: hen, userId: by() }, perms())
+      await createFlock(db(), { storeId: biz.storeId, name: "B1", kind: "layer", arrivalDate: "2026-01-01", initialCount: 100, chickVariantId: chick, eggVariantId: egg, eggsPerUnit: 30, birdVariantId: hen, userId: by() }, perms())
     ).id;
     expect(await stockOf(chick)).toBe(0);
     const { asset, balance } = await books();

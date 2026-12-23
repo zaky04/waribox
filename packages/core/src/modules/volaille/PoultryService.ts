@@ -3,6 +3,7 @@ import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { and, asc, desc, eq, inArray, isNull, lte, or, gt, gte } from "drizzle-orm";
 import { todayISO } from "../../domain/expiry";
+import { inChunks } from "../../domain/periodReads";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { logAction } from "../../services/AuditService";
@@ -18,6 +19,7 @@ import {
 } from "../../services/StockService";
 import { costOfMovements } from "../boucherie/ButcherService";
 import { computeFlockIndicators, flockAgeDays, type FlockIndicators } from "./indicators";
+import { EMPTY_RESULT, getFlockResults, type FlockResult } from "./results";
 
 // Module « Élevage de volailles ».
 //
@@ -39,6 +41,7 @@ const EPSILON = 1e-6;
 const nowUtc = () => new Date().toISOString().replace("T", " ").slice(0, 19);
 const positive = (n: number) => Number.isFinite(n) && n > 0;
 const count = (n: number) => Number.isInteger(n) && n >= 0;
+const addDays = (day: string, days: number) => new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
 
 function guard(actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
@@ -116,7 +119,7 @@ async function takeFromStock(
 /** Fait entrer œufs ou volailles en surface de vente, dans un lot qui porte leur coût. */
 async function putInStock(
   db: Database,
-  input: { storeId: number; variantId: number; quantity: number; cost: number; operationId: number; userId?: number; note: string },
+  input: { storeId: number; variantId: number; quantity: number; cost: number; operationId: number; userId?: number; note: string; expiryDate?: string },
 ): Promise<number> {
   const locations = await ensureLocationsForStore(db, input.storeId);
   const batch = await createBatch(db, {
@@ -125,6 +128,7 @@ async function putInStock(
     lotNumber: `VL-${input.operationId}`,
     quantity: input.quantity,
     unitCost: input.cost / input.quantity,
+    expiryDate: input.expiryDate,
   });
   await recordMovement(db, {
     variantId: input.variantId,
@@ -160,6 +164,8 @@ export interface CreateFlockInput {
   chickVariantId?: number | null;
   eggVariantId?: number | null;
   eggsPerUnit?: number;
+  /** Date limite des œufs = jour du ramassage + ce nombre de jours (absent ou 0 = sans date). */
+  eggShelfDays?: number | null;
   birdVariantId?: number | null;
   userId?: number;
 }
@@ -170,7 +176,9 @@ export async function createFlock(db: Database, input: CreateFlockInput, actingP
   if (!name) throw new Error(t("volaille.errors.nameRequired"));
   if (input.kind !== "broiler" && input.kind !== "layer") throw new Error(t("volaille.errors.kindInvalid"));
   if (!Number.isInteger(input.initialCount) || input.initialCount <= 0) throw new Error(t("volaille.errors.headsInvalid"));
-  const eggsPerUnit = input.eggsPerUnit ?? 30;
+  const eggsPerUnit = input.eggsPerUnit ?? 1;
+  const eggShelfDays = input.eggShelfDays || null;
+  if (eggShelfDays !== null && !(Number.isInteger(eggShelfDays) && eggShelfDays > 0)) throw new Error(t("volaille.errors.shelfInvalid"));
   if (!Number.isInteger(eggsPerUnit) || eggsPerUnit <= 0) throw new Error(t("volaille.errors.eggsPerUnitInvalid"));
   checkDay(input.arrivalDate);
   return withTransaction(async () => {
@@ -186,6 +194,7 @@ export async function createFlock(db: Database, input: CreateFlockInput, actingP
         initialCount: input.initialCount,
         eggVariantId: input.eggVariantId ?? null,
         eggsPerUnit,
+        eggShelfDays,
         birdVariantId: input.birdVariantId ?? null,
         createdBy: input.userId,
       })
@@ -265,7 +274,7 @@ export async function recordEggs(
     const cost = good > 0 ? Math.max(0, Math.min(fed - passed, indicators.capital)) : 0;
     const operation = await addOperation(db, { flockId: flock.id, type: "eggs", day: input.day, eggs: input.eggs, broken, variantId: flock.eggVariantId, quantity, cost, note: input.note?.trim() || null, createdBy: input.userId });
     if (good === 0) return operation;
-    const stockBatchId = await putInStock(db, { storeId: flock.storeId, variantId: flock.eggVariantId, quantity, cost, operationId: operation.id, userId: input.userId, note: flock.name });
+    const stockBatchId = await putInStock(db, { storeId: flock.storeId, variantId: flock.eggVariantId, quantity, cost, operationId: operation.id, userId: input.userId, note: flock.name, expiryDate: flock.eggShelfDays ? addDays(input.day, flock.eggShelfDays) : undefined });
     const done = await finishOperation(db, operation.id, { stockBatchId });
     await logAction(db, { userId: input.userId, action: "record_poultry_eggs", entity: "poultry_flock", entityId: flock.id, metadata: { eggs: input.eggs, broken, cost } });
     return done;
@@ -310,6 +319,7 @@ export async function attachExpense(
     const { flock } = await openFlock(db, input.flockId);
     const expense = await db.select().from(schema.expenses).where(eq(schema.expenses.id, input.expenseId)).get();
     if (!expense) throw new Error(t("volaille.errors.expenseNotFound"));
+    if (expense.storeId != null && expense.storeId !== flock.storeId) throw new Error(t("volaille.errors.expenseOtherStore"));
     const already = await db
       .select({ id: schema.poultryOperations.id })
       .from(schema.poultryOperations)
@@ -389,9 +399,35 @@ export async function closeFlock(
   });
 }
 
+/**
+ * Les dépenses rattachées suivent la page Dépenses : montant et date actuels, rien si la dépense a été supprimée.
+ * (Les identifiants de dépense ne sont jamais réutilisés.)
+ */
+async function withLiveExpenses<T extends PoultryOperation>(db: Database, operations: T[]): Promise<(T & { expenseDeleted: boolean })[]> {
+  const ids = [...new Set(operations.flatMap((o) => (o.expenseId == null ? [] : [o.expenseId])))];
+  const expenses = await inChunks(ids, (chunk) => db.select().from(schema.expenses).where(inArray(schema.expenses.id, chunk)));
+  const byId = new Map(expenses.map((e) => [e.id, e] as const));
+  return operations.map((o) => {
+    if (o.expenseId == null) return { ...o, expenseDeleted: false };
+    const e = byId.get(o.expenseId);
+    if (!e) return { ...o, cost: 0, expenseDeleted: true };
+    return { ...o, cost: e.amount, day: e.expenseDate.slice(0, 10), note: e.note?.trim() || e.category, expenseDeleted: false };
+  });
+}
+
+/** Dépenses déjà rattachées à une bande, quelle qu'elle soit : à ne plus proposer. */
+export async function listAttachedExpenseIds(db: Database): Promise<number[]> {
+  const rows = await db
+    .select({ id: schema.poultryOperations.expenseId })
+    .from(schema.poultryOperations)
+    .where(and(eq(schema.poultryOperations.type, "expense"), isNull(schema.poultryOperations.cancelledAt)));
+  return rows.flatMap((r) => (r.id == null ? [] : [r.id]));
+}
+
 export interface FlockView extends PoultryFlock {
   ageDays: number;
   indicators: FlockIndicators;
+  result: FlockResult;
 }
 
 export async function listFlocks(db: Database, storeId: number): Promise<FlockView[]> {
@@ -401,15 +437,19 @@ export async function listFlocks(db: Database, storeId: number): Promise<FlockVi
     .select()
     .from(schema.poultryOperations)
     .where(and(inArray(schema.poultryOperations.flockId, flocks.map((f) => f.id)), isNull(schema.poultryOperations.cancelledAt)));
+  const live = await withLiveExpenses(db, operations);
+  const results = await getFlockResults(db, operations);
   return flocks.map((flock) => ({
     ...flock,
     ageDays: flockAgeDays(flock.arrivalDate, flock.closedAt?.slice(0, 10) ?? todayISO()),
-    indicators: computeFlockIndicators(flock.initialCount, flock.writtenOffCost, operations.filter((o) => o.flockId === flock.id)),
+    indicators: computeFlockIndicators(flock.initialCount, flock.writtenOffCost, live.filter((o) => o.flockId === flock.id)),
+    result: results.get(flock.id) ?? { ...EMPTY_RESULT },
   }));
 }
 
 export interface OperationView extends PoultryOperation {
   productName: string | null;
+  expenseDeleted: boolean;
 }
 
 /** Carnet d'une bande, annulations comprises, du plus récent au plus ancien. */
@@ -421,7 +461,7 @@ export async function listFlockOperations(db: Database, flockId: number): Promis
     .leftJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
     .where(eq(schema.poultryOperations.flockId, flockId))
     .orderBy(desc(schema.poultryOperations.day), desc(schema.poultryOperations.id));
-  return rows.map((r) => ({ ...r.operation, productName: r.productName }));
+  return withLiveExpenses(db, rows.map((r) => ({ ...r.operation, productName: r.productName })));
 }
 
 // Bilan : coût porté par les bandes à la date demandée (saisies non annulées à cette date, moins les pertes de clôture).

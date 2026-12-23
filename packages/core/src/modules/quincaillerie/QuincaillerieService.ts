@@ -9,7 +9,7 @@ import { logAction } from "../../services/AuditService";
 import { registerPurchaseUnits } from "../../services/purchaseUnits";
 import { registerPriceRule } from "../../services/saleExtensions";
 import { getSettings } from "../../services/SettingsService";
-import { authorizedUnitPrice, totalsByVariant, type HardwarePricing } from "./pricing";
+import { authorizedUnitPrice, sellsPacks, totalsByVariant, type HardwarePricing } from "./pricing";
 
 // Module « Quincaillerie » : conditionnements (carton, paquet, rouleau) et prix de gros à partir d'une quantité, sur un
 // stock unique tenu en unité de base. Vendre un carton = vendre `factor` unités de la variante à `price / factor`.
@@ -30,7 +30,7 @@ export async function getHardwarePricing(db: Database): Promise<{ packagings: Pa
 // Contrôle de la vente : sans cette règle, un prix sous le catalogue exigerait un responsable. Seulement quand
 // l'activité est la quincaillerie : des prix laissés par une activité précédente n'autorisent rien.
 registerPriceRule("quincaillerie", async (db, lines, { customerId }) => {
-  if ((await getSettings(db)).sectorType !== "quincaillerie") return lines.map(() => null);
+  if (!sellsPacks((await getSettings(db)).sectorType)) return lines.map(() => null);
   const pricing: HardwarePricing = await getHardwarePricing(db);
   const totals = totalsByVariant(lines);
   const customer =
@@ -43,7 +43,7 @@ registerPriceRule("quincaillerie", async (db, lines, { customerId }) => {
 
 // Les mêmes conditionnements servent à saisir les achats (« 5 cartons »), convertis en unités de base par la page Achats.
 registerPurchaseUnits("quincaillerie", async (db) => {
-  if ((await getSettings(db)).sectorType !== "quincaillerie") return [];
+  if (!sellsPacks((await getSettings(db)).sectorType)) return [];
   const rows = await db.select().from(schema.quincailleriePackagings);
   return rows.map(({ id, variantId, name, factor, price }) => ({ id, variantId, name, factor, price }));
 });

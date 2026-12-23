@@ -6832,7 +6832,8 @@
   },
   "volaille": {
     "nav": {
-      "flocks": "Bandes"
+      "flocks": "Bandes",
+      "packs": "Plateaux et gros"
     },
     "title": "Élevage de volailles",
     "hint": "Une bande = des oiseaux arrivés ensemble. Notez chaque jour l'aliment, la mortalité et la ponte : l'application calcule le coût de revient.",
@@ -6853,7 +6854,7 @@
     "chickProduct": "Produit « poussins » sorti du stock",
     "chickHint": "Choisissez le produit poussins pour que leur prix d'achat entre dans le coût. Laissez vide pour une bande déjà en place : son coût de départ sera nul.",
     "eggProduct": "Produit qui reçoit les œufs",
-    "eggsPerUnit": "Œufs par unité vendue (30 = plateau)",
+    "eggsPerUnit": "Œufs par unité de stock",
     "birdProduct": "Produit qui reçoit les volailles vendues",
     "pickProduct": "Choisir un produit",
     "back": "← Toutes les bandes",
@@ -6875,7 +6876,11 @@
       "layingRate": "Taux de ponte (7 derniers jours saisis)",
       "costPerEgg": "Coût de revient par œuf",
       "costPerSoldHead": "Coût de revient par sujet sorti",
-      "fullCost": "Coût total (intrants + dépenses rattachées)"
+      "fullCost": "Coût total (intrants + dépenses rattachées)",
+      "revenue": "Ventes de la bande",
+      "soldMargin": "Marge sur ce qui est vendu",
+      "unsold": "Invendu en stock (au coût)",
+      "result": "Résultat à ce jour"
     },
     "actions": {
       "chicks": "Poussins",
@@ -6953,7 +6958,13 @@
       "chicksNotCancellable": "L'arrivée des poussins ne s'annule pas : déclarez la mortalité puis clôturez la bande.",
       "costAlreadyPassed": "Impossible d'annuler : ce coût est déjà parti dans des œufs, des volailles ou une perte. Annulez d'abord ces sorties.",
       "outputUsed": "Impossible d'annuler : une partie de ce qui est entré en stock a déjà été vendue ou déplacée.",
-      "stillAlive": "Il reste {{headcount}} sujet(s) : sortez-les ou déclarez la mortalité avant de clôturer."
-    }
+      "stillAlive": "Il reste {{headcount}} sujet(s) : sortez-les ou déclarez la mortalité avant de clôturer.",
+      "shelfInvalid": "La durée de conservation doit être un nombre entier de jours.",
+      "expenseOtherStore": "Cette dépense est celle d'une autre boutique."
+    },
+    "eggShelfDays": "Les œufs se gardent (jours, vide = sans date)",
+    "eggHint": "Laissez 1 œuf par unité pour vendre à l'unité, puis ajoutez un plateau de 30 et son prix dans « Plateaux et gros ». Passé la date limite, la caisse ne vend plus les œufs sans un responsable.",
+    "resultHint": "Ventes hors taxe des œufs et volailles de cette bande, crédit compris. Le résultat à ce jour retire tout le coût : il monte à mesure des ventes.",
+    "expenseDeleted": "Dépense supprimée : elle ne compte plus."
   }
 }
