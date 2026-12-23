@@ -1893,8 +1893,180 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
-    // Couture / tailleur.
+    // Grossiste / demi-gros : commerciaux, conditions clients, commandes, tournées, commissions.
     id: 81,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN grossiste_payment_term_days INTEGER NOT NULL DEFAULT 30",
+      "ALTER TABLE business_settings ADD COLUMN grossiste_commission_basis TEXT NOT NULL DEFAULT 'collected'",
+      `CREATE TABLE grossiste_reps (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        phone TEXT,
+        commission_percent REAL NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        UNIQUE (store_id, name)
+      )`,
+      `CREATE TABLE grossiste_clients (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL UNIQUE,
+        rep_id INTEGER,
+        payment_term_days INTEGER
+      )`,
+      `CREATE TABLE grossiste_sales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sale_id INTEGER NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL,
+        rep_id INTEGER,
+        commission_percent REAL NOT NULL DEFAULT 0,
+        commission_basis TEXT NOT NULL DEFAULT 'collected',
+        tour_id INTEGER,
+        driver_cash REAL NOT NULL DEFAULT 0,
+        settlement_id INTEGER
+      )`,
+      "CREATE INDEX idx_grossiste_sales_tour ON grossiste_sales(tour_id)",
+      "CREATE INDEX idx_grossiste_sales_rep ON grossiste_sales(rep_id)",
+      `CREATE TABLE grossiste_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        customer_id INTEGER NOT NULL,
+        rep_id INTEGER,
+        items TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        tour_id INTEGER,
+        sale_id INTEGER,
+        note TEXT,
+        cancel_reason TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_at TEXT
+      )`,
+      "CREATE INDEX idx_grossiste_orders_status ON grossiste_orders(store_id, status)",
+      `CREATE TABLE grossiste_tours (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        driver_id INTEGER NOT NULL,
+        loaded TEXT NOT NULL,
+        closing TEXT,
+        missing_units REAL NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'open',
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER,
+        closed_at TEXT
+      )`,
+      `CREATE TABLE grossiste_settlements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        driver_id INTEGER NOT NULL,
+        expected REAL NOT NULL,
+        counted REAL NOT NULL,
+        difference REAL NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE grossiste_commission_payouts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        rep_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        method TEXT NOT NULL,
+        expense_id INTEGER NOT NULL,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancel_reason TEXT,
+        cancelled_by INTEGER
+      )`,
+    ],
+  },
+  {
+    // Élevage de volailles : les bandes et leur carnet (aliment, soins, mortalité, ponte, sorties).
+    id: 82,
+    statements: [
+      `CREATE TABLE poultry_flocks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        breed TEXT,
+        building TEXT,
+        arrival_date TEXT NOT NULL,
+        initial_count INTEGER NOT NULL,
+        egg_variant_id INTEGER,
+        eggs_per_unit INTEGER NOT NULL DEFAULT 1,
+        egg_shelf_days INTEGER,
+        bird_variant_id INTEGER,
+        closed_at TEXT,
+        close_note TEXT,
+        written_off_cost REAL NOT NULL DEFAULT 0,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE poultry_operations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        flock_id INTEGER NOT NULL,
+        type TEXT NOT NULL,
+        day TEXT NOT NULL,
+        heads INTEGER NOT NULL DEFAULT 0,
+        eggs INTEGER NOT NULL DEFAULT 0,
+        broken INTEGER NOT NULL DEFAULT 0,
+        variant_id INTEGER,
+        quantity REAL NOT NULL DEFAULT 0,
+        cost REAL NOT NULL DEFAULT 0,
+        stock_batch_id INTEGER,
+        expense_id INTEGER,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancel_reason TEXT,
+        cancelled_by INTEGER
+      )`,
+      "CREATE INDEX idx_poultry_operations_flock ON poultry_operations(flock_id)",
+    ],
+  },
+  {
+    // Gaz, contrôle de l'argent : retraits du propriétaire, réouverture d'une journée validée, détail de clôture de caisse.
+    id: 83,
+    statements: [
+      `CREATE TABLE owner_withdrawals (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        method TEXT NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancelled_by INTEGER,
+        cancel_reason TEXT
+      )`,
+      "CREATE INDEX idx_owner_withdrawals_date ON owner_withdrawals(created_at)",
+      "ALTER TABLE gas_audit_signoffs ADD COLUMN reopened_at TEXT",
+      "ALTER TABLE gas_audit_signoffs ADD COLUMN reopened_by INTEGER",
+      "ALTER TABLE gas_audit_signoffs ADD COLUMN reopen_reason TEXT",
+      `CREATE TABLE gas_cash_closings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id INTEGER NOT NULL,
+        store_id INTEGER NOT NULL,
+        denominations TEXT,
+        wave_counted REAL NOT NULL,
+        wave_expected REAL NOT NULL,
+        orange_counted REAL NOT NULL,
+        orange_expected REAL NOT NULL,
+        mtn_counted REAL NOT NULL,
+        mtn_expected REAL NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE UNIQUE INDEX idx_gas_cash_closings_session ON gas_cash_closings(session_id)",
+    ],
+  },
+  {
+    // Couture / tailleur.
+    id: 84,
     statements: [
       `CREATE TABLE couture_measurements (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1979,7 +2151,7 @@ export const MIGRATIONS: Migration[] = [
   },
   {
     // Couture : rendez-vous d'essayage et suivi des commandes prêtes non retirées.
-    id: 82,
+    id: 85,
     statements: [
       "ALTER TABLE couture_orders ADD COLUMN fitting_date TEXT",
       "ALTER TABLE couture_orders ADD COLUMN ready_at TEXT",

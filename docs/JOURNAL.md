@@ -5525,6 +5525,26 @@ lieu de la trésorerie. Correction : les documents (`documents.ts`) transmettent
 Maître en le rejouant) ; `matchLocal` la reprend au lieu d'en ajouter une seconde (sinon l'argent rendu serait compté
 deux fois, tiroir compris). Le test échoue si l'on retire cette reprise.
 
+### 2026-12-16 — Conditionnements en boutique et au supermarché
+
+Le mécanisme de la quincaillerie (carton, pack, rouleau ; prix de gros) est ouvert à la boutique et au supermarché
+(`sellsPacks`, `pricing.ts`) : onglet « Cartons et gros », tuiles en caisse, scan du code-barres du carton, achat et
+devis au carton. Aucune migration : mêmes tables, déjà dans l'instantané. La marque « client professionnel » reste
+propre à la quincaillerie.
+
+Deux défauts trouvés en ouvrant le mécanisme, corrigés avec leurs tests (`Detail.test.ts`) :
+- un carton en **promotion**, sur un produit dont le prix de gros est plus bas que le carton, était refusé comme remise
+  hors promotion (la promotion était mesurée sur le prix de gros) ; la quincaillerie ne proposant pas les promotions,
+  cela ne se voyait pas ;
+- un produit pouvait reprendre le **code-barres d'un carton** (la caisse lisant d'abord les produits, elle aurait vendu
+  une pièce) : `registerBarcodeCheck` (`barcodeExtensions.ts`).
+
+Affichage : hors quincaillerie, le panier montrait les unités (48) au lieu des cartons (1).
+
+Essayé à l'écran en boutique (création du carton, vente, stock 200 → 152, lecture du code-barres). Pas essayé à
+l'écran : supermarché, achat au carton, deux appareils. Non fait : affichage du stock en cartons ; les cartons créés
+auparavant comme produits séparés (« déconditionnement ») ne sont pas convertis.
+
 ### 2026-12-16 — Gaz : parc de bouteilles, défectueuses et comptage du soir
 
 Suite du cahier des charges du dépôt de gaz. Bouteilles défectueuses suivies à part (photo obligatoire), parc total par
@@ -5643,7 +5663,7 @@ Nouvelle activité `location`, migration 78. Détail dans `CLAUDE.md` (« Locati
 
 ## 2026-12-22 — Couture / tailleur
 
-Branche `feat/couture`, créée depuis `feat/materiaux-enlevements` (migration 77), celle-ci est la 81 (auberge 79 et lavage auto 80, fusionnés avant). Détail dans `CLAUDE.md`
+Branche `feat/couture`, créée depuis `feat/materiaux-enlevements` (migration 77), celle-ci est la 84 (auberge 79, lavage auto 80, grossiste 81, élevage 82 et gaz 83, fusionnés avant). Détail dans `CLAUDE.md`
 (« Couture / tailleur »), tests `Couture.test.ts`.
 
 - Choix : le tissu de l'atelier sort à la livraison (comme les pièces du garage) ; la paie du tailleur est une charge quand la pièce est prête.
@@ -5677,9 +5697,64 @@ installation, laveur, prestation, entrée d'un véhicule, caisse, encaissement, 
 fusion impose de renuméroter les migrations en double (ici **80**, après matériaux 77, location 78 et auberge 79 ; les numéros doivent se
 suivre, `integrity.test.ts`). Non essayé à l'écran : remboursement, versement de commission, anglais.
 
+## 2026-12-22 — Métier Grossiste / demi-gros
+
+**Décisions de l'utilisateur** : commission réglable (sur l'encaissé ou sur la vente), facture en retard = accord d'un responsable,
+tournées avec commandes ET vente en route.
+
+**Fait** (détail dans CLAUDE.md) : activité `grossiste`, encours clients, commandes, tournées, commerciaux et commissions,
+migration 81. Branche `feat/grossiste`, partie de `feat/gaz-audits`, dans le worktree `.claude/worktrees/grossiste`
+(d'autres métiers étaient en cours dans le dépôt principal).
+
+**Vérifié** : `Grossiste.test.ts` (9 tests) ; suite core 1028 sur 1029 avec des délais allongés (machine chargée : 18 échecs
+par dépassement de 5 s sinon), le seul échec étant un numéro de migration sauté, corrigé puis retesté ; build complet ;
+parcours à l'écran : installation, commande, tournée, livraison, ouverture de caisse, retour avec un manque, commission.
+Non joués à l'écran : vente en route, approbation pour retard, versement d'une commission.
+
+**À la fusion** : `main` avait pris 77 (matériaux), 78 (location), 79 (auberge) et 80 (lavage auto) ; la migration du grossiste est devenue la 81.
+
+**Laissé de côté** : appareil relié, PIN du livreur, tarif de gros et cartons, chargement depuis la réserve.
+
+## 2026-12-22 — Élevage de volailles
+
+Branche `feat/elevage-volailles` (copie de travail séparée, partie de `feat/gaz-audits` : d'autres sessions codaient en même temps
+dans le dossier principal). Demande : « Bandes, mortalité, aliment, ponte, coût de revient ». Détail dans `CLAUDE.md`
+(« Élevage de volailles »), tests `Poultry.test.ts` (8, bilan équilibré à chaque étape).
+
+- Choix : les intrants passent par le stock et les achats existants, donc aucun nouveau flux d'argent ; le coût en cours est un actif.
+- Choix (à confirmer par un éleveur) : l'élevage d'avant la ponte n'est pas amorti sur les œufs, il part avec les poules à la réforme.
+- Migration 82 (77 à 81 pris par matériaux, location, auberge, lavage auto et grossiste, fusionnés avant) ; les branches encore ouvertes devront renuméroter après 81.
+- Tests complets : 12 échecs sous charge (délais de 5 s dépassés, plus le numéro de migration 80 corrigé en 77) ; les fichiers
+  concernés rejoués seuls passent (40/40).
+- Non fait : essai dans le navigateur (démarrage du serveur d'essai refusé).
+
+## 2026-12-23 — Élevage de volailles : trois défauts et résultat par bande
+
+Suite à la comparaison avec le processus d'un élevage (non validée par un éleveur).
+
+- Dépense rattachée puis corrigée ou supprimée : le montant est maintenant relu dans Dépenses.
+- Œufs : date limite sur les lots (21 jours proposés, choix à confirmer) ; stock en œufs et plateau = conditionnement de la
+  quincaillerie, au lieu de plateaux fractionnés.
+- Résultat par bande (ventes, marge, invendu, résultat à ce jour). Tests `PoultryResults.test.ts`.
+- Essai navigateur (FR, base vierge) : installation, bande, aliment, ponte, plateau, vente de 4 plateaux, chiffres conformes,
+  date limite du lot. Non essayés à l'écran : dépense rattachée, date dépassée à la caisse, clôture, soins, anglais, téléphone.
+- Restent : pesées et indice de consommation, calendrier de vaccination, alertes, calibres, export d'une bande.
+
+## 2026-12-23 — Gaz : contrôle de l'argent (5 manques du cahier des charges)
+
+Règles choisies par le propriétaire du projet : retraits pour tous les métiers ; restriction du Gérant par un bouton ; journée
+verrouillée à la validation du contrôle du jour ; clôture avec billets (facultatif) et totaux mobiles (obligatoires).
+Fait : retraits du propriétaire, bouton « Restreindre le Gérant », verrou de journée et réouverture, alertes sur dépense
+supprimée ou modifiée, clôture de caisse détaillée (migration 83 ; les 80 à 82 sont prises par le lavage auto, le grossiste et l'élevage).
+Vérifié : `pnpm exec turbo run build test` (1055 tests du cœur) ; dans le navigateur (activité gaz) : ouverture et clôture de
+caisse, retrait et bilan, validation, dépense refusée, restriction du Gérant, réouverture en anglais à la largeur téléphone.
+Pas fait : compte 104 non validé par un comptable ; retraits absents du dossier comptable Excel ; la clôture depuis Mobile
+Money demande les totaux mais n'affiche pas leur récapitulatif ; une dépense saisie sur un appareil relié est acceptée par le
+Maître même si sa journée est validée (`applyExpenseCreated` ne contrôle pas le verrou).
+
 ## 2026-12-23 — Couture : reçu, mesures à la commande, essayage, commandes non retirées
 
-Branche `feat/couture-suivi`, au-dessus de `feat/couture`, migration 82. Détail dans `CLAUDE.md` (« Couture / tailleur »).
+Branche `feat/couture-suivi`, au-dessus de `feat/couture`, migration 85. Détail dans `CLAUDE.md` (« Couture / tailleur »).
 
 - Choix (à revoir avec un tailleur) : essayage par commande et non par vêtement ; « non retirée » à 7 jours fixes.
 - Essai navigateur (FR) : commande avec nouveau client et mesures, essayage du jour, acompte, reçu PDF (contenu relu),

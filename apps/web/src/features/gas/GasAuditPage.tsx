@@ -9,6 +9,7 @@ import {
   markLoanReminderDone,
   setAuditSettings,
   signOffAudit,
+  reopenGasDay,
   type AgendaItem,
   type AuditCheck,
   type AuditLevel,
@@ -185,6 +186,23 @@ export function GasAuditPage() {
               <li key={`${c.code}-${i}`} style={{ color: STATUS_COLOR[c.status] }}>{checkText(c)}</li>
             ))}
           </ul>
+          {period.signoff && open.level === "daily" && hasPermission(perms, "reopen_closed_day") && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <input style={{ ...inputStyle, flex: "1 1 200px" }} aria-label={t("gas.audit.period.reopenReason")} placeholder={t("gas.audit.period.reopenReason")} value={note} onChange={(e) => setNote(e.target.value)} />
+              <button
+                type="button"
+                style={secondary}
+                disabled={!note.trim()}
+                onClick={() => {
+                  if (storeId === undefined || !user) return;
+                  void run(() => reopenGasDay(db, { storeId, day: open.key, reason: note, userId: user.id }, perms), t("gas.audit.period.reopened"));
+                  setNote("");
+                }}
+              >
+                {t("gas.audit.period.reopen")}
+              </button>
+            </div>
+          )}
           {period.signoff ? (
             <small style={hint}>
               {t("gas.audit.period.signedBy", { date: formatDateTime(period.signoff.signedAt), flags: period.signoff.flags })}

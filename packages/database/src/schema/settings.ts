@@ -180,6 +180,9 @@ export const businessSettings = sqliteTable("business_settings", {
   // heures avant la relance d'une bouteille prêtée.
   gasFuelMaxPerBottle: real("gas_fuel_max_per_bottle").notNull().default(150),
   gasSlowStockDays: real("gas_slow_stock_days").notNull().default(30),
+  // Grossiste : délai de paiement d'un client (jours) et règle des commissions ('collected' | 'sale').
+  grossistePaymentTermDays: integer("grossiste_payment_term_days").notNull().default(30),
+  grossisteCommissionBasis: text("grossiste_commission_basis").notNull().default("collected"),
   gasLoanReminderHours: real("gas_loan_reminder_hours").notNull().default(48),
   approvalPointsThreshold: real("approval_points_threshold").default(0),
   // Modification d'un ticket encaissé, annulation, retour arrière d'un retrait (0 par défaut).

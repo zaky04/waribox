@@ -1,7 +1,7 @@
 import type { Permission } from "@gestion-boutique/core";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import type { SalePanelProps } from "./salePanel";
-import { IconBag, IconBox, IconCoins, IconCart, IconHanger, IconLayers, IconPercent, IconPill, IconTruck, IconUtensils, type IconProps } from "../components/icons";
+import { IconBag, IconBox, IconCoins, IconCart, IconHanger, IconLayers, IconPercent, IconPill, IconTruck, IconUsers, IconUtensils, type IconProps } from "../components/icons";
 
 // Registre des modules d'activité côté interface. Pour ajouter un métier (pressing, supermarché…) :
 // 1. écrire ses services dans packages/core/src/modules/<id>/ et ses tables en migration (si le métier en a besoin) ;
@@ -9,7 +9,7 @@ import { IconBag, IconBox, IconCoins, IconCart, IconHanger, IconLayers, IconPerc
 // 3. déclarer son profil de modules génériques dans packages/core/src/modules/activities.ts.
 // Aucun autre fichier du cœur n'a besoin de connaître le module : la navigation, le routage, la liste des activités
 // (features/settings/sectorTypes.ts) et l'écran d'installation lisent ce registre et ces profils.
-// Une activité sans écran propre (boutique, boulangerie…) a simplement `tabs: []` : elle ne fait que préréglage.
+// Une activité sans écran propre (pressing…) a simplement `tabs: []` : elle ne fait que préréglage.
 
 export interface ModuleTabDef {
   /** Clé d'onglet complète, toujours de la forme `module:<id>:<page>`. */
@@ -38,8 +38,17 @@ export interface ActivityModule {
   SalePanel?: LazyExoticComponent<ComponentType<SalePanelProps>>;
 }
 
+// Conditionnements et prix de gros : le même écran pour les activités de `sellsPacks` (core).
+const packagingTab = (sector: "boutique" | "supermarche" | "quincaillerie"): ModuleTabDef => ({
+  key: `module:${sector}:pricing`,
+  labelKey: "quincaillerie.nav.pricing",
+  icon: IconLayers,
+  permission: "manage_products",
+  Page: lazy(() => import("../features/quincaillerie/QuincailleriePricingPage").then((m) => ({ default: m.QuincailleriePricingPage }))),
+});
+
 export const ACTIVITY_MODULES: ActivityModule[] = [
-  { id: "boutique", labelKey: "settings.business.sectorBoutique", tabs: [], starterPack: "generic" },
+  { id: "boutique", labelKey: "settings.business.sectorBoutique", tabs: [packagingTab("boutique")], starterPack: "generic" },
   {
     id: "pharmacie",
     labelKey: "settings.business.sectorPharmacie",
@@ -131,6 +140,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     starterPack: "generic",
     productsTab: { icon: IconCart, labelKey: "nav.productsSupermarche" },
     tabs: [
+      packagingTab("supermarche"),
       {
         key: "module:supermarche:scale",
         labelKey: "supermarche.nav.scale",
@@ -241,19 +251,32 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
-    id: "quincaillerie",
-    labelKey: "settings.business.sectorQuincaillerie",
+    id: "volaille",
+    labelKey: "settings.business.sectorVolaille",
     starterPack: "generic",
-    professionalCustomers: true,
     tabs: [
       {
-        key: "module:quincaillerie:pricing",
-        labelKey: "quincaillerie.nav.pricing",
+        key: "module:volaille:flocks",
+        labelKey: "volaille.nav.flocks",
+        icon: IconLayers,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/volaille/FlocksPage").then((m) => ({ default: m.FlocksPage }))),
+      },
+      {
+        key: "module:volaille:packs",
+        labelKey: "volaille.nav.packs",
         icon: IconLayers,
         permission: "manage_products",
         Page: lazy(() => import("../features/quincaillerie/QuincailleriePricingPage").then((m) => ({ default: m.QuincailleriePricingPage }))),
       },
     ],
+  },
+  {
+    id: "quincaillerie",
+    labelKey: "settings.business.sectorQuincaillerie",
+    starterPack: "generic",
+    professionalCustomers: true,
+    tabs: [packagingTab("quincaillerie")],
   },
   {
     id: "materiaux",
@@ -451,6 +474,41 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         icon: IconBag,
         permission: "manage_sales",
         Page: lazy(() => import("../features/auberge/AubergeRegisterPage").then((m) => ({ default: m.AubergeRegisterPage }))),
+      },
+    ],
+  },
+  {
+    id: "grossiste",
+    labelKey: "settings.business.sectorGrossiste",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:grossiste:credit",
+        labelKey: "grossiste.nav.credit",
+        icon: IconUsers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/grossiste/CreditPage").then((m) => ({ default: m.CreditPage }))),
+      },
+      {
+        key: "module:grossiste:orders",
+        labelKey: "grossiste.nav.orders",
+        icon: IconCart,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/grossiste/OrdersPage").then((m) => ({ default: m.OrdersPage }))),
+      },
+      {
+        key: "module:grossiste:tours",
+        labelKey: "grossiste.nav.tours",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/grossiste/ToursPage").then((m) => ({ default: m.ToursPage }))),
+      },
+      {
+        key: "module:grossiste:commissions",
+        labelKey: "grossiste.nav.commissions",
+        icon: IconPercent,
+        permission: "manage_expenses",
+        Page: lazy(() => import("../features/grossiste/CommissionsPage").then((m) => ({ default: m.CommissionsPage }))),
       },
     ],
   },
