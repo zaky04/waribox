@@ -24,8 +24,13 @@ import {
   deliverCoutureOrder,
   dueState,
   getCoutureInvoice,
+  daysSinceReady,
+  fittingState,
   getCoutureOrder,
+  listCoutureDeposits,
   listCoutureOrders,
+  listMeasurements,
+  markCoutureReminded,
   saveCoutureOrder,
   saveMeasurements,
   setGarmentStage,
@@ -224,3 +229,54 @@ describe("couture — annulation et garde-fous", () => {
     expect(dueState("2026-01-09", true, "2026-01-10")).toBeNull();
   });
 });
+
+describe("couture — essayage, mesures à la commande, commandes non retirées", () => {
+  const person = (over: Partial<CoutureItemInput> = {}): CoutureItemInput => ({ kind: "garment", label: "Robe", quantity: 1, unitPrice: 10000, person: "Fatou", ...over });
+
+  it("enregistre les mesures saisies à la commande pour un nouveau client", async () => {
+    const created = await order({ customerId: undefined, customerName: "Binta", items: [person({ newMeasures: [{ name: "Taille", value: "70" }, { name: "Vide", value: "" }] })] });
+    expect(created.items[0]!.measurements).toBe("Taille 70");
+    const sheets = await listMeasurements(db(), created.customerId);
+    expect(sheets.map((s) => [s.person, s.values])).toEqual([["Fatou", [{ name: "Taille", value: "70" }]]]);
+  });
+
+  it("ne garde aucune mesure si la commande est refusée", async () => {
+    const before = (await listMeasurements(db())).length;
+    await expect(order({ items: [person({ person: "Koffi", newMeasures: [{ name: "Taille", value: "80" }] }), person({ label: " " })] })).rejects.toThrow();
+    expect((await listMeasurements(db())).length).toBe(before);
+  });
+
+  it("refuse un essayage après la date promise et signale celui du jour tant qu'une pièce attend", async () => {
+    await expect(order({ fittingDate: "2999-01-01" })).rejects.toThrow(t("couture.errors.fittingDateInvalid"));
+    const created = await order({ fittingDate: day, items: [person()] });
+    expect(fittingState(created.fittingDate, created.items, day)).toBe("today");
+    expect(fittingState(created.fittingDate, created.items, "2999-01-01")).toBe("passed");
+    expect(fittingState(created.fittingDate, [{ kind: "garment", stage: "ready" }], day)).toBeNull();
+    expect(fittingState("2999-01-01", created.items, day)).toBeNull();
+  });
+
+  it("date « prête depuis », effacée avec la relance quand une pièce recule", async () => {
+    const created = await order({ items: [person()] });
+    const remind = () => markCoutureReminded(db(), { orderId: created.id, userId: biz.admin.id }, admin());
+    await expect(remind()).rejects.toThrow(t("couture.errors.notReady"));
+    await stage(created.items[0]!.id, "ready");
+    await remind();
+    const ready = await reload(created.id);
+    expect(daysSinceReady(ready.readyAt, day)).toBe(0);
+    expect(daysSinceReady("2000-01-01 12:00:00", "2000-01-09")).toBe(8);
+    expect(ready.remindedAt).not.toBeNull();
+
+    // Ajouter un vêtement : la commande n'est plus prête.
+    await saveCoutureOrder(db(), { orderId: created.id, promisedDate: day, items: [{ ...person(), id: created.items[0]!.id }, person({ label: "Pagne" })], userId: biz.admin.id }, admin());
+    const reopened = await reload(created.id);
+    expect([reopened.readyAt, reopened.remindedAt]).toEqual([null, null]);
+  });
+
+  it("liste les acomptes d'une commande pour le reçu", async () => {
+    const created = await order({ items: [person()] });
+    await deposit(created.id, 2000);
+    await deposit(created.id, 1000);
+    expect((await listCoutureDeposits(db(), created.id)).map((d) => d.amount)).toEqual([2000, 1000]);
+  });
+});
+

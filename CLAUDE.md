@@ -98,7 +98,7 @@ promotions, etc.), miroir des services de `packages/core`.
 - **Journée verrouillée** ([dayLocks.ts](packages/core/src/services/dayLocks.ts), neutre) : un module déclare `registerDayLock` ;
   les dépenses (ajout, correction, suppression, y compris celles des versements de commission et de paie) appellent
   `assertDayOpen`. Tout nouveau `delete` ou contre-passation sur `expenses` doit le faire aussi.
-- **Annulation d'une dépense (dépôt de gaz, migration 86)** : `deleteExpense` refuse ; `cancelExpense` (droit
+- **Annulation d'une dépense (dépôt de gaz, migration 87)** : `deleteExpense` refuse ; `cancelExpense` (droit
   `delete_expenses`, motif, même plafond d'approbation) marque la ligne (`cancelled_at`, motif, auteur) et ajoute une
   **contre-passation** : dépense et paiement `expense` de montant **négatif**, datés du jour (`reverses_expense_id`). Les
   lecteurs qui additionnent se compensent seuls ; le journal SYSCOHADA inverse débit / crédit. Les espèces reviennent au
@@ -605,7 +605,13 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   reprise si la pièce recule autrement ; une pièce payée ne change plus de tailleur, tarif ni quantité. Versement = dépense
   « Salaires » verrouillée, annulable avec motif. Bilan : deux dettes, sous des identifiants distincts (`couture`,
   `couture-wages`). Écran : retard et échéance à 3 jours, message WhatsApp préparé. Limites : Maître seulement (tables hors
-  instantané), le tissu promis à une commande n'est pas réservé, pas d'étiquettes, de fiche imprimable ni de devis PDF.
+  instantané), le tissu promis à une commande n'est pas réservé, pas d'étiquettes, de fiche de travail pour le tailleur ni de devis PDF.
+  **Suivi** (migration 86) : rendez-vous d'essayage (`fitting_date`, au plus tard à la date promise, signalé le jour même
+  puis dépassé tant qu'une pièce attend) ; `ready_at` posé quand tout est prêt, effacé si une pièce recule ou s'ajoute ;
+  « À retirer » liste les commandes prêtes, « Non retirée » à 7 jours (`UNCOLLECTED_DAYS`), date du dernier message
+  préparé (`reminded_at`, rien n'est envoyé seul). **Reçu** de commande / d'acompte
+  ([coutureOrderTicket.ts](packages/printer/src/coutureOrderTicket.ts), imprimante ou PDF, sans les mesures). Les mesures
+  se saisissent aussi dans la commande (`newMeasures`, fiche écrite dans la même transaction).
 - **Auberge / petit hôtel** ([modules/auberge](packages/core/src/modules/auberge), onglets Chambres / Registre, migration 79) :
   `auberge_rooms` (prix à la nuit et au passage, 0 = non proposé ; « à nettoyer » après un départ), `auberge_stays` (une seule
   note ouverte par chambre, prix figé à l'arrivée) et `auberge_stay_items` (consommations). **Le stock ne sort qu'au départ**

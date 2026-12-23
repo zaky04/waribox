@@ -5771,10 +5771,21 @@ Corrigé (migration 84, détail dans `CLAUDE.md`).
   d'avance, bilan du jour). Non essayé à l'écran : vue d'un vendeur sans `approve_actions`, téléphone, anglais.
 - Non fait : reçu de dépôt et dégâts à l'arrivée, message « véhicule prêt », plusieurs laveurs, tarifs par gabarit.
 
+## 2026-12-23 — Couture : reçu, mesures à la commande, essayage, commandes non retirées
+
+Branche `feat/couture-suivi`, au-dessus de `feat/couture`, migration 86. Détail dans `CLAUDE.md` (« Couture / tailleur »).
+
+- Choix (à revoir avec un tailleur) : essayage par commande et non par vêtement ; « non retirée » à 7 jours fixes.
+- Essai navigateur (FR) : commande avec nouveau client et mesures, essayage du jour, acompte, reçu PDF (contenu relu),
+  commande prête et filtre « À retirer » ; anglais sur la liste ; largeur téléphone sur la saisie des mesures. Non essayés à
+  l'écran : « Non retirée » (7 jours, couvert par les tests), envoi WhatsApp, impression sur une vraie imprimante.
+- Constaté : un passage de la suite complète, lancée avec les autres paquets, a fait échouer 9 tests de synchro
+  (`RefundReplication`, `SettlementReplication`) ; les mêmes passent seuls et la suite du cœur relancée passe en entier.
+
 ## 2026-12-23 — Gaz : trois corrections anti-fraude (dépenses, carburant, stock bas)
 
 Fait : au dépôt de gaz une dépense s'annule au lieu d'être supprimée (contre-passation négative datée du jour, migration
-86), y compris quand on annule une commission de livreur, une avance ou une fiche de paie ; alerte « dépense annulée » ;
+87), y compris quand on annule une commission de livreur, une avance ou une fiche de paie ; alerte « dépense annulée » ;
 catégorie « Carburant » (l'indicateur carburant ne reconnaît que le nom) ; alerte de stock bas des bouteilles au
 propriétaire, une fois par passage sous le seuil (elle n'existait pas : seulement un envoi WhatsApp manuel depuis Stock).
 Choix à connaître : les espèces annulées reviennent au tiroir de qui avait saisi la dépense, pas de qui annule.

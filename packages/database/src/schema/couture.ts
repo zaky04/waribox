@@ -39,6 +39,9 @@ export const coutureOrders = sqliteTable("couture_orders", {
   customerName: text("customer_name").notNull(),
   customerPhone: text("customer_phone"),
   promisedDate: text("promised_date").notNull(), // jour local
+  fittingDate: text("fitting_date"), // rendez-vous d'essayage, jour local
+  readyAt: text("ready_at"), // depuis quand tout est prêt (UTC), vidé si une pièce recule
+  remindedAt: text("reminded_at"), // dernier message de relance préparé (UTC)
   notes: text("notes"),
   status: text("status").notNull().default("open"),
   deposit: real("deposit").notNull().default(0),

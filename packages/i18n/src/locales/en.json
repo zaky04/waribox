@@ -2551,6 +2551,16 @@
     },
     "fne": {
       "deliveryFee": "Delivery fee"
+    },
+    "coutureTicket": {
+      "title": "ORDER SLIP",
+      "fitting": "Fitting: {{date}}",
+      "promised": "Ready by: {{date}}",
+      "customerFabric": "  Customer's fabric: {{fabric}}",
+      "total": "Total: {{amount}}",
+      "deposit": "Deposit on {{date}}: {{amount}}",
+      "balance": "Balance due: {{amount}}",
+      "keep": "Please bring this slip on collection."
     }
   },
   "roles": {
@@ -6934,7 +6944,8 @@
       "payTooMuch": "At most {{due}} is still owed to this tailor.",
       "reason": "Give a reason.",
       "payoutNotFound": "Payment not found or already cancelled.",
-      "expenseLocked": "This expense is a tailor payment: cancel it under Tailors."
+      "expenseLocked": "This expense is a tailor payment: cancel it under Tailors.",
+      "fittingDateInvalid": "The fitting date must not be after the promised date."
     },
     "journal": {
       "deposit": "Tailoring deposit {{customer}}",
@@ -6982,7 +6993,7 @@
       "noMeasures": "No measurements",
       "keepMeasures": "Keep: {{measures}}",
       "measuresSelf": "The customer",
-      "noSheet": "No measurement sheet for this customer: add one under Measurements.",
+      "noSheet": "No sheet yet: enter the measurements here.",
       "customerFabric": "Fabric brought by the customer",
       "photo": "Model photo",
       "removePhoto": "Remove photo",
@@ -7028,7 +7039,28 @@
       "refunded": "deposit refunded",
       "kept": "deposit kept",
       "ticketPrint": "Print receipt",
-      "ticketPdf": "Receipt PDF"
+      "ticketPdf": "Receipt PDF",
+      "fitting": "Fitting (optional)",
+      "fittingFor": "Fitting on {{date}}",
+      "fitting_today": "Fitting today",
+      "fitting_passed": "Fitting date passed",
+      "fittingMessage": "Fitting reminder",
+      "fittingWhatsapp": "Hello {{name}}, we expect you on {{date}} for the fitting of your order {{number}}. {{business}}",
+      "readySince_one": "Ready for {{count}} day",
+      "readySince_other": "Ready for {{count}} days",
+      "uncollected": "Not collected",
+      "reminded": "Reminded on {{date}}",
+      "toCollect": "To collect ({{count}})",
+      "allOrders": "All orders",
+      "noneToCollect": "No order waiting to be collected.",
+      "slipPrint": "Print slip",
+      "slipPdf": "Slip PDF",
+      "saved": "Order {{number}} saved: hand the slip to the customer.",
+      "depositSaved": "Deposit recorded on {{number}}: hand the slip to the customer.",
+      "typeMeasures": "Enter measurements",
+      "editMeasures": "Edit measurements",
+      "dropMeasures": "Discard entry",
+      "measuresSaved": "This person's sheet will be saved with the order."
     },
     "measures": {
       "title": "Customer measurements",

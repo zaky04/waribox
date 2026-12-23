@@ -2162,8 +2162,17 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
-    // Gaz : annulation d'une dépense par contre-passation (rien n'est supprimé).
+    // Couture : rendez-vous d'essayage et suivi des commandes prêtes non retirées.
     id: 86,
+    statements: [
+      "ALTER TABLE couture_orders ADD COLUMN fitting_date TEXT",
+      "ALTER TABLE couture_orders ADD COLUMN ready_at TEXT",
+      "ALTER TABLE couture_orders ADD COLUMN reminded_at TEXT",
+    ],
+  },
+  {
+    // Gaz : annulation d'une dépense par contre-passation (rien n'est supprimé).
+    id: 87,
     statements: [
       "ALTER TABLE expenses ADD COLUMN cancelled_at TEXT",
       "ALTER TABLE expenses ADD COLUMN cancelled_by INTEGER",
