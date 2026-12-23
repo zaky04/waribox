@@ -6466,7 +6466,15 @@
       "status": {
         "open": "En cours",
         "closed": "Clôturée"
-      }
+      },
+      "collect": "Encaisser une dette",
+      "collected": "Dettes encaissées",
+      "collectedDone": "Dette encaissée.",
+      "debt": "Dette à encaisser",
+      "pickDebt": "Choisir la facture",
+      "dueOn": "échéance {{date}}",
+      "collectAmount": "Montant reçu",
+      "confirmCollect": "Enregistrer le paiement"
     },
     "commissions": {
       "title": "Commerciaux et commissions",
@@ -6529,7 +6537,11 @@
       "nothingToSettle": "Ce livreur n'a pas d'espèces à remettre.",
       "payTooMuch": "Le montant dépasse ce qui est dû ({{due}}).",
       "payoutNotFound": "Versement introuvable ou déjà annulé.",
-      "expenseLocked": "Cette dépense est un versement de commission : annulez-le depuis « Commerciaux »."
+      "expenseLocked": "Cette dépense est un versement de commission : annulez-le depuis « Commerciaux ».",
+      "method": "Mode de paiement non accepté."
+    },
+    "inventory": {
+      "onBoard": "{{quantity}} à bord d’une tournée : à ajouter à votre comptage"
     }
   },
   "materiaux": {

@@ -5681,3 +5681,11 @@ Non joués à l'écran : vente en route, approbation pour retard, versement d'un
 **À la fusion** : `main` avait pris 77 (matériaux), 78 (location), 79 (auberge) et 80 (lavage auto) ; la migration du grossiste est devenue la 81.
 
 **Laissé de côté** : appareil relié, PIN du livreur, tarif de gros et cartons, chargement depuis la réserve.
+
+## 2026-12-23 — Grossiste, lot 1 : inventaire en tournée, dettes encaissées en route, échéances
+
+Trois manques qui faussaient des chiffres : le comptage d'inventaire signalait comme manquante la marchandise partie en
+camion ; une ancienne dette encaissée par le livreur, saisie dans Créances, entrait aussitôt dans un tiroir ; le délai du
+client ne servait qu'à l'écran grossiste (Créances et relances ignoraient ce retard). Corrigés : ligne « à bord » au
+comptage, « Encaisser une dette » dans une tournée (migration 82), `dueDate` posée sur les créances. Les créances créées
+avant n'ont pas d'échéance et n'ont pas été reprises.

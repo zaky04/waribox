@@ -8,7 +8,7 @@ import { logAction } from "./AuditService";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { assertValidAmount } from "../domain/validation";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
-import { getDrawerExcludedPayments, getPaymentKind } from "../domain/paymentKinds";
+import { getDrawerExcludedPayments, getDrawerExcludedRepayments, getPaymentKind } from "../domain/paymentKinds";
 import { loadActorPermissions } from "../sync/workerApproval";
 import { assertReplayTime } from "../sync/replay";
 import { buildSyncEvent, emitSyncEvent, type CashSessionClosedEventPayload, type CashSessionOpenedEventPayload } from "../sync/syncEvents";
@@ -141,8 +141,9 @@ export async function getExpectedCashAmount(
     .select()
     .from(schema.creditRepayments)
     .where(and(eq(schema.creditRepayments.receivedBy, session.userId), gte(schema.creditRepayments.paidAt, session.openedAt), lte(schema.creditRepayments.paidAt, until)));
+  const collectedOutside = await getDrawerExcludedRepayments(db, repayments.map((r) => r.id));
   const cashRepayments = repayments.filter(
-    (r) => (r.method == null || r.method === "cash") && (session.storeId == null || r.storeId == null || r.storeId === session.storeId),
+    (r) => !collectedOutside.has(r.id) && (r.method == null || r.method === "cash") && (session.storeId == null || r.storeId == null || r.storeId === session.storeId),
   );
 
   let net = cashRepayments.reduce((sum, r) => sum + r.amount, 0);

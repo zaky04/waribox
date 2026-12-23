@@ -14,3 +14,20 @@ export async function isCreditBlocked(db: Database, customerId: number): Promise
   for (const rule of rules.values()) if (await rule(db, customerId)) return true;
   return false;
 }
+
+// Échéance d'une créance à sa création : un module peut la fixer (délai du client). null = aucune, comme avant.
+export type CreditDueRule = (db: Database, customerId: number, createdAt?: string) => Promise<string | null>;
+
+const dueRules = new Map<string, CreditDueRule>();
+
+export function registerCreditDueRule(moduleId: string, rule: CreditDueRule): void {
+  dueRules.set(moduleId, rule);
+}
+
+export async function creditDueDate(db: Database, customerId: number, createdAt?: string): Promise<string | undefined> {
+  for (const rule of dueRules.values()) {
+    const due = await rule(db, customerId, createdAt);
+    if (due) return due;
+  }
+  return undefined;
+}
