@@ -2029,8 +2029,44 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
-    // Couture / tailleur.
+    // Gaz, contrôle de l'argent : retraits du propriétaire, réouverture d'une journée validée, détail de clôture de caisse.
     id: 83,
+    statements: [
+      `CREATE TABLE owner_withdrawals (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        method TEXT NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancelled_by INTEGER,
+        cancel_reason TEXT
+      )`,
+      "CREATE INDEX idx_owner_withdrawals_date ON owner_withdrawals(created_at)",
+      "ALTER TABLE gas_audit_signoffs ADD COLUMN reopened_at TEXT",
+      "ALTER TABLE gas_audit_signoffs ADD COLUMN reopened_by INTEGER",
+      "ALTER TABLE gas_audit_signoffs ADD COLUMN reopen_reason TEXT",
+      `CREATE TABLE gas_cash_closings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id INTEGER NOT NULL,
+        store_id INTEGER NOT NULL,
+        denominations TEXT,
+        wave_counted REAL NOT NULL,
+        wave_expected REAL NOT NULL,
+        orange_counted REAL NOT NULL,
+        orange_expected REAL NOT NULL,
+        mtn_counted REAL NOT NULL,
+        mtn_expected REAL NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE UNIQUE INDEX idx_gas_cash_closings_session ON gas_cash_closings(session_id)",
+    ],
+  },
+  {
+    // Couture / tailleur.
+    id: 84,
     statements: [
       `CREATE TABLE couture_measurements (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

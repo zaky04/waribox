@@ -41,4 +41,5 @@ export * from "./butcher";
 export * from "./pharmacy";
 export * from "./materiaux";
 export * from "./location";
+export * from "./owner";
 export * from "./poultry";
