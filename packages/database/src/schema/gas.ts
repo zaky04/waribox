@@ -393,6 +393,26 @@ export const gasAuditSignoffs = sqliteTable("gas_audit_signoffs", {
   note: text("note"),
   signedBy: integer("signed_by"),
   signedAt: text("signed_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  // Journée rouverte par le propriétaire : la validation ne verrouille plus rien jusqu'à la suivante.
+  reopenedAt: text("reopened_at"),
+  reopenedBy: integer("reopened_by"),
+  reopenReason: text("reopen_reason"),
+});
+
+// Détail d'une clôture de caisse au dépôt de gaz : billets comptés et total reçu par opérateur mobile.
+export const gasCashClosings = sqliteTable("gas_cash_closings", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  sessionId: integer("session_id").notNull(),
+  storeId: integer("store_id").notNull(),
+  /** JSON { "10000": 3, ... } ; null = seul le total a été saisi. */
+  denominations: text("denominations"),
+  waveCounted: real("wave_counted").notNull(),
+  waveExpected: real("wave_expected").notNull(),
+  orangeCounted: real("orange_counted").notNull(),
+  orangeExpected: real("orange_expected").notNull(),
+  mtnCounted: real("mtn_counted").notNull(),
+  mtnExpected: real("mtn_expected").notNull(),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 
 // Relance « faite » d'un prêt de bouteilles : met la relance en veille pour la durée du délai. Rien n'est envoyé au client.

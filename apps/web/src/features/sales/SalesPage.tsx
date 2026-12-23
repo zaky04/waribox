@@ -754,6 +754,12 @@ export function SalesPage() {
                   {formatMoney(closeResult.difference)}
                 </span>
               </div>
+              {closeResult.summary?.map((line) => (
+                <div key={line.label} style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", color: line.counted === line.expected ? undefined : "var(--color-warning)" }}>
+                  <span>{line.label}</span>
+                  <span style={amountStyle}>{t("sales.closeSession.summaryLine", { counted: formatMoney(line.counted), expected: formatMoney(line.expected) })}</span>
+                </div>
+              ))}
               {closeResult.alert && (
                 <p style={{ color: "var(--color-warning)", margin: 0, fontSize: 13 }}>{t("sales.closeSession.alertHint")}</p>
               )}
@@ -822,8 +828,8 @@ export function SalesPage() {
       {showCloseSession && (
         <CloseCashSessionPanel
           onCancel={() => setShowCloseSession(false)}
-          onClose={async (counted) => {
-            const result = await close({ closingAmount: counted });
+          onClose={async (counted, extensions) => {
+            const result = await close({ closingAmount: counted, extensions });
             setShowCloseSession(false);
             if (result) setCloseResult(result);
           }}

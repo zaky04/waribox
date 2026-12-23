@@ -78,6 +78,23 @@ export function eventAlertFromAudit(row: AuditRowLite, names: Map<number, string
   if (row.action === "cancel_service_order") {
     return { severity: "warning", text: t("alerts.event.ticketCancelled", { number: String(meta.number ?? ""), amount: money(meta.total), who, reason: String(meta.reason ?? "—") }) };
   }
+  if (row.action === "delete_expense") {
+    return { severity: "warning", text: t("alerts.event.expenseDeleted", { amount: money(meta.amount), category: String(meta.category ?? ""), who }) };
+  }
+  // Une correction de libellé ou de note ne réveille personne ; un montant, une date ou un mode changé, si.
+  if (row.action === "update_expense") {
+    const before = meta.before as { amount?: number; expenseDate?: string } | null | undefined;
+    if (before && (Number(before.amount) !== Number(meta.amount) || (meta.expenseDate !== undefined && before.expenseDate !== meta.expenseDate))) {
+      return { severity: "warning", text: t("alerts.event.expenseEdited", { before: money(before.amount), amount: money(meta.amount), category: String(meta.category ?? ""), who }) };
+    }
+    return null;
+  }
+  if (row.action === "gas_mobile_gap") {
+    return { severity: "danger", text: t("alerts.event.mobileGap", { difference: money(meta.difference), who }) };
+  }
+  if (row.action === "gas_day_reopened") {
+    return { severity: "warning", text: t("alerts.event.dayReopened", { day: String(meta.day ?? ""), reason: String(meta.reason ?? "—"), who }) };
+  }
   if (row.action === "create_refund") {
     return { severity: "warning", text: t("alerts.event.refund", { amount: money(meta.total), number: String(meta.saleNumber ?? ""), who, reason: String(meta.reason ?? "—") }) };
   }
