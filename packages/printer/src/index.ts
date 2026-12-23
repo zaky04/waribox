@@ -12,3 +12,4 @@ export * from "./kitchenTicket";
 export * from "./shelfLabels";
 export * from "./bakeryOrderTicket";
 export * from "./repairTicket";
+export * from "./pickupSlip";

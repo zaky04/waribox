@@ -196,6 +196,12 @@ export const businessSettings = sqliteTable("business_settings", {
   serviceReminderDays: integer("service_reminder_days").notNull().default(3),
   // Boucherie : part d’une pièce (en %) qu’une découpe peut perdre (os, parures) sans l’approbation d’un responsable.
   butcherLossTolerancePercent: real("butcher_loss_tolerance_percent").notNull().default(10),
+  // Location de matériel : pénalité de retard en % du tarif du jour, et articles internes sous lesquels la location,
+  // la pénalité et la casse sont vendues.
+  locationLatePercent: real("location_late_percent").notNull().default(100),
+  locationRentalVariantId: integer("location_rental_variant_id"),
+  locationPenaltyVariantId: integer("location_penalty_variant_id"),
+  locationDamageVariantId: integer("location_damage_variant_id"),
   // Seuils de signalement du tableau de bord Contrôles (en %).
   alertRefundPercent: real("alert_refund_percent").notNull().default(5),
   alertLossPercent: real("alert_loss_percent").notNull().default(2),

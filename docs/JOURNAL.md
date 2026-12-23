@@ -5614,6 +5614,33 @@ unique chez le propriétaire (file d'alertes existante) + message WhatsApp prép
 - Non fait : rattachement des dépenses à un véhicule, envoi aux gérants, remboursements retranchés des ventes de rotation. C'était le dernier
   lot du plan gaz ; restent à décider : chaîne de hachage, Telegram / WhatsApp, imprimante Bluetooth, multi-site propre au gaz.
 
+
+## 2026-12-22 — Matériaux de construction : payé aujourd'hui, enlevé en plusieurs fois
+
+Branche `feat/materiaux-enlevements`, créée depuis `feat/gaz-audits` (PR 57 pas encore fusionnée : la migration 76 est la sienne, celle-ci
+est la 77). Détail dans `CLAUDE.md` (« Matériaux de construction »), tests `Materiaux.test.ts`.
+
+- Choix : le stock sort à la vente (pas à l'enlèvement) : marges, coûts et contrôle « pas deux fois le même sac » restent ceux du cœur ;
+  le prix est à payer côté inventaire, qui affiche les quantités vendues à ne pas compter.
+- Choix : au remboursement, le non enlevé est annulé en premier ; sans la saisie « rapporté par le client », une marchandise rapportée
+  alors qu'il reste à enlever réduirait à tort le reste dû.
+- Essai navigateur (FR) : activité, vente avec 7 sur 10 différés, enlèvement de 4, fenêtre de remboursement, inventaire. Anglais, largeur
+  téléphone, impression ESC/POS et PDF du bon non essayés à l'écran.
+- Non fait : vente avant arrivage du stock, saisie depuis un devis, prix au carton/à la tonne (onglet de la quincaillerie).
+
+## 2026-12-22 — Location de matériel (chaises, bâches, sonorisation, vaisselle)
+
+Nouvelle activité `location`, migration 78. Détail dans `CLAUDE.md` (« Location de matériel »), tests `Location.test.ts`.
+
+- Choix (faits sans validation préalable, à revoir avec un loueur) : le matériel reste dans le stock et la disponibilité se calcule
+  par date ; la location est facturée à la sortie et non à la réservation ; pénalité = % du tarif du jour par pièce rendue et par
+  jour de retard (100 % par défaut), le manquant n'est payé qu'au prix de remplacement ; cassé = sorti du stock ; pénalité, casse et
+  avance conservée sans TVA ; un responsable pour baisser le tarif, la pénalité ou la casse.
+- Essai navigateur (FR, base vierge `location.localhost:5173`) : installation, fiche, réservation de 50 chaises avec avance, sortie,
+  retour 47 / 1 cassé / 2 manquants, clôture (12 000 F retenus, 13 000 F rendus), historique et stock (197). Non essayés à l'écran :
+  retard, annulation, anglais, téléphone, inventaire, impression.
+- Non fait : livraison, bon de sortie avant départ, réparation d'un article cassé, calendrier visuel, mode réseau.
+
 ## 2026-12-22 — Élevage de volailles
 
 Branche `feat/elevage-volailles` (copie de travail séparée, partie de `feat/gaz-audits` : d'autres sessions codaient en même temps
@@ -5622,7 +5649,7 @@ dans le dossier principal). Demande : « Bandes, mortalité, aliment, ponte, co�
 
 - Choix : les intrants passent par le stock et les achats existants, donc aucun nouveau flux d'argent ; le coût en cours est un actif.
 - Choix (à confirmer par un éleveur) : l'élevage d'avant la ponte n'est pas amorti sur les œufs, il part avec les poules à la réforme.
-- Migration 77 : les chantiers parallèles peuvent avoir pris le même numéro, à renuméroter à la fusion (le test d'intégrité le verra).
+- Migration 79 (77 et 78 pris par matériaux et location, fusionnés avant) ; d'autres branches ouvertes utilisent aussi 79 : renuméroter à leur fusion.
 - Tests complets : 12 échecs sous charge (délais de 5 s dépassés, plus le numéro de migration 80 corrigé en 77) ; les fichiers
   concernés rejoués seuls passent (40/40).
 - Non fait : essai dans le navigateur (démarrage du serveur d'essai refusé).

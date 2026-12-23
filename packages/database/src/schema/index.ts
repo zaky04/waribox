@@ -35,4 +35,6 @@ export * from "./telephonie";
 export * from "./salon";
 export * from "./butcher";
 export * from "./pharmacy";
+export * from "./materiaux";
+export * from "./location";
 export * from "./poultry";

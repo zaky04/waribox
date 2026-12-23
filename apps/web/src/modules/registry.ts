@@ -270,6 +270,42 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "materiaux",
+    labelKey: "settings.business.sectorMateriaux",
+    starterPack: "generic",
+    SalePanel: lazy(() => import("../features/materiaux/MateriauxSalePanel").then((m) => ({ default: m.MateriauxSalePanel }))),
+    tabs: [
+      {
+        key: "module:materiaux:pickups",
+        labelKey: "materiaux.nav.pickups",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/materiaux/MateriauxPickupsPage").then((m) => ({ default: m.MateriauxPickupsPage }))),
+      },
+    ],
+  },
+  {
+    id: "location",
+    labelKey: "settings.business.sectorLocation",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:location:bookings",
+        labelKey: "location.nav.bookings",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/location/LocationBookingsPage").then((m) => ({ default: m.LocationBookingsPage }))),
+      },
+      {
+        key: "module:location:items",
+        labelKey: "location.nav.items",
+        icon: IconLayers,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/location/LocationItemsPage").then((m) => ({ default: m.LocationItemsPage }))),
+      },
+    ],
+  },
+  {
     id: "salon",
     labelKey: "settings.business.sectorSalon",
     starterPack: "generic",
