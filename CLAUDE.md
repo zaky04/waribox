@@ -391,7 +391,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `quote_items.pack_name/pack_factor`) : l'écran Devis propose les cartons (`PurchaseUnit.price`), la conversion transporte la
   trace à la vente. **Bons de service** : choisir un article ou un carton préremplit libellé et prix de la ligne, sans aucun
   mouvement de stock (ni prix de gros). Fixer ces prix exige `edit_product_prices` (+ approbation au-delà du seuil). Les deux
-  tables sont dans l'instantané. La saisie directe des quantités dans le panier (2,5 m) est propre à ce métier. Pas de
+  tables sont dans l'instantané. La saisie directe des quantités dans le panier (2,5 m) sert aussi à la boucherie, à la boutique et au supermarché (là, un article à l'unité ou un carton reste entier). Pas de
   liste de réapprovisionnement propre : la page Achats en propose déjà une. **Achat au carton** : point d'extension neutre
   `registerPurchaseUnits` / `listPurchaseUnits` ([purchaseUnits.ts](packages/core/src/services/purchaseUnits.ts)) ; la page
   Achats saisit « N cartons à tel prix » (et compte en cartons à la réception en deux temps) puis convertit en unités de

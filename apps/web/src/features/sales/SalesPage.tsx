@@ -313,6 +313,12 @@ export function SalesPage() {
   /** Quantité telle que le caissier la compte (cartons pour une ligne « carton »). */
   const shownQuantity = (line: CartLine) => Math.round((line.quantity / (line.pack?.factor ?? 1)) * 1000) / 1000;
   const lineStep = (line: CartLine) => line.pack?.factor ?? 1;
+  // Saisie directe de la quantité : 2,5 kg de riz, 1,5 litre d'huile, 2,5 m ou 150 vis sans cliquer 150 fois.
+  const typedQuantity = ["quincaillerie", "boucherie", "boutique", "supermarche"].includes(businessSettings?.sectorType ?? "");
+  // Au détail, un article compté à l'unité (et un carton) ne se vend pas en fraction.
+  const wholeOnly = (line: CartLine) =>
+    (businessSettings?.sectorType === "boutique" || businessSettings?.sectorType === "supermarche") &&
+    (line.pack != null || products.find((p) => p.id === line.productId)?.unit === "unite");
 
   const [gridProduct, setGridProduct] = useState<Product | null>(null);
   const pickTile = (tile: (typeof saleTiles)[number]) =>
@@ -1233,18 +1239,17 @@ export function SalesPage() {
                             >
                               −
                             </button>
-                            {businessSettings?.sectorType === "quincaillerie" || businessSettings?.sectorType === "boucherie" ? (
-                              // Saisie directe : 2,5 m, 1,350 kg ou 150 vis sans cliquer 150 fois.
+                            {typedQuantity ? (
                               <input
                                 key={`${line.key}:${line.quantity}`}
-                                type="number"
-                                min="0"
-                                step="any"
-                                aria-label={t("quincaillerie.quantityLabel", { product: line.productName })}
+                                // Texte et non « number » : la virgule et le point sont acceptés, quelle que soit la langue du système.
+                                type="text"
+                                inputMode="decimal"
+                                aria-label={t("sales.quantityLabel", { product: line.productName })}
                                 defaultValue={shownQuantity(line)}
                                 onBlur={(e) => {
-                                  const next = Number(e.target.value);
-                                  if (next > 0) updateQuantity(line.key, next * lineStep(line));
+                                  const next = Number(e.target.value.replace(/\s/g, "").replace(",", "."));
+                                  if (next > 0 && (!wholeOnly(line) || Number.isInteger(next))) updateQuantity(line.key, next * lineStep(line));
                                   else e.target.value = String(shownQuantity(line));
                                 }}
                                 onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}

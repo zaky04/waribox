@@ -5701,3 +5701,13 @@ Non joués à l'écran : vente en route, approbation pour retard, versement d'un
 **À la fusion** : `main` avait pris 77 (matériaux), 78 (location), 79 (auberge) et 80 (lavage auto) ; la migration du grossiste est devenue la 81.
 
 **Laissé de côté** : appareil relié, PIN du livreur, tarif de gros et cartons, chargement depuis la réserve.
+
+## 2026-12-23 — Vente au poids et au volume en boutique et supermarché
+
+La quantité se saisit directement dans le panier (comme en quincaillerie et boucherie) : 2,5 kg de riz, 1,5 litre d'huile.
+En boutique et supermarché, un article dont l'unité est « unité » et une ligne « carton » n'acceptent qu'un nombre entier.
+Trouvé à l'écran : `useBarcodeScanner` bloque les caractères tapés à moins de 50 ms d'intervalle (pris pour une douchette),
+et « 2,5 » tapé vite devenait 25. La virgule et le point ne sont plus bloqués. Limites : un chiffre tapé à moins de 50 ms
+peut encore être avalé ; la caisse simplifiée garde les boutons − / +.
+Vérifié à l'écran en boutique (2,5 kg à 800 F = 2 000 F, stock 100 → 97,5). Non vérifié à l'écran : supermarché, refus
+d'une fraction sur un article à l'unité.

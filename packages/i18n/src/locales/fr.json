@@ -215,6 +215,7 @@
     "exactAmount": "Exact",
     "removeOne": "Retirer un exemplaire",
     "addOne": "Ajouter un exemplaire",
+    "quantityLabel": "Quantité de {{product}}",
     "modeSimple": "Simple"
   },
   "salesHistory": {
@@ -5463,7 +5464,6 @@
     "product": "Produit",
     "wholesaleSummary": "Gros : {{price}} dès {{min}} {{unit}}",
     "open": "Ouvrir",
-    "quantityLabel": "Quantité de {{product}}",
     "wholesaleApplied": "Prix de gros appliqué",
     "errors": {
       "productNotFound": "Produit introuvable.",
