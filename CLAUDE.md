@@ -591,8 +591,23 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   datés du jour dans la caisse de qui annule. Droits `manage_mobile_money` (dépôt, retrait) et `supervise_mobile_money`
   (tout le reste). La page exige une caisse ouverte. Limites : Maître seulement (tables hors instantané), aucun barème de
   commission calculé, les ventes payées « mobile money » n'entrent pas dans le solde de l'agent, pas de ticket.
+- **Grossiste / demi-gros** ([modules/grossiste](packages/core/src/modules/grossiste), activité `grossiste`, onglets Encours
+  clients / Commandes / Tournées / Commerciaux, migration 81). **Crédit** : le plafond reste celui du cœur ; une créance
+  échue (date de la créance + délai du client, sinon réglage, 30 j) fait tomber le droit à zéro, donc **accord d'un
+  responsable** pour tout nouveau crédit (point d'extension neutre `registerCreditBlockRule`,
+  [creditRules.ts](packages/core/src/services/creditRules.ts), lu par `checkCreditApproval`). **Tournées** : commandes en
+  attente + marchandises en plus ; rien ne quitte le stock au départ, mais ce qui est à bord ne se vend pas au comptoir
+  (crochet de vente). Livraison (quantités ajustables, prix convenu à la commande) et vente en route = `createSale` au nom
+  du livreur ; ses espèces n'entrent dans un tiroir qu'à la remise (`grossiste_driver_settlement`, `registerDrawerExclusion`).
+  Retour : refusé tant qu'une commande reste (livrer ou reporter), manque tracé (`grossiste_tour_gap`) sans ajustement.
+  **Commissions** : % hors taxe, règle réglable (`collected` par défaut : gagnée au paiement et aux règlements de crédit,
+  reprise sur l'argent rendu ; `sale` : gagnée à la vente, reprise au retour), taux et règle figés sur la vente
+  (`grossiste_sales`), montants toujours recalculés ; charge quand gagnée, dette 422 jusqu'au versement (dépense « Salaires »
+  verrouillée). Le commercial d'une vente = celui de la commande, sinon de la fiche client. Limites : Maître seulement
+  (tables hors instantané, une vente d'appareil relié n'est pas commissionnée), pas de PIN du livreur, pas de tarif de gros
+  par quantité ni de cartons, chargement depuis la surface de vente uniquement.
 - **Élevage de volailles** ([modules/volaille](packages/core/src/modules/volaille), activité `volaille`, onglets « Bandes » / « Plateaux et gros »,
-  migration 81 : `poultry_flocks`, `poultry_operations`). **Aucun argent ne passe par le module** : poussins, aliment et soins
+  migration 82 : `poultry_flocks`, `poultry_operations`). **Aucun argent ne passe par le module** : poussins, aliment et soins
   sont des produits achetés normalement puis SORTIS du stock vers une bande (réserve puis surface, FEFO, lots périmés exclus) ;
   œufs et volailles ENTRENT en surface de vente dans un lot `VL-<n>` à leur coût de revient et se vendent à la caisse. Effectif,
   coût et indicateurs se recalculent depuis le carnet (`indicators.ts`). **Coût des œufs** : aliment + soins depuis le premier

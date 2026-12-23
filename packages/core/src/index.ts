@@ -91,6 +91,7 @@ export * from "./modules/habillement";
 export * from "./modules/telephonie";
 export * from "./modules/salon";
 export * from "./modules/lavage";
+export * from "./modules/grossiste";
 export * from "./services/expenseLocks";
 export * from "./modules/boucherie";
 export * from "./modules/volaille";
