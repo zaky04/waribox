@@ -91,7 +91,7 @@ promotions, etc.), miroir des services de `packages/core`.
   versement annulé (erreur de saisie : l'argent n'est pas sorti).
 - **Retraits du propriétaire** ([OwnerWithdrawalsService.ts](packages/core/src/services/OwnerWithdrawalsService.ts), Comptabilité →
   Retraits du propriétaire, tous les métiers, droit `manage_owner_withdrawals` : Admin et Propriétaire, Maître seulement,
-  migration 81) : **jamais une charge**. Paiements miroir `owner_withdrawal` / `_cancel` (trésorerie) ; le tiroir les compte
+  migration 82) : **jamais une charge**. Paiements miroir `owner_withdrawal` / `_cancel` (trésorerie) ; le tiroir les compte
   depuis `owner_withdrawals` (espèces, non annulés, par celui qui saisit) ; au bilan `ownerWithdrawals` explique l'écart de
   capitaux propres ; au journal, compte 104 (**non validé par un comptable**). Annuler = motif, rien n'est supprimé. Absents
   du dossier comptable Excel.
@@ -600,6 +600,21 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   datés du jour dans la caisse de qui annule. Droits `manage_mobile_money` (dépôt, retrait) et `supervise_mobile_money`
   (tout le reste). La page exige une caisse ouverte. Limites : Maître seulement (tables hors instantané), aucun barème de
   commission calculé, les ventes payées « mobile money » n'entrent pas dans le solde de l'agent, pas de ticket.
+- **Grossiste / demi-gros** ([modules/grossiste](packages/core/src/modules/grossiste), activité `grossiste`, onglets Encours
+  clients / Commandes / Tournées / Commerciaux, migration 81). **Crédit** : le plafond reste celui du cœur ; une créance
+  échue (date de la créance + délai du client, sinon réglage, 30 j) fait tomber le droit à zéro, donc **accord d'un
+  responsable** pour tout nouveau crédit (point d'extension neutre `registerCreditBlockRule`,
+  [creditRules.ts](packages/core/src/services/creditRules.ts), lu par `checkCreditApproval`). **Tournées** : commandes en
+  attente + marchandises en plus ; rien ne quitte le stock au départ, mais ce qui est à bord ne se vend pas au comptoir
+  (crochet de vente). Livraison (quantités ajustables, prix convenu à la commande) et vente en route = `createSale` au nom
+  du livreur ; ses espèces n'entrent dans un tiroir qu'à la remise (`grossiste_driver_settlement`, `registerDrawerExclusion`).
+  Retour : refusé tant qu'une commande reste (livrer ou reporter), manque tracé (`grossiste_tour_gap`) sans ajustement.
+  **Commissions** : % hors taxe, règle réglable (`collected` par défaut : gagnée au paiement et aux règlements de crédit,
+  reprise sur l'argent rendu ; `sale` : gagnée à la vente, reprise au retour), taux et règle figés sur la vente
+  (`grossiste_sales`), montants toujours recalculés ; charge quand gagnée, dette 422 jusqu'au versement (dépense « Salaires »
+  verrouillée). Le commercial d'une vente = celui de la commande, sinon de la fiche client. Limites : Maître seulement
+  (tables hors instantané, une vente d'appareil relié n'est pas commissionnée), pas de PIN du livreur, pas de tarif de gros
+  par quantité ni de cartons, chargement depuis la surface de vente uniquement.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un
@@ -716,7 +731,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   paiement). **Provision** = lecture seule : (charges fixes `gas_fixed_charges` + salaires de base actifs) ÷ 30 par jour, comparée à
   la marge brute du mois (`getTwoCashView`), rien n'est bloqué. Audit : ids et période seulement, jamais de nom ni de montant.
   Limites : pas de cotisations sociales (CNPS) calculées, pas de fiche imprimable, pas de congés ni d'heures, Maître seulement.
-  **Contrôle de l'argent** (migration 81) : la **validation du contrôle du jour** (Audits) verrouille les dépenses de cette
+  **Contrôle de l'argent** (migration 82) : la **validation du contrôle du jour** (Audits) verrouille les dépenses de cette
   date ; `reopenGasDay` (droit `reopen_closed_day`, Admin et Propriétaire, motif, alerte) la rouvre, et on la revalide
   ensuite. **Restreindre le Gérant** (Paramètres, `GasManagerRights.ts`) : retire prix, inventaire et suppression de dépense,
   sur clic seulement. **Clôture de caisse** (`GasCashClosing.ts`, point d'extension neutre `registerCashCloseExtension`,

@@ -5664,12 +5664,30 @@ installation, laveur, prestation, entrée d'un véhicule, caisse, encaissement, 
 fusion impose de renuméroter les migrations en double (ici **80**, après matériaux 77, location 78 et auberge 79 ; les numéros doivent se
 suivre, `integrity.test.ts`). Non essayé à l'écran : remboursement, versement de commission, anglais.
 
+## 2026-12-22 — Métier Grossiste / demi-gros
+
+**Décisions de l'utilisateur** : commission réglable (sur l'encaissé ou sur la vente), facture en retard = accord d'un responsable,
+tournées avec commandes ET vente en route.
+
+**Fait** (détail dans CLAUDE.md) : activité `grossiste`, encours clients, commandes, tournées, commerciaux et commissions,
+migration 81. Branche `feat/grossiste`, partie de `feat/gaz-audits`, dans le worktree `.claude/worktrees/grossiste`
+(d'autres métiers étaient en cours dans le dépôt principal).
+
+**Vérifié** : `Grossiste.test.ts` (9 tests) ; suite core 1028 sur 1029 avec des délais allongés (machine chargée : 18 échecs
+par dépassement de 5 s sinon), le seul échec étant un numéro de migration sauté, corrigé puis retesté ; build complet ;
+parcours à l'écran : installation, commande, tournée, livraison, ouverture de caisse, retour avec un manque, commission.
+Non joués à l'écran : vente en route, approbation pour retard, versement d'une commission.
+
+**À la fusion** : `main` avait pris 77 (matériaux), 78 (location), 79 (auberge) et 80 (lavage auto) ; la migration du grossiste est devenue la 81.
+
+**Laissé de côté** : appareil relié, PIN du livreur, tarif de gros et cartons, chargement depuis la réserve.
+
 ## 2026-12-23 — Gaz : contrôle de l'argent (5 manques du cahier des charges)
 
 Règles choisies par le propriétaire du projet : retraits pour tous les métiers ; restriction du Gérant par un bouton ; journée
 verrouillée à la validation du contrôle du jour ; clôture avec billets (facultatif) et totaux mobiles (obligatoires).
 Fait : retraits du propriétaire, bouton « Restreindre le Gérant », verrou de journée et réouverture, alertes sur dépense
-supprimée ou modifiée, clôture de caisse détaillée (migration 81 ; la 80 est prise par le lavage auto).
+supprimée ou modifiée, clôture de caisse détaillée (migration 82 ; la 80 est prise par le lavage auto, la 81 par le grossiste).
 Vérifié : `pnpm exec turbo run build test` (1055 tests du cœur) ; dans le navigateur (activité gaz) : ouverture et clôture de
 caisse, retrait et bilan, validation, dépense refusée, restriction du Gérant, réouverture en anglais à la largeur téléphone.
 Pas fait : compte 104 non validé par un comptable ; retraits absents du dossier comptable Excel ; la clôture depuis Mobile
