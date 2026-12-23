@@ -168,6 +168,7 @@ export function JournalsPage() {
     create_expense: t("journals.actionLabels.create_expense"),
     update_expense: t("journals.actionLabels.update_expense"),
     delete_expense: t("journals.actionLabels.delete_expense"),
+    cancel_expense: t("journals.actionLabels.cancel_expense"),
     record_vat_payment: t("journals.actionLabels.record_vat_payment"),
     record_owner_withdrawal: t("journals.actionLabels.record_owner_withdrawal"),
     cancel_owner_withdrawal: t("journals.actionLabels.cancel_owner_withdrawal"),

@@ -840,7 +840,8 @@
       "record_owner_withdrawal": "Owner withdrawal",
       "cancel_owner_withdrawal": "Owner withdrawal cancelled",
       "gas_day_reopened": "Day reopened",
-      "gas_mobile_gap": "Mobile payments gap"
+      "gas_mobile_gap": "Mobile payments gap",
+      "cancel_expense": "Expense cancelled"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1237,7 +1238,19 @@
       "categoryRequired": "The category is required.",
       "amountPositive": "The amount must be greater than zero.",
       "saveFailed": "Could not save the expense."
-    }
+    },
+    "categories": {
+      "fuel": "Fuel"
+    },
+    "reversalNote": "Cancellation of expense #{{id}}: {{reason}}",
+    "void": "Cancel expense",
+    "voidTitle": "Cancel expense \"{{category}}\" ({{amount}})",
+    "voidHint": "Nothing is deleted: the expense stays visible and a reversing line dated today removes its effect.",
+    "voidReason": "Reason for cancelling",
+    "voidConfirm": "Confirm cancellation",
+    "voidClose": "Close",
+    "cancelled": "Cancelled: {{reason}}",
+    "reversalTag": "Reversal"
   },
   "suppliers": {
     "title": "Suppliers",
@@ -2251,6 +2264,12 @@
       "cancelReasonRequired": "Enter the cancellation reason.",
       "notFound": "Withdrawal not found.",
       "alreadyCancelled": "This withdrawal is already cancelled."
+    },
+    "expenses": {
+      "notFound": "Expense not found.",
+      "reasonRequired": "Give a reason.",
+      "cancelInstead": "A gas depot expense cannot be deleted: cancel it with a reason.",
+      "cancelledFrozen": "This expense is cancelled (or reverses another one): it can no longer be changed."
     }
   },
   "whatsapp": {
@@ -2968,7 +2987,7 @@
     "checkAll": "Check all",
     "uncheckAll": "Uncheck all",
     "sensitive": "sensitive right",
-    "delete_expenses": "Delete expenses",
+    "delete_expenses": "Delete or cancel expenses",
     "adjust_loyalty_points": "Adjust loyalty points by hand",
     "approve_refunds": "Approve refunds",
     "approve_stock": "Approve stock movements",
@@ -3302,7 +3321,9 @@
       "expenseDeleted": "Expense deleted: {{amount}} ({{category}}) — {{who}}.",
       "expenseEdited": "Expense changed: {{before}} → {{amount}} ({{category}}) — {{who}}.",
       "dayReopened": "Day {{day}} reopened ({{reason}}) — {{who}}.",
-      "mobileGap": "Mobile payments: gap of {{difference}} at till closing — {{who}}."
+      "mobileGap": "Mobile payments: gap of {{difference}} at till closing — {{who}}.",
+      "expenseCancelled": "Expense cancelled: {{amount}} ({{category}}) by {{who}}. Reason: {{reason}}",
+      "gasLowStock": "Low stock: {{product}}, {{count}} full for a threshold of {{threshold}} ({{store}})."
     },
     "test": "WariBox alert test: if you read this message, automatic sending works.",
     "backupNotRestorable": "WARNING: backup {{file}} was written but the restore test failed ({{reason}}). Do not rely on it; run another backup."

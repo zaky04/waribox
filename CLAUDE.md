@@ -97,7 +97,15 @@ promotions, etc.), miroir des services de `packages/core`.
   du dossier comptable Excel.
 - **Journée verrouillée** ([dayLocks.ts](packages/core/src/services/dayLocks.ts), neutre) : un module déclare `registerDayLock` ;
   les dépenses (ajout, correction, suppression, y compris celles des versements de commission et de paie) appellent
-  `assertDayOpen` / `assertExpenseDayOpen`. Tout nouveau `delete` sur `expenses` doit le faire aussi.
+  `assertDayOpen`. Tout nouveau `delete` ou contre-passation sur `expenses` doit le faire aussi.
+- **Annulation d'une dépense (dépôt de gaz, migration 87)** : `deleteExpense` refuse ; `cancelExpense` (droit
+  `delete_expenses`, motif, même plafond d'approbation) marque la ligne (`cancelled_at`, motif, auteur) et ajoute une
+  **contre-passation** : dépense et paiement `expense` de montant **négatif**, datés du jour (`reverses_expense_id`). Les
+  lecteurs qui additionnent se compensent seuls ; le journal SYSCOHADA inverse débit / crédit. Les espèces reviennent au
+  tiroir de la personne qui avait **saisi** la dépense. Ni l'une ni l'autre ligne ne se modifie. Les annulations de
+  versement (commission de livreur, avance, fiche de paie) passent par `reverseExpenseInTransaction` ;
+  `getSettlingExpenses` range la contre-passation d'un règlement avec le règlement. Exige la journée d'origine ET celle
+  du jour ouvertes. Les autres activités gardent la suppression.
 - **Solde de stock jamais stocké** : toujours recalculé depuis le grand livre
   `stock_movements` (`SUM(quantity_delta)`), comme en comptabilité. Idem pour
   le solde par lot (`stock_batches`).
@@ -787,8 +795,12 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   sur clic seulement. **Clôture de caisse** (`GasCashClosing.ts`, point d'extension neutre `registerCashCloseExtension`,
   dans la transaction de clôture) : totaux Wave / Orange Money / MTN obligatoires (comparés aux ventes mobiles de la
   boutique depuis l'ouverture, sans bloquer, alerte `gas_mobile_gap`), détail des billets facultatif mais égal au montant
-  compté ; table `gas_cash_closings`. Alertes au propriétaire : dépense supprimée, ou modifiée en montant ou en date
-  (pas un changement de mode de paiement seul).
+  compté ; table `gas_cash_closings`. Alertes au propriétaire : dépense annulée (avec motif), ou modifiée en montant ou
+  en date (pas un changement de mode de paiement seul). **Carburant** : catégorie proposée au dépôt de gaz
+  (`getExpenseCategories`), stockée « Carburant », affichée traduite. **Stock bas** (`GasStockAlerts.ts`, appelé par
+  `useAlertDispatcher`, Maître ou Solo) : pleines d'une boutique (réserve comprise) ≤ seuil du produit (seuil 0 = rien),
+  une alerte par passage sous le seuil (`__alert_state`, clé `gaslow:`) ; une baisse et une remontée entre deux passages
+  (60 s) ou application fermée ne se voient pas.
   **Audits et indicateurs** ([GasAuditService.ts](packages/core/src/modules/gas/GasAuditService.ts), onglet « Audits », droit
   `approve_actions`, migration 76) : tout est une **lecture calculée** sur les lots précédents (comptage du soir, sessions de
   caisse, tournées et leurs écarts, paiements mobiles, coffre, dépenses, dettes fournisseurs, parc, paie) ; seules deux choses se

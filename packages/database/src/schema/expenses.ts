@@ -27,4 +27,10 @@ export const expenses = sqliteTable("expenses", {
   receiptImage: text("receipt_image"),
   storeId: integer("store_id").references(() => stores.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  // Dépôt de gaz : une dépense ne se supprime pas, elle s'annule. La ligne reste, et une ligne inverse (montant
+  // négatif, `reversesExpenseId`) datée du jour de l'annulation porte l'effet contraire.
+  cancelledAt: text("cancelled_at"),
+  cancelledBy: integer("cancelled_by"),
+  cancelReason: text("cancel_reason"),
+  reversesExpenseId: integer("reverses_expense_id"),
 });

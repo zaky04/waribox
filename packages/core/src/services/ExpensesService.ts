@@ -9,6 +9,7 @@ import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { assertValidAmount } from "../domain/validation";
 import { buildSyncEvent, emitSyncEvent, type ExpenseCreatedEventPayload } from "../sync/syncEvents";
 import { assertMasterOnly } from "../domain/relayGuard";
+import { todayISO } from "../domain/expiry";
 import { assertDayOpen } from "./dayLocks";
 import { assertExpenseNotLocked } from "./expenseLocks";
 
@@ -28,6 +29,18 @@ export const EXPENSE_CATEGORIES = [
   "Impôts/Taxes",
   "Autre",
 ] as const;
+
+// Proposée en plus au dépôt de gaz : l'indicateur « carburant par bouteille » (GasAuditService) la reconnaît par son nom.
+export const GAS_FUEL_CATEGORY = "Carburant";
+
+export function getExpenseCategories(sectorType: string | null | undefined): string[] {
+  return sectorType === "gaz" ? [...EXPENSE_CATEGORIES.slice(0, -1), GAS_FUEL_CATEGORY, "Autre"] : [...EXPENSE_CATEGORIES];
+}
+
+// La catégorie est stockée en français (donnée) ; seul son affichage suit la langue.
+export function getExpenseCategoryDisplayName(category: string): string {
+  return category === GAS_FUEL_CATEGORY ? t("expenses.categories.fuel") : category;
+}
 
 export interface CreateExpenseInput {
   category: string;
@@ -215,6 +228,8 @@ export async function updateExpense(
   }
   // La dépense et sa ligne de trésorerie changent ensemble ou pas du tout.
   const expense = await withTransaction(async () => {
+    const current = await db.select().from(schema.expenses).where(eq(schema.expenses.id, id)).get();
+    if (current?.cancelledAt || current?.reversesExpenseId != null) throw new Error(t("coreErrors.expenses.cancelledFrozen"));
     const updated = await db
       .update(schema.expenses)
       .set({
@@ -266,11 +281,13 @@ export async function updateExpense(
   return expense;
 }
 
-// Seule suppression physique du codebase (les autres domaines utilisent un
-// statut, ex: customerCredits.status/users.isActive) — sûre ici car aucune
-// autre table ne référence expenses.id. La traçabilité reste assurée par le
-// journal (métadonnées de l'enregistrement supprimé), important pour un usage
-// sur plusieurs années.
+async function isGasDepot(db: Database): Promise<boolean> {
+  const row = await db.select({ sector: schema.businessSettings.sectorType }).from(schema.businessSettings).get();
+  return row?.sector === "gaz";
+}
+
+// Suppression physique : hors dépôt de gaz seulement (un dépôt de gaz annule, voir cancelExpense). La traçabilité reste
+// assurée par le journal (métadonnées de l'enregistrement supprimé).
 export async function deleteExpense(
   db: Database,
   id: number,
@@ -280,8 +297,10 @@ export async function deleteExpense(
 ) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "delete_expenses");
+  if (await isGasDepot(db)) throw new Error(t("coreErrors.expenses.cancelInstead"));
   const existing = await db.select().from(schema.expenses).where(eq(schema.expenses.id, id)).get();
   if (!existing) return;
+  if (existing.cancelledAt || existing.reversesExpenseId != null) throw new Error(t("coreErrors.expenses.cancelledFrozen"));
   await assertExpenseNotLocked(db, id);
   await assertDayOpen(db, existing.expenseDate, existing.storeId);
   // Supprimer une dépense est le moyen classique d'effacer une sortie d'argent :
@@ -302,10 +321,78 @@ export async function deleteExpense(
   });
 }
 
-/** Pour un module qui retire lui-même la dépense d'un versement : refuse si sa journée est verrouillée. */
-export async function assertExpenseDayOpen(db: Database, expenseId: number): Promise<void> {
-  const row = await db.select({ day: schema.expenses.expenseDate, storeId: schema.expenses.storeId }).from(schema.expenses).where(eq(schema.expenses.id, expenseId)).get();
-  if (row) await assertDayOpen(db, row.day, row.storeId);
+/** Annule une dépense avec un motif : rien n'est supprimé, une ligne inverse datée du jour en retire l'effet. */
+export async function cancelExpense(
+  db: Database,
+  input: { id: number; reason: string; userId: number; approval?: ApprovalInput },
+  actingPermissions: PermissionSet,
+): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "delete_expenses");
+  const reason = input.reason.trim();
+  if (!reason) throw new Error(t("coreErrors.expenses.reasonRequired"));
+  const existing = await db.select().from(schema.expenses).where(eq(schema.expenses.id, input.id)).get();
+  if (!existing) throw new Error(t("coreErrors.expenses.notFound"));
+  // Un versement de commission ou de paie s'annule depuis son module, qui remet aussi son grand livre à jour.
+  await assertExpenseNotLocked(db, input.id);
+  const approvedBy = await requireApproval(db, { kind: "expense", amount: existing.amount, userId: input.userId, actingPermissions, approval: input.approval });
+  await withTransaction(() => reverseExpenseInTransaction(db, input.id, { reason, userId: input.userId, approvedBy }));
+}
+
+/**
+ * Contre-passation, à appeler DANS une transaction (un module qui annule son versement). La ligne d'origine est marquée,
+ * jamais modifiée dans ses montants ; l'inverse est datée du jour. Les espèces reviennent au tiroir de la personne qui
+ * avait saisi la dépense : c'est elle qui les a déclarées sorties.
+ */
+export async function reverseExpenseInTransaction(
+  db: Database,
+  id: number,
+  options: { reason: string; userId: number; approvedBy?: number | null },
+): Promise<void> {
+  const original = await db.select().from(schema.expenses).where(eq(schema.expenses.id, id)).get();
+  if (!original) throw new Error(t("coreErrors.expenses.notFound"));
+  if (original.cancelledAt || original.reversesExpenseId != null) throw new Error(t("coreErrors.expenses.cancelledFrozen"));
+  const today = todayISO();
+  const day = original.expenseDate > today ? original.expenseDate : today;
+  await assertDayOpen(db, original.expenseDate, original.storeId);
+  await assertDayOpen(db, day, original.storeId);
+  const now = new Date().toISOString().replace("T", " ").slice(0, 19);
+  await db
+    .update(schema.expenses)
+    .set({ cancelledAt: now, cancelledBy: options.userId, cancelReason: options.reason })
+    .where(eq(schema.expenses.id, id));
+  const reversal = await db
+    .insert(schema.expenses)
+    .values({
+      syncId: crypto.randomUUID(),
+      category: original.category,
+      amount: -original.amount,
+      expenseDate: day,
+      note: t("expenses.reversalNote", { id, reason: options.reason }),
+      paymentMethod: original.paymentMethod,
+      userId: options.userId,
+      storeId: original.storeId,
+      reversesExpenseId: id,
+    })
+    .returning()
+    .get();
+  await db.insert(schema.payments).values({
+    syncId: crypto.randomUUID(),
+    referenceType: "expense",
+    referenceId: reversal.id,
+    method: original.paymentMethod ?? "cash",
+    amount: -original.amount,
+    receivedBy: original.userId,
+    storeId: original.storeId,
+    createdAt: `${day} 12:00:00`,
+  });
+  await logAction(db, {
+    userId: options.userId,
+    action: "cancel_expense",
+    entity: "expense",
+    entityId: id,
+    metadata: { category: original.category, amount: original.amount, expenseDate: original.expenseDate, reason: options.reason, approvedBy: options.approvedBy ?? null },
+  });
 }
 
 export interface ExpenseFilters {
