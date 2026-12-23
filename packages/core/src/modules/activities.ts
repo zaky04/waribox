@@ -167,6 +167,13 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["quotes", "multi_store", "promotions", "mobile_money"],
   },
   {
+    // Couture / tailleur : commandes sur mesure ; le tissu de l'atelier sort du stock à la livraison.
+    id: "couture",
+    required: [...RETAIL_CORE, "stock", "customers"],
+    suggested: ["suppliers", "purchases", "expenses", "controls"],
+    optional: ["quotes", "multi_store", "promotions", "mobile_money"],
+  },
+  {
     // Auberge / petit hôtel : chambres à la nuit ou au passage, boissons et produits portés sur la note puis sortis du
     // stock à l'encaissement.
     id: "auberge",

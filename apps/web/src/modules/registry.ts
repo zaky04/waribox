@@ -429,6 +429,34 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "couture",
+    labelKey: "settings.business.sectorCouture",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:couture:orders",
+        labelKey: "couture.nav.orders",
+        icon: IconHanger,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/couture/CoutureOrdersPage").then((m) => ({ default: m.CoutureOrdersPage }))),
+      },
+      {
+        key: "module:couture:measures",
+        labelKey: "couture.nav.measures",
+        icon: IconLayers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/couture/CoutureMeasuresPage").then((m) => ({ default: m.CoutureMeasuresPage }))),
+      },
+      {
+        key: "module:couture:tailors",
+        labelKey: "couture.nav.tailors",
+        icon: IconCoins,
+        permission: "manage_expenses",
+        Page: lazy(() => import("../features/couture/CoutureTailorsPage").then((m) => ({ default: m.CoutureTailorsPage }))),
+      },
+    ],
+  },
+  {
     id: "auberge",
     labelKey: "settings.business.sectorAuberge",
     starterPack: "generic",

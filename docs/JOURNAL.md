@@ -5661,6 +5661,19 @@ Nouvelle activité `location`, migration 78. Détail dans `CLAUDE.md` (« Locati
   retard, annulation, anglais, téléphone, inventaire, impression.
 - Non fait : livraison, bon de sortie avant départ, réparation d'un article cassé, calendrier visuel, mode réseau.
 
+## 2026-12-22 — Couture / tailleur
+
+Branche `feat/couture`, créée depuis `feat/materiaux-enlevements` (migration 77), celle-ci est la 85 (auberge 79, lavage auto 80, grossiste 81, élevage 82, gaz 83 et contrôles du lavage 84, fusionnés avant). Détail dans `CLAUDE.md`
+(« Couture / tailleur »), tests `Couture.test.ts`.
+
+- Choix : le tissu de l'atelier sort à la livraison (comme les pièces du garage) ; la paie du tailleur est une charge quand la pièce est prête.
+- Piège : les registres du bilan sont indexés par identifiant de module ; la paie enregistrée sous `couture` écrasait les acomptes.
+- Attention à la fusion : la location de matériel a pris la 78 ; les branches auberge, élevage, grossiste et lavage auto ont une migration 77. Les numéros doivent rester
+  uniques et sans trou (`integrity.test.ts`) : renuméroter à chaque fusion.
+- Essai navigateur (FR) : base neuve, tailleur, commande, mesures, acompte, pièce prête, livraison, versement, compte de résultat, bilan.
+  Vente du tissu de l'atelier (couverte par les tests), photo, annulation, ticket PDF, WhatsApp et anglais non essayés à l'écran ;
+  largeur téléphone vue seulement sur le haut du formulaire.
+
 ## 2026-12-22 — Métier Auberge / petit hôtel
 
 - Nouveau module `auberge` (branche `feat/auberge`, migration 77) : chambres, séjours à la nuit ou au passage, consommations sur la note, avances, registre des clients. Détails dans CLAUDE.md.

@@ -2076,6 +2076,91 @@ export const MIGRATIONS: Migration[] = [
       "UPDATE wash_tickets SET done_at = COALESCE(closed_at, created_at) WHERE status IN ('done', 'paid')",
     ],
   },
+  {
+    // Couture / tailleur.
+    id: 85,
+    statements: [
+      `CREATE TABLE couture_measurements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL,
+        person TEXT NOT NULL DEFAULT '',
+        values_json TEXT NOT NULL,
+        notes TEXT,
+        updated_by INTEGER REFERENCES users(id),
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (customer_id, person)
+      )`,
+      `CREATE TABLE couture_tailors (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        name TEXT NOT NULL,
+        phone TEXT,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE couture_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        customer_id INTEGER NOT NULL,
+        customer_name TEXT NOT NULL,
+        customer_phone TEXT,
+        promised_date TEXT NOT NULL,
+        notes TEXT,
+        status TEXT NOT NULL DEFAULT 'open',
+        deposit REAL NOT NULL DEFAULT 0,
+        deposit_outcome TEXT,
+        sale_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER REFERENCES users(id),
+        closed_at TEXT
+      )`,
+      `CREATE TABLE couture_order_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL REFERENCES couture_orders(id),
+        kind TEXT NOT NULL,
+        variant_id INTEGER REFERENCES product_variants(id),
+        label TEXT NOT NULL,
+        quantity REAL NOT NULL,
+        unit_price REAL NOT NULL,
+        person TEXT,
+        measurements TEXT,
+        customer_fabric TEXT,
+        model_image TEXT,
+        tailor_id INTEGER REFERENCES couture_tailors(id),
+        piece_rate REAL NOT NULL DEFAULT 0,
+        stage TEXT
+      )`,
+      `CREATE TABLE couture_tailor_entries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        tailor_id INTEGER NOT NULL REFERENCES couture_tailors(id),
+        order_id INTEGER NOT NULL,
+        item_id INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        amount REAL NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE couture_tailor_payouts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        tailor_id INTEGER NOT NULL REFERENCES couture_tailors(id),
+        amount REAL NOT NULL,
+        method TEXT NOT NULL,
+        expense_id INTEGER NOT NULL,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancelled_by INTEGER REFERENCES users(id),
+        cancel_reason TEXT
+      )`,
+      "CREATE INDEX idx_couture_orders_store ON couture_orders(store_id, status)",
+      "CREATE INDEX idx_couture_items_order ON couture_order_items(order_id)",
+      "CREATE INDEX idx_couture_entries_tailor ON couture_tailor_entries(tailor_id)",
+      "ALTER TABLE business_settings ADD COLUMN couture_labor_variant_id INTEGER",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
