@@ -308,7 +308,7 @@ function ManualEntryForm({ onSubmit }: { onSubmit: (payload: MasterPairingPayloa
       </label>
       <label>
         {t("network.worker.port")}
-        <input style={inputStyle} value={port} onChange={(e) => setPort(e.target.value)} placeholder="51820" />
+        <input style={inputStyle} value={port} onChange={(e) => setPort(e.target.value)} placeholder="51823" />
       </label>
       <label>
         {t("network.worker.token")}
