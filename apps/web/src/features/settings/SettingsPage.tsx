@@ -40,6 +40,7 @@ import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { GENERIC_MODULE_LABEL_KEY } from "../../modules/genericModules";
 import { SECTOR_OPTIONS } from "./sectorTypes";
+import { GasManagerRightsBlock } from "./GasManagerRightsBlock";
 import { APPEARANCE_PRESETS, DEFAULT_ACCENT_COLOR } from "./appearancePresets";
 import {
   badgeStyle,
@@ -1158,6 +1159,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
         </label>
 
         {hasGenericPack(sectorType) && <SectorPackBlock sector={sectorType} />}
+        {sectorType === "gaz" && <GasManagerRightsBlock />}
         {sectorType === "boucherie" && (
           <label>
             {t("settings.butcher.lossTolerance")}

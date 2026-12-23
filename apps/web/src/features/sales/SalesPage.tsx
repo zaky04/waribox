@@ -86,7 +86,7 @@ type Customer = typeof schema.customers.$inferSelect;
 interface CartLine {
   /** Identifie la ligne : la variante, plus le conditionnement pour une ligne « carton » (quincaillerie). */
   key: string;
-  /** Quincaillerie : ligne vendue par conditionnement ; `quantity` reste en unité de base. */
+  /** Ligne vendue par conditionnement (carton, pack) ; `quantity` reste en unité de base. */
   pack?: { id: number; name: string; factor: number };
   variantId: number;
   productId: number;
@@ -172,7 +172,7 @@ export function SalesPage() {
   const [rawCart, setCart] = useState<CartLine[]>([]);
   // Matières premières des fiches et recettes : sans prix de vente, elles ne sont pas proposées à la vente.
   const [ingredientIds, setIngredientIds] = useState<Set<number>>(new Set());
-  // Quincaillerie : conditionnements et prix de gros (vide pour les autres activités).
+  // Conditionnements et prix de gros (vide pour les activités qui n'en ont pas).
   const [hardware, setHardware] = useState<{ packagings: Packaging[]; wholesale: Wholesale[] }>({ packagings: [], wholesale: [] });
   const [customerId, setCustomerId] = useState<string>("");
   const [newCustomerName, setNewCustomerName] = useState("");
@@ -754,6 +754,12 @@ export function SalesPage() {
                   {formatMoney(closeResult.difference)}
                 </span>
               </div>
+              {closeResult.summary?.map((line) => (
+                <div key={line.label} style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", color: line.counted === line.expected ? undefined : "var(--color-warning)" }}>
+                  <span>{line.label}</span>
+                  <span style={amountStyle}>{t("sales.closeSession.summaryLine", { counted: formatMoney(line.counted), expected: formatMoney(line.expected) })}</span>
+                </div>
+              ))}
               {closeResult.alert && (
                 <p style={{ color: "var(--color-warning)", margin: 0, fontSize: 13 }}>{t("sales.closeSession.alertHint")}</p>
               )}
@@ -822,8 +828,8 @@ export function SalesPage() {
       {showCloseSession && (
         <CloseCashSessionPanel
           onCancel={() => setShowCloseSession(false)}
-          onClose={async (counted) => {
-            const result = await close({ closingAmount: counted });
+          onClose={async (counted, extensions) => {
+            const result = await close({ closingAmount: counted, extensions });
             setShowCloseSession(false);
             if (result) setCloseResult(result);
           }}
@@ -1118,7 +1124,7 @@ export function SalesPage() {
                   <SearchableSelect
                     value=""
                     onChange={(id) => {
-                      // « pack:<id> » : un conditionnement (quincaillerie) ; sinon un produit.
+                      // « pack:<id> » : un conditionnement ; sinon un produit.
                       const tile = id.startsWith("pack:") ? saleTiles.find((x) => `pack:${x.pack?.id}` === id) : undefined;
                       if (tile) return addVariantToCart(tile.variant, tile.product, 1, tile.pack);
                       const product = products.find((p) => p.id === Number(id));
@@ -1252,7 +1258,7 @@ export function SalesPage() {
                               />
                             ) : (
                               <span style={{ ...amountStyle, minWidth: 22, textAlign: "center", fontSize: 13, fontWeight: 600 }}>
-                                {line.quantity}
+                                {shownQuantity(line)}
                               </span>
                             )}
                             <button

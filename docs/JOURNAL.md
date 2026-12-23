@@ -5525,6 +5525,26 @@ lieu de la trésorerie. Correction : les documents (`documents.ts`) transmettent
 Maître en le rejouant) ; `matchLocal` la reprend au lieu d'en ajouter une seconde (sinon l'argent rendu serait compté
 deux fois, tiroir compris). Le test échoue si l'on retire cette reprise.
 
+### 2026-12-16 — Conditionnements en boutique et au supermarché
+
+Le mécanisme de la quincaillerie (carton, pack, rouleau ; prix de gros) est ouvert à la boutique et au supermarché
+(`sellsPacks`, `pricing.ts`) : onglet « Cartons et gros », tuiles en caisse, scan du code-barres du carton, achat et
+devis au carton. Aucune migration : mêmes tables, déjà dans l'instantané. La marque « client professionnel » reste
+propre à la quincaillerie.
+
+Deux défauts trouvés en ouvrant le mécanisme, corrigés avec leurs tests (`Detail.test.ts`) :
+- un carton en **promotion**, sur un produit dont le prix de gros est plus bas que le carton, était refusé comme remise
+  hors promotion (la promotion était mesurée sur le prix de gros) ; la quincaillerie ne proposant pas les promotions,
+  cela ne se voyait pas ;
+- un produit pouvait reprendre le **code-barres d'un carton** (la caisse lisant d'abord les produits, elle aurait vendu
+  une pièce) : `registerBarcodeCheck` (`barcodeExtensions.ts`).
+
+Affichage : hors quincaillerie, le panier montrait les unités (48) au lieu des cartons (1).
+
+Essayé à l'écran en boutique (création du carton, vente, stock 200 → 152, lecture du code-barres). Pas essayé à
+l'écran : supermarché, achat au carton, deux appareils. Non fait : affichage du stock en cartons ; les cartons créés
+auparavant comme produits séparés (« déconditionnement ») ne sont pas convertis.
+
 ### 2026-12-16 — Gaz : parc de bouteilles, défectueuses et comptage du soir
 
 Suite du cahier des charges du dépôt de gaz. Bouteilles défectueuses suivies à part (photo obligatoire), parc total par
@@ -5707,12 +5727,24 @@ Suite à la comparaison avec le processus d'un élevage (non validée par un él
   date limite du lot. Non essayés à l'écran : dépense rattachée, date dépassée à la caisse, clôture, soins, anglais, téléphone.
 - Restent : pesées et indice de consommation, calendrier de vaccination, alertes, calibres, export d'une bande.
 
+## 2026-12-23 — Gaz : contrôle de l'argent (5 manques du cahier des charges)
+
+Règles choisies par le propriétaire du projet : retraits pour tous les métiers ; restriction du Gérant par un bouton ; journée
+verrouillée à la validation du contrôle du jour ; clôture avec billets (facultatif) et totaux mobiles (obligatoires).
+Fait : retraits du propriétaire, bouton « Restreindre le Gérant », verrou de journée et réouverture, alertes sur dépense
+supprimée ou modifiée, clôture de caisse détaillée (migration 83 ; les 80 à 82 sont prises par le lavage auto, le grossiste et l'élevage).
+Vérifié : `pnpm exec turbo run build test` (1055 tests du cœur) ; dans le navigateur (activité gaz) : ouverture et clôture de
+caisse, retrait et bilan, validation, dépense refusée, restriction du Gérant, réouverture en anglais à la largeur téléphone.
+Pas fait : compte 104 non validé par un comptable ; retraits absents du dossier comptable Excel ; la clôture depuis Mobile
+Money demande les totaux mais n'affiche pas leur récapitulatif ; une dépense saisie sur un appareil relié est acceptée par le
+Maître même si sa journée est validée (`applyExpenseCreated` ne contrôle pas le verrou).
+
 ## 2026-12-23 — Lavage auto : contrôles d'argent
 
 Après comparaison du déroulé d'une station avec le code : un lavage terminé s'annulait sans motif, une prestation se
 remplaçait sans trace, un paiement d'avance sortait le véhicule de la file, et le patron n'avait pas de vue de la journée.
-Corrigé (migration 83, détail dans `CLAUDE.md`).
+Corrigé (migration 84, détail dans `CLAUDE.md`).
 
-- Vérifié : build, suite `core` (1076 après fusion de `main`), essai navigateur en administrateur sur base vide (annulation motivée, paiement
+- Vérifié : build, suite `core` (1088 après fusion de `main`), essai navigateur en administrateur sur base vide (annulation motivée, paiement
   d'avance, bilan du jour). Non essayé à l'écran : vue d'un vendeur sans `approve_actions`, téléphone, anglais.
 - Non fait : reçu de dépôt et dégâts à l'arrivée, message « véhicule prêt », plusieurs laveurs, tarifs par gabarit.

@@ -24,7 +24,7 @@ import {
   listLoanReminders,
   markLoanReminderDone,
   setAuditSettings,
-  signOffAudit,
+  signOffAudit, reopenGasDay,
   weekStart,
 } from "./GasAuditService";
 import { upsertGasProfile } from "./GasService";
@@ -109,6 +109,8 @@ describe("contrôle hebdomadaire", () => {
   const thisWeek = () => getAuditPeriod(db(), { storeId: biz.storeId, level: "weekly", key: weekStart(today()) }, perms());
 
   it("calcule le carburant par bouteille livrée et alerte au-dessus du seuil", async () => {
+    // La journée a été validée plus haut : ses dépenses sont verrouillées jusqu'à sa réouverture.
+    await reopenGasDay(db(), { storeId: biz.storeId, day: today(), reason: "ticket oublié", userId: biz.admin.id }, perms());
     await createExpense(db(), { category: "Carburant tricycle", amount: 3000, expenseDate: today(), paymentMethod: "cash", userId: biz.admin.id, storeId: biz.storeId }, perms());
     expect(codes((await thisWeek()).checks)).toContain("fuelNoDelivery");
     await db().insert(schema.gasDeliveries).values({ storeId: biz.storeId, customerId, status: "delivered", mode: "exchange", items: JSON.stringify([{ productId, variantId, quantity: 10 }]), deliveredAt: new Date().toISOString() }).run();
@@ -116,6 +118,7 @@ describe("contrôle hebdomadaire", () => {
     await setAuditSettings(db(), { fuelMaxPerBottle: 400 }, perms());
     expect(codes((await thisWeek()).checks)).toContain("fuelOk");
     await setAuditSettings(db(), { fuelMaxPerBottle: 150 }, perms());
+    await signOffAudit(db(), { storeId: biz.storeId, level: "daily", key: today(), note: "ticket saisi", userId: biz.admin.id }, perms());
   });
 
   it("signale l'absence de versement au coffre quand il y a eu des ventes", async () => {
