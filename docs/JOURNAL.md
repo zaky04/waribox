@@ -5747,3 +5747,13 @@ caisse, retrait et bilan, validation, dépense refusée, restriction du Gérant,
 Pas fait : compte 104 non validé par un comptable ; retraits absents du dossier comptable Excel ; la clôture depuis Mobile
 Money demande les totaux mais n'affiche pas leur récapitulatif ; une dépense saisie sur un appareil relié est acceptée par le
 Maître même si sa journée est validée (`applyExpenseCreated` ne contrôle pas le verrou).
+
+## 2026-12-23 — Lavage auto : contrôles d'argent
+
+Après comparaison du déroulé d'une station avec le code : un lavage terminé s'annulait sans motif, une prestation se
+remplaçait sans trace, un paiement d'avance sortait le véhicule de la file, et le patron n'avait pas de vue de la journée.
+Corrigé (migration 84, détail dans `CLAUDE.md`).
+
+- Vérifié : build, suite `core` (1088 après fusion de `main`), essai navigateur en administrateur sur base vide (annulation motivée, paiement
+  d'avance, bilan du jour). Non essayé à l'écran : vue d'un vendeur sans `approve_actions`, téléphone, anglais.
+- Non fait : reçu de dépôt et dégâts à l'arrivée, message « véhicule prêt », plusieurs laveurs, tarifs par gabarit.

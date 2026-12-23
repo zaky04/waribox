@@ -7029,7 +7029,12 @@
       "closed": "Ce véhicule ne peut plus être modifié.",
       "changed": "Le ticket a changé entre-temps : rouvrez-le avant d'encaisser.",
       "washer": "Choisissez d'abord un laveur.",
-      "alreadyQueued": "Ce véhicule est déjà dans la file."
+      "alreadyQueued": "Ce véhicule est déjà dans la file.",
+      "prepaidLocked": "Ce véhicule est déjà payé : les prestations et le laveur ne changent plus.",
+      "prepaidRefund": "Ce véhicule est payé : remboursez d'abord toute la vente, puis annulez.",
+      "alreadyPaid": "Ce véhicule est déjà encaissé.",
+      "reason": "Indiquez le motif de l'annulation.",
+      "reduceNeedsManager": "Le lavage a commencé : seul un responsable peut retirer ou remplacer une prestation."
     },
     "queue": {
       "title": "File des véhicules",
@@ -7059,10 +7064,28 @@
         "washing": "Démarrer le lavage",
         "done": "Marquer prêt",
         "cancelled": "Annuler"
-      }
+      },
+      "prepaid": "Payé",
+      "cancelReason": "Motif de l'annulation",
+      "confirmCancel": "Confirmer l'annulation",
+      "back": "Retour",
+      "cancelNeedsManager": "Lavage commencé : seul un responsable peut l'annuler."
     },
     "receipt": {
       "vehicle": "Véhicule : {{vehicle}}"
+    },
+    "report": {
+      "title": "Bilan du jour",
+      "close": "Fermer",
+      "day": "Jour",
+      "entered": "Entrés : {{count}}",
+      "washed": "Lavés : {{count}}",
+      "paid": "Encaissés : {{count}} ({{amount}})",
+      "unpaid": "Lavés non encaissés : {{count}}",
+      "cancelled": "Annulés : {{count}}",
+      "afterStart": "après le début du lavage",
+      "byWasher": "Par laveur",
+      "washerLine": "{{name}} : {{count}} lavé(s), {{amount}} encaissé(s)"
     }
   },
   "volaille": {
