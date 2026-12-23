@@ -14,6 +14,7 @@ import { getServiceCompensationsTotal } from "./ServiceIncidentsService";
 import { computeMargins, getCashFlow, getTaxCollected, type DateRange } from "./ReportsService";
 import { getStockValueAtCost } from "./StockValuationService";
 import { getVatPosition } from "./VatPaymentsService";
+import { getOwnerWithdrawalsTotal } from "./OwnerWithdrawalsService";
 
 export interface IncomeStatement {
   from: string;
@@ -131,6 +132,7 @@ export interface BalanceSheet {
   equity: number;
   // Résultat net depuis l'origine et écart avec les capitaux propres (voir l'explication à l'écran).
   cumulativeResult: number;
+  ownerWithdrawals: number;
   equityGap: number;
 }
 
@@ -197,7 +199,9 @@ export async function getBalanceSheet(db: Database, asOfDate: string): Promise<B
   const passifTotal = payables + vatDue + moduleLiabilities.reduce((sum, l) => sum + l.amount, 0);
   const equity = actifTotal - passifTotal; // résiduel, pas un compte de capitaux propres suivi
   const cumulativeResult = sinceOrigin.netIncome;
-  const equityGap = roundMoney(equity - cumulativeResult);
+  // Ce que le propriétaire a pris pour lui a quitté les capitaux propres sans être une charge.
+  const ownerWithdrawals = await getOwnerWithdrawalsTotal(db, asOfDate);
+  const equityGap = roundMoney(equity - cumulativeResult + ownerWithdrawals);
 
-  return { asOfDate, cash, stockValue, receivables, ticketReceivables, supplierAdvances, moduleAssets, actifTotal, payables, vatCollected: vat.collected, vatPaid: vat.paid, vatDue, moduleLiabilities, passifTotal, equity, cumulativeResult, equityGap };
+  return { asOfDate, cash, stockValue, receivables, ticketReceivables, supplierAdvances, moduleAssets, actifTotal, payables, vatCollected: vat.collected, vatPaid: vat.paid, vatDue, moduleLiabilities, passifTotal, equity, cumulativeResult, ownerWithdrawals, equityGap };
 }

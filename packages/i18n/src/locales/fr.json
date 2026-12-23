@@ -203,7 +203,8 @@
       "countedLabel": "Montant compté",
       "alertHint": "Cet écart dépasse le seuil : il est signalé au responsable dans « Contrôles ».",
       "dismiss": "OK",
-      "error": "La clôture a échoué."
+      "error": "La clôture a échoué.",
+      "summaryLine": "saisi {{counted}} · ventes {{expected}}"
     },
     "paymentMethods": {
       "cash": "Espèces",
@@ -831,7 +832,11 @@
       "cancel_repair_order": "Ordre de réparation annulé",
       "save_mobile_money_operator": "Compte Mobile Money enregistré",
       "record_mobile_money": "Opération Mobile Money",
-      "cancel_mobile_money": "Opération Mobile Money annulée"
+      "cancel_mobile_money": "Opération Mobile Money annulée",
+      "record_owner_withdrawal": "Retrait du propriétaire",
+      "cancel_owner_withdrawal": "Retrait du propriétaire annulé",
+      "gas_day_reopened": "Journée rouverte",
+      "gas_mobile_gap": "Écart sur les paiements mobiles"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1575,7 +1580,8 @@
       "income": "Compte de résultat",
       "balance": "Bilan",
       "syscohada": "Export SYSCOHADA",
-      "vat": "Versements de TVA"
+      "vat": "Versements de TVA",
+      "withdrawals": "Retraits du propriétaire"
     },
     "hint": "Vue comptable simplifiée à usage de gestion interne — ne remplace pas un bilan établi par un expert-comptable.",
     "from": "Du",
@@ -1663,7 +1669,25 @@
     },
     "ticketReceivables": "dont tickets non encaissés : {{amount}}",
     "supplierAdvances": "Avances aux fournisseurs",
-    "otherIncome": "Autres revenus"
+    "otherIncome": "Autres revenus",
+    "withdrawals": {
+      "hint": "Argent pris par le propriétaire pour lui-même. Ce n'est pas une charge : il diminue la trésorerie, pas le résultat.",
+      "relay": "Saisie et annulation sur l'appareil Maître.",
+      "total": "Total retiré (hors annulations)",
+      "new": "Nouveau retrait",
+      "amount": "Montant",
+      "method": "Mode",
+      "note": "Note (facultative)",
+      "save": "Enregistrer le retrait",
+      "detail": "Par",
+      "cancel": "Annuler",
+      "cancelled": "Annulé : {{reason}}",
+      "reason": "Motif de l'annulation",
+      "confirmCancel": "Confirmer",
+      "back": "Retour",
+      "none": "Aucun retrait enregistré."
+    },
+    "ownerWithdrawals": "Retraits du propriétaire (cumul)"
   },
   "reports": {
     "title": "Rapports",
@@ -2217,6 +2241,12 @@
       "alreadyLost": "Cette pièce est déjà déclarée perdue.",
       "compensationTooHigh": "Le dédommagement ne peut pas dépasser le prix de la pièce ({{price}}).",
       "itemLost": "Cette pièce est déclarée perdue : son statut ne peut plus changer."
+    },
+    "ownerWithdrawals": {
+      "invalidMethod": "Mode de paiement non reconnu.",
+      "cancelReasonRequired": "Indiquez le motif de l'annulation.",
+      "notFound": "Retrait introuvable.",
+      "alreadyCancelled": "Ce retrait est déjà annulé."
     }
   },
   "whatsapp": {
@@ -2589,7 +2619,10 @@
     "stockLoss": "Perte de stock ({{reason}}) — {{product}}",
     "inventoryGap": "Écart d'inventaire n° {{id}}",
     "vatPayment": "Versement de TVA — période du {{from}} au {{to}}",
-    "vatPaymentCancel": "Annulation du versement de TVA — période du {{from}} au {{to}}"
+    "vatPaymentCancel": "Annulation du versement de TVA — période du {{from}} au {{to}}",
+    "ownerAccount": "Compte de l'exploitant",
+    "ownerWithdrawal": "Retrait du propriétaire",
+    "ownerWithdrawalCancel": "Annulation d'un retrait du propriétaire"
   },
   "sync": {
     "errors": {
@@ -2948,7 +2981,9 @@
     "manage_insurance": "Gérer le tiers payant (organismes, bordereaux, règlements, rejets)",
     "manage_mobile_money": "Saisir les opérations Mobile Money",
     "supervise_mobile_money": "Superviser le Mobile Money (comptes, solde, annulations)",
-    "manage_payroll": "Gérer la paie (salaires, avances, primes, retenues)"
+    "manage_payroll": "Gérer la paie (salaires, avances, primes, retenues)",
+    "manage_owner_withdrawals": "Saisir les retraits du propriétaire",
+    "reopen_closed_day": "Rouvrir une journée validée"
   },
   "purchasesControls": {
     "invoiceReference": "N° de facture du fournisseur",
@@ -3249,7 +3284,11 @@
       "stockLoss": "Perte de stock de {{value}} ({{reason}}) déclarée par {{who}}.",
       "containersMissing": "Comptage des bouteilles : {{count}} manquante(s), {{value}} de consigne (saisi par {{who}}).",
       "gasLoanOverdue": "Prêt de bouteilles : {{customer}} garde {{count}} bouteille(s) {{product}} depuis {{hours}} h sans les rendre.",
-      "gasTourGap": "Tournée clôturée avec un manque : {{driver}} n'a pas rapporté {{full}} pleine(s) et {{empty}} vide(s)."
+      "gasTourGap": "Tournée clôturée avec un manque : {{driver}} n'a pas rapporté {{full}} pleine(s) et {{empty}} vide(s).",
+      "expenseDeleted": "Dépense supprimée : {{amount}} ({{category}}) — {{who}}.",
+      "expenseEdited": "Dépense modifiée : {{before}} → {{amount}} ({{category}}) — {{who}}.",
+      "dayReopened": "Journée du {{day}} rouverte ({{reason}}) — {{who}}.",
+      "mobileGap": "Paiements mobiles : écart de {{difference}} à la clôture de caisse — {{who}}."
     },
     "test": "Test d'alerte WariBox : si vous lisez ce message, l'envoi automatique fonctionne.",
     "backupNotRestorable": "ATTENTION : la sauvegarde {{file}} a été écrite mais le test de restauration a échoué ({{reason}}). Ne comptez pas dessus ; relancez une sauvegarde."
@@ -4628,7 +4667,12 @@
       "auditNotDue": "Ce contrôle n'est pas encore échu : la journée se valide le soir même, la semaine et le mois une fois écoulés.",
       "auditNoteRequired": "Ce contrôle porte des écarts : indiquez la note (perte acceptée, retenue décidée, explication).",
       "auditAlreadySigned": "Ce contrôle est déjà validé.",
-      "loanNone": "Ce client ne doit plus de bouteilles de ce modèle."
+      "loanNone": "Ce client ne doit plus de bouteilles de ce modèle.",
+      "dayLocked": "La journée du {{day}} est validée : ses dépenses sont verrouillées. Le propriétaire peut la rouvrir dans Audits.",
+      "reopenReasonRequired": "Indiquez pourquoi vous rouvrez la journée.",
+      "dayNotLocked": "Cette journée n'est pas verrouillée.",
+      "mobileTotalsRequired": "Saisissez le total reçu pour chaque opérateur mobile (0 si rien).",
+      "denominationsMismatch": "Le détail des billets ne correspond pas au montant compté."
     },
     "nav": {
       "stock": "Bouteilles",
@@ -5137,7 +5181,10 @@
         "notePlaceholder": "Obligatoire s'il y a des écarts : perte acceptée, retenue décidée…",
         "sign": "Valider ce contrôle",
         "signed": "Contrôle validé.",
-        "flags": "{{count}} point(s) à regarder"
+        "flags": "{{count}} point(s) à regarder",
+        "reopen": "Rouvrir la journée",
+        "reopenReason": "Motif de la réouverture",
+        "reopened": "Journée rouverte : validez-la de nouveau après correction."
       },
       "check": {
         "countMissing": "Le comptage du soir n'a pas été fait.",
@@ -5190,6 +5237,16 @@
         "save": "Enregistrer",
         "saved": "Seuils enregistrés."
       }
+    },
+    "cashClose": {
+      "bills": "Détail des billets et pièces (facultatif)",
+      "mobileHint": "Total reçu sur le compte marchand depuis l'ouverture de la caisse (0 si rien)."
+    },
+    "managerRights": {
+      "title": "Droits du Gérant",
+      "hint": "Retire au rôle Gérant la modification des prix, l'inventaire et la suppression de dépense. Réversible dans les rôles.",
+      "apply": "Restreindre le Gérant",
+      "done": "Le Gérant est restreint."
     }
   },
   "supermarche": {

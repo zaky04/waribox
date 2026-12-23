@@ -5663,3 +5663,15 @@ installation, laveur, prestation, entrée d'un véhicule, caisse, encaissement, 
 **À savoir** : branche partie de `feat/gaz-audits` (PR 57). D'autres métiers sont construits en parallèle : chaque
 fusion impose de renuméroter les migrations en double (ici **80**, après matériaux 77, location 78 et auberge 79 ; les numéros doivent se
 suivre, `integrity.test.ts`). Non essayé à l'écran : remboursement, versement de commission, anglais.
+
+## 2026-12-23 — Gaz : contrôle de l'argent (5 manques du cahier des charges)
+
+Règles choisies par le propriétaire du projet : retraits pour tous les métiers ; restriction du Gérant par un bouton ; journée
+verrouillée à la validation du contrôle du jour ; clôture avec billets (facultatif) et totaux mobiles (obligatoires).
+Fait : retraits du propriétaire, bouton « Restreindre le Gérant », verrou de journée et réouverture, alertes sur dépense
+supprimée ou modifiée, clôture de caisse détaillée (migration 81 ; la 80 est prise par le lavage auto).
+Vérifié : `pnpm exec turbo run build test` (1055 tests du cœur) ; dans le navigateur (activité gaz) : ouverture et clôture de
+caisse, retrait et bilan, validation, dépense refusée, restriction du Gérant, réouverture en anglais à la largeur téléphone.
+Pas fait : compte 104 non validé par un comptable ; retraits absents du dossier comptable Excel ; la clôture depuis Mobile
+Money demande les totaux mais n'affiche pas leur récapitulatif ; une dépense saisie sur un appareil relié est acceptée par le
+Maître même si sa journée est validée (`applyExpenseCreated` ne contrôle pas le verrou).

@@ -1,3 +1,4 @@
+import { assertExpenseDayOpen } from "../../services/ExpensesService";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
@@ -215,6 +216,7 @@ export async function cancelDriverPayout(
     const payout = await find();
     if (!payout || payout.cancelledAt) throw new Error(t("gas.errors.payoutNotFound"));
     await db.delete(schema.payments).where(and(eq(schema.payments.referenceType, "expense"), eq(schema.payments.referenceId, payout.expenseId)));
+    await assertExpenseDayOpen(db, payout.expenseId);
     await db.delete(schema.expenses).where(eq(schema.expenses.id, payout.expenseId));
     await db
       .update(schema.gasDriverCommissionPayouts)
