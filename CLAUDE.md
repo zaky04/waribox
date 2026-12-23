@@ -95,6 +95,9 @@ promotions, etc.), miroir des services de `packages/core`.
   depuis `owner_withdrawals` (espèces, non annulés, par celui qui saisit) ; au bilan `ownerWithdrawals` explique l'écart de
   capitaux propres ; au journal, compte 104 (**non validé par un comptable**). Annuler = motif, rien n'est supprimé. Absents
   du dossier comptable Excel.
+- **Journal d’audit** : toute action écrite par `logAction` figure dans `AUDIT_ACTIONS`
+  ([auditActions.ts](packages/core/src/domain/auditActions.ts), le type refuse les autres) et a son libellé FR et EN sous
+  `journals.actionLabels` (testé) ; l’écran Journaux construit sa table depuis cette liste.
 - **Journée verrouillée** ([dayLocks.ts](packages/core/src/services/dayLocks.ts), neutre) : un module déclare `registerDayLock` ;
   les dépenses (ajout, correction, suppression, y compris celles des versements de commission et de paie) appellent
   `assertDayOpen` / `assertExpenseDayOpen`. Tout nouveau `delete` sur `expenses` doit le faire aussi.

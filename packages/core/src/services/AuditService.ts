@@ -1,11 +1,12 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { and, asc, desc, eq, gte, isNotNull, like, lte, or } from "drizzle-orm";
+import type { AuditAction } from "../domain/auditActions";
 import { localDayEndUtc, localDayStartUtc } from "../domain/localDay";
 
 export interface LogActionInput {
   userId?: number | null;
-  action: string;
+  action: AuditAction;
   entity: string;
   entityId?: number | null;
   metadata?: Record<string, unknown>;

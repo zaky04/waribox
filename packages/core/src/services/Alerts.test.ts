@@ -17,6 +17,7 @@ import {
   retryFailedAlerts,
 } from "./AlertService";
 import { logAction } from "./AuditService";
+import type { AuditAction } from "../domain/auditActions";
 import { getSettings, updateSettings } from "./SettingsService";
 
 describe("canal d'envoi", () => {
@@ -109,7 +110,7 @@ describe("file d'alertes (base réelle)", () => {
   });
   afterAll(releaseDevices);
 
-  const audit = (action: string, metadata: Record<string, unknown>) => logAction(device.db!, { userId: biz.cashier.id, action, entity: "x", entityId: 1, metadata });
+  const audit = (action: AuditAction, metadata: Record<string, unknown>) => logAction(device.db!, { userId: biz.cashier.id, action, entity: "x", entityId: 1, metadata });
 
   it("le premier passage n'envoie rien de l'historique, les suivants voient seulement le neuf", async () => {
     useDevice(device);
@@ -119,7 +120,7 @@ describe("file d'alertes (base réelle)", () => {
 
     await audit("cancel_service_order", { number: "TCK-NEW", total: 2500, reason: "erreur de saisie" });
     await audit("close_cash_session", { closingAmount: 1, expectedAmount: 5001, difference: -5000, alert: true });
-    await audit("login", {});
+    await audit("create_category", {});
     expect(await collectEventAlerts(device.db!, { minSeverity: "warning", businessName: "Chez Awa" })).toBe(2);
     expect(await collectEventAlerts(device.db!, { minSeverity: "warning" })).toBe(0); // déjà vu
 
