@@ -2,6 +2,7 @@ import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { utcToLocalDay } from "../../domain/localDay";
 import { roundMoney } from "../../domain/money";
 import { inChunks } from "../../domain/periodReads";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
@@ -50,6 +51,23 @@ export function dueState(promisedDate: string, ready: boolean, today: string): "
   const days = Math.round((Date.parse(promisedDate) - Date.parse(today)) / 86_400_000);
   if (days < 0) return "late";
   return days <= DUE_SOON_DAYS ? "soon" : null;
+}
+
+/** Au-delà, une commande prête est « non retirée ». */
+export const UNCOLLECTED_DAYS = 7;
+
+/** Jours écoulés depuis que la commande est prête (jours locaux) ; `null` si elle ne l'est pas. */
+export function daysSinceReady(readyAt: string | null, today: string): number | null {
+  if (!readyAt) return null;
+  return Math.max(0, Math.round((Date.parse(today) - Date.parse(utcToLocalDay(readyAt))) / 86_400_000));
+}
+
+/** Essayage du jour ou dépassé, tant qu'une pièce attend encore d'être essayée. */
+export function fittingState(fittingDate: string | null, items: { kind: string; stage: string | null }[], today: string): "today" | "passed" | null {
+  if (!fittingDate || fittingDate > today) return null;
+  const waiting = items.some((i) => i.kind === "garment" && ["to_cut", "sewing", "fitting"].includes(i.stage ?? "to_cut"));
+  if (!waiting) return null;
+  return fittingDate === today ? "today" : "passed";
 }
 
 function assertMethod(method: CouturePaymentMethod) {
@@ -103,25 +121,30 @@ export async function saveMeasurements(
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   const person = input.person?.trim() ?? "";
-  const values = input.values.map((v) => ({ name: v.name.trim(), value: v.value.trim() })).filter((v) => v.name && v.value);
+  const values = cleanMeasures(input.values);
   if (values.length === 0) throw new Error(t("couture.errors.measuresRequired"));
-  return withTransaction(async () => {
-    const customer = await db.select().from(schema.customers).where(eq(schema.customers.id, input.customerId)).get();
-    if (!customer) throw new Error(t("couture.errors.customerRequired"));
-    const set = { valuesJson: JSON.stringify(values), notes: input.notes?.trim() || null, updatedBy: input.userId };
-    const row = await db
-      .insert(schema.coutureMeasurements)
-      .values({ customerId: customer.id, person, ...set })
-      .onConflictDoUpdate({
-        target: [schema.coutureMeasurements.customerId, schema.coutureMeasurements.person],
-        set: { ...set, updatedAt: sql`CURRENT_TIMESTAMP` },
-      })
-      .returning()
-      .get();
-    // Ni nom ni mesures au journal : seulement de quoi retrouver la fiche.
-    await logAction(db, { userId: input.userId, action: "save_measurements", entity: "couture_measurement", entityId: row.id, metadata: { customerId: customer.id } });
-    return toSheet(row);
-  });
+  return withTransaction(() => upsertSheet(db, input.customerId, person, values, input.notes?.trim() || null, input.userId));
+}
+
+const cleanMeasures = (values: Measure[]) => values.map((v) => ({ name: v.name.trim(), value: v.value.trim() })).filter((v) => v.name && v.value);
+
+// Dans la transaction de l'appelant. `notes` absentes = celles de la fiche sont gardées (saisie depuis une commande).
+async function upsertSheet(db: Database, customerId: number, person: string, values: Measure[], notes: string | null | undefined, userId: number): Promise<MeasurementSheet> {
+  const customer = await db.select().from(schema.customers).where(eq(schema.customers.id, customerId)).get();
+  if (!customer) throw new Error(t("couture.errors.customerRequired"));
+  const set = { valuesJson: JSON.stringify(values), ...(notes === undefined ? {} : { notes }), updatedBy: userId };
+  const row = await db
+    .insert(schema.coutureMeasurements)
+    .values({ customerId: customer.id, person, ...set })
+    .onConflictDoUpdate({
+      target: [schema.coutureMeasurements.customerId, schema.coutureMeasurements.person],
+      set: { ...set, updatedAt: sql`CURRENT_TIMESTAMP` },
+    })
+    .returning()
+    .get();
+  // Ni nom ni mesures au journal : seulement de quoi retrouver la fiche.
+  await logAction(db, { userId, action: "save_measurements", entity: "couture_measurement", entityId: row.id, metadata: { customerId: customer.id } });
+  return toSheet(row);
 }
 
 // ---------------------------------------------------------------------------------------------------------- Commandes
@@ -140,6 +163,8 @@ export interface CoutureItemInput {
   person?: string;
   /** Fiche de mesures à recopier sur la pièce ; absente, la copie existante est gardée. */
   measurementId?: number;
+  /** Mesures saisies à la commande : enregistrées dans la fiche de la personne et recopiées sur la pièce. */
+  newMeasures?: Measure[];
   customerFabric?: string;
   /** Photo du modèle (data URL) ; `null` l'enlève, absente la garde. */
   modelImage?: string | null;
@@ -188,7 +213,7 @@ async function getOpenOrder(db: Database, orderId: number): Promise<CoutureOrder
 
 // Écrit les lignes d'une commande (dans la transaction de l'appelant). Une ligne gardée conserve son identifiant, donc
 // son étape et sa paie. Le total ne descend jamais sous l'acompte encaissé.
-async function writeItems(db: Database, order: CoutureOrderWithItems, inputs: CoutureItemInput[]): Promise<number> {
+async function writeItems(db: Database, order: CoutureOrderWithItems, inputs: CoutureItemInput[], userId: number): Promise<number> {
   assertValidLines(inputs);
   if (!inputs.some((i) => i.kind === "garment")) throw new Error(t("couture.errors.garmentRequired"));
   const settings = await getSettings(db);
@@ -229,7 +254,11 @@ async function writeItems(db: Database, order: CoutureOrderWithItems, inputs: Co
       }
     }
     let measurements = existing?.measurements ?? null;
-    if (input.measurementId) {
+    const typed = cleanMeasures(input.newMeasures ?? []);
+    if (typed.length > 0) {
+      await upsertSheet(db, order.customerId, input.person?.trim() ?? "", typed, undefined, userId);
+      measurements = formatMeasures(typed);
+    } else if (input.measurementId) {
       const sheet = await db.select().from(schema.coutureMeasurements).where(eq(schema.coutureMeasurements.id, input.measurementId)).get();
       if (!sheet || sheet.customerId !== order.customerId) throw new Error(t("couture.errors.measuresMissing"));
       measurements = formatMeasures(JSON.parse(sheet.valuesJson) as Measure[]);
@@ -262,7 +291,20 @@ async function writeItems(db: Database, order: CoutureOrderWithItems, inputs: Co
     if (row.id) await db.update(schema.coutureOrderItems).set(row.values).where(eq(schema.coutureOrderItems.id, row.id)).run();
     else await db.insert(schema.coutureOrderItems).values(row.values).run();
   }
+  await syncReady(db, order.id);
   return total;
+}
+
+// « Prête depuis » : posée quand la dernière pièce est prête, effacée (avec la relance) si une pièce recule ou s'ajoute.
+async function syncReady(db: Database, orderId: number): Promise<void> {
+  const order = (await getCoutureOrder(db, orderId))!;
+  const ready = isOrderReady(order.items);
+  if (ready === (order.readyAt != null)) return;
+  await db
+    .update(schema.coutureOrders)
+    .set(ready ? { readyAt: sql`CURRENT_TIMESTAMP` } : { readyAt: null, remindedAt: null })
+    .where(eq(schema.coutureOrders.id, orderId))
+    .run();
 }
 
 export interface SaveCoutureOrderInput {
@@ -274,6 +316,8 @@ export interface SaveCoutureOrderInput {
   customerName?: string;
   customerPhone?: string;
   promisedDate: string;
+  /** Rendez-vous d'essayage, au plus tard à la date promise. */
+  fittingDate?: string;
   notes?: string;
   items: CoutureItemInput[];
   userId: number;
@@ -284,12 +328,16 @@ export async function saveCoutureOrder(db: Database, input: SaveCoutureOrderInpu
   requirePermission(actingPermissions, "manage_sales");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.promisedDate)) throw new Error(t("couture.errors.dateRequired"));
   const notes = input.notes?.trim() || null;
+  const fittingDate = input.fittingDate?.trim() || null;
+  if (fittingDate && (!/^\d{4}-\d{2}-\d{2}$/.test(fittingDate) || fittingDate > input.promisedDate)) {
+    throw new Error(t("couture.errors.fittingDateInvalid"));
+  }
 
   const id = await withTransaction(async () => {
     let order: CoutureOrderWithItems;
     if (input.orderId) {
       order = await getOpenOrder(db, input.orderId);
-      await db.update(schema.coutureOrders).set({ promisedDate: input.promisedDate, notes }).where(eq(schema.coutureOrders.id, order.id)).run();
+      await db.update(schema.coutureOrders).set({ promisedDate: input.promisedDate, fittingDate, notes }).where(eq(schema.coutureOrders.id, order.id)).run();
     } else {
       const phone = input.customerPhone?.trim() || null;
       const customer = input.customerId
@@ -307,6 +355,7 @@ export async function saveCoutureOrder(db: Database, input: SaveCoutureOrderInpu
           customerName: customer.fullName,
           customerPhone: phone ?? customer.phone,
           promisedDate: input.promisedDate,
+          fittingDate,
           notes,
           createdBy: input.userId,
         })
@@ -314,7 +363,7 @@ export async function saveCoutureOrder(db: Database, input: SaveCoutureOrderInpu
         .get();
       order = { ...created, items: [], total: 0 };
     }
-    const total = await writeItems(db, order, input.items);
+    const total = await writeItems(db, order, input.items, input.userId);
     await logAction(db, {
       userId: input.userId,
       action: input.orderId ? "update_couture_order" : "create_couture_order",
@@ -342,6 +391,7 @@ export async function setGarmentStage(
     const order = await getOpenOrder(db, item.orderId);
     await db.update(schema.coutureOrderItems).set({ stage: input.stage }).where(eq(schema.coutureOrderItems.id, item.id)).run();
     await syncItemWage(db, order, item, input.stage);
+    await syncReady(db, order.id);
     await logAction(db, {
       userId: input.userId,
       action: "set_garment_stage",
@@ -377,6 +427,27 @@ export async function addCoutureDeposit(
     });
     await logAction(db, { userId: input.userId, action: "add_couture_deposit", entity: "couture_order", entityId: order.id, metadata: { number: order.number, amount } });
   });
+}
+
+/** Note qu'un message de relance vient d'être préparé pour une commande prête (rien n'est envoyé seul). */
+export async function markCoutureReminded(db: Database, input: { orderId: number; userId: number }, actingPermissions: PermissionSet): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  await withTransaction(async () => {
+    const order = await getOpenOrder(db, input.orderId);
+    if (!isOrderReady(order.items)) throw new Error(t("couture.errors.notReady"));
+    await db.update(schema.coutureOrders).set({ remindedAt: sql`CURRENT_TIMESTAMP` }).where(eq(schema.coutureOrders.id, order.id)).run();
+    await logAction(db, { userId: input.userId, action: "remind_couture_order", entity: "couture_order", entityId: order.id, metadata: { number: order.number } });
+  });
+}
+
+/** Les acomptes encaissés sur une commande, dans l'ordre : ils figurent sur le reçu remis au client. */
+export async function listCoutureDeposits(db: Database, orderId: number): Promise<{ amount: number; method: string; createdAt: string }[]> {
+  return db
+    .select({ amount: schema.payments.amount, method: schema.payments.method, createdAt: schema.payments.createdAt })
+    .from(schema.payments)
+    .where(and(eq(schema.payments.referenceType, COUTURE_DEPOSIT_KIND), eq(schema.payments.referenceId, orderId)))
+    .orderBy(asc(schema.payments.id));
 }
 
 // L'article sous lequel la confection est vendue : créé à la première livraison, sans stock ni prix catalogue.

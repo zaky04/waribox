@@ -5676,3 +5676,14 @@ installation, laveur, prestation, entrée d'un véhicule, caisse, encaissement, 
 **À savoir** : branche partie de `feat/gaz-audits` (PR 57). D'autres métiers sont construits en parallèle : chaque
 fusion impose de renuméroter les migrations en double (ici **80**, après matériaux 77, location 78 et auberge 79 ; les numéros doivent se
 suivre, `integrity.test.ts`). Non essayé à l'écran : remboursement, versement de commission, anglais.
+
+## 2026-12-23 — Couture : reçu, mesures à la commande, essayage, commandes non retirées
+
+Branche `feat/couture-suivi`, au-dessus de `feat/couture`, migration 82. Détail dans `CLAUDE.md` (« Couture / tailleur »).
+
+- Choix (à revoir avec un tailleur) : essayage par commande et non par vêtement ; « non retirée » à 7 jours fixes.
+- Essai navigateur (FR) : commande avec nouveau client et mesures, essayage du jour, acompte, reçu PDF (contenu relu),
+  commande prête et filtre « À retirer » ; anglais sur la liste ; largeur téléphone sur la saisie des mesures. Non essayés à
+  l'écran : « Non retirée » (7 jours, couvert par les tests), envoi WhatsApp, impression sur une vraie imprimante.
+- Constaté : un passage de la suite complète, lancée avec les autres paquets, a fait échouer 9 tests de synchro
+  (`RefundReplication`, `SettlementReplication`) ; les mêmes passent seuls et la suite du cœur relancée passe en entier.
