@@ -203,7 +203,8 @@
       "countedLabel": "Counted amount",
       "alertHint": "This difference exceeds the threshold: it is flagged to the manager in “Controls”.",
       "dismiss": "OK",
-      "error": "Closing failed."
+      "error": "Closing failed.",
+      "summaryLine": "entered {{counted}} · sales {{expected}}"
     },
     "paymentMethods": {
       "cash": "Cash",
@@ -834,7 +835,11 @@
       "cancel_repair_order": "Repair order cancelled",
       "save_mobile_money_operator": "Mobile Money account saved",
       "record_mobile_money": "Mobile Money transaction",
-      "cancel_mobile_money": "Mobile Money transaction cancelled"
+      "cancel_mobile_money": "Mobile Money transaction cancelled",
+      "record_owner_withdrawal": "Owner withdrawal",
+      "cancel_owner_withdrawal": "Owner withdrawal cancelled",
+      "gas_day_reopened": "Day reopened",
+      "gas_mobile_gap": "Mobile payments gap"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1578,7 +1583,8 @@
       "income": "Income statement",
       "balance": "Balance sheet",
       "syscohada": "SYSCOHADA Export",
-      "vat": "VAT payments"
+      "vat": "VAT payments",
+      "withdrawals": "Owner withdrawals"
     },
     "hint": "Simplified accounting view for internal management use — does not replace a balance sheet prepared by an accountant.",
     "from": "From",
@@ -1666,7 +1672,25 @@
     },
     "ticketReceivables": "of which unpaid tickets: {{amount}}",
     "supplierAdvances": "Advances to suppliers",
-    "otherIncome": "Other income"
+    "otherIncome": "Other income",
+    "withdrawals": {
+      "hint": "Money the owner takes for personal use. It is not an expense: it lowers cash, not the result.",
+      "relay": "Record and cancel on the Master device.",
+      "total": "Total withdrawn (cancellations excluded)",
+      "new": "New withdrawal",
+      "amount": "Amount",
+      "method": "Method",
+      "note": "Note (optional)",
+      "save": "Record withdrawal",
+      "detail": "By",
+      "cancel": "Cancel",
+      "cancelled": "Cancelled: {{reason}}",
+      "reason": "Cancellation reason",
+      "confirmCancel": "Confirm",
+      "back": "Back",
+      "none": "No withdrawal recorded."
+    },
+    "ownerWithdrawals": "Owner withdrawals (cumulative)"
   },
   "reports": {
     "title": "Reports",
@@ -2220,6 +2244,12 @@
       "alreadyLost": "This piece is already declared lost.",
       "compensationTooHigh": "The compensation cannot exceed the price of the piece ({{price}}).",
       "itemLost": "This piece is declared lost: its status can no longer change."
+    },
+    "ownerWithdrawals": {
+      "invalidMethod": "Unknown payment method.",
+      "cancelReasonRequired": "Enter the cancellation reason.",
+      "notFound": "Withdrawal not found.",
+      "alreadyCancelled": "This withdrawal is already cancelled."
     }
   },
   "whatsapp": {
@@ -2592,7 +2622,10 @@
     "stockLoss": "Stock loss ({{reason}}) — {{product}}",
     "inventoryGap": "Stock count gap #{{id}}",
     "vatPayment": "VAT payment — period {{from}} to {{to}}",
-    "vatPaymentCancel": "Cancellation of VAT payment — period {{from}} to {{to}}"
+    "vatPaymentCancel": "Cancellation of VAT payment — period {{from}} to {{to}}",
+    "ownerAccount": "Owner's account",
+    "ownerWithdrawal": "Owner withdrawal",
+    "ownerWithdrawalCancel": "Owner withdrawal cancelled"
   },
   "sync": {
     "errors": {
@@ -2951,7 +2984,9 @@
     "manage_insurance": "Manage insurance billing (insurers, statements, payments, rejections)",
     "manage_mobile_money": "Record Mobile Money transactions",
     "supervise_mobile_money": "Supervise Mobile Money (accounts, balance, cancellations)",
-    "manage_payroll": "Manage payroll (salaries, advances, bonuses, deductions)"
+    "manage_payroll": "Manage payroll (salaries, advances, bonuses, deductions)",
+    "manage_owner_withdrawals": "Record owner withdrawals",
+    "reopen_closed_day": "Reopen a signed-off day"
   },
   "purchasesControls": {
     "invoiceReference": "Supplier invoice number",
@@ -3252,7 +3287,11 @@
       "stockLoss": "Stock loss of {{value}} ({{reason}}) declared by {{who}}.",
       "containersMissing": "Cylinder count: {{count}} missing, {{value}} in deposits (entered by {{who}}).",
       "gasLoanOverdue": "Cylinder loan: {{customer}} has kept {{count}} {{product}} cylinder(s) for {{hours}} h without returning them.",
-      "gasTourGap": "Tour closed with a shortfall: {{driver}} did not bring back {{full}} full and {{empty}} empty cylinder(s)."
+      "gasTourGap": "Tour closed with a shortfall: {{driver}} did not bring back {{full}} full and {{empty}} empty cylinder(s).",
+      "expenseDeleted": "Expense deleted: {{amount}} ({{category}}) — {{who}}.",
+      "expenseEdited": "Expense changed: {{before}} → {{amount}} ({{category}}) — {{who}}.",
+      "dayReopened": "Day {{day}} reopened ({{reason}}) — {{who}}.",
+      "mobileGap": "Mobile payments: gap of {{difference}} at till closing — {{who}}."
     },
     "test": "WariBox alert test: if you read this message, automatic sending works.",
     "backupNotRestorable": "WARNING: backup {{file}} was written but the restore test failed ({{reason}}). Do not rely on it; run another backup."
@@ -4687,7 +4726,12 @@
       "auditNotDue": "This check is not due yet: a day is signed off that evening, a week or month once it is over.",
       "auditNoteRequired": "This check has discrepancies: add a note (loss accepted, deduction decided, explanation).",
       "auditAlreadySigned": "This check is already signed off.",
-      "loanNone": "This customer no longer owes bottles of this model."
+      "loanNone": "This customer no longer owes bottles of this model.",
+      "dayLocked": "The day {{day}} is signed off: its expenses are locked. The owner can reopen it in Audits.",
+      "reopenReasonRequired": "Enter why you are reopening the day.",
+      "dayNotLocked": "This day is not locked.",
+      "mobileTotalsRequired": "Enter the total received for each mobile operator (0 if none).",
+      "denominationsMismatch": "The bills breakdown does not match the counted amount."
     },
     "nav": {
       "stock": "Bottles",
@@ -5196,7 +5240,10 @@
         "notePlaceholder": "Required when there are discrepancies: loss accepted, deduction decided…",
         "sign": "Sign off this check",
         "signed": "Check signed off.",
-        "flags": "{{count}} point(s) to look at"
+        "flags": "{{count}} point(s) to look at",
+        "reopen": "Reopen the day",
+        "reopenReason": "Reason for reopening",
+        "reopened": "Day reopened: sign it off again after the correction."
       },
       "check": {
         "countMissing": "The evening count was not done.",
@@ -5249,6 +5296,16 @@
         "save": "Save",
         "saved": "Thresholds saved."
       }
+    },
+    "cashClose": {
+      "bills": "Bills and coins breakdown (optional)",
+      "mobileHint": "Total received on the merchant account since the till was opened (0 if none)."
+    },
+    "managerRights": {
+      "title": "Manager rights",
+      "hint": "Removes price changes, inventory and expense deletion from the Manager role. Reversible in the roles.",
+      "apply": "Restrict the Manager",
+      "done": "The Manager is restricted."
     }
   },
   "supermarche": {

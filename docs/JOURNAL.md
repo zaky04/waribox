@@ -5735,3 +5735,15 @@ Suite à la comparaison avec le processus d'un élevage (non validée par un él
 - Essai navigateur (FR, base vierge) : installation, bande, aliment, ponte, plateau, vente de 4 plateaux, chiffres conformes,
   date limite du lot. Non essayés à l'écran : dépense rattachée, date dépassée à la caisse, clôture, soins, anglais, téléphone.
 - Restent : pesées et indice de consommation, calendrier de vaccination, alertes, calibres, export d'une bande.
+
+## 2026-12-23 — Gaz : contrôle de l'argent (5 manques du cahier des charges)
+
+Règles choisies par le propriétaire du projet : retraits pour tous les métiers ; restriction du Gérant par un bouton ; journée
+verrouillée à la validation du contrôle du jour ; clôture avec billets (facultatif) et totaux mobiles (obligatoires).
+Fait : retraits du propriétaire, bouton « Restreindre le Gérant », verrou de journée et réouverture, alertes sur dépense
+supprimée ou modifiée, clôture de caisse détaillée (migration 83 ; les 80 à 82 sont prises par le lavage auto, le grossiste et l'élevage).
+Vérifié : `pnpm exec turbo run build test` (1055 tests du cœur) ; dans le navigateur (activité gaz) : ouverture et clôture de
+caisse, retrait et bilan, validation, dépense refusée, restriction du Gérant, réouverture en anglais à la largeur téléphone.
+Pas fait : compte 104 non validé par un comptable ; retraits absents du dossier comptable Excel ; la clôture depuis Mobile
+Money demande les totaux mais n'affiche pas leur récapitulatif ; une dépense saisie sur un appareil relié est acceptée par le
+Maître même si sa journée est validée (`applyExpenseCreated` ne contrôle pas le verrou).

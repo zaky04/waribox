@@ -89,6 +89,15 @@ promotions, etc.), miroir des services de `packages/core`.
   débit 4441 (modifiable) / crédit trésorerie ; la liquidation 443x → 4441 est laissée au comptable. **Annuler ne
   supprime rien** : motif obligatoire, ligne et écriture inverses datées du jour d'annulation ; le tiroir ignore le
   versement annulé (erreur de saisie : l'argent n'est pas sorti).
+- **Retraits du propriétaire** ([OwnerWithdrawalsService.ts](packages/core/src/services/OwnerWithdrawalsService.ts), Comptabilité →
+  Retraits du propriétaire, tous les métiers, droit `manage_owner_withdrawals` : Admin et Propriétaire, Maître seulement,
+  migration 83) : **jamais une charge**. Paiements miroir `owner_withdrawal` / `_cancel` (trésorerie) ; le tiroir les compte
+  depuis `owner_withdrawals` (espèces, non annulés, par celui qui saisit) ; au bilan `ownerWithdrawals` explique l'écart de
+  capitaux propres ; au journal, compte 104 (**non validé par un comptable**). Annuler = motif, rien n'est supprimé. Absents
+  du dossier comptable Excel.
+- **Journée verrouillée** ([dayLocks.ts](packages/core/src/services/dayLocks.ts), neutre) : un module déclare `registerDayLock` ;
+  les dépenses (ajout, correction, suppression, y compris celles des versements de commission et de paie) appellent
+  `assertDayOpen` / `assertExpenseDayOpen`. Tout nouveau `delete` sur `expenses` doit le faire aussi.
 - **Solde de stock jamais stocké** : toujours recalculé depuis le grand livre
   `stock_movements` (`SUM(quantity_delta)`), comme en comptabilité. Idem pour
   le solde par lot (`stock_batches`).
@@ -744,6 +753,14 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   paiement). **Provision** = lecture seule : (charges fixes `gas_fixed_charges` + salaires de base actifs) ÷ 30 par jour, comparée à
   la marge brute du mois (`getTwoCashView`), rien n'est bloqué. Audit : ids et période seulement, jamais de nom ni de montant.
   Limites : pas de cotisations sociales (CNPS) calculées, pas de fiche imprimable, pas de congés ni d'heures, Maître seulement.
+  **Contrôle de l'argent** (migration 83) : la **validation du contrôle du jour** (Audits) verrouille les dépenses de cette
+  date ; `reopenGasDay` (droit `reopen_closed_day`, Admin et Propriétaire, motif, alerte) la rouvre, et on la revalide
+  ensuite. **Restreindre le Gérant** (Paramètres, `GasManagerRights.ts`) : retire prix, inventaire et suppression de dépense,
+  sur clic seulement. **Clôture de caisse** (`GasCashClosing.ts`, point d'extension neutre `registerCashCloseExtension`,
+  dans la transaction de clôture) : totaux Wave / Orange Money / MTN obligatoires (comparés aux ventes mobiles de la
+  boutique depuis l'ouverture, sans bloquer, alerte `gas_mobile_gap`), détail des billets facultatif mais égal au montant
+  compté ; table `gas_cash_closings`. Alertes au propriétaire : dépense supprimée, ou modifiée en montant ou en date
+  (pas un changement de mode de paiement seul).
   **Audits et indicateurs** ([GasAuditService.ts](packages/core/src/modules/gas/GasAuditService.ts), onglet « Audits », droit
   `approve_actions`, migration 76) : tout est une **lecture calculée** sur les lots précédents (comptage du soir, sessions de
   caisse, tournées et leurs écarts, paiements mobiles, coffre, dépenses, dettes fournisseurs, parc, paie) ; seules deux choses se
