@@ -1,4 +1,4 @@
-import { listStays, stayTotal, type StayWithItems } from "@gestion-boutique/core";
+import { listStays, type RegisterStay } from "@gestion-boutique/core";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
@@ -14,25 +14,28 @@ export function AubergeRegisterPage() {
   const { t } = useTranslation();
   const db = useDatabase();
   const { currentStoreId } = useAuth();
-  const [stays, setStays] = useState<StayWithItems[]>([]);
+  const [stays, setStays] = useState<RegisterStay[]>([]);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    if (currentStoreId != null) void listStays(db, currentStoreId).then(setStays);
-  }, [db, currentStoreId]);
-
-  const wanted = query.trim().toLocaleLowerCase();
-  const shown = stays.filter((s) =>
-    [s.number, s.roomName, s.guestName, s.guestPhone, s.guestIdNumber].some((v) => v?.toLocaleLowerCase().includes(wanted)),
-  );
+    if (currentStoreId == null) return;
+    // Une réponse arrivée après une frappe plus récente est ignorée.
+    let stale = false;
+    void listStays(db, currentStoreId, { search: query }).then((found) => {
+      if (!stale) setStays(found);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [db, currentStoreId, query]);
 
   return (
     <div style={pageStyle}>
       <h2 style={{ margin: 0 }}>{t("auberge.register.title")}</h2>
       <p style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("auberge.register.hint")}</p>
       <input style={{ ...inputStyle, maxWidth: 360 }} aria-label={t("auberge.register.search")} placeholder={t("auberge.register.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
-      {shown.length === 0 && <p>{t("auberge.register.empty")}</p>}
-      {shown.map((s) => (
+      {stays.length === 0 && <p>{t("auberge.register.empty")}</p>}
+      {stays.map((s) => (
         <div key={s.id} style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid var(--color-border)" }}>
           <div>
             <strong>
@@ -47,7 +50,7 @@ export function AubergeRegisterPage() {
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            {s.status === "done" && <span>{formatMoney(stayTotal(s.billedUnits ?? 0, s.unitPrice, s.items))}</span>}
+            {s.status === "done" && s.saleTotal != null && <span>{formatMoney(s.saleTotal)}</span>}
             {s.saleId != null && <SaleReceiptButtons saleId={s.saleId} />}
           </div>
         </div>

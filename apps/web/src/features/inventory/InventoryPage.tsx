@@ -1,6 +1,7 @@
 import {
   closeStockCount,
   getHeldQuantities,
+  getOpenNoteQuantities,
   getOutQuantities,
   getOpenStockCount,
   getStockCountLines,
@@ -62,12 +63,15 @@ export function InventoryPage() {
   const [held, setHeld] = useState<Map<number, number>>(new Map());
   // Parti en location : toujours dans le stock, mais pas sur place. À ajouter au comptage.
   const [rented, setRented] = useState<Map<number, number>>(new Map());
+  // Porté sur une note de chambre (auberge) : plus en rayon, pas encore sorti du stock. À ajouter au comptage.
+  const [onNotes, setOnNotes] = useState<Map<number, number>>(new Map());
   const countsSurface = locations.find((l) => String(l.id) === locationId)?.type.startsWith("surface_vente");
 
   useEffect(() => {
     if (currentStoreId == null) return;
     void getHeldQuantities(db, currentStoreId).then(setHeld);
     void getOutQuantities(db, currentStoreId).then(setRented);
+    void getOpenNoteQuantities(db, currentStoreId).then(setOnNotes);
   }, [db, currentStoreId, openCount]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -252,6 +256,9 @@ export function InventoryPage() {
                       )}
                       {countsSurface && held.has(line.variantId) && (
                         <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("materiaux.inventory.held", { quantity: held.get(line.variantId) })}</div>
+                      )}
+                      {countsSurface && onNotes.has(line.variantId) && (
+                        <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("auberge.inventory.onNotes", { quantity: onNotes.get(line.variantId) })}</div>
                       )}
                     </td>
                     <td style={tdStyle}>

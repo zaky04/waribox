@@ -5681,3 +5681,16 @@ Non joués à l'écran : vente en route, approbation pour retard, versement d'un
 **À la fusion** : `main` avait pris 77 (matériaux), 78 (location), 79 (auberge) et 80 (lavage auto) ; la migration du grossiste est devenue la 81.
 
 **Laissé de côté** : appareil relié, PIN du livreur, tarif de gros et cartons, chargement depuis la réserve.
+
+### 2026-12-23 — Auberge : stock des notes ouvertes et registre
+
+**Constaté à la relecture** : un article porté sur une note restait vendable ailleurs (départ bloqué) ; l'inventaire le comptait
+manquant ; le registre affichait le montant sans la remise et ne cherchait que dans les 200 derniers séjours.
+
+**Fait** : crochet de vente `auberge` qui refuse d'emporter ce qui est sur une note ; mention à l'inventaire ; registre sur le
+montant de la vente, recherche sur tous les séjours. Branche `fix/auberge-stock-registre`.
+
+**Vérifié** : build ; tests core 1060/1060 (délais allongés : en parallèle du reste, la machine dépasse les 5 s) ; à l'écran sur
+une base neuve : vente de 3 refusée avec 8 sur 10 sur la note, mention à l'inventaire, 16 500 F au registre après 1 500 F de remise.
+
+**Laissé de côté** : transferts et pertes d'un article porté sur une note ; vente depuis un appareil relié.
