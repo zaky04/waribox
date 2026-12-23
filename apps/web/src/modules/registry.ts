@@ -334,6 +334,35 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "lavage",
+    labelKey: "settings.business.sectorLavage",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:lavage:queue",
+        labelKey: "lavage.nav.queue",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/lavage/WashQueuePage").then((m) => ({ default: m.WashQueuePage }))),
+      },
+      // Prestations et commissions des laveurs : les écrans et les tables du salon.
+      {
+        key: "module:lavage:services",
+        labelKey: "salon.nav.services",
+        icon: IconLayers,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/salon/SalonServicesPage").then((m) => ({ default: m.SalonServicesPage }))),
+      },
+      {
+        key: "module:lavage:commissions",
+        labelKey: "salon.nav.commissions",
+        icon: IconPercent,
+        permission: "manage_expenses",
+        Page: lazy(() => import("../features/salon/SalonCommissionsPage").then((m) => ({ default: m.SalonCommissionsPage }))),
+      },
+    ],
+  },
+  {
     id: "boissons",
     SalePanel: lazy(() => import("../features/boissons/BoissonsSalePanel").then((m) => ({ default: m.BoissonsSalePanel }))),
     labelKey: "settings.business.sectorBoissons",

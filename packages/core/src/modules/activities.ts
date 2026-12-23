@@ -138,6 +138,14 @@ export const ACTIVITY_PROFILES: readonly ActivityProfile[] = [
     optional: ["multi_store", "quotes", "mobile_money"],
   },
   {
+    // Lavage auto : file des véhicules ; prestations sans stock et commissions des laveurs (celles du salon). Le stock ne
+    // sert qu'aux produits vendus ou consommés.
+    id: "lavage",
+    required: RETAIL_CORE,
+    suggested: ["stock", "suppliers", "purchases", ...EVERYDAY],
+    optional: ["promotions", "multi_store", "quotes", "mobile_money"],
+  },
+  {
     // Dépôt de boissons / buvette : boissons en bouteilles et casiers consignés. Les consignes appartiennent à un client.
     id: "boissons",
     required: [...RETAIL_CORE, "stock", "suppliers", "purchases", "customers"],
