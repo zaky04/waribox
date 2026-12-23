@@ -5643,7 +5643,7 @@ Nouvelle activité `location`, migration 78. Détail dans `CLAUDE.md` (« Locati
 
 ## 2026-12-22 — Couture / tailleur
 
-Branche `feat/couture`, créée depuis `feat/materiaux-enlevements` (migration 77), celle-ci est la 79. Détail dans `CLAUDE.md`
+Branche `feat/couture`, créée depuis `feat/materiaux-enlevements` (migration 77), celle-ci est la 80 (l’auberge, fusionnée avant, a pris la 79). Détail dans `CLAUDE.md`
 (« Couture / tailleur »), tests `Couture.test.ts`.
 
 - Choix : le tissu de l'atelier sort à la livraison (comme les pièces du garage) ; la paie du tailleur est une charge quand la pièce est prête.
@@ -5653,3 +5653,12 @@ Branche `feat/couture`, créée depuis `feat/materiaux-enlevements` (migration 7
 - Essai navigateur (FR) : base neuve, tailleur, commande, mesures, acompte, pièce prête, livraison, versement, compte de résultat, bilan.
   Vente du tissu de l'atelier (couverte par les tests), photo, annulation, ticket PDF, WhatsApp et anglais non essayés à l'écran ;
   largeur téléphone vue seulement sur le haut du formulaire.
+
+## 2026-12-22 — Métier Auberge / petit hôtel
+
+- Nouveau module `auberge` (branche `feat/auberge`, migration 77) : chambres, séjours à la nuit ou au passage, consommations sur la note, avances, registre des clients. Détails dans CLAUDE.md.
+- Vérifié : tests du monorepo (core : 1029), compilation, et un parcours dans le navigateur (chambre, séjour, consommation, encaissement, registre).
+- **Numéro de migration** : d'autres branches métier ouvertes le même jour prennent aussi le 77 ; la dernière fusionnée doit renuméroter (le test d'intégrité exige des identifiants sans trou).
+- Non fait : réservations à l'avance, appareil relié, taxe de séjour, test sur appareil réel.
+
+Fusion de `main` : la migration de l'auberge passe de 77 à 79 (77 matériaux, 78 location).

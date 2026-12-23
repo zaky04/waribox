@@ -26,6 +26,7 @@ export * from "./gas";
 export * from "./bakery";
 export * from "./garage";
 export * from "./couture";
+export * from "./auberge";
 export * from "./mobile-money";
 export * from "./supermarket";
 export * from "./restaurant";

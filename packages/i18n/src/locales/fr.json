@@ -304,7 +304,8 @@
       "sectorMobileMoney": "Point Mobile Money",
       "sectorMateriaux": "Matériaux de construction",
       "sectorLocation": "Location de matériel",
-      "sectorCouture": "Couture / tailleur"
+      "sectorCouture": "Couture / tailleur",
+      "sectorAuberge": "Auberge / petit hôtel"
     },
     "appearance": {
       "heading": "Apparence",
@@ -4081,6 +4082,51 @@
           "unit": "unité"
         }
       ]
+    },
+    "auberge": {
+      "categories": [
+        "Boissons",
+        "Restauration légère",
+        "Services",
+        "Toilette"
+      ],
+      "products": [
+        {
+          "name": "Eau minérale 1,5 L",
+          "category": "Boissons",
+          "unit": "unité"
+        },
+        {
+          "name": "Bière",
+          "category": "Boissons",
+          "unit": "unité"
+        },
+        {
+          "name": "Boisson gazeuse",
+          "category": "Boissons",
+          "unit": "unité"
+        },
+        {
+          "name": "Sandwich",
+          "category": "Restauration légère",
+          "unit": "unité"
+        },
+        {
+          "name": "Petit déjeuner",
+          "category": "Restauration légère",
+          "unit": "unité"
+        },
+        {
+          "name": "Blanchisserie (pièce)",
+          "category": "Services",
+          "unit": "unité"
+        },
+        {
+          "name": "Savon",
+          "category": "Toilette",
+          "unit": "unité"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -6679,6 +6725,153 @@
       "confirmCancel": "Confirmer l'annulation",
       "cancelled": "Annulé : {{reason}}",
       "expenseNote": "Paie à la pièce — {{name}}"
+    }
+  },
+  "auberge": {
+    "nav": {
+      "rooms": "Chambres",
+      "register": "Registre"
+    },
+    "lodgingProduct": {
+      "night": "Nuitée",
+      "passage": "Passage"
+    },
+    "balanceLiability": "Avances reçues sur les séjours en cours",
+    "journal": {
+      "deposit": "Avance de séjour {{customer}}",
+      "refund": "Avance rendue {{customer}}"
+    },
+    "export": {
+      "sheet": "Avances séjours",
+      "received": "Avance reçue",
+      "refunded": "Avance rendue",
+      "applied": "Avance imputée",
+      "kept": "Avance conservée",
+      "totalReceived": "Avances de séjour reçues",
+      "totalRefunded": "Avances de séjour rendues"
+    },
+    "receipt": {
+      "room": "Chambre {{room}}",
+      "dates": "Du {{from}} au {{to}}"
+    },
+    "errors": {
+      "stayClosed": "Ce séjour est introuvable, déjà encaissé ou annulé.",
+      "methodInvalid": "Mode de paiement non pris en charge.",
+      "roomName": "Saisissez le numéro ou le nom de la chambre.",
+      "roomExists": "Une chambre porte déjà ce nom.",
+      "roomMissing": "Chambre introuvable ou retirée.",
+      "roomOccupied": "Cette chambre est occupée.",
+      "priceRequired": "Saisissez au moins un prix : à la nuit ou au passage.",
+      "passageHours": "La durée d'un passage doit être un nombre d'heures entier.",
+      "notOffered": "Cette chambre ne propose pas cette formule.",
+      "kind": "Formule inconnue.",
+      "units": "Le nombre de nuits ou de passages doit être un entier positif.",
+      "guests": "Le nombre de personnes doit être un entier positif.",
+      "guestRequired": "Saisissez le nom du client pour une nuitée.",
+      "quantity": "La quantité doit être positive.",
+      "product": "Cet article ne peut pas être porté sur la note (il lui faut un prix de vente).",
+      "stock": "Stock insuffisant pour {{name}} : {{available}} disponible(s) en rayon.",
+      "depositTooHigh": "L'avance dépasserait le montant de la note.",
+      "refundTooHigh": "On ne peut pas rendre plus que l'avance reçue.",
+      "totalBelowDeposit": "La note est inférieure à l'avance reçue : rendez d'abord la différence.",
+      "saleMismatch": "La vente ne correspond pas à la note (elle a peut-être été modifiée). Recommencez.",
+      "discountInvalid": "La remise doit être un montant positif.",
+      "creditNeedsName": "Saisissez le nom du client avant de mettre la note à crédit.",
+      "reasonRequired": "Indiquez le motif de l'annulation.",
+      "cancelWithItems": "La note porte des consommations : encaissez-la, ou faites-les retirer par un responsable.",
+      "depositChoiceRequired": "Choisissez ce que devient l'avance : rendue ou conservée."
+    },
+    "common": {
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "back": "Retour"
+    },
+    "rooms": {
+      "title": "Chambres",
+      "hint": "Ouvrez un séjour sur une chambre libre, portez les consommations sur la note, encaissez au départ.",
+      "relay": "Appareil relié : les séjours se gèrent sur l'appareil principal.",
+      "empty": "Aucune chambre. Ajoutez vos chambres pour commencer.",
+      "summary": "{{occupied}} occupée(s) sur {{total}}",
+      "add": "Ajouter une chambre",
+      "edit": "Modifier la chambre",
+      "name": "Numéro ou nom",
+      "type": "Catégorie (facultatif)",
+      "nightPrice": "Prix de la nuit",
+      "passagePrice": "Prix du passage (0 = non proposé)",
+      "passageHours": "Durée d'un passage (heures)",
+      "active": "Chambre en service",
+      "free": "Libre",
+      "occupied": "Occupée",
+      "toClean": "À nettoyer",
+      "retired": "Hors service",
+      "cleaned": "Chambre prête",
+      "priceNight": "{{price}} la nuit",
+      "pricePassage": "{{price}} le passage ({{hours}} h)",
+      "checkIn": "Ouvrir un séjour",
+      "kind": "Formule",
+      "night": "Nuitée",
+      "passage": "Passage",
+      "nights": "Nombre de nuits",
+      "passages": "Nombre de passages",
+      "guestName": "Nom du client",
+      "guestPhone": "Téléphone",
+      "guestId": "Pièce d'identité (facultatif)",
+      "guests": "Personnes",
+      "note": "Note",
+      "arrived": "Arrivé le {{date}}",
+      "plannedNights": "{{count}} nuit(s) prévue(s)",
+      "plannedPassages": "{{count}} passage(s) prévu(s)",
+      "overdue": "Durée prévue dépassée",
+      "anonymous": "Client sans nom",
+      "addItem": "Ajouter une consommation",
+      "product": "Article",
+      "quantity": "Quantité",
+      "choose": "Choisir…",
+      "addConfirm": "Ajouter",
+      "remove": "Retirer",
+      "total": "Total : {{total}} · Avance : {{deposit}} · Reste : {{balance}}",
+      "deposit": "Avance",
+      "depositAmount": "Montant de l'avance",
+      "depositConfirm": "Encaisser l'avance",
+      "refundConfirm": "Rendre ce montant",
+      "method": "Mode de paiement",
+      "editStay": "Modifier le séjour",
+      "room": "Chambre",
+      "checkout": "Encaisser le départ",
+      "billedNights": "Nuits facturées",
+      "billedPassages": "Passages facturés",
+      "elapsed": "Écoulé à cette heure : {{count}}",
+      "elapsedRight": "Facturer moins que le temps écoulé est réservé à un responsable.",
+      "discount": "Remise (montant)",
+      "balance": "Reste à encaisser : {{balance}}",
+      "checkoutConfirm": "Encaisser",
+      "invoiced": "Séjour {{number}} encaissé.",
+      "ticketPrint": "Imprimer le ticket",
+      "ticketPdf": "Ticket PDF",
+      "cancelStay": "Annuler le séjour",
+      "cancelReason": "Motif de l'annulation",
+      "cancelChoose": "Une avance de {{amount}} a été reçue :",
+      "cancelRefund": "La rendre au client",
+      "cancelKeep": "La conserver",
+      "cancelConfirm": "Confirmer l'annulation"
+    },
+    "register": {
+      "title": "Registre des clients",
+      "hint": "Les séjours, du plus récent au plus ancien.",
+      "empty": "Aucun séjour.",
+      "search": "Chercher un nom, un téléphone, une chambre…",
+      "arrival": "Arrivée",
+      "departure": "Départ",
+      "room": "Chambre",
+      "guest": "Client",
+      "identity": "Pièce d'identité",
+      "kind": "Formule",
+      "status": "État",
+      "total": "Total",
+      "open": "En cours",
+      "done": "Encaissé",
+      "cancelled": "Annulé"
     }
   }
 }

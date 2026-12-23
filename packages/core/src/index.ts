@@ -94,6 +94,7 @@ export * from "./services/expenseLocks";
 export * from "./modules/boucherie";
 export * from "./modules/garage";
 export * from "./modules/couture";
+export * from "./modules/auberge";
 export * from "./modules/mobilemoney";
 export * from "./modules/materiaux";
 export * from "./modules/location";
