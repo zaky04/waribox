@@ -170,6 +170,8 @@ export function JournalsPage() {
     delete_expense: t("journals.actionLabels.delete_expense"),
     record_vat_payment: t("journals.actionLabels.record_vat_payment"),
     cancel_vat_payment: t("journals.actionLabels.cancel_vat_payment"),
+    materiaux_pickup: t("journals.actionLabels.materiaux_pickup"),
+    materiaux_pickup_cancel: t("journals.actionLabels.materiaux_pickup_cancel"),
   };
 
   const refreshReference = useCallback(async () => {

@@ -5681,3 +5681,11 @@ Non joués à l'écran : vente en route, approbation pour retard, versement d'un
 **À la fusion** : `main` avait pris 77 (matériaux), 78 (location), 79 (auberge) et 80 (lavage auto) ; la migration du grossiste est devenue la 81.
 
 **Laissé de côté** : appareil relié, PIN du livreur, tarif de gros et cartons, chargement depuis la réserve.
+
+## 2026-12-23 — Matériaux : quantité saisie au panier, duplicata du bon, libellés du journal
+
+Trois manques trouvés en confrontant le module au métier. La quantité se tape au panier (150 sacs, 7,5 t) comme en quincaillerie et boucherie. Un passage enregistré se réimprime (ticket ou PDF) depuis « Passages » : mention « DUPLICATA », quantités du passage, reste à enlever au jour de la réimpression. Les actions d’enlèvement et d’annulation ont un libellé dans le journal.
+
+Vérifié : build ; 125 fichiers de tests du cœur (lancés seuls, avec un délai allongé : le passage groupé échoue quand la machine est chargée) ; dans le navigateur en français : saisie 150,5, vente à enlever, enlèvement de 50,5, PDF duplicata, journal. Non essayé : anglais, largeur téléphone, impression sur imprimante.
+
+Constaté, non traité : de nombreuses actions d’autres métiers n’ont pas non plus de libellé dans le journal (`ACTION_LABELS`, JournalsPage).

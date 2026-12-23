@@ -9,7 +9,7 @@ import {
   type PickupRecord,
 } from "@gestion-boutique/core";
 import { buildPickupSlip, buildPickupSlipPdf, type PickupSlipData } from "@gestion-boutique/printer";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { cardStyle, inputStyle, pageStyle, primaryButtonStyle, secondaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
@@ -84,6 +84,29 @@ export function MateriauxPickupsPage() {
     };
   };
 
+  // Bon perdu ou mal imprimé : mêmes quantités emportées, mais le reste est celui d'aujourd'hui (d'où « duplicata »).
+  const duplicateFor = (sale: PendingSale, pickup: PickupRecord): PickupSlipData => ({
+    ...slipFor(sale, [], pickup.takerName ?? "", pickup.vehicle ?? ""),
+    date: formatDateTime(pickup.date),
+    duplicateOn: new Date().toLocaleString("fr-FR"),
+    taken: pickup.lines.map((l) => ({ name: l.label, quantity: l.quantity })),
+  });
+
+  const printSlip = (slip: PickupSlipData) => void printer.print(buildPickupSlip(slip)).catch((err) => setError(String(err.message ?? err)));
+  const savePdf = (slip: PickupSlipData) => void saveGeneratedFile(buildPickupSlipPdf(slip), `enlevement-${slip.saleNumber}.pdf`);
+  const slipButtons = (slip: () => PickupSlipData) => (
+    <>
+      {printer.connected && (
+        <button type="button" style={secondaryButtonStyle} onClick={() => printSlip(slip())}>
+          {t("materiaux.printSlip")}
+        </button>
+      )}
+      <button type="button" style={secondaryButtonStyle} onClick={() => savePdf(slip())}>
+        {t("materiaux.pdfSlip")}
+      </button>
+    </>
+  );
+
   return (
     <main style={pageStyle}>
       <h1>{t("materiaux.title")}</h1>
@@ -109,16 +132,7 @@ export function MateriauxPickupsPage() {
       {notice && (
         <div style={{ ...cardStyle, flexDirection: "row", flexWrap: "wrap", alignItems: "center" }} role="status">
           <span>{notice}</span>
-          {lastSlip && printer.connected && (
-            <button type="button" style={secondaryButtonStyle} onClick={() => void printer.print(buildPickupSlip(lastSlip)).catch((err) => setError(String(err.message ?? err)))}>
-              {t("materiaux.printSlip")}
-            </button>
-          )}
-          {lastSlip && (
-            <button type="button" style={secondaryButtonStyle} onClick={() => void saveGeneratedFile(buildPickupSlipPdf(lastSlip), `enlevement-${lastSlip.saleNumber}.pdf`)}>
-              {t("materiaux.pdfSlip")}
-            </button>
-          )}
+          {lastSlip && slipButtons(() => lastSlip)}
         </div>
       )}
 
@@ -141,6 +155,7 @@ export function MateriauxPickupsPage() {
           sale={sale}
           canCancel={canCancel}
           loadPickups={() => listPickups(db, sale.saleId)}
+          reprintButtons={(pickup) => slipButtons(() => duplicateFor(sale, pickup))}
           onRecord={(lines, taker, vehicle, note) =>
             run(async () => {
               if (!user) return;
@@ -166,12 +181,14 @@ function SaleCard({
   sale,
   canCancel,
   loadPickups,
+  reprintButtons,
   onRecord,
   onCancel,
 }: {
   sale: PendingSale;
   canCancel: boolean;
   loadPickups: () => Promise<PickupRecord[]>;
+  reprintButtons: (pickup: PickupRecord) => ReactNode;
   onRecord: (lines: { holdId: number; quantity: number }[], taker: string, vehicle: string, note: string) => Promise<void>;
   onCancel: (pickupId: number, reason: string) => Promise<void>;
 }) {
@@ -278,6 +295,7 @@ function SaleCard({
             {[formatDateTime(p.date), p.takerName, p.vehicle, p.note].filter(Boolean).join(" · ")} — {p.lines.map((l) => `${l.label} × ${l.quantity}`).join(", ")}
           </span>
           {p.cancelled && <span style={hint}>{t("materiaux.cancelled", { reason: p.cancelReason })}</span>}
+          {!p.cancelled && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{reprintButtons(p)}</div>}
           {!p.cancelled && canCancel && cancelling !== p.id && (
             <button
               type="button"

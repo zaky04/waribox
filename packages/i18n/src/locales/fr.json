@@ -832,7 +832,9 @@
       "cancel_repair_order": "Ordre de réparation annulé",
       "save_mobile_money_operator": "Compte Mobile Money enregistré",
       "record_mobile_money": "Opération Mobile Money",
-      "cancel_mobile_money": "Opération Mobile Money annulée"
+      "cancel_mobile_money": "Opération Mobile Money annulée",
+      "materiaux_pickup": "Enlèvement enregistré",
+      "materiaux_pickup_cancel": "Enlèvement annulé"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -6593,7 +6595,10 @@
       "taken": "Enlevé ce jour",
       "remaining": "Reste à enlever",
       "nothing": "Tout a été enlevé.",
-      "signature": "Signature :"
+      "signature": "Signature :",
+      "duplicate": "DUPLICATA du {{date}}",
+      "takenThen": "Enlevé à ce passage",
+      "remainingOn": "Reste à enlever au {{date}}"
     },
     "errors": {
       "customerRequired": "Choisissez un client : ce qui reste à enlever doit être à son nom.",
