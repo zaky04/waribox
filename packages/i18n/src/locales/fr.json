@@ -203,7 +203,8 @@
       "countedLabel": "Montant compté",
       "alertHint": "Cet écart dépasse le seuil : il est signalé au responsable dans « Contrôles ».",
       "dismiss": "OK",
-      "error": "La clôture a échoué."
+      "error": "La clôture a échoué.",
+      "summaryLine": "saisi {{counted}} · ventes {{expected}}"
     },
     "paymentMethods": {
       "cash": "Espèces",
@@ -215,6 +216,7 @@
     "exactAmount": "Exact",
     "removeOne": "Retirer un exemplaire",
     "addOne": "Ajouter un exemplaire",
+    "quantityLabel": "Quantité de {{product}}",
     "modeSimple": "Simple"
   },
   "salesHistory": {
@@ -305,8 +307,10 @@
       "sectorMobileMoney": "Point Mobile Money",
       "sectorMateriaux": "Matériaux de construction",
       "sectorLocation": "Location de matériel",
+      "sectorCouture": "Couture / tailleur",
       "sectorAuberge": "Auberge / petit hôtel",
-      "sectorLavage": "Lavage auto"
+      "sectorLavage": "Lavage auto",
+      "sectorVolaille": "Élevage de volailles"
     },
     "appearance": {
       "heading": "Apparence",
@@ -834,7 +838,12 @@
       "record_mobile_money": "Opération Mobile Money",
       "cancel_mobile_money": "Opération Mobile Money annulée",
       "materiaux_pickup": "Enlèvement enregistré",
-      "materiaux_pickup_cancel": "Enlèvement annulé"
+      "materiaux_pickup_cancel": "Enlèvement annulé",
+      "record_owner_withdrawal": "Retrait du propriétaire",
+      "cancel_owner_withdrawal": "Retrait du propriétaire annulé",
+      "gas_day_reopened": "Journée rouverte",
+      "gas_mobile_gap": "Écart sur les paiements mobiles",
+      "cancel_expense": "Dépense annulée"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1231,7 +1240,19 @@
       "categoryRequired": "La catégorie est requise.",
       "amountPositive": "Le montant doit être supérieur à zéro.",
       "saveFailed": "Impossible d'enregistrer la dépense."
-    }
+    },
+    "categories": {
+      "fuel": "Carburant"
+    },
+    "reversalNote": "Annulation de la dépense n° {{id}} : {{reason}}",
+    "void": "Annuler la dépense",
+    "voidTitle": "Annuler la dépense « {{category}} » ({{amount}})",
+    "voidHint": "Rien n'est supprimé : la dépense reste visible et une ligne inverse datée d'aujourd'hui retire son effet.",
+    "voidReason": "Motif de l'annulation",
+    "voidConfirm": "Confirmer l'annulation",
+    "voidClose": "Fermer",
+    "cancelled": "Annulée : {{reason}}",
+    "reversalTag": "Annulation"
   },
   "suppliers": {
     "title": "Fournisseurs",
@@ -1578,7 +1599,8 @@
       "income": "Compte de résultat",
       "balance": "Bilan",
       "syscohada": "Export SYSCOHADA",
-      "vat": "Versements de TVA"
+      "vat": "Versements de TVA",
+      "withdrawals": "Retraits du propriétaire"
     },
     "hint": "Vue comptable simplifiée à usage de gestion interne — ne remplace pas un bilan établi par un expert-comptable.",
     "from": "Du",
@@ -1666,7 +1688,25 @@
     },
     "ticketReceivables": "dont tickets non encaissés : {{amount}}",
     "supplierAdvances": "Avances aux fournisseurs",
-    "otherIncome": "Autres revenus"
+    "otherIncome": "Autres revenus",
+    "withdrawals": {
+      "hint": "Argent pris par le propriétaire pour lui-même. Ce n'est pas une charge : il diminue la trésorerie, pas le résultat.",
+      "relay": "Saisie et annulation sur l'appareil Maître.",
+      "total": "Total retiré (hors annulations)",
+      "new": "Nouveau retrait",
+      "amount": "Montant",
+      "method": "Mode",
+      "note": "Note (facultative)",
+      "save": "Enregistrer le retrait",
+      "detail": "Par",
+      "cancel": "Annuler",
+      "cancelled": "Annulé : {{reason}}",
+      "reason": "Motif de l'annulation",
+      "confirmCancel": "Confirmer",
+      "back": "Retour",
+      "none": "Aucun retrait enregistré."
+    },
+    "ownerWithdrawals": "Retraits du propriétaire (cumul)"
   },
   "reports": {
     "title": "Rapports",
@@ -2220,6 +2260,18 @@
       "alreadyLost": "Cette pièce est déjà déclarée perdue.",
       "compensationTooHigh": "Le dédommagement ne peut pas dépasser le prix de la pièce ({{price}}).",
       "itemLost": "Cette pièce est déclarée perdue : son statut ne peut plus changer."
+    },
+    "ownerWithdrawals": {
+      "invalidMethod": "Mode de paiement non reconnu.",
+      "cancelReasonRequired": "Indiquez le motif de l'annulation.",
+      "notFound": "Retrait introuvable.",
+      "alreadyCancelled": "Ce retrait est déjà annulé."
+    },
+    "expenses": {
+      "notFound": "Dépense introuvable.",
+      "reasonRequired": "Indiquez le motif.",
+      "cancelInstead": "Une dépense d'un dépôt de gaz ne se supprime pas : annulez-la avec un motif.",
+      "cancelledFrozen": "Cette dépense est annulée (ou en annule une autre) : elle ne se modifie plus."
     }
   },
   "whatsapp": {
@@ -2501,6 +2553,16 @@
     },
     "fne": {
       "deliveryFee": "Frais de livraison"
+    },
+    "coutureTicket": {
+      "title": "BON DE COMMANDE",
+      "fitting": "Essayage : {{date}}",
+      "promised": "Retrait prévu : {{date}}",
+      "customerFabric": "  Tissu du client : {{fabric}}",
+      "total": "Total : {{amount}}",
+      "deposit": "Acompte du {{date}} : {{amount}}",
+      "balance": "Reste à payer : {{amount}}",
+      "keep": "Reçu à présenter au retrait."
     }
   },
   "roles": {
@@ -2592,7 +2654,10 @@
     "stockLoss": "Perte de stock ({{reason}}) — {{product}}",
     "inventoryGap": "Écart d'inventaire n° {{id}}",
     "vatPayment": "Versement de TVA — période du {{from}} au {{to}}",
-    "vatPaymentCancel": "Annulation du versement de TVA — période du {{from}} au {{to}}"
+    "vatPaymentCancel": "Annulation du versement de TVA — période du {{from}} au {{to}}",
+    "ownerAccount": "Compte de l'exploitant",
+    "ownerWithdrawal": "Retrait du propriétaire",
+    "ownerWithdrawalCancel": "Annulation d'un retrait du propriétaire"
   },
   "sync": {
     "errors": {
@@ -2924,7 +2989,7 @@
     "checkAll": "Tout cocher",
     "uncheckAll": "Tout décocher",
     "sensitive": "droit sensible",
-    "delete_expenses": "Supprimer des dépenses",
+    "delete_expenses": "Supprimer ou annuler des dépenses",
     "adjust_loyalty_points": "Ajuster à la main les points de fidélité",
     "approve_refunds": "Approuver les remboursements",
     "approve_stock": "Approuver les mouvements de stock",
@@ -2951,7 +3016,9 @@
     "manage_insurance": "Gérer le tiers payant (organismes, bordereaux, règlements, rejets)",
     "manage_mobile_money": "Saisir les opérations Mobile Money",
     "supervise_mobile_money": "Superviser le Mobile Money (comptes, solde, annulations)",
-    "manage_payroll": "Gérer la paie (salaires, avances, primes, retenues)"
+    "manage_payroll": "Gérer la paie (salaires, avances, primes, retenues)",
+    "manage_owner_withdrawals": "Saisir les retraits du propriétaire",
+    "reopen_closed_day": "Rouvrir une journée validée"
   },
   "purchasesControls": {
     "invoiceReference": "N° de facture du fournisseur",
@@ -3252,7 +3319,13 @@
       "stockLoss": "Perte de stock de {{value}} ({{reason}}) déclarée par {{who}}.",
       "containersMissing": "Comptage des bouteilles : {{count}} manquante(s), {{value}} de consigne (saisi par {{who}}).",
       "gasLoanOverdue": "Prêt de bouteilles : {{customer}} garde {{count}} bouteille(s) {{product}} depuis {{hours}} h sans les rendre.",
-      "gasTourGap": "Tournée clôturée avec un manque : {{driver}} n'a pas rapporté {{full}} pleine(s) et {{empty}} vide(s)."
+      "gasTourGap": "Tournée clôturée avec un manque : {{driver}} n'a pas rapporté {{full}} pleine(s) et {{empty}} vide(s).",
+      "expenseDeleted": "Dépense supprimée : {{amount}} ({{category}}) — {{who}}.",
+      "expenseEdited": "Dépense modifiée : {{before}} → {{amount}} ({{category}}) — {{who}}.",
+      "dayReopened": "Journée du {{day}} rouverte ({{reason}}) — {{who}}.",
+      "mobileGap": "Paiements mobiles : écart de {{difference}} à la clôture de caisse — {{who}}.",
+      "expenseCancelled": "Dépense annulée : {{amount}} ({{category}}) par {{who}}. Motif : {{reason}}",
+      "gasLowStock": "Stock bas : {{product}}, {{count}} pleine(s) pour un seuil de {{threshold}} ({{store}})."
     },
     "test": "Test d'alerte WariBox : si vous lisez ce message, l'envoi automatique fonctionne.",
     "backupNotRestorable": "ATTENTION : la sauvegarde {{file}} a été écrite mais le test de restauration a échoué ({{reason}}). Ne comptez pas dessus ; relancez une sauvegarde."
@@ -4158,6 +4231,62 @@
           "unit": "unité"
         }
       ]
+    },
+    "volaille": {
+      "categories": [
+        "Poussins",
+        "Aliments",
+        "Soins et litière",
+        "Œufs",
+        "Volailles"
+      ],
+      "products": [
+        {
+          "name": "Poussin chair",
+          "category": "Poussins",
+          "unit": "unité"
+        },
+        {
+          "name": "Poussin pondeuse",
+          "category": "Poussins",
+          "unit": "unité"
+        },
+        {
+          "name": "Aliment démarrage",
+          "category": "Aliments",
+          "unit": "kg"
+        },
+        {
+          "name": "Aliment croissance",
+          "category": "Aliments",
+          "unit": "kg"
+        },
+        {
+          "name": "Aliment ponte",
+          "category": "Aliments",
+          "unit": "kg"
+        },
+        {
+          "name": "Vaccin",
+          "category": "Soins et litière",
+          "unit": "unité"
+        },
+        {
+          "name": "Plateau de 30 œufs",
+          "category": "Œufs",
+          "unit": "unité"
+        },
+        {
+          "name": "Poulet de chair",
+          "category": "Volailles",
+          "unit": "unité"
+        },
+        {
+          "name": "Poule réformée",
+          "category": "Volailles",
+          "unit": "unité"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -4631,7 +4760,12 @@
       "auditNotDue": "Ce contrôle n'est pas encore échu : la journée se valide le soir même, la semaine et le mois une fois écoulés.",
       "auditNoteRequired": "Ce contrôle porte des écarts : indiquez la note (perte acceptée, retenue décidée, explication).",
       "auditAlreadySigned": "Ce contrôle est déjà validé.",
-      "loanNone": "Ce client ne doit plus de bouteilles de ce modèle."
+      "loanNone": "Ce client ne doit plus de bouteilles de ce modèle.",
+      "dayLocked": "La journée du {{day}} est validée : ses dépenses sont verrouillées. Le propriétaire peut la rouvrir dans Audits.",
+      "reopenReasonRequired": "Indiquez pourquoi vous rouvrez la journée.",
+      "dayNotLocked": "Cette journée n'est pas verrouillée.",
+      "mobileTotalsRequired": "Saisissez le total reçu pour chaque opérateur mobile (0 si rien).",
+      "denominationsMismatch": "Le détail des billets ne correspond pas au montant compté."
     },
     "nav": {
       "stock": "Bouteilles",
@@ -5140,7 +5274,10 @@
         "notePlaceholder": "Obligatoire s'il y a des écarts : perte acceptée, retenue décidée…",
         "sign": "Valider ce contrôle",
         "signed": "Contrôle validé.",
-        "flags": "{{count}} point(s) à regarder"
+        "flags": "{{count}} point(s) à regarder",
+        "reopen": "Rouvrir la journée",
+        "reopenReason": "Motif de la réouverture",
+        "reopened": "Journée rouverte : validez-la de nouveau après correction."
       },
       "check": {
         "countMissing": "Le comptage du soir n'a pas été fait.",
@@ -5193,6 +5330,16 @@
         "save": "Enregistrer",
         "saved": "Seuils enregistrés."
       }
+    },
+    "cashClose": {
+      "bills": "Détail des billets et pièces (facultatif)",
+      "mobileHint": "Total reçu sur le compte marchand depuis l'ouverture de la caisse (0 si rien)."
+    },
+    "managerRights": {
+      "title": "Droits du Gérant",
+      "hint": "Retire au rôle Gérant la modification des prix, l'inventaire et la suppression de dépense. Réversible dans les rôles.",
+      "apply": "Restreindre le Gérant",
+      "done": "Le Gérant est restreint."
     }
   },
   "supermarche": {
@@ -5439,7 +5586,7 @@
       "pricing": "Cartons et gros"
     },
     "title": "Conditionnements et prix de gros",
-    "hint": "Le stock reste compté à l'unité de base (pièce, mètre, kg). Un carton, un paquet ou un rouleau retire autant d'unités qu'il en contient.",
+    "hint": "Le stock reste compté à l'unité de base (pièce, mètre, kg). Un carton, un pack ou un rouleau retire autant d'unités qu'il en contient.",
     "pickProduct": "Choisir un produit",
     "retail": "Prix au détail : {{price}} / {{unit}}",
     "packagingsTitle": "Conditionnements",
@@ -5465,7 +5612,6 @@
     "product": "Produit",
     "wholesaleSummary": "Gros : {{price}} dès {{min}} {{unit}}",
     "open": "Ouvrir",
-    "quantityLabel": "Quantité de {{product}}",
     "wholesaleApplied": "Prix de gros appliqué",
     "errors": {
       "productNotFound": "Produit introuvable.",
@@ -6763,6 +6909,203 @@
       "out": "{{quantity}} en location : à ajouter au comptage, une seule fois (ils sont toujours à vous)."
     }
   },
+  "couture": {
+    "laborProductName": "Confection",
+    "balanceLiability": "Acomptes couture à livrer",
+    "nav": {
+      "orders": "Commandes",
+      "measures": "Mesures",
+      "tailors": "Tailleurs"
+    },
+    "common": {
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "back": "Retour"
+    },
+    "errors": {
+      "methodInvalid": "Mode de paiement invalide.",
+      "measuresRequired": "Saisissez au moins une mesure.",
+      "measuresMissing": "Fiche de mesures introuvable pour ce client.",
+      "customerRequired": "Choisissez ou saisissez un client.",
+      "orderClosed": "Cette commande est déjà livrée ou annulée.",
+      "garmentRequired": "Ajoutez au moins un vêtement à confectionner.",
+      "itemMissing": "Ligne de commande introuvable.",
+      "fabricRequired": "Choisissez le tissu ou la fourniture.",
+      "garmentLabelRequired": "Indiquez le vêtement à confectionner.",
+      "rateInvalid": "Paie à la pièce invalide.",
+      "tailorMissing": "Tailleur introuvable.",
+      "tailorName": "Indiquez le nom du tailleur.",
+      "wageEarned": "« {{label}} » est déjà payée au tailleur : repassez-la en couture avant de changer le tailleur, le tarif, la quantité ou de la retirer.",
+      "totalBelowDeposit": "Le total ne peut pas descendre sous l'acompte déjà versé.",
+      "dateRequired": "Indiquez la date promise.",
+      "stageInvalid": "Étape inconnue.",
+      "depositTooHigh": "L'acompte dépasserait le total de la commande.",
+      "notReady": "Toutes les pièces ne sont pas prêtes.",
+      "discountInvalid": "Remise invalide.",
+      "discountBelowDeposit": "La remise ne peut pas descendre sous l'acompte déjà versé.",
+      "depositChoiceRequired": "Un acompte a été versé : choisissez de le rendre ou de le conserver.",
+      "saleMismatch": "La vente ne correspond pas à la commande : rechargez la page.",
+      "payTooMuch": "Au plus {{due}} restent dus à ce tailleur.",
+      "reason": "Indiquez le motif.",
+      "payoutNotFound": "Versement introuvable ou déjà annulé.",
+      "expenseLocked": "Cette dépense est un versement à un tailleur : annulez-le dans Tailleurs.",
+      "fittingDateInvalid": "La date d'essayage doit précéder la date promise."
+    },
+    "journal": {
+      "deposit": "Acompte couture {{customer}}",
+      "refund": "Acompte couture rendu {{customer}}"
+    },
+    "export": {
+      "received": "Acompte reçu",
+      "refunded": "Acompte rendu",
+      "applied": "Acompte imputé à la livraison",
+      "kept": "Acompte conservé",
+      "totalReceived": "Acomptes couture reçus",
+      "totalRefunded": "Acomptes couture rendus",
+      "sheet": "Acomptes couture"
+    },
+    "accounting": {
+      "payableAccount": "Personnel, rémunérations dues",
+      "balance": "Paie à la pièce due aux tailleurs"
+    },
+    "stage": {
+      "to_cut": "À couper",
+      "sewing": "Couture",
+      "fitting": "Essayage",
+      "alterations": "Retouches",
+      "ready": "Prêt"
+    },
+    "status": {
+      "delivered": "Livrée",
+      "cancelled": "Annulée"
+    },
+    "orders": {
+      "title": "Commandes de couture",
+      "hint": "Le tissu de l'atelier sort du stock à la livraison, pas à la commande.",
+      "relay": "Les commandes de couture se saisissent sur le poste principal.",
+      "new": "Nouvelle commande",
+      "empty": "Aucune commande en cours.",
+      "customer": "Client",
+      "newCustomer": "Nouveau client",
+      "customerName": "Nom du client",
+      "phone": "Téléphone",
+      "promised": "Date promise",
+      "notes": "Remarques",
+      "garment": "Vêtement",
+      "person": "Pour qui (vide = le client)",
+      "measures": "Mesures",
+      "noMeasures": "Sans mesures",
+      "keepMeasures": "Garder : {{measures}}",
+      "measuresSelf": "Le client",
+      "noSheet": "Aucune fiche : saisissez les mesures ici.",
+      "customerFabric": "Tissu apporté par le client",
+      "photo": "Photo du modèle",
+      "removePhoto": "Enlever la photo",
+      "tailor": "Tailleur",
+      "noTailor": "Non attribué",
+      "rate": "Paie par pièce",
+      "fabric": "Tissu / fourniture de l'atelier",
+      "choose": "Choisir…",
+      "stock": "{{count}} en stock",
+      "quantity": "Quantité",
+      "unitPrice": "Prix unitaire",
+      "remove": "Retirer",
+      "addGarment": "Ajouter un vêtement",
+      "addFabric": "Ajouter du tissu",
+      "total": "Total : {{total}}",
+      "summary": "Total {{total}} · acompte {{deposit}} · reste {{balance}}",
+      "promisedFor": "Promis le {{date}}",
+      "late": "En retard",
+      "soon": "Bientôt dû",
+      "ready": "Prête à livrer",
+      "stageLabel": "Étape de {{label}}",
+      "edit": "Modifier",
+      "deposit": "Acompte",
+      "depositAmount": "Montant de l'acompte",
+      "depositConfirm": "Encaisser l'acompte",
+      "method": "Mode de paiement",
+      "deliver": "Livrer et encaisser",
+      "deliverTitle": "Reste à encaisser : {{balance}}",
+      "discount": "Remise",
+      "deliverConfirm": "Valider la livraison",
+      "delivered": "Commande {{number}} livrée.",
+      "message": "Message au client",
+      "whatsapp": "Bonjour {{name}}, votre commande {{number}} est prête. Vous pouvez passer la retirer. {{business}}",
+      "cancelOrder": "Annuler la commande",
+      "cancelTitle": "Annuler la commande {{number}} ?",
+      "cancelChoose": "Acompte de {{amount}} : que devient-il ?",
+      "cancelRefund": "Le rendre au client",
+      "cancelKeep": "Le conserver",
+      "cancelNoRefundRight": "Vous n'avez pas le droit de rembourser.",
+      "cancelNoDeposit": "Aucun acompte versé.",
+      "cancelConfirm": "Confirmer l'annulation",
+      "history": "Livrées et annulées",
+      "refunded": "acompte rendu",
+      "kept": "acompte conservé",
+      "ticketPrint": "Imprimer le ticket",
+      "ticketPdf": "Ticket PDF",
+      "fitting": "Essayage (facultatif)",
+      "fittingFor": "Essayage le {{date}}",
+      "fitting_today": "Essayage aujourd'hui",
+      "fitting_passed": "Essayage dépassé",
+      "fittingMessage": "Rappeler l'essayage",
+      "fittingWhatsapp": "Bonjour {{name}}, nous vous attendons le {{date}} pour l'essayage de votre commande {{number}}. {{business}}",
+      "readySince_one": "Prête depuis {{count}} jour",
+      "readySince_other": "Prête depuis {{count}} jours",
+      "uncollected": "Non retirée",
+      "reminded": "Relancé le {{date}}",
+      "toCollect": "À retirer ({{count}})",
+      "allOrders": "Toutes les commandes",
+      "noneToCollect": "Aucune commande à retirer.",
+      "slipPrint": "Imprimer le reçu",
+      "slipPdf": "Reçu PDF",
+      "saved": "Commande {{number}} enregistrée : remettez le reçu au client.",
+      "depositSaved": "Acompte enregistré sur {{number}} : remettez le reçu au client.",
+      "typeMeasures": "Saisir les mesures",
+      "editMeasures": "Modifier les mesures",
+      "dropMeasures": "Abandonner la saisie",
+      "measuresSaved": "La fiche de cette personne sera enregistrée avec la commande."
+    },
+    "measures": {
+      "title": "Mesures des clients",
+      "hint": "Une fiche par personne habillée. Les commandes déjà prises gardent les mesures du jour de la commande.",
+      "new": "Nouvelle fiche",
+      "empty": "Aucune fiche.",
+      "search": "Chercher un client",
+      "customer": "Client",
+      "person": "Pour qui (vide = le client)",
+      "name": "Mesure",
+      "value": "Valeur",
+      "add": "Ajouter une mesure",
+      "notes": "Remarques",
+      "edit": "Modifier",
+      "defaults": "Cou|Épaules|Poitrine|Taille|Hanches|Manche|Longueur haut|Longueur pantalon"
+    },
+    "tailors": {
+      "title": "Tailleurs",
+      "hint": "La paie à la pièce est acquise quand la pièce passe à « Prêt ».",
+      "relay": "La paie des tailleurs se gère sur le poste principal.",
+      "new": "Nouveau tailleur",
+      "empty": "Aucun tailleur.",
+      "name": "Nom",
+      "phone": "Téléphone",
+      "active": "En activité",
+      "inactive": "Inactif",
+      "due": "Reste dû : {{amount}}",
+      "edit": "Modifier",
+      "pay": "Payer",
+      "amount": "Montant",
+      "payConfirm": "Verser",
+      "entries": "Pièces faites",
+      "payouts": "Versements",
+      "cancelPayout": "Annuler ce versement",
+      "reason": "Motif",
+      "confirmCancel": "Confirmer l'annulation",
+      "cancelled": "Annulé : {{reason}}",
+      "expenseNote": "Paie à la pièce — {{name}}"
+    }
+  },
   "auberge": {
     "nav": {
       "rooms": "Chambres",
@@ -6920,7 +7263,12 @@
       "closed": "Ce véhicule ne peut plus être modifié.",
       "changed": "Le ticket a changé entre-temps : rouvrez-le avant d'encaisser.",
       "washer": "Choisissez d'abord un laveur.",
-      "alreadyQueued": "Ce véhicule est déjà dans la file."
+      "alreadyQueued": "Ce véhicule est déjà dans la file.",
+      "prepaidLocked": "Ce véhicule est déjà payé : les prestations et le laveur ne changent plus.",
+      "prepaidRefund": "Ce véhicule est payé : remboursez d'abord toute la vente, puis annulez.",
+      "alreadyPaid": "Ce véhicule est déjà encaissé.",
+      "reason": "Indiquez le motif de l'annulation.",
+      "reduceNeedsManager": "Le lavage a commencé : seul un responsable peut retirer ou remplacer une prestation."
     },
     "queue": {
       "title": "File des véhicules",
@@ -6950,10 +7298,165 @@
         "washing": "Démarrer le lavage",
         "done": "Marquer prêt",
         "cancelled": "Annuler"
-      }
+      },
+      "prepaid": "Payé",
+      "cancelReason": "Motif de l'annulation",
+      "confirmCancel": "Confirmer l'annulation",
+      "back": "Retour",
+      "cancelNeedsManager": "Lavage commencé : seul un responsable peut l'annuler."
     },
     "receipt": {
       "vehicle": "Véhicule : {{vehicle}}"
+    },
+    "report": {
+      "title": "Bilan du jour",
+      "close": "Fermer",
+      "day": "Jour",
+      "entered": "Entrés : {{count}}",
+      "washed": "Lavés : {{count}}",
+      "paid": "Encaissés : {{count}} ({{amount}})",
+      "unpaid": "Lavés non encaissés : {{count}}",
+      "cancelled": "Annulés : {{count}}",
+      "afterStart": "après le début du lavage",
+      "byWasher": "Par laveur",
+      "washerLine": "{{name}} : {{count}} lavé(s), {{amount}} encaissé(s)"
     }
+  },
+  "volaille": {
+    "nav": {
+      "flocks": "Bandes",
+      "packs": "Plateaux et gros"
+    },
+    "title": "Élevage de volailles",
+    "hint": "Une bande = des oiseaux arrivés ensemble. Notez chaque jour l'aliment, la mortalité et la ponte : l'application calcule le coût de revient.",
+    "newFlock": "Nouvelle bande",
+    "createFlock": "Créer la bande",
+    "created": "Bande créée.",
+    "empty": "Aucune bande. Achetez d'abord vos poussins et votre aliment (Achats), puis créez la bande.",
+    "name": "Nom de la bande",
+    "kindLabel": "Type",
+    "kind": {
+      "broiler": "Poulets de chair",
+      "layer": "Pondeuses"
+    },
+    "breed": "Souche (facultatif)",
+    "building": "Bâtiment (facultatif)",
+    "arrivalDate": "Date d'arrivée",
+    "initialCount": "Nombre de sujets",
+    "chickProduct": "Produit « poussins » sorti du stock",
+    "chickHint": "Choisissez le produit poussins pour que leur prix d'achat entre dans le coût. Laissez vide pour une bande déjà en place : son coût de départ sera nul.",
+    "eggProduct": "Produit qui reçoit les œufs",
+    "eggsPerUnit": "Œufs par unité de stock",
+    "birdProduct": "Produit qui reçoit les volailles vendues",
+    "pickProduct": "Choisir un produit",
+    "back": "← Toutes les bandes",
+    "arrivedOn": "arrivée le {{date}}",
+    "closedOn": "clôturée le {{date}}, perte {{cost}}",
+    "closedBadge": "clôturée",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "card": "{{headcount}} sujets vivants · mortalité {{mortality}} %",
+    "indicators": {
+      "headcount": "Sujets vivants",
+      "mortality": "Mortalité",
+      "age": "Âge de la bande",
+      "feed": "Aliment consommé",
+      "capital": "Coût porté par la bande",
+      "costPerHead": "Coût par sujet vivant",
+      "eggs": "Œufs bons",
+      "broken": "cassés",
+      "layingRate": "Taux de ponte (7 derniers jours saisis)",
+      "costPerEgg": "Coût de revient par œuf",
+      "costPerSoldHead": "Coût de revient par sujet sorti",
+      "fullCost": "Coût total (intrants + dépenses rattachées)",
+      "revenue": "Ventes de la bande",
+      "soldMargin": "Marge sur ce qui est vendu",
+      "unsold": "Invendu en stock (au coût)",
+      "result": "Résultat à ce jour"
+    },
+    "actions": {
+      "chicks": "Poussins",
+      "feed": "Aliment",
+      "care": "Soins",
+      "mortality": "Mortalité",
+      "eggs": "Ponte",
+      "birds": "Sortie pour la vente",
+      "expense": "Dépense"
+    },
+    "hints": {
+      "feed": "L'aliment sort du stock et son coût s'ajoute à la bande.",
+      "care": "Vaccins, médicaments, litière : le produit sort du stock et son coût s'ajoute à la bande.",
+      "mortality": "Le coût de la bande se répartit sur les sujets qui restent.",
+      "eggs": "Les œufs bons entrent en stock. Ils portent l'aliment et les soins consommés depuis le début de la ponte.",
+      "birds": "Les sujets quittent la bande et entrent en stock avec leur part du coût. Vendez-les ensuite sur l'écran Ventes.",
+      "expense": "Rattachez une dépense déjà saisie (électricité, main-d'œuvre). Elle compte dans le coût total, pas dans la valeur des œufs ni des volailles."
+    },
+    "product": "Produit",
+    "quantity": "Quantité",
+    "heads": "Nombre de sujets",
+    "stockQuantity": "Quantité entrée en stock (pièces ou kg)",
+    "eggs": "Œufs ramassés",
+    "broken": "Dont cassés",
+    "pickExpense": "Choisir la dépense",
+    "day": "Date",
+    "note": "Note (facultatif)",
+    "cause": "Cause (facultatif)",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "cancelAction": "Annuler",
+    "close": "Clôturer la bande",
+    "closeConfirm": "Clôturer cette bande ? Le coût restant ({{cost}}) passe en perte.",
+    "confirmClose": "Confirmer la clôture",
+    "closed": "Bande clôturée.",
+    "history": "Carnet de la bande",
+    "noEntry": "Aucune saisie.",
+    "entry": "Saisie",
+    "cost": "Coût",
+    "lines": {
+      "mortality": "{{heads}} sujet(s) mort(s)",
+      "eggs": "{{eggs}} œufs, dont {{broken}} cassés",
+      "birds": "{{heads}} sujet(s) → {{quantity}} {{product}}"
+    },
+    "cancelEntry": "Annuler la saisie",
+    "reason": "Motif",
+    "confirmCancel": "Confirmer",
+    "back2": "Retour",
+    "cancelled": "Saisie annulée.",
+    "cancelledBadge": "Annulée : {{reason}}",
+    "balanceAsset": "Élevage en cours",
+    "writeOffIncome": "Pertes à la clôture des bandes",
+    "errors": {
+      "nameRequired": "Donnez un nom à la bande.",
+      "kindInvalid": "Type de bande inconnu.",
+      "headsInvalid": "Le nombre de sujets doit être un entier supérieur à 0.",
+      "eggsPerUnitInvalid": "Le nombre d'œufs par unité doit être un entier supérieur à 0.",
+      "dayInvalid": "La date est invalide ou dans le futur.",
+      "beforeArrival": "La date est avant l'arrivée de la bande.",
+      "productNotFound": "Produit introuvable.",
+      "flockNotFound": "Bande introuvable.",
+      "closed": "Cette bande est clôturée.",
+      "notEnough": "Pas assez de « {{name}} » en stock : {{available}} disponible(s).",
+      "quantityInvalid": "La quantité doit être supérieure à 0.",
+      "tooManyHeads": "La bande ne compte plus que {{headcount}} sujet(s).",
+      "eggsInvalid": "Saisissez un nombre entier d'œufs ; les cassés ne peuvent pas dépasser les ramassés.",
+      "notLayer": "Seule une bande de pondeuses enregistre une ponte.",
+      "eggProductMissing": "Aucun produit « œufs » n'est choisi pour cette bande.",
+      "birdProductMissing": "Aucun produit de vente n'est choisi pour cette bande.",
+      "expenseNotFound": "Dépense introuvable.",
+      "expenseTaken": "Cette dépense est déjà rattachée à une bande.",
+      "reasonRequired": "Indiquez le motif de l'annulation.",
+      "operationNotFound": "Saisie introuvable.",
+      "alreadyCancelled": "Cette saisie est déjà annulée.",
+      "chicksNotCancellable": "L'arrivée des poussins ne s'annule pas : déclarez la mortalité puis clôturez la bande.",
+      "costAlreadyPassed": "Impossible d'annuler : ce coût est déjà parti dans des œufs, des volailles ou une perte. Annulez d'abord ces sorties.",
+      "outputUsed": "Impossible d'annuler : une partie de ce qui est entré en stock a déjà été vendue ou déplacée.",
+      "stillAlive": "Il reste {{headcount}} sujet(s) : sortez-les ou déclarez la mortalité avant de clôturer.",
+      "shelfInvalid": "La durée de conservation doit être un nombre entier de jours.",
+      "expenseOtherStore": "Cette dépense est celle d'une autre boutique."
+    },
+    "eggShelfDays": "Les œufs se gardent (jours, vide = sans date)",
+    "eggHint": "Laissez 1 œuf par unité pour vendre à l'unité, puis ajoutez un plateau de 30 et son prix dans « Plateaux et gros ». Passé la date limite, la caisse ne vend plus les œufs sans un responsable.",
+    "resultHint": "Ventes hors taxe des œufs et volailles de cette bande, crédit compris. Le résultat à ce jour retire tout le coût : il monte à mesure des ventes.",
+    "expenseDeleted": "Dépense supprimée : elle ne compte plus."
   }
 }

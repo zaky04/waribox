@@ -97,3 +97,8 @@ export function cartLinePrice(
     ? { unitPrice: wholesale, wholesale: true }
     : { unitPrice: line.retailPrice, wholesale: false };
 }
+
+/** Activités qui vendent un même stock à l'unité et par conditionnement (carton, pack, rouleau, plateau d'œufs). */
+const PACK_SECTORS: readonly string[] = ["quincaillerie", "boutique", "supermarche", "volaille"];
+
+export const sellsPacks = (sectorType: string | null | undefined): boolean => PACK_SECTORS.includes(sectorType ?? "");

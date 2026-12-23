@@ -51,7 +51,8 @@ export function useBarcodeScanner({
         // Dès la 2e frappe d'une rafale rapide, on est quasi certain qu'il
         // s'agit d'une douchette (un humain ne tape jamais à <50ms/touche) :
         // on empêche ces caractères de polluer un champ resté focus.
-        if (continuingFastSequence) {
+        // La virgule et le point passent toujours : « 2,5 » tapé vite devenait sinon 25 dans le panier.
+        if (continuingFastSequence && e.key !== "," && e.key !== ".") {
           e.preventDefault();
         }
         bufferRef.current += e.key;
