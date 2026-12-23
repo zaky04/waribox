@@ -241,6 +241,27 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     ],
   },
   {
+    id: "volaille",
+    labelKey: "settings.business.sectorVolaille",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:volaille:flocks",
+        labelKey: "volaille.nav.flocks",
+        icon: IconLayers,
+        permission: "manage_stock",
+        Page: lazy(() => import("../features/volaille/FlocksPage").then((m) => ({ default: m.FlocksPage }))),
+      },
+      {
+        key: "module:volaille:packs",
+        labelKey: "volaille.nav.packs",
+        icon: IconLayers,
+        permission: "manage_products",
+        Page: lazy(() => import("../features/quincaillerie/QuincailleriePricingPage").then((m) => ({ default: m.QuincailleriePricingPage }))),
+      },
+    ],
+  },
+  {
     id: "quincaillerie",
     labelKey: "settings.business.sectorQuincaillerie",
     starterPack: "generic",
