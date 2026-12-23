@@ -22,9 +22,9 @@ import {
   resolveScaleBarcode,
   cartLinePrice,
   getHardwarePricing,
-  hasPackagings,
   totalsByVariant,
   type Packaging,
+  sellsPacks,
   type Wholesale,
   pointsToDiscount,
   roundMoney,
@@ -219,7 +219,7 @@ export function SalesPage() {
     setCustomers(customersRows);
     setLoyaltyRatio(settings.loyaltyPointsRatio);
     setBusinessSettings(settings);
-    setHardware(hasPackagings(settings.sectorType) ? await getHardwarePricing(db) : { packagings: [], wholesale: [] });
+    setHardware(sellsPacks(settings.sectorType) ? await getHardwarePricing(db) : { packagings: [], wholesale: [] });
     setTrackedProducts(
       new Set(settings.sectorType === "telephonie" ? (await listSerialProfiles(db)).filter((p) => p.trackSerial).map((p) => p.productId) : []),
     );
@@ -1233,7 +1233,7 @@ export function SalesPage() {
                             >
                               −
                             </button>
-                            {businessSettings?.sectorType === "quincaillerie" || businessSettings?.sectorType === "boucherie" ? (
+                            {businessSettings?.sectorType === "quincaillerie" || businessSettings?.sectorType === "boucherie" || businessSettings?.sectorType === "volaille" ? (
                               // Saisie directe : 2,5 m, 1,350 kg ou 150 vis sans cliquer 150 fois.
                               <input
                                 key={`${line.key}:${line.quantity}`}

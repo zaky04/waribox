@@ -1982,6 +1982,52 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    // Élevage de volailles : les bandes et leur carnet (aliment, soins, mortalité, ponte, sorties).
+    id: 82,
+    statements: [
+      `CREATE TABLE poultry_flocks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        breed TEXT,
+        building TEXT,
+        arrival_date TEXT NOT NULL,
+        initial_count INTEGER NOT NULL,
+        egg_variant_id INTEGER,
+        eggs_per_unit INTEGER NOT NULL DEFAULT 1,
+        egg_shelf_days INTEGER,
+        bird_variant_id INTEGER,
+        closed_at TEXT,
+        close_note TEXT,
+        written_off_cost REAL NOT NULL DEFAULT 0,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE poultry_operations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        flock_id INTEGER NOT NULL,
+        type TEXT NOT NULL,
+        day TEXT NOT NULL,
+        heads INTEGER NOT NULL DEFAULT 0,
+        eggs INTEGER NOT NULL DEFAULT 0,
+        broken INTEGER NOT NULL DEFAULT 0,
+        variant_id INTEGER,
+        quantity REAL NOT NULL DEFAULT 0,
+        cost REAL NOT NULL DEFAULT 0,
+        stock_batch_id INTEGER,
+        expense_id INTEGER,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancel_reason TEXT,
+        cancelled_by INTEGER
+      )`,
+      "CREATE INDEX idx_poultry_operations_flock ON poultry_operations(flock_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
