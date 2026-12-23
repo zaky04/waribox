@@ -305,7 +305,8 @@
       "sectorMateriaux": "Building materials",
       "sectorLocation": "Equipment rental",
       "sectorCouture": "Tailoring",
-      "sectorAuberge": "Guesthouse / small hotel"
+      "sectorAuberge": "Guesthouse / small hotel",
+      "sectorLavage": "Car wash"
     },
     "appearance": {
       "heading": "Appearance",
@@ -4127,6 +4128,34 @@
           "unit": "unit"
         }
       ]
+    },
+    "lavage": {
+      "categories": [
+        "Products for sale",
+        "Washing supplies"
+      ],
+      "products": [
+        {
+          "name": "Car air freshener",
+          "category": "Products for sale",
+          "unit": "unit"
+        },
+        {
+          "name": "Microfibre cloth",
+          "category": "Products for sale",
+          "unit": "unit"
+        },
+        {
+          "name": "Car shampoo 5 L",
+          "category": "Washing supplies",
+          "unit": "unit"
+        },
+        {
+          "name": "Tyre shine 1 L",
+          "category": "Washing supplies",
+          "unit": "unit"
+        }
+      ]
     }
   },
   "sectorPackUi": {
@@ -5926,7 +5955,7 @@
       "points": "This customer can redeem at most {{max}} points on this checkout.",
       "name": "Enter a name.",
       "duration": "The duration must be a number of minutes between 1 and 1440.",
-      "notAService": "This is not a salon service.",
+      "notAService": "This is not a service.",
       "rate": "Invalid commission: a percentage from 0 to 100, or a positive amount.",
       "staffExists": "A staff member already has this name.",
       "staffNotFound": "Staff member not found in this store.",
@@ -5950,7 +5979,7 @@
     },
     "services": {
       "title": "Services",
-      "hint": "A service is sold without stock, here as on the Sales screen. Products sold in the salon are created in Products.",
+      "hint": "A service is sold without stock, here and on the Sales screen. Products for sale are created in Products.",
       "new": "New service",
       "name": "Name",
       "price": "Price",
@@ -6872,6 +6901,52 @@
       "open": "Current",
       "done": "Paid",
       "cancelled": "Cancelled"
+    }
+  },
+  "lavage": {
+    "nav": {
+      "queue": "Vehicle queue"
+    },
+    "errors": {
+      "vehicle": "Enter the plate number or describe the vehicle.",
+      "notFound": "Vehicle not found in the queue.",
+      "closed": "This vehicle can no longer be changed.",
+      "changed": "The ticket changed in the meantime: reopen it before taking payment.",
+      "washer": "Choose a washer first.",
+      "alreadyQueued": "This vehicle is already in the queue."
+    },
+    "queue": {
+      "title": "Vehicle queue",
+      "new": "New vehicle",
+      "empty": "No vehicle in the queue.",
+      "closedToday": "Paid or cancelled today",
+      "noStaff": "First add a washer in the Commissions tab.",
+      "number": "No. {{number}}",
+      "plate": "Plate number",
+      "vehicle": "Vehicle",
+      "vehicleHint": "e.g. grey Corolla, motorbike",
+      "washer": "Washer",
+      "later": "— Choose later —",
+      "assign": "Start with…",
+      "known": "Returning vehicle: {{count}} paid wash(es).",
+      "arrived": "Arrived {{at}}",
+      "checkoutTitle": "Take payment for the wash",
+      "status": {
+        "waiting": "Waiting",
+        "washing": "Washing",
+        "done": "Ready",
+        "paid": "Paid",
+        "cancelled": "Cancelled"
+      },
+      "setStatus": {
+        "waiting": "Back to waiting",
+        "washing": "Start washing",
+        "done": "Mark ready",
+        "cancelled": "Cancel"
+      }
+    },
+    "receipt": {
+      "vehicle": "Vehicle: {{vehicle}}"
     }
   }
 }

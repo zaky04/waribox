@@ -6,14 +6,9 @@ import { inChunks } from "../../domain/periodReads";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { logAction } from "../../services/AuditService";
-import type { ApprovalInput } from "../../services/ApprovalService";
 import { registerSaleExtension } from "../../services/saleExtensions";
-import { createSale, type PaymentMethod } from "../../services/SalesService";
-import { getActivePromotionsWithProducts } from "../../services/PromotionsService";
-import { getSettings } from "../../services/SettingsService";
-import { ensureLocationsForStore } from "../../services/StockService";
-import { priceCheckout } from "./checkoutPricing";
-import { getStaffOfStore, recordCommission } from "./SalonCommissions";
+import { getStaffOfStore } from "./SalonCommissions";
+import { recordSaleCommissions, sellBookedServices, type ServiceCheckoutOptions } from "./serviceCheckout";
 import { getSalonServiceVariantIds, listSalonServices, SALON_MODULE_ID } from "./SalonService";
 
 export type AppointmentStatus = "booked" | "arrived" | "done" | "cancelled" | "noshow";
@@ -212,98 +207,28 @@ registerSaleExtension(SALON_MODULE_ID, async ({ db, saleId, storeId, items, data
       .set({ status: "done", saleId, closedAt: nowSql() })
       .where(eq(schema.salonAppointments.id, appointmentId));
   }
-  if (staffByLine.every((s) => s == null)) return;
-  const sale = (await db.select().from(schema.sales).where(eq(schema.sales.id, saleId)).get())!;
-  const saleLines = await db.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, saleId)).orderBy(asc(schema.saleItems.id));
-  const services = new Set(await getSalonServiceVariantIds(db, saleLines.map((l) => l.variantId)));
-  for (const [index, staffId] of staffByLine.entries()) {
-    const item = saleLines[index];
-    if (staffId == null || !item) continue;
-    if (!services.has(item.variantId)) throw new Error(t("salon.errors.notAService"));
-    await recordCommission(db, { sale, item, staff: await getStaffOfStore(db, staffId, storeId) });
-  }
+  await recordSaleCommissions(db, saleId, storeId, staffByLine);
 });
 
-export interface CheckoutAppointmentInput {
+export interface CheckoutAppointmentInput extends ServiceCheckoutOptions {
   appointmentId: number;
-  userId: number;
-  paymentMethod: PaymentMethod;
-  amountPaid?: number;
-  discount?: number;
-  /** Promotions en cours que le caissier a laissées cochées. */
-  promotionIds?: number[];
-  /** Points de fidélité du client à échanger. */
-  redeemPoints?: number;
-  customerId?: number | null;
-  newCustomerName?: string;
-  /** Produits vendus en même temps (sortent du stock, sans commission). */
-  products?: AppointmentServiceInput[];
-  approval?: ApprovalInput;
 }
 
-/** Encaisse un rendez-vous : une vente ordinaire (prix du catalogue, promotions et points comme à la caisse) qui le clôt et attribue les commissions. */
+/** Encaisse un rendez-vous : une vente ordinaire qui le clôt et attribue les commissions. */
 export async function checkoutAppointment(db: Database, input: CheckoutAppointmentInput, actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   const appointment = await getAppointmentRow(db, input.appointmentId);
   if (!isOpen(appointment.status)) throw new Error(t("salon.errors.closed"));
-  const booked = await getBookedServices(db, appointment.id);
-  const lines = [...booked.map((b) => ({ variantId: b.variantId, quantity: b.quantity })), ...(input.products ?? [])];
-  const catalogue = await inChunks([...new Set(lines.map((l) => l.variantId))], (ids) =>
-    db
-      .select({ id: schema.productVariants.id, productId: schema.productVariants.productId, override: schema.productVariants.priceOverride, salePrice: schema.products.salePrice, taxRate: schema.products.taxRate })
-      .from(schema.productVariants)
-      .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
-      .where(inArray(schema.productVariants.id, ids)),
-  );
-  const byId = new Map(catalogue.map((c) => [c.id, c] as const));
-  const settings = await getSettings(db);
-  const priced = lines.map((l) => {
-    const row = byId.get(l.variantId);
-    return {
-      variantId: l.variantId,
-      productId: row?.productId ?? 0,
-      quantity: l.quantity,
-      unitPrice: row ? (row.override ?? row.salePrice) : 0,
-      taxRate: settings.taxEnabled ? (row?.taxRate ?? settings.defaultTaxRate ?? 0) : 0,
-    };
-  });
-  const customerId = input.customerId ?? appointment.customerId;
-  const price = priceCheckout({
-    lines: priced,
-    promotions: settings.enablePromotions ? await getActivePromotionsWithProducts(db) : [],
-    promotionIds: input.promotionIds ?? [],
-    discount: input.discount,
-    redeemPoints: input.redeemPoints,
-    availablePoints: customerId
-      ? (await db.select({ points: schema.customers.loyaltyPoints }).from(schema.customers).where(eq(schema.customers.id, customerId)).get())?.points
-      : 0,
-    loyaltyRatio: settings.loyaltyPointsRatio,
-  });
-  // Plus de points demandés que possible : on le dit plutôt que d'en échanger moins en silence.
-  if ((input.redeemPoints ?? 0) > price.redeemPoints + 1e-9) throw new Error(t("salon.errors.points", { max: price.redeemPoints }));
-  const items = priced.map(({ productId: _productId, ...line }, i) => ({ ...line, discount: price.lineDiscounts[i] || undefined }));
-  const locations = await ensureLocationsForStore(db, appointment.storeId);
-  const data: SalonSaleData = {
-    appointmentId: appointment.id,
-    staffByLine: lines.map((_, i) => (i < booked.length ? appointment.staffId : null)),
-  };
-  return createSale(
+  return sellBookedServices(
     db,
     {
-      userId: input.userId,
-      customerId,
-      newCustomerName: input.newCustomerName,
-      saleMode: "pos",
-      items,
-      discount: (input.discount ?? 0) + price.invoicePromoDiscount || undefined,
-      redeemPoints: price.redeemPoints || undefined,
-      paymentMethod: input.paymentMethod,
-      amountPaid: input.amountPaid,
-      surfaceLocationId: locations.surface_vente,
+      ...input,
+      customerId: input.customerId ?? appointment.customerId,
       storeId: appointment.storeId,
-      approval: input.approval,
-      extensions: { [SALON_MODULE_ID]: data },
+      staffId: appointment.staffId,
+      booked: await getBookedServices(db, appointment.id),
+      extension: { id: SALON_MODULE_ID, data: { appointmentId: appointment.id } },
     },
     actingPermissions,
   );
