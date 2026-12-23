@@ -5649,3 +5649,17 @@ Nouvelle activité `location`, migration 78. Détail dans `CLAUDE.md` (« Locati
 - Non fait : réservations à l'avance, appareil relié, taxe de séjour, test sur appareil réel.
 
 Fusion de `main` : la migration de l'auberge passe de 77 à 79 (77 matériaux, 78 location).
+
+## 2026-12-22 — Métier « Lavage auto »
+
+**Fait** : activité `lavage`, onglet « File des véhicules » (migration 80), prestations / laveurs / commissions repris du
+salon (mêmes tables et écrans). Encaissement des prestations réservées sorti dans `salon/serviceCheckout.ts`, partagé
+entre rendez-vous et véhicule ; `SalonCheckoutPanel` ne dépend plus du rendez-vous. Détail dans `CLAUDE.md`.
+
+**Vérifié** : build complet ; `WashQueue.test.ts` (7). Suite `core` : seuls 4 fichiers à deux appareils échouaient en
+suite complète (délai de 5 s dépassé, machine chargée), ils passent relancés seuls. Essai navigateur sur base vide :
+installation, laveur, prestation, entrée d'un véhicule, caisse, encaissement, commission de 30 %, largeur téléphone.
+
+**À savoir** : branche partie de `feat/gaz-audits` (PR 57). D'autres métiers sont construits en parallèle : chaque
+fusion impose de renuméroter les migrations en double (ici **80**, après matériaux 77, location 78 et auberge 79 ; les numéros doivent se
+suivre, `integrity.test.ts`). Non essayé à l'écran : remboursement, versement de commission, anglais.
