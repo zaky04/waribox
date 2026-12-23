@@ -1892,6 +1892,96 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_wash_ticket_services ON wash_ticket_services(ticket_id)",
     ],
   },
+  {
+    // Grossiste / demi-gros : commerciaux, conditions clients, commandes, tournées, commissions.
+    id: 81,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN grossiste_payment_term_days INTEGER NOT NULL DEFAULT 30",
+      "ALTER TABLE business_settings ADD COLUMN grossiste_commission_basis TEXT NOT NULL DEFAULT 'collected'",
+      `CREATE TABLE grossiste_reps (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        phone TEXT,
+        commission_percent REAL NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        UNIQUE (store_id, name)
+      )`,
+      `CREATE TABLE grossiste_clients (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL UNIQUE,
+        rep_id INTEGER,
+        payment_term_days INTEGER
+      )`,
+      `CREATE TABLE grossiste_sales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sale_id INTEGER NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL,
+        rep_id INTEGER,
+        commission_percent REAL NOT NULL DEFAULT 0,
+        commission_basis TEXT NOT NULL DEFAULT 'collected',
+        tour_id INTEGER,
+        driver_cash REAL NOT NULL DEFAULT 0,
+        settlement_id INTEGER
+      )`,
+      "CREATE INDEX idx_grossiste_sales_tour ON grossiste_sales(tour_id)",
+      "CREATE INDEX idx_grossiste_sales_rep ON grossiste_sales(rep_id)",
+      `CREATE TABLE grossiste_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        customer_id INTEGER NOT NULL,
+        rep_id INTEGER,
+        items TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        tour_id INTEGER,
+        sale_id INTEGER,
+        note TEXT,
+        cancel_reason TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_at TEXT
+      )`,
+      "CREATE INDEX idx_grossiste_orders_status ON grossiste_orders(store_id, status)",
+      `CREATE TABLE grossiste_tours (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        driver_id INTEGER NOT NULL,
+        loaded TEXT NOT NULL,
+        closing TEXT,
+        missing_units REAL NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'open',
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER,
+        closed_at TEXT
+      )`,
+      `CREATE TABLE grossiste_settlements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        driver_id INTEGER NOT NULL,
+        expected REAL NOT NULL,
+        counted REAL NOT NULL,
+        difference REAL NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE grossiste_commission_payouts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        rep_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        method TEXT NOT NULL,
+        expense_id INTEGER NOT NULL,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancel_reason TEXT,
+        cancelled_by INTEGER
+      )`,
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
