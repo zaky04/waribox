@@ -400,7 +400,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `quote_items.pack_name/pack_factor`) : l'écran Devis propose les cartons (`PurchaseUnit.price`), la conversion transporte la
   trace à la vente. **Bons de service** : choisir un article ou un carton préremplit libellé et prix de la ligne, sans aucun
   mouvement de stock (ni prix de gros). Fixer ces prix exige `edit_product_prices` (+ approbation au-delà du seuil). Les deux
-  tables sont dans l'instantané. La saisie directe des quantités dans le panier (2,5 m) est propre à ce métier. Pas de
+  tables sont dans l'instantané. La saisie directe des quantités dans le panier (2,5 m) sert aussi à la boucherie, à la boutique et au supermarché (là, un article à l'unité ou un carton reste entier). Pas de
   liste de réapprovisionnement propre : la page Achats en propose déjà une. **Achat au carton** : point d'extension neutre
   `registerPurchaseUnits` / `listPurchaseUnits` ([purchaseUnits.ts](packages/core/src/services/purchaseUnits.ts)) ; la page
   Achats saisit « N cartons à tel prix » (et compte en cartons à la réception en deux temps) puis convertit en unités de
@@ -544,6 +544,12 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   extension `lavage` qui relit le ticket dans la transaction. L'immatriculation figure sur le ticket de caisse ; un véhicule
   déjà venu préremplit le client. Maître seulement (tables hors instantané). Limites : un seul laveur par véhicule (pas de
   partage de commission), pas de tarif par gabarit (une prestation par gabarit), pas de fidélité « Nᵉ lavage offert ».
+  **Contrôles d'argent** (migration 84) : annuler exige un **motif**, et `approve_actions` dès que le lavage a commencé
+  (`started_at`, jamais effacé, même remis en attente). Après le début, retirer ou remplacer une prestation exige le même
+  droit ; toute correction de prestations ou de laveur est journalisée (`wash_ticket_update`). Un **paiement d'avance**
+  lie la vente (`sale_id`) sans sortir le véhicule de la file : prestations et laveur sont figés, « prêt » le clôt, et
+  l'annuler exige que la vente soit entièrement remboursée. **Bilan du jour** (`WashReport.ts`, `approve_actions`) : entrés,
+  lavés, encaissés (remboursements déduits), **lavés non encaissés** (tous jours), annulés avec motif, total par laveur.
 - **Ticket d'une vente enregistrée** : [saleReceipt.ts](apps/web/src/features/sales/saleReceipt.ts)
   (`buildSaleReceiptData`, boutons [SaleReceiptButtons](apps/web/src/components/SaleReceiptButtons.tsx)) sert l'historique
   et les écrans de module. Un module y ajoute ses lignes (frais compris dans le total) et ses mentions par

@@ -5663,7 +5663,7 @@ Nouvelle activité `location`, migration 78. Détail dans `CLAUDE.md` (« Locati
 
 ## 2026-12-22 — Couture / tailleur
 
-Branche `feat/couture`, créée depuis `feat/materiaux-enlevements` (migration 77), celle-ci est la 84 (auberge 79, lavage auto 80, grossiste 81, élevage 82 et gaz 83, fusionnés avant). Détail dans `CLAUDE.md`
+Branche `feat/couture`, créée depuis `feat/materiaux-enlevements` (migration 77), celle-ci est la 85 (auberge 79, lavage auto 80, grossiste 81, élevage 82, gaz 83 et contrôles du lavage 84, fusionnés avant). Détail dans `CLAUDE.md`
 (« Couture / tailleur »), tests `Couture.test.ts`.
 
 - Choix : le tissu de l'atelier sort à la livraison (comme les pièces du garage) ; la paie du tailleur est une charge quand la pièce est prête.
@@ -5715,6 +5715,15 @@ Non joués à l'écran : vente en route, approbation pour retard, versement d'un
 
 **Laissé de côté** : appareil relié, PIN du livreur, tarif de gros et cartons, chargement depuis la réserve.
 
+## 2026-12-23 — Vente au poids et au volume en boutique et supermarché
+
+La quantité se saisit directement dans le panier (comme en quincaillerie et boucherie) : 2,5 kg de riz, 1,5 litre d'huile.
+En boutique et supermarché, un article dont l'unité est « unité » et une ligne « carton » n'acceptent qu'un nombre entier.
+Trouvé à l'écran : `useBarcodeScanner` bloque les caractères tapés à moins de 50 ms d'intervalle (pris pour une douchette),
+et « 2,5 » tapé vite devenait 25. La virgule et le point ne sont plus bloqués. Limites : un chiffre tapé à moins de 50 ms
+peut encore être avalé ; la caisse simplifiée garde les boutons − / +.
+Vérifié à l'écran en boutique (2,5 kg à 800 F = 2 000 F, stock 100 → 97,5). Non vérifié à l'écran : supermarché, refus
+d'une fraction sur un article à l'unité.
 ## 2026-12-22 — Élevage de volailles
 
 Branche `feat/elevage-volailles` (copie de travail séparée, partie de `feat/gaz-audits` : d'autres sessions codaient en même temps
@@ -5751,3 +5760,13 @@ caisse, retrait et bilan, validation, dépense refusée, restriction du Gérant,
 Pas fait : compte 104 non validé par un comptable ; retraits absents du dossier comptable Excel ; la clôture depuis Mobile
 Money demande les totaux mais n'affiche pas leur récapitulatif ; une dépense saisie sur un appareil relié est acceptée par le
 Maître même si sa journée est validée (`applyExpenseCreated` ne contrôle pas le verrou).
+
+## 2026-12-23 — Lavage auto : contrôles d'argent
+
+Après comparaison du déroulé d'une station avec le code : un lavage terminé s'annulait sans motif, une prestation se
+remplaçait sans trace, un paiement d'avance sortait le véhicule de la file, et le patron n'avait pas de vue de la journée.
+Corrigé (migration 84, détail dans `CLAUDE.md`).
+
+- Vérifié : build, suite `core` (1088 après fusion de `main`), essai navigateur en administrateur sur base vide (annulation motivée, paiement
+  d'avance, bilan du jour). Non essayé à l'écran : vue d'un vendeur sans `approve_actions`, téléphone, anglais.
+- Non fait : reçu de dépôt et dégâts à l'arrivée, message « véhicule prêt », plusieurs laveurs, tarifs par gabarit.

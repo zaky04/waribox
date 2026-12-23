@@ -1,6 +1,7 @@
 import {
   checkoutWashTicket,
   findKnownVehicle,
+  hasPermission,
   listCustomers,
   listSalonServices,
   listSalonStaff,
@@ -25,6 +26,7 @@ import { formatDateTime } from "../../lib/dateTime";
 import { formatMoney } from "../../lib/format";
 import { useAuth } from "../auth/useAuth";
 import { SalonCheckoutPanel } from "../salon/SalonCheckoutPanel";
+import { WashDayReportPanel } from "./WashDayReportPanel";
 
 type Customer = typeof schema.customers.$inferSelect;
 
@@ -66,6 +68,10 @@ export function WashQueuePage() {
   const [lastSaleId, setLastSaleId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [cancelling, setCancelling] = useState<{ ticketId: number; reason: string } | null>(null);
+  const [showReport, setShowReport] = useState(false);
+  const canSupervise = !!user && hasPermission(user.permissions, "approve_actions");
+  const prepaidForm = form?.id != null && queue.some((q) => q.id === form.id && q.saleId != null);
 
   const refresh = useCallback(async () => {
     if (!storeId) return;
@@ -157,12 +163,13 @@ export function WashQueuePage() {
     }
   };
 
-  const changeStatus = async (ticketId: number, status: WashStatus, staffId?: number) => {
+  const changeStatus = async (ticketId: number, status: WashStatus, staffId?: number, reason?: string) => {
     if (!user) return;
     setError(null);
     setMessage(null);
     try {
-      await setWashStatus(db, { ticketId, status, staffId, userId: user.id }, user.permissions);
+      await setWashStatus(db, { ticketId, status, staffId, reason, userId: user.id }, user.permissions);
+      setCancelling(null);
     } catch (err) {
       fail(err);
     }
@@ -183,6 +190,12 @@ export function WashQueuePage() {
   const card = (ticket: WashTicket) => {
     const status = ticket.status as WashStatus;
     const open = status !== "paid" && status !== "cancelled";
+    const prepaid = ticket.saleId != null;
+    // Annuler un lavage commencé demande un responsable ; un ticket remboursé et annulé ne se rouvre pas.
+    const nexts = nextWashStatuses(status)
+      .filter((next) => !(next === "washing" && ticket.staffId == null))
+      .filter((next) => !(next === "cancelled" && ticket.startedAt != null && !canSupervise))
+      .filter((next) => !(status === "cancelled" && prepaid));
     return (
       <div key={ticket.id} style={{ ...cardStyle, gap: 8, padding: 16 }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
@@ -190,6 +203,7 @@ export function WashQueuePage() {
             {t("lavage.queue.number", { number: ticket.number })} — {vehicleLabel(ticket)}
           </strong>
           <span style={badgeStyle(BADGE[status])}>{t(`lavage.queue.status.${status}`)}</span>
+          {prepaid && open && <span style={badgeStyle("ok")}>{t("lavage.queue.prepaid")}</span>}
           <span style={{ marginLeft: "auto", fontWeight: 700 }}>{formatMoney(ticket.total)}</span>
         </div>
         <div>
@@ -221,7 +235,7 @@ export function WashQueuePage() {
               ))}
             </select>
           )}
-          {open && ticket.staffId != null && (
+          {open && !prepaid && ticket.staffId != null && (
             <button
               type="button"
               style={primaryButtonStyle}
@@ -235,20 +249,44 @@ export function WashQueuePage() {
               {t("salon.appointments.checkout")}
             </button>
           )}
-          {nextWashStatuses(status)
-            // Sans laveur, le lavage démarre par la liste de choix ci-dessus.
-            .filter((next) => !(next === "washing" && ticket.staffId == null))
-            .map((next) => (
-              <button key={next} type="button" style={secondaryButtonStyle} onClick={() => void changeStatus(ticket.id, next)}>
-                {t(`lavage.queue.setStatus.${next as Exclude<WashStatus, "paid">}`)}
-              </button>
-            ))}
+          {nexts.map((next) => (
+            <button
+              key={next}
+              type="button"
+              style={secondaryButtonStyle}
+              onClick={() => (next === "cancelled" ? setCancelling({ ticketId: ticket.id, reason: "" }) : void changeStatus(ticket.id, next))}
+            >
+              {t(`lavage.queue.setStatus.${next as Exclude<WashStatus, "paid">}`)}
+            </button>
+          ))}
           {open && (
             <button type="button" style={secondaryButtonStyle} onClick={() => openForm(ticket)}>
               {t("salon.common.edit")}
             </button>
           )}
         </div>
+        {status === "cancelled" && ticket.cancelReason && <div style={{ color: "var(--color-text-muted)" }}>{ticket.cancelReason}</div>}
+        {open && ticket.startedAt != null && !canSupervise && <div style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("lavage.queue.cancelNeedsManager")}</div>}
+        {cancelling?.ticketId === ticket.id && (
+          <form
+            style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void changeStatus(ticket.id, "cancelled", undefined, cancelling.reason);
+            }}
+          >
+            <label style={{ flex: 1, minWidth: 200 }}>
+              {t("lavage.queue.cancelReason")}
+              <input style={inputStyle} autoFocus required value={cancelling.reason} onChange={(e) => setCancelling({ ticketId: ticket.id, reason: e.target.value })} />
+            </label>
+            <button type="submit" style={primaryButtonStyle}>
+              {t("lavage.queue.confirmCancel")}
+            </button>
+            <button type="button" style={secondaryButtonStyle} onClick={() => setCancelling(null)}>
+              {t("lavage.queue.back")}
+            </button>
+          </form>
+        )}
       </div>
     );
   };
@@ -256,6 +294,12 @@ export function WashQueuePage() {
   return (
     <main style={pageStyle}>
       <h2>{t("lavage.queue.title")}</h2>
+      {!form && !charging && canSupervise && !showReport && (
+        <button type="button" style={{ ...secondaryButtonStyle, alignSelf: "flex-start" }} onClick={() => setShowReport(true)}>
+          {t("lavage.report.title")}
+        </button>
+      )}
+      {showReport && canSupervise && <WashDayReportPanel onClose={() => setShowReport(false)} />}
       {!form && !charging && (
         <button type="button" style={{ ...primaryButtonStyle, alignSelf: "flex-start" }} disabled={services.length === 0} onClick={() => openForm(null)}>
           {t("lavage.queue.new")}
@@ -294,6 +338,7 @@ export function WashQueuePage() {
                     min="1"
                     step="1"
                     style={{ ...inputStyle, width: 80, marginTop: 0 }}
+                    disabled={prepaidForm}
                     aria-label={t("salon.appointments.quantityOf", { name })}
                     value={line.quantity}
                     onChange={(e) =>
@@ -303,6 +348,7 @@ export function WashQueuePage() {
                   <button
                     type="button"
                     style={secondaryButtonStyle}
+                    disabled={prepaidForm}
                     aria-label={t("salon.appointments.remove", { name })}
                     onClick={() => setForm({ ...form, services: form.services.filter((s) => s.variantId !== line.variantId) })}
                   >
@@ -311,7 +357,7 @@ export function WashQueuePage() {
                 </div>
               );
             })}
-            <select style={inputStyle} value="" onChange={(e) => e.target.value && addService(Number(e.target.value))}>
+            <select style={inputStyle} disabled={prepaidForm} value="" onChange={(e) => e.target.value && addService(Number(e.target.value))}>
               <option value="">{t("salon.appointments.addService")}</option>
               {services.map((s) => (
                 <option key={s.variantId} value={s.variantId}>
@@ -322,7 +368,7 @@ export function WashQueuePage() {
           </div>
           <label>
             {t("lavage.queue.washer")}
-            <select style={inputStyle} value={form.staffId} onChange={(e) => setForm({ ...form, staffId: e.target.value })}>
+            <select style={inputStyle} disabled={prepaidForm} value={form.staffId} onChange={(e) => setForm({ ...form, staffId: e.target.value })}>
               <option value="">{t("lavage.queue.later")}</option>
               {staff
                 .filter((s) => s.isActive || String(s.id) === form.staffId)
@@ -333,6 +379,7 @@ export function WashQueuePage() {
                 ))}
             </select>
           </label>
+          {prepaidForm && <span style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("lavage.errors.prepaidLocked")}</span>}
           <label>
             {t("salon.appointments.customer")}
             <SearchableSelect
