@@ -216,6 +216,7 @@
     "exactAmount": "Exact",
     "removeOne": "Remove one",
     "addOne": "Add one",
+    "quantityLabel": "Quantity of {{product}}",
     "modeSimple": "Simple"
   },
   "salesHistory": {
@@ -5577,7 +5578,6 @@
     "product": "Product",
     "wholesaleSummary": "Wholesale: {{price}} from {{min}} {{unit}}",
     "open": "Open",
-    "quantityLabel": "Quantity of {{product}}",
     "wholesaleApplied": "Wholesale price applied",
     "errors": {
       "productNotFound": "Product not found.",
