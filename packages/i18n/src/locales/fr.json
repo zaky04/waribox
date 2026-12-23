@@ -1973,7 +1973,8 @@
       "userNotFound": "Utilisateur introuvable.",
       "accountDisabled": "Ce compte est désactivé.",
       "permissionDenied": "Action non autorisée pour ce rôle.",
-      "pinsMustDiffer": "Le PIN de déverrouillage et le PIN d'approbation doivent être différents."
+      "pinsMustDiffer": "Le PIN de déverrouillage et le PIN d'approbation doivent être différents.",
+      "limitDenied": "Tu ne peux pas modifier tes propres plafonds, ni en accorder de plus larges que les tiens."
     },
     "backup": {
       "fileTooSmall": "Ce fichier est trop petit pour être une sauvegarde valide.",

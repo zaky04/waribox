@@ -47,9 +47,9 @@ Du plus grave au moins grave.
    n'importe quelle adresse web (`apps/desktop/src-tauri/capabilities/default.json`). Une faille dans l'interface aurait
    plus de portée que nécessaire. *Proposition : limiter aux dossiers et sites réellement utilisés, puis essayer
    l'installation de mise à jour et l'ouverture des documents sur le vrai logiciel.*
-5. **Qui gère les utilisateurs peut relever ses propres plafonds** (moyenne, lu dans le code) : remise, remboursement,
-   crédit, approbation (`auth/AuthService.ts:453-462`). *Choix : réserver les plafonds à qui détient le droit
-   d'approuver ?*
+5. **Qui gère les utilisateurs pouvait relever ses propres plafonds** (moyenne) — **corrigé** : on ne change pas les
+   siens (sauf l'approbation générale), et on n'en accorde pas de plus larges que les siens ; qui peut approuver un
+   domaine règle librement ses seuils (`auth/limitRules.ts`, `LimitRules.test.ts`).
 6. **Le Propriétaire peut prendre le compte Admin** (faible). Conservé tel quel : seul le droit de lire le journal
    d'audit les distingue, et le Propriétaire doit pouvoir réinitialiser l'Admin. Conséquence : il peut ainsi lire ce
    journal.

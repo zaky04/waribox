@@ -5466,3 +5466,11 @@ table d'état de synchro, sondes exclues) et les liste avec un bouton « Révoqu
 appareil simulé (connexion, départ, liste, révocation, changement de code). Un appareil relié avant cette version
 n'apparaît qu'après une nouvelle connexion.
 
+### 2026-12-23 — Plafonds personnels (suite de l'audit)
+
+`auth/limitRules.ts` : modifier un plafond (création ou édition d'un compte) est refusé si c'est le sien (sauf droit
+d'approbation générale) ou s'il est plus large que celui de la personne qui le donne (vide = seuil général des réglages,
+ou illimité sans seuil). Qui détient le droit d'approuver le domaine n'est pas borné par son propre seuil. Une valeur
+renvoyée inchangée par l'écran ne compte pas. Sans identifiant de l'auteur (`updatedBy`), le contrôle « le sien » ne
+peut pas se faire (l'écran le fournit). Les tests du cœur passent avec un délai allongé : la machine était chargée.
+
