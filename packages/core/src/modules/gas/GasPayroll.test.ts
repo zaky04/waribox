@@ -70,7 +70,10 @@ describe("paie : avances", () => {
     await cancelAdvance(db(), { advanceId: advances[0]!.id, reason: "erreur de saisie", userId: biz.admin.id }, perms());
     const after = await db().select().from(schema.gasPayrollAdvances).where(eq(schema.gasPayrollAdvances.id, advances[0]!.id)).get();
     expect(after?.cancelledAt).toBeTruthy();
-    expect((await listExpenses(db(), {})).some((e) => e.id === advances[0]!.expenseId)).toBe(false);
+    // La dépense reste, annulée, avec sa ligne inverse.
+    const rows = await listExpenses(db(), {});
+    expect(rows.find((e) => e.id === advances[0]!.expenseId)?.cancelledAt).toBeTruthy();
+    expect(rows.some((e) => e.reversesExpenseId === advances[0]!.expenseId && e.amount < 0)).toBe(true);
   });
 });
 
@@ -111,13 +114,16 @@ describe("paie : retenue d'un manque et fiche", () => {
     await expect(cancelDeduction(db(), { deductionId: ded!.id, reason: "test", userId: biz.admin.id }, perms())).rejects.toThrow();
   });
 
-  it("annuler la fiche rend la retenue et supprime la dépense, sans rien effacer d'autre", async () => {
+  it("annuler la fiche rend la retenue et contre-passe la dépense, sans rien effacer", async () => {
     const [p] = await listPayslips(db(), biz.storeId, period, perms());
     await cancelPayslip(db(), { slipId: p!.slip!.id, reason: "erreur", userId: biz.admin.id }, perms());
     const [again] = await listPayslips(db(), biz.storeId, period, perms());
     expect(again!.slip).toBeNull();
     expect(again!.deductions).toBeCloseTo(23333.33, 1);
-    expect((await listExpenses(db(), {})).some((e) => e.id === p!.slip!.expenseId)).toBe(false);
+    // La dépense reste, annulée, avec sa ligne inverse.
+    const rows = await listExpenses(db(), {});
+    expect(rows.find((e) => e.id === p!.slip!.expenseId)?.cancelledAt).toBeTruthy();
+    expect(rows.some((e) => e.reversesExpenseId === p!.slip!.expenseId && e.amount < 0)).toBe(true);
   });
 });
 

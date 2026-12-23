@@ -2171,8 +2171,18 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
-    // Grossiste : anciennes dettes encaissées pendant une tournée.
+    // Gaz : annulation d'une dépense par contre-passation (rien n'est supprimé).
     id: 87,
+    statements: [
+      "ALTER TABLE expenses ADD COLUMN cancelled_at TEXT",
+      "ALTER TABLE expenses ADD COLUMN cancelled_by INTEGER",
+      "ALTER TABLE expenses ADD COLUMN cancel_reason TEXT",
+      "ALTER TABLE expenses ADD COLUMN reverses_expense_id INTEGER",
+    ],
+  },
+  {
+    // Grossiste : anciennes dettes encaissées pendant une tournée.
+    id: 88,
     statements: [
       `CREATE TABLE grossiste_tour_repayments (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

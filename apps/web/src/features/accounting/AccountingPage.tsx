@@ -24,6 +24,7 @@ import {
   type IncomeStatement,
   type SyscohadaBalanceRow,
   type SyscohadaJournalLine,
+  getExpenseCategoryDisplayName,
 } from "@gestion-boutique/core";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -316,7 +317,7 @@ export function AccountingPage() {
                   <tbody>
                     {incomeStatement.expensesByCategory.map((e) => (
                       <tr key={e.category}>
-                        <td style={tdStyle}>{e.category}</td>
+                        <td style={tdStyle}>{getExpenseCategoryDisplayName(e.category)}</td>
                         <td style={tdStyle}>{formatAmount(e.amount)}</td>
                       </tr>
                     ))}

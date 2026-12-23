@@ -5482,6 +5482,17 @@ Vérifié : build et tests verts (dont `DeviceAccess.test.ts`, qui échoue si l'
 le navigateur avec un serveur et un appareil simulés. **Pas essayé** : deux vrais appareils, la connexion côté appareil
 relié. Limite : deux personnes cochées sur le même téléphone ne sont pas distinguées.
 
+## 2026-12-14 — Avoir à crédit au journal des ventes : vérification
+
+Le défaut signalé (contrepartie de l'avoir toute en trésorerie) était **déjà corrigé** par « Trois défauts avant le test
+réel » ci-dessus ; aucun code de service changé. Tests ajoutés à `SyscohadaRefund.test.ts` : surplus rendu par carte,
+créance réglée en partie puis marchandise rendue (compte Clients soldé, rien de l'avoir au journal de trésorerie), ancien
+avoir rendu en entier avant que `createRefund` n'entame la créance (la caisse garde la sortie réelle). Vérifié par
+mutation : l'ancien code et quatre autres altérations font échouer les tests (part assureur : `Insurance.test.ts`).
+
+**Limite (lue dans le code, non testée ; corrigée ensuite pour les avoirs par la réplication du paiement des avoirs du Maître)** : les paiements de ventes et d'avoirs du Maître ne sont pas transmis à un appareil
+relié (`sync/documents.ts`) ; sur celui-ci, le journal SYSCOHADA porte donc ces pièces au compte Clients.
+
 ### 2026-12-14 — Module Mobile Money
 
 Choisi par le propriétaire parmi les métiers manquants. Choix : module ajoutable à toute activité (le Mobile Money se fait
@@ -5782,10 +5793,20 @@ Branche `feat/couture-suivi`, au-dessus de `feat/couture`, migration 86. Détail
 - Constaté : un passage de la suite complète, lancée avec les autres paquets, a fait échouer 9 tests de synchro
   (`RefundReplication`, `SettlementReplication`) ; les mêmes passent seuls et la suite du cœur relancée passe en entier.
 
+## 2026-12-23 — Gaz : trois corrections anti-fraude (dépenses, carburant, stock bas)
+
+Fait : au dépôt de gaz une dépense s'annule au lieu d'être supprimée (contre-passation négative datée du jour, migration
+87), y compris quand on annule une commission de livreur, une avance ou une fiche de paie ; alerte « dépense annulée » ;
+catégorie « Carburant » (l'indicateur carburant ne reconnaît que le nom) ; alerte de stock bas des bouteilles au
+propriétaire, une fois par passage sous le seuil (elle n'existait pas : seulement un envoi WhatsApp manuel depuis Stock).
+Choix à connaître : les espèces annulées reviennent au tiroir de qui avait saisi la dépense, pas de qui annule.
+Pas fait : salon, lavage et grossiste gardent la suppression (hors dépôt de gaz) ; une dépense venue d'un appareil relié
+et annulée sur le Maître n'est pas renvoyée à cet appareil.
+
 ## 2026-12-23 — Grossiste, lot 1 : inventaire en tournée, dettes encaissées en route, échéances
 
 Trois manques qui faussaient des chiffres : le comptage d'inventaire signalait comme manquante la marchandise partie en
 camion ; une ancienne dette encaissée par le livreur, saisie dans Créances, entrait aussitôt dans un tiroir ; le délai du
 client ne servait qu'à l'écran grossiste (Créances et relances ignoraient ce retard). Corrigés : ligne « à bord » au
-comptage, « Encaisser une dette » dans une tournée (migration 87), `dueDate` posée sur les créances. Les créances créées
+comptage, « Encaisser une dette » dans une tournée (migration 88), `dueDate` posée sur les créances. Les créances créées
 avant n'ont pas d'échéance et n'ont pas été reprises.

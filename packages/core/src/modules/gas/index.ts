@@ -13,3 +13,4 @@ export * from "./GasBalanceSection";
 export * from "./GasAuditService";
 export * from "./GasManagerRights";
 export * from "./GasCashClosing";
+export * from "./GasStockAlerts";
