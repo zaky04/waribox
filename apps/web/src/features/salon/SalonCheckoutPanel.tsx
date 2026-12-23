@@ -1,5 +1,4 @@
 import {
-  checkoutAppointment,
   getActivePromotionsWithProducts,
   getActiveSession,
   getSettings,
@@ -9,8 +8,8 @@ import {
   priceCheckout,
   type ActivePromotionWithProducts,
   type PaymentMethod,
-  type SalonAppointment,
   type SalonServiceEntry,
+  type ServiceCheckoutOptions,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useEffect, useState } from "react";
@@ -24,16 +23,26 @@ import { useAuth } from "../auth/useAuth";
 
 const METHODS: PaymentMethod[] = ["cash", "mobile_money", "card", "credit"];
 
+/** Ce qu'on encaisse : un rendez-vous du salon ou un véhicule du lavage. */
+export interface ServiceBooking {
+  storeId: number;
+  customerId: number | null;
+  /** Nom déjà saisi pour un client non enregistré (proposé pour un crédit). */
+  clientName: string | null;
+  services: { variantId: number; quantity: number; name: string; price: number }[];
+}
+
 interface Props {
-  appointment: SalonAppointment;
-  clientName: string;
+  title: string;
+  booking: ServiceBooking;
   services: SalonServiceEntry[];
   customers: (typeof schema.customers.$inferSelect)[];
+  checkout: (options: Omit<ServiceCheckoutOptions, "userId">) => Promise<{ id: number; number: string }>;
   onClose: () => void;
   onDone: (sale: { id: number; number: string }) => void;
 }
 
-export function SalonCheckoutPanel({ appointment, clientName, services, customers, onClose, onDone }: Props) {
+export function SalonCheckoutPanel({ title, booking, services, customers, checkout, onClose, onDone }: Props) {
   const { t } = useTranslation();
   const db = useDatabase();
   const approval = useApproval();
@@ -48,15 +57,15 @@ export function SalonCheckoutPanel({ appointment, clientName, services, customer
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [discount, setDiscount] = useState("");
   const [amountPaid, setAmountPaid] = useState("");
-  const [customerId, setCustomerId] = useState(appointment.customerId ? String(appointment.customerId) : "");
-  const [newName, setNewName] = useState(appointment.clientName ?? "");
+  const [customerId, setCustomerId] = useState(booking.customerId ? String(booking.customerId) : "");
+  const [newName, setNewName] = useState(booking.clientName ?? "");
   const [sessionOpen, setSessionOpen] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (user) void getActiveSession(db, user.id, appointment.storeId).then((s) => setSessionOpen(!!s));
-  }, [db, user, appointment.storeId]);
+    if (user) void getActiveSession(db, user.id, booking.storeId).then((s) => setSessionOpen(!!s));
+  }, [db, user, booking.storeId]);
 
   // Les produits en plus : tout le catalogue vendable sauf les prestations (et autres articles sans stock).
   useEffect(() => {
@@ -84,7 +93,7 @@ export function SalonCheckoutPanel({ appointment, clientName, services, customer
   const customer = customers.find((c) => c.id === Number(customerId));
   const price = priceCheckout({
     lines: [
-      ...appointment.services.map((s) => ({
+      ...booking.services.map((s) => ({
         productId: productIdOf(s.variantId),
         quantity: s.quantity,
         unitPrice: services.find((x) => x.variantId === s.variantId)?.price ?? s.price,
@@ -118,23 +127,17 @@ export function SalonCheckoutPanel({ appointment, clientName, services, customer
     setError(null);
     try {
       const sale = await approval.run((a) =>
-        checkoutAppointment(
-          db,
-          {
-            appointmentId: appointment.id,
-            userId: user.id,
-            paymentMethod: method,
-            amountPaid: method === "credit" || amountPaid !== "" ? Math.min(paid, total) : undefined,
-            discount: Number(discount) || undefined,
-            promotionIds,
-            redeemPoints: price.redeemPoints || undefined,
-            customerId: customerId ? Number(customerId) : null,
-            newCustomerName: onCredit && !customerId ? newName : undefined,
-            products,
-            approval: a,
-          },
-          user.permissions,
-        ),
+        checkout({
+          paymentMethod: method,
+          amountPaid: method === "credit" || amountPaid !== "" ? Math.min(paid, total) : undefined,
+          discount: Number(discount) || undefined,
+          promotionIds,
+          redeemPoints: price.redeemPoints || undefined,
+          customerId: customerId ? Number(customerId) : null,
+          newCustomerName: onCredit && !customerId ? newName : undefined,
+          products,
+          approval: a,
+        }),
       );
       onDone(sale);
     } catch (err) {
@@ -147,10 +150,10 @@ export function SalonCheckoutPanel({ appointment, clientName, services, customer
   return (
     <form style={cardStyle} onSubmit={confirm}>
       <h3 style={{ margin: 0 }}>
-        {t("salon.checkout.title")} — {clientName}
+        {title}
       </h3>
       <div>
-        {appointment.services.map((s) => (
+        {booking.services.map((s) => (
           <div key={s.variantId}>
             {s.quantity} × {s.name}
           </div>

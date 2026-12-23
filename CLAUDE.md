@@ -520,6 +520,16 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   ([checkoutPricing.ts](packages/core/src/modules/salon/checkoutPricing.ts), partagé écran / service). **Ticket** : depuis
   Rendez-vous (PDF ou imprimante), par le constructeur commun ci-dessous. Limite : une prestation ne se retire pas du
   catalogue.
+- **Lavage auto** ([modules/lavage](packages/core/src/modules/lavage), activité `lavage`, onglets File des véhicules /
+  Prestations / Commissions, migration 80) : **reprend le salon** pour les prestations sans stock, les laveurs (« employés »),
+  les commissions, versements et écritures (mêmes tables `salon_*`, mêmes écrans). Propre au métier : `wash_tickets` +
+  `wash_ticket_services` (immatriculation ou description, numéro d'arrivée du jour, laveur facultatif à l'entrée,
+  obligatoire pour démarrer et encaisser). États en attente → en lavage → prêt → encaissé (ou annulé) ; un même véhicule
+  n'est pas deux fois dans la file. `checkoutWashTicket` = `sellBookedServices`
+  ([serviceCheckout.ts](packages/core/src/modules/salon/serviceCheckout.ts), partagé avec le rendez-vous du salon) +
+  extension `lavage` qui relit le ticket dans la transaction. L'immatriculation figure sur le ticket de caisse ; un véhicule
+  déjà venu préremplit le client. Maître seulement (tables hors instantané). Limites : un seul laveur par véhicule (pas de
+  partage de commission), pas de tarif par gabarit (une prestation par gabarit), pas de fidélité « Nᵉ lavage offert ».
 - **Ticket d'une vente enregistrée** : [saleReceipt.ts](apps/web/src/features/sales/saleReceipt.ts)
   (`buildSaleReceiptData`, boutons [SaleReceiptButtons](apps/web/src/components/SaleReceiptButtons.tsx)) sert l'historique
   et les écrans de module. Un module y ajoute ses lignes (frais compris dans le total) et ses mentions par
@@ -582,7 +592,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (tout le reste). La page exige une caisse ouverte. Limites : Maître seulement (tables hors instantané), aucun barème de
   commission calculé, les ventes payées « mobile money » n'entrent pas dans le solde de l'agent, pas de ticket.
 - **Grossiste / demi-gros** ([modules/grossiste](packages/core/src/modules/grossiste), activité `grossiste`, onglets Encours
-  clients / Commandes / Tournées / Commerciaux, migration 80). **Crédit** : le plafond reste celui du cœur ; une créance
+  clients / Commandes / Tournées / Commerciaux, migration 81). **Crédit** : le plafond reste celui du cœur ; une créance
   échue (date de la créance + délai du client, sinon réglage, 30 j) fait tomber le droit à zéro, donc **accord d'un
   responsable** pour tout nouveau crédit (point d'extension neutre `registerCreditBlockRule`,
   [creditRules.ts](packages/core/src/services/creditRules.ts), lu par `checkCreditApproval`). **Tournées** : commandes en

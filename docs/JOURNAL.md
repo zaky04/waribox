@@ -5650,13 +5650,27 @@ Nouvelle activité `location`, migration 78. Détail dans `CLAUDE.md` (« Locati
 
 Fusion de `main` : la migration de l'auberge passe de 77 à 79 (77 matériaux, 78 location).
 
+## 2026-12-22 — Métier « Lavage auto »
+
+**Fait** : activité `lavage`, onglet « File des véhicules » (migration 80), prestations / laveurs / commissions repris du
+salon (mêmes tables et écrans). Encaissement des prestations réservées sorti dans `salon/serviceCheckout.ts`, partagé
+entre rendez-vous et véhicule ; `SalonCheckoutPanel` ne dépend plus du rendez-vous. Détail dans `CLAUDE.md`.
+
+**Vérifié** : build complet ; `WashQueue.test.ts` (7). Suite `core` : seuls 4 fichiers à deux appareils échouaient en
+suite complète (délai de 5 s dépassé, machine chargée), ils passent relancés seuls. Essai navigateur sur base vide :
+installation, laveur, prestation, entrée d'un véhicule, caisse, encaissement, commission de 30 %, largeur téléphone.
+
+**À savoir** : branche partie de `feat/gaz-audits` (PR 57). D'autres métiers sont construits en parallèle : chaque
+fusion impose de renuméroter les migrations en double (ici **80**, après matériaux 77, location 78 et auberge 79 ; les numéros doivent se
+suivre, `integrity.test.ts`). Non essayé à l'écran : remboursement, versement de commission, anglais.
+
 ## 2026-12-22 — Métier Grossiste / demi-gros
 
 **Décisions de l'utilisateur** : commission réglable (sur l'encaissé ou sur la vente), facture en retard = accord d'un responsable,
 tournées avec commandes ET vente en route.
 
 **Fait** (détail dans CLAUDE.md) : activité `grossiste`, encours clients, commandes, tournées, commerciaux et commissions,
-migration 80. Branche `feat/grossiste`, partie de `feat/gaz-audits`, dans le worktree `.claude/worktrees/grossiste`
+migration 81. Branche `feat/grossiste`, partie de `feat/gaz-audits`, dans le worktree `.claude/worktrees/grossiste`
 (d'autres métiers étaient en cours dans le dépôt principal).
 
 **Vérifié** : `Grossiste.test.ts` (9 tests) ; suite core 1028 sur 1029 avec des délais allongés (machine chargée : 18 échecs
@@ -5664,6 +5678,6 @@ par dépassement de 5 s sinon), le seul échec étant un numéro de migration sa
 parcours à l'écran : installation, commande, tournée, livraison, ouverture de caisse, retour avec un manque, commission.
 Non joués à l'écran : vente en route, approbation pour retard, versement d'une commission.
 
-**À la fusion** : `main` avait pris 77 (matériaux), 78 (location) et 79 (auberge) ; la migration du grossiste est devenue la 80.
+**À la fusion** : `main` avait pris 77 (matériaux), 78 (location), 79 (auberge) et 80 (lavage auto) ; la migration du grossiste est devenue la 81.
 
 **Laissé de côté** : appareil relié, PIN du livreur, tarif de gros et cartons, chargement depuis la réserve.

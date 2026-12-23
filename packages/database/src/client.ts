@@ -1859,9 +1859,42 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_auberge_stay_items_stay ON auberge_stay_items(stay_id)",
     ],
   },
+  // Lavage auto : file des véhicules.
+  {
+    id: 80,
+    statements: [
+      `CREATE TABLE wash_tickets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        day TEXT NOT NULL,
+        number INTEGER NOT NULL,
+        plate TEXT,
+        vehicle TEXT,
+        staff_id INTEGER REFERENCES salon_staff(id),
+        customer_id INTEGER REFERENCES customers(id),
+        client_name TEXT,
+        client_phone TEXT,
+        status TEXT NOT NULL DEFAULT 'waiting',
+        note TEXT,
+        sale_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_at TEXT
+      )`,
+      `CREATE TABLE wash_ticket_services (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ticket_id INTEGER NOT NULL REFERENCES wash_tickets(id),
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        quantity REAL NOT NULL DEFAULT 1
+      )`,
+      "CREATE INDEX idx_wash_tickets_store ON wash_tickets(store_id, status)",
+      "CREATE INDEX idx_wash_tickets_day ON wash_tickets(store_id, day)",
+      "CREATE INDEX idx_wash_ticket_services ON wash_ticket_services(ticket_id)",
+    ],
+  },
   {
     // Grossiste / demi-gros : commerciaux, conditions clients, commandes, tournées, commissions.
-    id: 80,
+    id: 81,
     statements: [
       "ALTER TABLE business_settings ADD COLUMN grossiste_payment_term_days INTEGER NOT NULL DEFAULT 30",
       "ALTER TABLE business_settings ADD COLUMN grossiste_commission_basis TEXT NOT NULL DEFAULT 'collected'",
