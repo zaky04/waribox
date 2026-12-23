@@ -376,6 +376,27 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
       },
     ],
   },
+  {
+    id: "auberge",
+    labelKey: "settings.business.sectorAuberge",
+    starterPack: "generic",
+    tabs: [
+      {
+        key: "module:auberge:rooms",
+        labelKey: "auberge.nav.rooms",
+        icon: IconLayers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/auberge/AubergeRoomsPage").then((m) => ({ default: m.AubergeRoomsPage }))),
+      },
+      {
+        key: "module:auberge:register",
+        labelKey: "auberge.nav.register",
+        icon: IconBag,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/auberge/AubergeRegisterPage").then((m) => ({ default: m.AubergeRegisterPage }))),
+      },
+    ],
+  },
   // Point Mobile Money seul : l'onglet est celui du module générique « mobile_money », ajoutable à toute activité.
   { id: "mobile_money", labelKey: "settings.business.sectorMobileMoney", tabs: [] },
   {

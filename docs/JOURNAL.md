@@ -5640,3 +5640,12 @@ Nouvelle activité `location`, migration 78. Détail dans `CLAUDE.md` (« Locati
   retour 47 / 1 cassé / 2 manquants, clôture (12 000 F retenus, 13 000 F rendus), historique et stock (197). Non essayés à l'écran :
   retard, annulation, anglais, téléphone, inventaire, impression.
 - Non fait : livraison, bon de sortie avant départ, réparation d'un article cassé, calendrier visuel, mode réseau.
+
+## 2026-12-22 — Métier Auberge / petit hôtel
+
+- Nouveau module `auberge` (branche `feat/auberge`, migration 77) : chambres, séjours à la nuit ou au passage, consommations sur la note, avances, registre des clients. Détails dans CLAUDE.md.
+- Vérifié : tests du monorepo (core : 1029), compilation, et un parcours dans le navigateur (chambre, séjour, consommation, encaissement, registre).
+- **Numéro de migration** : d'autres branches métier ouvertes le même jour prennent aussi le 77 ; la dernière fusionnée doit renuméroter (le test d'intégrité exige des identifiants sans trou).
+- Non fait : réservations à l'avance, appareil relié, taxe de séjour, test sur appareil réel.
+
+Fusion de `main` : la migration de l'auberge passe de 77 à 79 (77 matériaux, 78 location).
