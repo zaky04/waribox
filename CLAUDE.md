@@ -555,6 +555,18 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   réservées au Maître ; trois tables dans l'instantané, sans clé étrangère vers les clients (numérotation différente). Limites :
   un seul acompte rendu en bloc, prix figé au devis
   (sous le catalogue = approbation).
+- **Auberge / petit hôtel** ([modules/auberge](packages/core/src/modules/auberge), onglets Chambres / Registre, migration 79) :
+  `auberge_rooms` (prix à la nuit et au passage, 0 = non proposé ; « à nettoyer » après un départ), `auberge_stays` (une seule
+  note ouverte par chambre, prix figé à l'arrivée) et `auberge_stay_items` (consommations). **Le stock ne sort qu'au départ**
+  (`checkoutStay` = `createSale` + extension `auberge` qui relit la note et compare articles et total) ; à l'ajout, le rayon
+  moins ce qui est déjà sur les notes ouvertes doit suffire. Nuitées et passages sont vendus sous deux articles internes sans
+  stock (`business_settings.auberge_night_variant_id` / `auberge_passage_variant_id`). Décompte pur `billing.ts` : nuits =
+  changements de jour local, passages = tranches avec 15 min de tolérance, au moins 1 ; facturer moins que l'écoulé, retirer
+  une consommation ou annuler un séjour exige `approve_actions`. **Avance** (`auberge_deposit`) : hors chiffre d'affaires,
+  dette au bilan, journal de trésorerie, dossier comptable ; jamais au-dessus de la note, à rendre en partie avant
+  d'encaisser une note plus petite ; à l'annulation rendue ou conservée. Écran derrière l'ouverture de caisse. Nom client
+  obligatoire pour une nuitée, pièce d'identité facultative (jamais sur le ticket ni à l'audit). Limites : Maître seulement
+  (tables hors instantané), pas de réservations à l'avance, pas de taxe de séjour ni de fiche de police officielle.
 - **Mobile Money** ([modules/mobilemoney](packages/core/src/modules/mobilemoney), onglet « Mobile Money », migration 69) :
   l'application **enregistre** les opérations faites sur le téléphone de l'opérateur, elle ne déplace aucun argent.
   Module **générique** (`enableMobileMoney`, coupé par défaut, ajoutable à toute activité) + activité `mobile_money` pour un
@@ -570,7 +582,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (tout le reste). La page exige une caisse ouverte. Limites : Maître seulement (tables hors instantané), aucun barème de
   commission calculé, les ventes payées « mobile money » n'entrent pas dans le solde de l'agent, pas de ticket.
 - **Élevage de volailles** ([modules/volaille](packages/core/src/modules/volaille), activité `volaille`, onglet « Bandes »,
-  migration 79 : `poultry_flocks`, `poultry_operations`). **Aucun argent ne passe par le module** : poussins, aliment et soins
+  migration 80 : `poultry_flocks`, `poultry_operations`). **Aucun argent ne passe par le module** : poussins, aliment et soins
   sont des produits achetés normalement puis SORTIS du stock vers une bande (réserve puis surface, FEFO, lots périmés exclus) ;
   œufs et volailles ENTRENT en surface de vente dans un lot `VL-<n>` à leur coût de revient et se vendent à la caisse. Effectif,
   coût et indicateurs se recalculent depuis le carnet (`indicators.ts`). **Coût des œufs** : aliment + soins depuis le premier

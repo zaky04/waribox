@@ -304,6 +304,7 @@
       "sectorMobileMoney": "Mobile Money agent",
       "sectorMateriaux": "Building materials",
       "sectorLocation": "Equipment rental",
+      "sectorAuberge": "Guesthouse / small hotel",
       "sectorVolaille": "Poultry farming"
     },
     "appearance": {
@@ -4082,6 +4083,51 @@
         }
       ]
     },
+    "auberge": {
+      "categories": [
+        "Drinks",
+        "Light meals",
+        "Services",
+        "Toiletries"
+      ],
+      "products": [
+        {
+          "name": "Mineral water 1.5 L",
+          "category": "Drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Beer",
+          "category": "Drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Soft drink",
+          "category": "Drinks",
+          "unit": "unit"
+        },
+        {
+          "name": "Sandwich",
+          "category": "Light meals",
+          "unit": "unit"
+        },
+        {
+          "name": "Breakfast",
+          "category": "Light meals",
+          "unit": "unit"
+        },
+        {
+          "name": "Laundry (item)",
+          "category": "Services",
+          "unit": "unit"
+        },
+        {
+          "name": "Soap",
+          "category": "Toiletries",
+          "unit": "unit"
+        }
+      ]
+    },
     "volaille": {
       "categories": [
         "Chicks",
@@ -6560,6 +6606,153 @@
     },
     "inventory": {
       "out": "{{quantity}} out on rental: add them to your count, once (they are still yours)."
+    }
+  },
+  "auberge": {
+    "nav": {
+      "rooms": "Rooms",
+      "register": "Register"
+    },
+    "lodgingProduct": {
+      "night": "Night",
+      "passage": "Day-use"
+    },
+    "balanceLiability": "Deposits received for current stays",
+    "journal": {
+      "deposit": "Stay deposit {{customer}}",
+      "refund": "Deposit returned {{customer}}"
+    },
+    "export": {
+      "sheet": "Stay deposits",
+      "received": "Deposit received",
+      "refunded": "Deposit returned",
+      "applied": "Deposit applied",
+      "kept": "Deposit kept",
+      "totalReceived": "Stay deposits received",
+      "totalRefunded": "Stay deposits returned"
+    },
+    "receipt": {
+      "room": "Room {{room}}",
+      "dates": "From {{from}} to {{to}}"
+    },
+    "errors": {
+      "stayClosed": "This stay was not found, or is already paid or cancelled.",
+      "methodInvalid": "Unsupported payment method.",
+      "roomName": "Enter the room number or name.",
+      "roomExists": "A room already has this name.",
+      "roomMissing": "Room not found or out of service.",
+      "roomOccupied": "This room is occupied.",
+      "priceRequired": "Enter at least one price: per night or day-use.",
+      "passageHours": "Day-use duration must be a whole number of hours.",
+      "notOffered": "This room does not offer this option.",
+      "kind": "Unknown option.",
+      "units": "The number of nights or day-use slots must be a positive whole number.",
+      "guests": "The number of people must be a positive whole number.",
+      "guestRequired": "Enter the guest's name for an overnight stay.",
+      "quantity": "Quantity must be positive.",
+      "product": "This item cannot be added to the bill (it needs a sale price).",
+      "stock": "Not enough stock for {{name}}: {{available}} available on the shop floor.",
+      "depositTooHigh": "The deposit would exceed the bill.",
+      "refundTooHigh": "You cannot return more than the deposit received.",
+      "totalBelowDeposit": "The bill is lower than the deposit: return the difference first.",
+      "saleMismatch": "The sale does not match the bill (it may have changed). Try again.",
+      "discountInvalid": "The discount must be a positive amount.",
+      "creditNeedsName": "Enter the guest's name before putting the bill on credit.",
+      "reasonRequired": "Give the reason for cancelling.",
+      "cancelWithItems": "The bill has items: collect it, or have a manager remove them.",
+      "depositChoiceRequired": "Choose what happens to the deposit: returned or kept."
+    },
+    "common": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "close": "Close",
+      "back": "Back"
+    },
+    "rooms": {
+      "title": "Rooms",
+      "hint": "Open a stay on a free room, add what the guest consumes to the bill, collect on departure.",
+      "relay": "Linked device: stays are managed on the main device.",
+      "empty": "No room yet. Add your rooms to get started.",
+      "summary": "{{occupied}} occupied out of {{total}}",
+      "add": "Add a room",
+      "edit": "Edit room",
+      "name": "Number or name",
+      "type": "Category (optional)",
+      "nightPrice": "Price per night",
+      "passagePrice": "Day-use price (0 = not offered)",
+      "passageHours": "Day-use duration (hours)",
+      "active": "Room in service",
+      "free": "Free",
+      "occupied": "Occupied",
+      "toClean": "To clean",
+      "retired": "Out of service",
+      "cleaned": "Room ready",
+      "priceNight": "{{price}} per night",
+      "pricePassage": "{{price}} day-use ({{hours}} h)",
+      "checkIn": "Open a stay",
+      "kind": "Option",
+      "night": "Overnight",
+      "passage": "Day-use",
+      "nights": "Number of nights",
+      "passages": "Number of day-use slots",
+      "guestName": "Guest name",
+      "guestPhone": "Phone",
+      "guestId": "ID document (optional)",
+      "guests": "People",
+      "note": "Note",
+      "arrived": "Arrived {{date}}",
+      "plannedNights": "{{count}} night(s) planned",
+      "plannedPassages": "{{count}} day-use slot(s) planned",
+      "overdue": "Planned duration exceeded",
+      "anonymous": "Unnamed guest",
+      "addItem": "Add an item",
+      "product": "Item",
+      "quantity": "Quantity",
+      "choose": "Choose…",
+      "addConfirm": "Add",
+      "remove": "Remove",
+      "total": "Total: {{total}} · Deposit: {{deposit}} · Due: {{balance}}",
+      "deposit": "Deposit",
+      "depositAmount": "Deposit amount",
+      "depositConfirm": "Collect deposit",
+      "refundConfirm": "Return this amount",
+      "method": "Payment method",
+      "editStay": "Edit stay",
+      "room": "Room",
+      "checkout": "Check out",
+      "billedNights": "Nights billed",
+      "billedPassages": "Day-use slots billed",
+      "elapsed": "Elapsed so far: {{count}}",
+      "elapsedRight": "Billing less than the elapsed time requires a manager.",
+      "discount": "Discount (amount)",
+      "balance": "Still to collect: {{balance}}",
+      "checkoutConfirm": "Collect",
+      "invoiced": "Stay {{number}} paid.",
+      "ticketPrint": "Print receipt",
+      "ticketPdf": "PDF receipt",
+      "cancelStay": "Cancel stay",
+      "cancelReason": "Reason for cancelling",
+      "cancelChoose": "A deposit of {{amount}} was received:",
+      "cancelRefund": "Return it to the guest",
+      "cancelKeep": "Keep it",
+      "cancelConfirm": "Confirm cancellation"
+    },
+    "register": {
+      "title": "Guest register",
+      "hint": "Stays, most recent first.",
+      "empty": "No stay.",
+      "search": "Search a name, phone or room…",
+      "arrival": "Arrival",
+      "departure": "Departure",
+      "room": "Room",
+      "guest": "Guest",
+      "identity": "ID document",
+      "kind": "Option",
+      "status": "Status",
+      "total": "Total",
+      "open": "Current",
+      "done": "Paid",
+      "cancelled": "Cancelled"
     }
   },
   "volaille": {

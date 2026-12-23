@@ -5641,6 +5641,15 @@ Nouvelle activité `location`, migration 78. Détail dans `CLAUDE.md` (« Locati
   retard, annulation, anglais, téléphone, inventaire, impression.
 - Non fait : livraison, bon de sortie avant départ, réparation d'un article cassé, calendrier visuel, mode réseau.
 
+## 2026-12-22 — Métier Auberge / petit hôtel
+
+- Nouveau module `auberge` (branche `feat/auberge`, migration 77) : chambres, séjours à la nuit ou au passage, consommations sur la note, avances, registre des clients. Détails dans CLAUDE.md.
+- Vérifié : tests du monorepo (core : 1029), compilation, et un parcours dans le navigateur (chambre, séjour, consommation, encaissement, registre).
+- **Numéro de migration** : d'autres branches métier ouvertes le même jour prennent aussi le 77 ; la dernière fusionnée doit renuméroter (le test d'intégrité exige des identifiants sans trou).
+- Non fait : réservations à l'avance, appareil relié, taxe de séjour, test sur appareil réel.
+
+Fusion de `main` : la migration de l'auberge passe de 77 à 79 (77 matériaux, 78 location).
+
 ## 2026-12-22 — Élevage de volailles
 
 Branche `feat/elevage-volailles` (copie de travail séparée, partie de `feat/gaz-audits` : d'autres sessions codaient en même temps
@@ -5649,7 +5658,7 @@ dans le dossier principal). Demande : « Bandes, mortalité, aliment, ponte, co�
 
 - Choix : les intrants passent par le stock et les achats existants, donc aucun nouveau flux d'argent ; le coût en cours est un actif.
 - Choix (à confirmer par un éleveur) : l'élevage d'avant la ponte n'est pas amorti sur les œufs, il part avec les poules à la réforme.
-- Migration 79 (77 et 78 pris par matériaux et location, fusionnés avant) ; d'autres branches ouvertes utilisent aussi 79 : renuméroter à leur fusion.
+- Migration 80 (77 à 79 pris par matériaux, location et auberge, fusionnés avant) ; d'autres branches ouvertes utilisent aussi 79 : renuméroter à leur fusion.
 - Tests complets : 12 échecs sous charge (délais de 5 s dépassés, plus le numéro de migration 80 corrigé en 77) ; les fichiers
   concernés rejoués seuls passent (40/40).
 - Non fait : essai dans le navigateur (démarrage du serveur d'essai refusé).
