@@ -1,4 +1,5 @@
-import type { Database } from "@gestion-boutique/database";
+import { schema, type Database } from "@gestion-boutique/database";
+import { isNotNull } from "drizzle-orm";
 
 // Point d'extension des charges « à payer » : un module d'activité déclare des charges comptées quand elles sont GAGNÉES
 // (ex. commissions d'un salon) et les dépenses qui ne font que les RÉGLER plus tard. Le compte de résultat compte la
@@ -61,6 +62,15 @@ export async function getSettlingExpenses(db: Database): Promise<Map<number, Pay
   for (const provider of providers.values()) {
     const account = provider.payableAccount();
     for (const id of await provider.settlingExpenseIds(db)) settlements.set(id, account);
+  }
+  // La contre-passation d'un règlement annulé en est un aussi : elle rouvre la dette, elle ne réduit pas les charges.
+  const reversals = await db
+    .select({ id: schema.expenses.id, of: schema.expenses.reversesExpenseId })
+    .from(schema.expenses)
+    .where(isNotNull(schema.expenses.reversesExpenseId));
+  for (const r of reversals) {
+    const account = settlements.get(r.of!);
+    if (account) settlements.set(r.id, account);
   }
   return settlements;
 }

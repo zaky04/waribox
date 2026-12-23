@@ -2018,6 +2018,16 @@ export const MIGRATIONS: Migration[] = [
       "CREATE UNIQUE INDEX idx_gas_cash_closings_session ON gas_cash_closings(session_id)",
     ],
   },
+  {
+    // Gaz : annulation d'une dépense par contre-passation (rien n'est supprimé).
+    id: 83,
+    statements: [
+      "ALTER TABLE expenses ADD COLUMN cancelled_at TEXT",
+      "ALTER TABLE expenses ADD COLUMN cancelled_by INTEGER",
+      "ALTER TABLE expenses ADD COLUMN cancel_reason TEXT",
+      "ALTER TABLE expenses ADD COLUMN reverses_expense_id INTEGER",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

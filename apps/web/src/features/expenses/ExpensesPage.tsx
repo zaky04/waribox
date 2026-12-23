@@ -1,8 +1,11 @@
 import { formatAmount } from "../../lib/format";
 import {
+  cancelExpense,
   createExpense,
   deleteExpense,
-  EXPENSE_CATEGORIES,
+  getExpenseCategories,
+  getExpenseCategoryDisplayName,
+  getSettings,
   getExpensePhotoThreshold,
   getExpenseReceipt,
   hasPermission,
@@ -73,6 +76,11 @@ export function ExpensesPage() {
   const [photoThreshold, setPhotoThreshold] = useState(0);
   const [viewReceipt, setViewReceipt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Dépôt de gaz : une dépense s'annule avec un motif au lieu d'être supprimée.
+  const [sector, setSector] = useState<string | null>(null);
+  const [voiding, setVoiding] = useState<Expense | null>(null);
+  const [voidReason, setVoidReason] = useState("");
+  const [voidError, setVoidError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -108,6 +116,7 @@ export function ExpensesPage() {
 
   useEffect(() => {
     void getExpensePhotoThreshold(db).then(setPhotoThreshold, () => undefined);
+    void getSettings(db).then((s) => setSector(s.sectorType), () => undefined);
   }, [db]);
 
   const startEdit = (expense: Expense) => {
@@ -182,6 +191,29 @@ export function ExpensesPage() {
     await refresh();
   };
 
+  const gasDepot = sector === "gaz";
+  const categories = getExpenseCategories(sector);
+  const closeVoid = () => {
+    setVoiding(null);
+    setVoidReason("");
+    setVoidError(null);
+  };
+
+  const handleVoid = async () => {
+    if (!voiding || !user) return;
+    setVoidError(null);
+    setSaving(true);
+    try {
+      await approval.run((a) => cancelExpense(db, { id: voiding.id, reason: voidReason, userId: user.id, approval: a }, user.permissions));
+      closeVoid();
+      await refresh();
+    } catch (err) {
+      setVoidError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <main style={pageStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
@@ -205,8 +237,8 @@ export function ExpensesPage() {
               placeholder={t("expenses.categoryPlaceholder")}
             />
             <datalist id="expense-categories">
-              {EXPENSE_CATEGORIES.map((c) => (
-                <option key={c} value={c} />
+              {categories.map((c) => (
+                <option key={c} value={c} label={getExpenseCategoryDisplayName(c)} />
               ))}
             </datalist>
           </label>
@@ -288,14 +320,30 @@ export function ExpensesPage() {
           {t("expenses.category")}
           <select style={inputStyle} value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)}>
             <option value="">{t("expenses.all")}</option>
-            {EXPENSE_CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {getExpenseCategoryDisplayName(c)}
               </option>
             ))}
           </select>
         </label>
       </FilterBar>
+
+      {voiding && (
+        <div style={cardStyle}>
+          <strong>{t("expenses.voidTitle", { category: getExpenseCategoryDisplayName(voiding.category), amount: formatAmount(voiding.amount) })}</strong>
+          <p>{t("expenses.voidHint")}</p>
+          <label>
+            {t("expenses.voidReason")}
+            <input style={inputStyle} value={voidReason} onChange={(e) => setVoidReason(e.target.value)} autoFocus />
+          </label>
+          {voidError && <p style={{ color: "var(--color-danger)" }}>{voidError}</p>}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <button style={primaryButtonStyle} onClick={() => void handleVoid()} disabled={saving || !voidReason.trim()}>{t("expenses.voidConfirm")}</button>
+            <button style={primaryButtonStyle} onClick={closeVoid}>{t("expenses.voidClose")}</button>
+          </div>
+        </div>
+      )}
 
       <div className="table-scroll">
         <table style={tableStyle}>
@@ -313,8 +361,12 @@ export function ExpensesPage() {
             {expenses.map((expense) => (
               <tr key={expense.id}>
                 <td style={tdStyle}>{expense.expenseDate}</td>
-                <td style={tdStyle}>{expense.category}</td>
-                <td style={tdStyle}>{formatAmount(expense.amount)}</td>
+                <td style={tdStyle}>
+                  {getExpenseCategoryDisplayName(expense.category)}
+                  {expense.reversesExpenseId != null && <small style={{ display: "block", color: "var(--color-danger)" }}>{t("expenses.reversalTag")}</small>}
+                  {expense.cancelledAt && <small style={{ display: "block", color: "var(--color-danger)" }}>{t("expenses.cancelled", { reason: expense.cancelReason ?? "" })}</small>}
+                </td>
+                <td style={{ ...tdStyle, textDecoration: expense.cancelledAt ? "line-through" : undefined }}>{formatAmount(expense.amount)}</td>
                 <td style={tdStyle}>
                   {expense.note ?? "—"}
                   {expense.hasReceipt ? (
@@ -326,7 +378,7 @@ export function ExpensesPage() {
                 </td>
                 <td style={tdStyle}>{userName(expense.userId)}</td>
                 <td style={tdStyle}>
-                  {(canEdit || canDelete) && (
+                  {(canEdit || canDelete) && !expense.cancelledAt && expense.reversesExpenseId == null && (
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                       {canEdit && (
                         <button
@@ -347,9 +399,14 @@ export function ExpensesPage() {
                           fontSize: 14,
                           cursor: "pointer",
                         }}
-                        onClick={() => handleDelete(expense)}
+                        onClick={() => {
+                          if (!gasDepot) return void handleDelete(expense);
+                          closeVoid();
+                          setVoiding(expense);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
                       >
-                        {t("expenses.delete")}
+                        {gasDepot ? t("expenses.void") : t("expenses.delete")}
                       </button>
                       )}
                     </div>

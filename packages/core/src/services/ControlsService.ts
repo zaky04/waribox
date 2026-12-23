@@ -467,7 +467,7 @@ export async function getControlsReport(db: Database, range: ControlsRange, stor
     }
     if (a.action === "approval_failed" && a.userId != null) emp(a.userId).failedApprovals++;
     else if (a.action === "update_product" && a.userId != null && meta.changes && (meta.changes.salePrice || meta.changes.purchasePrice)) emp(a.userId).priceChanges++;
-    else if ((a.action === "update_expense" || a.action === "delete_expense") && a.userId != null) emp(a.userId).expenseEdits++;
+    else if ((a.action === "update_expense" || a.action === "delete_expense" || a.action === "cancel_expense") && a.userId != null) emp(a.userId).expenseEdits++;
     else if (a.action === "create_sale" && a.userId != null && meta.unauthorizedDiscount > 0) {
       emp(a.userId).unauthorizedDiscountTotal += meta.unauthorizedDiscount;
       if (meta.discountApprovedBy != null) emp(meta.discountApprovedBy).approvalsGiven++;

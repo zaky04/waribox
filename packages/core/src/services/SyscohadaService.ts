@@ -496,8 +496,12 @@ export async function getJournalTresorerie(
     const mapping = expenseAccountByCategory.get(e.category);
     const account: SyscohadaAccount =
       settlements.get(e.id) ?? (mapping ? { code: mapping.accountCode, label: mapping.accountLabel } : accounts.defaultExpenseAccount);
-    lines.push(line(e.expenseDate, piece, account, libelle, e.amount, 0));
-    lines.push(line(e.expenseDate, piece, treasuryAccount(accounts, e.paymentMethod), libelle, 0, e.amount));
+    // Une contre-passation (montant négatif) inverse les deux comptes : un journal n'a pas de montants négatifs.
+    const reversal = e.amount < 0;
+    const amount = Math.abs(e.amount);
+    const treasury = treasuryAccount(accounts, e.paymentMethod);
+    lines.push(line(e.expenseDate, piece, reversal ? treasury : account, libelle, amount, 0));
+    lines.push(line(e.expenseDate, piece, reversal ? account : treasury, libelle, 0, amount));
   }
 
   for (const r of creditRepayments) {

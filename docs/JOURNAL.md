@@ -5693,3 +5693,13 @@ caisse, retrait et bilan, validation, dépense refusée, restriction du Gérant,
 Pas fait : compte 104 non validé par un comptable ; retraits absents du dossier comptable Excel ; la clôture depuis Mobile
 Money demande les totaux mais n'affiche pas leur récapitulatif ; une dépense saisie sur un appareil relié est acceptée par le
 Maître même si sa journée est validée (`applyExpenseCreated` ne contrôle pas le verrou).
+
+## 2026-12-23 — Gaz : trois corrections anti-fraude (dépenses, carburant, stock bas)
+
+Fait : au dépôt de gaz une dépense s'annule au lieu d'être supprimée (contre-passation négative datée du jour, migration
+83), y compris quand on annule une commission de livreur, une avance ou une fiche de paie ; alerte « dépense annulée » ;
+catégorie « Carburant » (l'indicateur carburant ne reconnaît que le nom) ; alerte de stock bas des bouteilles au
+propriétaire, une fois par passage sous le seuil (elle n'existait pas : seulement un envoi WhatsApp manuel depuis Stock).
+Choix à connaître : les espèces annulées reviennent au tiroir de qui avait saisi la dépense, pas de qui annule.
+Pas fait : salon, lavage et grossiste gardent la suppression (hors dépôt de gaz) ; une dépense venue d'un appareil relié
+et annulée sur le Maître n'est pas renvoyée à cet appareil.

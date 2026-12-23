@@ -1,6 +1,7 @@
 import {
   collectAggregateAlerts,
   collectEventAlerts,
+  collectGasLowStockAlerts,
   collectLoanReminderAlerts,
   getSettings,
   isAlertSeverity,
@@ -51,7 +52,10 @@ export function useAlertDispatcher(db: Database): void {
             },
           });
           // Dépôt de gaz : une alerte par bouteille prêtée et non rendue au bout du délai (48 h par défaut).
-          if (settings.sectorType === "gaz") await collectLoanReminderAlerts(db, options);
+          if (settings.sectorType === "gaz") {
+            await collectLoanReminderAlerts(db, options);
+            await collectGasLowStockAlerts(db, options);
+          }
           await queueDailySummaryIfDue(db, { time: settings.dailySummaryTime, businessName: settings.businessName });
           await queueReminderDigest(db, new Date(), settings.businessName);
         }

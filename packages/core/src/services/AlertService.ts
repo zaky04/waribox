@@ -81,6 +81,9 @@ export function eventAlertFromAudit(row: AuditRowLite, names: Map<number, string
   if (row.action === "delete_expense") {
     return { severity: "warning", text: t("alerts.event.expenseDeleted", { amount: money(meta.amount), category: String(meta.category ?? ""), who }) };
   }
+  if (row.action === "cancel_expense") {
+    return { severity: "warning", text: t("alerts.event.expenseCancelled", { amount: money(meta.amount), category: String(meta.category ?? ""), who, reason: String(meta.reason ?? "—") }) };
+  }
   // Une correction de libellé ou de note ne réveille personne ; un montant, une date ou un mode changé, si.
   if (row.action === "update_expense") {
     const before = meta.before as { amount?: number; expenseDate?: string } | null | undefined;
