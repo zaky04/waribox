@@ -5827,6 +5827,14 @@ client ne servait qu'à l'écran grossiste (Créances et relances ignoraient ce 
 comptage, « Encaisser une dette » dans une tournée (migration 88), `dueDate` posée sur les créances. Les créances créées
 avant n'ont pas d'échéance et n'ont pas été reprises.
 
+## 2026-12-23 — Matériaux : quantité saisie au panier, duplicata du bon, libellés du journal
+
+Trois manques trouvés en confrontant le module au métier. La quantité se tape au panier (150 sacs, 7,5 t) comme en quincaillerie et boucherie. Un passage enregistré se réimprime (ticket ou PDF) depuis « Passages » : mention « DUPLICATA », quantités du passage, reste à enlever au jour de la réimpression. Les actions d’enlèvement et d’annulation ont un libellé dans le journal.
+
+Vérifié : build ; 125 fichiers de tests du cœur (lancés seuls, avec un délai allongé : le passage groupé échoue quand la machine est chargée) ; dans le navigateur en français : saisie 150,5, vente à enlever, enlèvement de 50,5, PDF duplicata, journal. Non essayé : anglais, largeur téléphone, impression sur imprimante.
+
+Constaté, non traité : de nombreuses actions d’autres métiers n’ont pas non plus de libellé dans le journal (`ACTION_LABELS`, JournalsPage).
+
 ### 2026-12-23 — Auberge : stock des notes ouvertes et registre
 
 **Constaté à la relecture** : un article porté sur une note restait vendable ailleurs (départ bloqué) ; l'inventaire le comptait

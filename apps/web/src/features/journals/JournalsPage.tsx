@@ -175,6 +175,8 @@ export function JournalsPage() {
     gas_day_reopened: t("journals.actionLabels.gas_day_reopened"),
     gas_mobile_gap: t("journals.actionLabels.gas_mobile_gap"),
     cancel_vat_payment: t("journals.actionLabels.cancel_vat_payment"),
+    materiaux_pickup: t("journals.actionLabels.materiaux_pickup"),
+    materiaux_pickup_cancel: t("journals.actionLabels.materiaux_pickup_cancel"),
   };
 
   const refreshReference = useCallback(async () => {

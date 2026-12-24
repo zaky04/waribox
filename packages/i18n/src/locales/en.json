@@ -837,6 +837,8 @@
       "save_mobile_money_operator": "Mobile Money account saved",
       "record_mobile_money": "Mobile Money transaction",
       "cancel_mobile_money": "Mobile Money transaction cancelled",
+      "materiaux_pickup": "Pickup recorded",
+      "materiaux_pickup_cancel": "Pickup cancelled",
       "record_owner_withdrawal": "Owner withdrawal",
       "cancel_owner_withdrawal": "Owner withdrawal cancelled",
       "gas_day_reopened": "Day reopened",
@@ -6751,7 +6753,10 @@
       "taken": "Collected today",
       "remaining": "Left to collect",
       "nothing": "Everything has been collected.",
-      "signature": "Signature:"
+      "signature": "Signature:",
+      "duplicate": "DUPLICATE of {{date}}",
+      "takenThen": "Collected on that visit",
+      "remainingOn": "Left to collect as of {{date}}"
     },
     "errors": {
       "customerRequired": "Choose a customer: what is left to collect must be in their name.",
