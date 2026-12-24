@@ -7,7 +7,7 @@ import { todayISO } from "../../domain/expiry";
 import { getBalanceSheet } from "../../services/AccountingService";
 import { eventAlertFromAudit } from "../../services/AlertService";
 import { closeSession, getActiveSession, getExpectedCashAmount, openSession } from "../../services/CashSessionService";
-import { createExpense, deleteExpense, updateExpense } from "../../services/ExpensesService";
+import { cancelExpense, createExpense, updateExpense } from "../../services/ExpensesService";
 import { cancelOwnerWithdrawal, recordOwnerWithdrawal } from "../../services/OwnerWithdrawalsService";
 import { updateSettings } from "../../services/SettingsService";
 import { getJournalTresorerie } from "../../services/SyscohadaService";
@@ -92,8 +92,8 @@ describe("dépenses : alertes et journée verrouillée", () => {
     expect(eventAlertFromAudit(await lastAudit("update_expense"), new Map())).toBeNull();
     await updateExpense(db(), e.id, { amount: 800, userId: biz.admin.id }, perms());
     expect(eventAlertFromAudit(await lastAudit("update_expense"), new Map())).not.toBeNull();
-    await deleteExpense(db(), e.id, perms(), biz.admin.id);
-    expect(eventAlertFromAudit(await lastAudit("delete_expense"), new Map())).not.toBeNull();
+    await cancelExpense(db(), { id: e.id, reason: "erreur", userId: biz.admin.id }, perms());
+    expect(eventAlertFromAudit(await lastAudit("cancel_expense"), new Map())).not.toBeNull();
   });
 
   it("une journée validée refuse ajout, correction et suppression, jusqu'à sa réouverture", async () => {
@@ -102,13 +102,13 @@ describe("dépenses : alertes et journée verrouillée", () => {
     await sign();
     await expect(expense(500)).rejects.toThrow();
     await expect(updateExpense(db(), e.id, { amount: 1 }, perms())).rejects.toThrow();
-    await expect(deleteExpense(db(), e.id, perms(), biz.admin.id)).rejects.toThrow();
+    await expect(cancelExpense(db(), { id: e.id, reason: "erreur", userId: biz.admin.id }, perms())).rejects.toThrow();
     const reopen = { storeId: biz.storeId, day: today(), reason: "ticket oublié", userId: biz.admin.id };
     await expect(reopenGasDay(db(), reopen, DEFAULT_ROLES.gerant.permissions)).rejects.toThrow();
     await expect(reopenGasDay(db(), { ...reopen, reason: " " }, perms())).rejects.toThrow();
     await reopenGasDay(db(), reopen, perms());
     await expense(500);
-    await deleteExpense(db(), e.id, perms(), biz.admin.id);
+    await cancelExpense(db(), { id: e.id, reason: "erreur", userId: biz.admin.id }, perms());
     await sign(); // revalidation de la même journée
     await expect(expense(100)).rejects.toThrow();
   });

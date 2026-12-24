@@ -59,7 +59,8 @@ const sell = (lines: { variant: number; quantity: number; unitPrice: number; dis
     },
     perms(),
   );
-const itemsOf = (saleId: number) => device.db!.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, saleId));
+const itemsOf = async (saleId: number) =>
+  (await device.db!.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, saleId))).map((item) => ({ ...item, name: `Article ${item.variantId}` }));
 const refund = (saleId: number, items: { saleItemId: number; quantity: number }[]) =>
   createRefund(useDevice(device), { saleId, items: items.map((i) => ({ ...i, restock: false })), reason: "retour", method: "cash", userId: biz.admin.id }, perms());
 

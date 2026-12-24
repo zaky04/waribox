@@ -100,7 +100,15 @@ promotions, etc.), miroir des services de `packages/core`.
   `journals.actionLabels` (testé) ; l’écran Journaux construit sa table depuis cette liste.
 - **Journée verrouillée** ([dayLocks.ts](packages/core/src/services/dayLocks.ts), neutre) : un module déclare `registerDayLock` ;
   les dépenses (ajout, correction, suppression, y compris celles des versements de commission et de paie) appellent
-  `assertDayOpen` / `assertExpenseDayOpen`. Tout nouveau `delete` sur `expenses` doit le faire aussi.
+  `assertDayOpen`. Tout nouveau `delete` ou contre-passation sur `expenses` doit le faire aussi.
+- **Annulation d'une dépense (dépôt de gaz, migration 87)** : `deleteExpense` refuse ; `cancelExpense` (droit
+  `delete_expenses`, motif, même plafond d'approbation) marque la ligne (`cancelled_at`, motif, auteur) et ajoute une
+  **contre-passation** : dépense et paiement `expense` de montant **négatif**, datés du jour (`reverses_expense_id`). Les
+  lecteurs qui additionnent se compensent seuls ; le journal SYSCOHADA inverse débit / crédit. Les espèces reviennent au
+  tiroir de la personne qui avait **saisi** la dépense. Ni l'une ni l'autre ligne ne se modifie. Les annulations de
+  versement (commission de livreur, avance, fiche de paie) passent par `reverseExpenseInTransaction` ;
+  `getSettlingExpenses` range la contre-passation d'un règlement avec le règlement. Exige la journée d'origine ET celle
+  du jour ouvertes. Les autres activités gardent la suppression.
 - **Solde de stock jamais stocké** : toujours recalculé depuis le grand livre
   `stock_movements` (`SUM(quantity_delta)`), comme en comptabilité. Idem pour
   le solde par lot (`stock_batches`).
@@ -634,7 +642,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (tout le reste). La page exige une caisse ouverte. Limites : Maître seulement (tables hors instantané), aucun barème de
   commission calculé, les ventes payées « mobile money » n'entrent pas dans le solde de l'agent, pas de ticket.
 - **Grossiste / demi-gros** ([modules/grossiste](packages/core/src/modules/grossiste), activité `grossiste`, onglets Encours
-  clients / Commandes / Tournées / Commerciaux, migration 81). **Crédit** : le plafond reste celui du cœur ; une créance
+  clients / Commandes / Tournées / Commerciaux, migrations 81 et 88). **Crédit** : le plafond reste celui du cœur ; une créance
   échue (date de la créance + délai du client, sinon réglage, 30 j) fait tomber le droit à zéro, donc **accord d'un
   responsable** pour tout nouveau crédit (point d'extension neutre `registerCreditBlockRule`,
   [creditRules.ts](packages/core/src/services/creditRules.ts), lu par `checkCreditApproval`). **Tournées** : commandes en
@@ -648,6 +656,12 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   verrouillée). Le commercial d'une vente = celui de la commande, sinon de la fiche client. Limites : Maître seulement
   (tables hors instantané, une vente d'appareil relié n'est pas commissionnée), pas de PIN du livreur, pas de tarif de gros
   par quantité ni de cartons, chargement depuis la surface de vente uniquement.
+  **Échéance** : chaque créance d'un grossiste reçoit `dueDate` à sa création (`registerCreditDueRule`, aussi à la
+  réception d'une vente d'appareil relié) : Créances, relances et encours voient le même retard ; changer le délai ne
+  déplace pas les créances ouvertes (celles d'avant la migration 88 restent sans échéance). **Dette encaissée en tournée**
+  (`collectDebtOnTour`, `grossiste_tour_repayments`) : règlement ordinaire au nom du livreur, les espèces restent à
+  remettre (`registerRepaymentDrawerExclusion`). **Inventaire** : le comptage de la surface indique les quantités à bord,
+  à ajouter.
 - **Élevage de volailles** ([modules/volaille](packages/core/src/modules/volaille), activité `volaille`, onglets « Bandes » / « Plateaux et gros »,
   migration 82 : `poultry_flocks`, `poultry_operations`). **Aucun argent ne passe par le module** : poussins, aliment et soins
   sont des produits achetés normalement puis SORTIS du stock vers une bande (réserve puis surface, FEFO, lots périmés exclus) ;
@@ -787,8 +801,12 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   sur clic seulement. **Clôture de caisse** (`GasCashClosing.ts`, point d'extension neutre `registerCashCloseExtension`,
   dans la transaction de clôture) : totaux Wave / Orange Money / MTN obligatoires (comparés aux ventes mobiles de la
   boutique depuis l'ouverture, sans bloquer, alerte `gas_mobile_gap`), détail des billets facultatif mais égal au montant
-  compté ; table `gas_cash_closings`. Alertes au propriétaire : dépense supprimée, ou modifiée en montant ou en date
-  (pas un changement de mode de paiement seul).
+  compté ; table `gas_cash_closings`. Alertes au propriétaire : dépense annulée (avec motif), ou modifiée en montant ou
+  en date (pas un changement de mode de paiement seul). **Carburant** : catégorie proposée au dépôt de gaz
+  (`getExpenseCategories`), stockée « Carburant », affichée traduite. **Stock bas** (`GasStockAlerts.ts`, appelé par
+  `useAlertDispatcher`, Maître ou Solo) : pleines d'une boutique (réserve comprise) ≤ seuil du produit (seuil 0 = rien),
+  une alerte par passage sous le seuil (`__alert_state`, clé `gaslow:`) ; une baisse et une remontée entre deux passages
+  (60 s) ou application fermée ne se voient pas.
   **Audits et indicateurs** ([GasAuditService.ts](packages/core/src/modules/gas/GasAuditService.ts), onglet « Audits », droit
   `approve_actions`, migration 76) : tout est une **lecture calculée** sur les lots précédents (comptage du soir, sessions de
   caisse, tournées et leurs écarts, paiements mobiles, coffre, dépenses, dettes fournisseurs, parc, paie) ; seules deux choses se

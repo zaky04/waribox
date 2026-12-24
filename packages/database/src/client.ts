@@ -2170,6 +2170,30 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE couture_orders ADD COLUMN reminded_at TEXT",
     ],
   },
+  {
+    // Gaz : annulation d'une dépense par contre-passation (rien n'est supprimé).
+    id: 87,
+    statements: [
+      "ALTER TABLE expenses ADD COLUMN cancelled_at TEXT",
+      "ALTER TABLE expenses ADD COLUMN cancelled_by INTEGER",
+      "ALTER TABLE expenses ADD COLUMN cancel_reason TEXT",
+      "ALTER TABLE expenses ADD COLUMN reverses_expense_id INTEGER",
+    ],
+  },
+  {
+    // Grossiste : anciennes dettes encaissées pendant une tournée.
+    id: 88,
+    statements: [
+      `CREATE TABLE grossiste_tour_repayments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tour_id INTEGER NOT NULL,
+        repayment_id INTEGER NOT NULL UNIQUE,
+        driver_cash REAL NOT NULL DEFAULT 0,
+        settlement_id INTEGER
+      )`,
+      "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

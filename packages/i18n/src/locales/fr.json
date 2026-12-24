@@ -841,6 +841,7 @@
       "cancel_owner_withdrawal": "Retrait du propriétaire annulé",
       "gas_day_reopened": "Journée rouverte",
       "gas_mobile_gap": "Écart sur les paiements mobiles",
+      "cancel_expense": "Dépense annulée",
       "materiaux_pickup": "Enlèvement enregistré",
       "materiaux_pickup_cancel": "Enlèvement annulé",
       "add_couture_deposit": "Acompte de couture encaissé",
@@ -988,7 +989,8 @@
       "update_repair": "Réparation d'appareil modifiée",
       "upsert_gas_profile": "Fiche bouteille de gaz enregistrée",
       "wash_ticket_status": "Statut d'un véhicule changé",
-      "wash_ticket_update": "Prestations ou laveur d'un véhicule modifiés"
+      "wash_ticket_update": "Prestations ou laveur d'un véhicule modifiés",
+      "grossiste_tour_repayment": "Dette encaissée en tournée"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1385,7 +1387,19 @@
       "categoryRequired": "La catégorie est requise.",
       "amountPositive": "Le montant doit être supérieur à zéro.",
       "saveFailed": "Impossible d'enregistrer la dépense."
-    }
+    },
+    "categories": {
+      "fuel": "Carburant"
+    },
+    "reversalNote": "Annulation de la dépense n° {{id}} : {{reason}}",
+    "void": "Annuler la dépense",
+    "voidTitle": "Annuler la dépense « {{category}} » ({{amount}})",
+    "voidHint": "Rien n'est supprimé : la dépense reste visible et une ligne inverse datée d'aujourd'hui retire son effet.",
+    "voidReason": "Motif de l'annulation",
+    "voidConfirm": "Confirmer l'annulation",
+    "voidClose": "Fermer",
+    "cancelled": "Annulée : {{reason}}",
+    "reversalTag": "Annulation"
   },
   "suppliers": {
     "title": "Fournisseurs",
@@ -2399,6 +2413,12 @@
       "cancelReasonRequired": "Indiquez le motif de l'annulation.",
       "notFound": "Retrait introuvable.",
       "alreadyCancelled": "Ce retrait est déjà annulé."
+    },
+    "expenses": {
+      "notFound": "Dépense introuvable.",
+      "reasonRequired": "Indiquez le motif.",
+      "cancelInstead": "Une dépense d'un dépôt de gaz ne se supprime pas : annulez-la avec un motif.",
+      "cancelledFrozen": "Cette dépense est annulée (ou en annule une autre) : elle ne se modifie plus."
     }
   },
   "whatsapp": {
@@ -3116,7 +3136,7 @@
     "checkAll": "Tout cocher",
     "uncheckAll": "Tout décocher",
     "sensitive": "droit sensible",
-    "delete_expenses": "Supprimer des dépenses",
+    "delete_expenses": "Supprimer ou annuler des dépenses",
     "adjust_loyalty_points": "Ajuster à la main les points de fidélité",
     "approve_refunds": "Approuver les remboursements",
     "approve_stock": "Approuver les mouvements de stock",
@@ -3450,7 +3470,9 @@
       "expenseDeleted": "Dépense supprimée : {{amount}} ({{category}}) — {{who}}.",
       "expenseEdited": "Dépense modifiée : {{before}} → {{amount}} ({{category}}) — {{who}}.",
       "dayReopened": "Journée du {{day}} rouverte ({{reason}}) — {{who}}.",
-      "mobileGap": "Paiements mobiles : écart de {{difference}} à la clôture de caisse — {{who}}."
+      "mobileGap": "Paiements mobiles : écart de {{difference}} à la clôture de caisse — {{who}}.",
+      "expenseCancelled": "Dépense annulée : {{amount}} ({{category}}) par {{who}}. Motif : {{reason}}",
+      "gasLowStock": "Stock bas : {{product}}, {{count}} pleine(s) pour un seuil de {{threshold}} ({{store}})."
     },
     "test": "Test d'alerte WariBox : si vous lisez ce message, l'envoi automatique fonctionne.",
     "backupNotRestorable": "ATTENTION : la sauvegarde {{file}} a été écrite mais le test de restauration a échoué ({{reason}}). Ne comptez pas dessus ; relancez une sauvegarde."
@@ -6739,7 +6761,15 @@
       "status": {
         "open": "En cours",
         "closed": "Clôturée"
-      }
+      },
+      "collect": "Encaisser une dette",
+      "collected": "Dettes encaissées",
+      "collectedDone": "Dette encaissée.",
+      "debt": "Dette à encaisser",
+      "pickDebt": "Choisir la facture",
+      "dueOn": "échéance {{date}}",
+      "collectAmount": "Montant reçu",
+      "confirmCollect": "Enregistrer le paiement"
     },
     "commissions": {
       "title": "Commerciaux et commissions",
@@ -6802,7 +6832,11 @@
       "nothingToSettle": "Ce livreur n'a pas d'espèces à remettre.",
       "payTooMuch": "Le montant dépasse ce qui est dû ({{due}}).",
       "payoutNotFound": "Versement introuvable ou déjà annulé.",
-      "expenseLocked": "Cette dépense est un versement de commission : annulez-le depuis « Commerciaux »."
+      "expenseLocked": "Cette dépense est un versement de commission : annulez-le depuis « Commerciaux ».",
+      "method": "Mode de paiement non accepté."
+    },
+    "inventory": {
+      "onBoard": "{{quantity}} à bord d’une tournée : à ajouter à votre comptage"
     }
   },
   "materiaux": {

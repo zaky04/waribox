@@ -46,3 +46,18 @@ export async function getDrawerExcludedPayments(db: Database, payments: Paramete
   for (const exclusion of drawerExclusions.values()) for (const id of await exclusion(db, payments)) excluded.add(id);
   return excluded;
 }
+
+// Même principe pour les règlements de créances, lus dans leur propre table (ex. dette encaissée par un livreur).
+export type RepaymentDrawerExclusion = (db: Database, repaymentIds: number[]) => Promise<number[]>;
+
+const repaymentExclusions = new Map<string, RepaymentDrawerExclusion>();
+
+export function registerRepaymentDrawerExclusion(moduleId: string, exclusion: RepaymentDrawerExclusion): void {
+  repaymentExclusions.set(moduleId, exclusion);
+}
+
+export async function getDrawerExcludedRepayments(db: Database, repaymentIds: number[]): Promise<Set<number>> {
+  const excluded = new Set<number>();
+  for (const exclusion of repaymentExclusions.values()) for (const id of await exclusion(db, repaymentIds)) excluded.add(id);
+  return excluded;
+}

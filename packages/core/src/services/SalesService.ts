@@ -1,4 +1,5 @@
 import { getAuthorizedUnitPrices, getSalePrepayment, getStockExemptVariants, runSaleExtensions, runSaleHooks } from "./saleExtensions";
+import { creditDueDate } from "./creditRules";
 import { roundMoney } from "../domain/money";
 import { computeTaxAmount, saleTaxTotal } from "../domain/tax";
 import { packColumns, type PackInput } from "../domain/pack";
@@ -452,6 +453,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         originalAmount: roundMoney(total - covered),
         remainingBalance: roundMoney(total - covered),
         status: "open",
+        dueDate: await creditDueDate(db, customerId!),
         approvedBy: creditApprovedBy ?? undefined,
       });
       creditEvent = { syncId: creditSyncId, originalAmount: roundMoney(total - covered), remainingBalance: roundMoney(total - covered), storeId: input.storeId };

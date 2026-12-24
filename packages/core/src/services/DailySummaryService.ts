@@ -125,7 +125,8 @@ export async function getDailySummary(db: Database, date: string, storeId?: numb
     lossValue: roundMoney(lossValue),
     entryCount,
     entryValue: roundMoney(entryValue),
-    expensesCount: dayExpenses.length,
+    // Ni les dépenses annulées ni leur contre-passation ne comptent comme des dépenses du jour (le total les compense).
+    expensesCount: dayExpenses.filter((e) => !e.cancelledAt && e.reversesExpenseId == null).length,
     expensesTotal: roundMoney(dayExpenses.reduce((sum, e) => sum + e.amount, 0)),
     cashSessionsClosed: daySessions.length,
     cashVariance: roundMoney(daySessions.reduce((sum, c) => sum + (c.closingAmount! - c.expectedAmount!), 0)),

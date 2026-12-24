@@ -8,7 +8,7 @@ import { roundMoney } from "../../domain/money";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { logAction } from "../../services/AuditService";
-import { registerCreditBlockRule } from "../../services/creditRules";
+import { registerCreditBlockRule, registerCreditDueRule } from "../../services/creditRules";
 import { getSettings } from "../../services/SettingsService";
 
 export const GROSSISTE_MODULE_ID = "grossiste";
@@ -114,10 +114,11 @@ export interface ClientAccount {
 
 const DAY = 86_400_000;
 
+const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+
 function dueDayOf(credit: { dueDate: string | null; createdAt: string }, termDays: number): string {
   if (credit.dueDate) return credit.dueDate.slice(0, 10);
-  const created = utcToLocalDay(credit.createdAt);
-  return new Date(Date.parse(`${created}T00:00:00Z`) + termDays * DAY).toISOString().slice(0, 10);
+  return addDays(utcToLocalDay(credit.createdAt), termDays);
 }
 
 /** Encours, plafond et retard de chaque client (ou d'un seul). */
@@ -159,4 +160,13 @@ export async function listClientAccounts(db: Database, customerId?: number): Pro
 registerCreditBlockRule(GROSSISTE_MODULE_ID, async (db, customerId) => {
   if (!(await isGrossiste(db))) return false;
   return ((await listClientAccounts(db, customerId))[0]?.overdue ?? 0) > 0;
+});
+
+// L'échéance est posée sur la créance : Créances, relances et encours voient le même retard. Changer ensuite le délai du
+// client ne déplace pas les créances déjà ouvertes.
+registerCreditDueRule(GROSSISTE_MODULE_ID, async (db, customerId, createdAt) => {
+  if (!(await isGrossiste(db))) return null;
+  const profile = await db.select().from(schema.grossisteClients).where(eq(schema.grossisteClients.customerId, customerId)).get();
+  const term = profile?.paymentTermDays ?? (await getSettings(db)).grossistePaymentTermDays;
+  return addDays(createdAt ? utcToLocalDay(createdAt) : todayISO(), term);
 });
