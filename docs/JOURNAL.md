@@ -5802,3 +5802,11 @@ propriétaire, une fois par passage sous le seuil (elle n'existait pas : seuleme
 Choix à connaître : les espèces annulées reviennent au tiroir de qui avait saisi la dépense, pas de qui annule.
 Pas fait : salon, lavage et grossiste gardent la suppression (hors dépôt de gaz) ; une dépense venue d'un appareil relié
 et annulée sur le Maître n'est pas renvoyée à cet appareil.
+
+## 2026-12-23 — Grossiste, lot 1 : inventaire en tournée, dettes encaissées en route, échéances
+
+Trois manques qui faussaient des chiffres : le comptage d'inventaire signalait comme manquante la marchandise partie en
+camion ; une ancienne dette encaissée par le livreur, saisie dans Créances, entrait aussitôt dans un tiroir ; le délai du
+client ne servait qu'à l'écran grossiste (Créances et relances ignoraient ce retard). Corrigés : ligne « à bord » au
+comptage, « Encaisser une dette » dans une tournée (migration 88), `dueDate` posée sur les créances. Les créances créées
+avant n'ont pas d'échéance et n'ont pas été reprises.

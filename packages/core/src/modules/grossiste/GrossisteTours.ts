@@ -1,8 +1,8 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
-import { registerDrawerExclusion, registerPaymentKind } from "../../domain/paymentKinds";
+import { and, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
+import { registerDrawerExclusion, registerPaymentKind, registerRepaymentDrawerExclusion } from "../../domain/paymentKinds";
 import { inChunks } from "../../domain/periodReads";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly, isRelayDevice } from "../../domain/relayGuard";
@@ -11,6 +11,7 @@ import { assertValidAmount } from "../../domain/validation";
 import { variantDisplayName } from "../../domain/variantGrid";
 import type { ApprovalInput } from "../../services/ApprovalService";
 import { logAction } from "../../services/AuditService";
+import { recordCreditRepayment } from "../../services/CreditsService";
 import { createSale, type PaymentMethod } from "../../services/SalesService";
 import { registerSaleHook } from "../../services/saleExtensions";
 import { ensureLocationsForStore, getSellableQuantity } from "../../services/StockService";
@@ -28,6 +29,13 @@ registerDrawerExclusion(GROSSISTE_MODULE_ID, async (db, payments) => {
   );
   const out = new Set(tourSales.map((s) => s.saleId));
   return payments.filter((p) => p.referenceType === "sale" && out.has(p.referenceId)).map((p) => p.id);
+});
+
+registerRepaymentDrawerExclusion(GROSSISTE_MODULE_ID, async (db, repaymentIds) => {
+  const rows = await inChunks(repaymentIds, (chunk) =>
+    db.select({ id: schema.grossisteTourRepayments.repaymentId }).from(schema.grossisteTourRepayments).where(inArray(schema.grossisteTourRepayments.repaymentId, chunk)),
+  );
+  return rows.map((r) => r.id);
 });
 
 export interface OrderItem {
@@ -388,14 +396,79 @@ export interface TourDetail {
   lines: { variantId: number; name: string; onBoard: number; free: number; price: number }[];
   orders: OrderRow[];
   cashDue: number;
+  /** Anciennes dettes encaissées pendant cette tournée. */
+  collected: { id: number; customerName: string; amount: number; method: string }[];
 }
 
+export interface CollectableDebt {
+  creditId: number;
+  customerName: string;
+  reference: string;
+  remaining: number;
+  dueDate: string | null;
+}
+
+/** Créances ouvertes de la boutique, que le livreur peut encaisser. */
+export async function listCollectableDebts(db: Database, storeId: number): Promise<CollectableDebt[]> {
+  const credits = await db
+    .select({ credit: schema.customerCredits, customerName: schema.customers.fullName, reference: schema.sales.number })
+    .from(schema.customerCredits)
+    .innerJoin(schema.customers, eq(schema.customers.id, schema.customerCredits.customerId))
+    .leftJoin(schema.sales, eq(schema.sales.id, schema.customerCredits.saleId))
+    .where(and(eq(schema.customerCredits.storeId, storeId), ne(schema.customerCredits.status, "settled")));
+  return credits
+    .filter((c) => c.credit.remainingBalance > 0.005)
+    .map((c) => ({ creditId: c.credit.id, customerName: c.customerName, reference: c.reference ?? "", remaining: c.credit.remainingBalance, dueDate: c.credit.dueDate }))
+    .sort((a, b) => a.customerName.localeCompare(b.customerName) || a.creditId - b.creditId);
+}
+
+/**
+ * Le livreur encaisse une ancienne dette : c'est un règlement ordinaire (au nom du livreur), mais les espèces restent
+ * à remettre au retour au lieu d'entrer aussitôt dans un tiroir.
+ */
+export async function collectDebtOnTour(
+  db: Database,
+  input: { tourId: number; creditId: number; amount: number; method: Exclude<PaymentMethod, "credit">; userId: number },
+  actingPermissions: PermissionSet,
+): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  if (!["cash", "mobile_money", "card"].includes(input.method)) throw new Error(t("grossiste.errors.method"));
+  const tour = await db.select().from(schema.grossisteTours).where(eq(schema.grossisteTours.id, input.tourId)).get();
+  if (!tour || tour.status !== "open") throw new Error(t("grossiste.errors.tourNotOpen"));
+  await recordCreditRepayment(
+    db,
+    { creditId: input.creditId, amount: input.amount, method: input.method, userId: tour.driverId },
+    actingPermissions,
+    async (repayment) => {
+      const current = await db.select({ status: schema.grossisteTours.status, storeId: schema.grossisteTours.storeId }).from(schema.grossisteTours).where(eq(schema.grossisteTours.id, tour.id)).get();
+      const credit = await db.select({ storeId: schema.customerCredits.storeId }).from(schema.customerCredits).where(eq(schema.customerCredits.id, input.creditId)).get();
+      if (current?.status !== "open") throw new Error(t("grossiste.errors.tourNotOpen"));
+      if (credit?.storeId !== current.storeId) throw new Error(t("coreErrors.credits.notFound"));
+      await db.insert(schema.grossisteTourRepayments).values({ tourId: tour.id, repaymentId: repayment.id, driverCash: input.method === "cash" ? repayment.amount : 0 });
+    },
+  );
+  await logAction(db, { userId: input.userId, action: "grossiste_tour_repayment", entity: "grossiste_tour", entityId: tour.id, metadata: { creditId: input.creditId, amount: input.amount, method: input.method } });
+}
+
+/** Espèces que le livreur détient : ventes et dettes encaissées dehors, pas encore remises. */
 async function cashDueOf(db: Database, storeId: number, driverId: number) {
-  return db
+  const mine = and(eq(schema.grossisteTours.storeId, storeId), eq(schema.grossisteTours.driverId, driverId));
+  const sales = await db
     .select({ id: schema.grossisteSales.id, cash: schema.grossisteSales.driverCash })
     .from(schema.grossisteSales)
     .innerJoin(schema.grossisteTours, eq(schema.grossisteTours.id, schema.grossisteSales.tourId))
-    .where(and(eq(schema.grossisteTours.storeId, storeId), eq(schema.grossisteTours.driverId, driverId), isNull(schema.grossisteSales.settlementId)));
+    .where(and(mine, isNull(schema.grossisteSales.settlementId)));
+  const debts = await db
+    .select({ id: schema.grossisteTourRepayments.id, cash: schema.grossisteTourRepayments.driverCash })
+    .from(schema.grossisteTourRepayments)
+    .innerJoin(schema.grossisteTours, eq(schema.grossisteTours.id, schema.grossisteTourRepayments.tourId))
+    .where(and(mine, isNull(schema.grossisteTourRepayments.settlementId)));
+  return {
+    saleIds: sales.map((s) => s.id),
+    debtIds: debts.map((d) => d.id),
+    total: roundMoney([...sales, ...debts].reduce((sum, d) => sum + d.cash, 0)),
+  };
 }
 
 export async function getTruckTourDetail(db: Database, tourId: number): Promise<TourDetail | null> {
@@ -405,6 +478,13 @@ export async function getTruckTourDetail(db: Database, tourId: number): Promise<
   const articles = await listArticles(db, row.storeId);
   const driver = await db.select({ name: schema.users.fullName }).from(schema.users).where(eq(schema.users.id, row.driverId)).get();
   const due = await cashDueOf(db, row.storeId, row.driverId);
+  const collected = await db
+    .select({ id: schema.creditRepayments.id, customerName: schema.customers.fullName, amount: schema.creditRepayments.amount, method: schema.creditRepayments.method })
+    .from(schema.grossisteTourRepayments)
+    .innerJoin(schema.creditRepayments, eq(schema.creditRepayments.id, schema.grossisteTourRepayments.repaymentId))
+    .innerJoin(schema.customerCredits, eq(schema.customerCredits.id, schema.creditRepayments.creditId))
+    .innerJoin(schema.customers, eq(schema.customers.id, schema.customerCredits.customerId))
+    .where(eq(schema.grossisteTourRepayments.tourId, row.id));
   return {
     tour: parseTour(row),
     driverName: driver?.name ?? "",
@@ -413,7 +493,8 @@ export async function getTruckTourDetail(db: Database, tourId: number): Promise<
       return { variantId, name: article?.name ?? "", price: article?.price ?? 0, onBoard: quantity, free: free.get(variantId) ?? 0 };
     }),
     orders: await listClientOrders(db, row.storeId, { tourId: row.id }),
-    cashDue: roundMoney(due.reduce((sum, d) => sum + d.cash, 0)),
+    cashDue: due.total,
+    collected: collected.map((c) => ({ ...c, method: c.method ?? "cash" })),
   };
 }
 
@@ -453,7 +534,7 @@ export async function closeTruckTour(
     const missing = closing.reduce((sum, l) => sum + Math.max(0, l.expected - (l.returned ?? 0)), 0);
 
     const due = await cashDueOf(db, row.storeId, row.driverId);
-    const expectedCash = roundMoney(due.reduce((sum, d) => sum + d.cash, 0));
+    const expectedCash = due.total;
     if (expectedCash > 0 && input.counted === undefined) throw new Error(t("grossiste.errors.cashRequired", { amount: expectedCash }));
     if (expectedCash <= 0 && (input.counted ?? 0) > 0) throw new Error(t("grossiste.errors.nothingToSettle"));
     if (expectedCash > 0) {
@@ -463,7 +544,8 @@ export async function closeTruckTour(
         .values({ storeId: row.storeId, driverId: row.driverId, expected: expectedCash, counted, difference: roundMoney(counted - expectedCash), note: input.note?.trim() || null, createdBy: input.userId })
         .returning()
         .get();
-      await db.update(schema.grossisteSales).set({ settlementId: settlement.id }).where(inArray(schema.grossisteSales.id, due.map((d) => d.id))).run();
+      if (due.saleIds.length) await db.update(schema.grossisteSales).set({ settlementId: settlement.id }).where(inArray(schema.grossisteSales.id, due.saleIds)).run();
+      if (due.debtIds.length) await db.update(schema.grossisteTourRepayments).set({ settlementId: settlement.id }).where(inArray(schema.grossisteTourRepayments.id, due.debtIds)).run();
       // Les espèces remises entrent dans le tiroir de la personne qui les reçoit.
       if (counted > 0) {
         await db.insert(schema.payments).values({ referenceType: "grossiste_driver_settlement", referenceId: settlement.id, method: "cash", amount: counted, receivedBy: input.userId, storeId: row.storeId });
