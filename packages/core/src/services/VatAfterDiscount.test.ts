@@ -59,7 +59,8 @@ const sell = (lines: { variant: number; quantity: number; unitPrice: number; dis
     },
     perms(),
   );
-const itemsOf = (saleId: number) => device.db!.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, saleId));
+const itemsOf = async (saleId: number) =>
+  (await device.db!.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, saleId))).map((item) => ({ ...item, name: `Article ${item.variantId}` }));
 const refund = (saleId: number, items: { saleItemId: number; quantity: number }[]) =>
   createRefund(useDevice(device), { saleId, items: items.map((i) => ({ ...i, restock: false })), reason: "retour", method: "cash", userId: biz.admin.id }, perms());
 
@@ -151,7 +152,7 @@ describe("appareil relié", () => {
 describe("FNE", () => {
   it("la remise sur la facture est un pourcentage du total après remises de ligne", async () => {
     const sale = await sell([{ variant: 0, quantity: 2, unitPrice: 100, discount: 100 }], 10);
-    const payload = buildFneInvoicePayload(sale, await itemsOf(sale.id), null, { phone: "0", email: "a@b.c", fneEstablishment: null, fnePointOfSale: null });
+    const payload = buildFneInvoicePayload(sale, await itemsOf(sale.id), null, { phone: "0", email: "a@b.c", fneEstablishment: null, fnePointOfSale: null }, "cash");
     expect(payload.discount).toBeCloseTo(10, 8); // 10 sur les 100 restants après la remise de ligne
     expect(payload.items[0]!.discount).toBeCloseTo(50, 8);
   });
@@ -160,12 +161,12 @@ describe("FNE", () => {
     const sale = await sell([{ variant: 0, quantity: 2, unitPrice: 118 }, { variant: 1, quantity: 1, unitPrice: 109 }, { variant: 2, quantity: 1, unitPrice: 100 }]);
     const items = await itemsOf(sale.id);
     const settings = { phone: "0", email: "a@b.c", fneEstablishment: null, fnePointOfSale: null };
-    const payload = buildFneInvoicePayload(sale, items, null, settings);
+    const payload = buildFneInvoicePayload(sale, items, null, settings, "cash");
     expect(payload.items.map((i) => i.amount)).toEqual([100, 100, 100]);
     const rates = { TVA: 18, TVAB: 9, TVAC: 0, TVAD: 0 };
     const total = payload.items.reduce((s, i) => s + i.amount * i.quantity * (1 + rates[i.taxes[0]!] / 100), 0);
     expect(total).toBeCloseTo(sale.total, 4);
     // Un taux que la FNE ne connaît pas n'est pas envoyé sous un autre code.
-    expect(() => buildFneInvoicePayload(sale, [{ ...items[0]!, taxRate: 7.5 }], null, settings)).toThrow();
+    expect(() => buildFneInvoicePayload(sale, [{ ...items[0]!, taxRate: 7.5 }], null, settings, "cash")).toThrow();
   });
 });

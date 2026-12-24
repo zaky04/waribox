@@ -1,5 +1,6 @@
 import { formatAmount } from "../../lib/format";
 import {
+  AUDIT_ACTIONS,
   getLocationDisplayName,
   getRefundTotalsBySale,
   getSettings,
@@ -138,46 +139,9 @@ export function JournalsPage() {
     other: t("journals.lossReasons.other"),
   };
 
-  const ACTION_LABELS: Record<string, string> = {
-    create_sale: t("journals.actionLabels.create_sale"),
-    create_refund: t("journals.actionLabels.create_refund"),
-    create_product: t("journals.actionLabels.create_product"),
-    update_product: t("journals.actionLabels.update_product"),
-    create_category: t("journals.actionLabels.create_category"),
-    create_user: t("journals.actionLabels.create_user"),
-    update_user: t("journals.actionLabels.update_user"),
-    activate_user: t("journals.actionLabels.activate_user"),
-    deactivate_user: t("journals.actionLabels.deactivate_user"),
-    impersonate_user: t("journals.actionLabels.impersonate_user"),
-    open_cash_session: t("journals.actionLabels.open_cash_session"),
-    close_cash_session: t("journals.actionLabels.close_cash_session"),
-    create_customer: t("journals.actionLabels.create_customer"),
-    update_customer: t("journals.actionLabels.update_customer"),
-    create_supplier: t("journals.actionLabels.create_supplier"),
-    update_supplier: t("journals.actionLabels.update_supplier"),
-    create_purchase: t("journals.actionLabels.create_purchase"),
-    record_credit_repayment: t("journals.actionLabels.record_credit_repayment"),
-    record_debt_payment: t("journals.actionLabels.record_debt_payment"),
-    adjust_loyalty_points: t("journals.actionLabels.adjust_loyalty_points"),
-    create_service_order: t("journals.actionLabels.create_service_order"),
-    update_service_order: t("journals.actionLabels.update_service_order"),
-    update_service_order_item: t("journals.actionLabels.update_service_order_item"),
-    update_service_order_item_status: t("journals.actionLabels.update_service_order_item_status"),
-    set_maintenance_code: t("journals.actionLabels.set_maintenance_code"),
-    change_maintenance_code: t("journals.actionLabels.change_maintenance_code"),
-    create_expense: t("journals.actionLabels.create_expense"),
-    update_expense: t("journals.actionLabels.update_expense"),
-    delete_expense: t("journals.actionLabels.delete_expense"),
-    cancel_expense: t("journals.actionLabels.cancel_expense"),
-    record_vat_payment: t("journals.actionLabels.record_vat_payment"),
-    record_owner_withdrawal: t("journals.actionLabels.record_owner_withdrawal"),
-    cancel_owner_withdrawal: t("journals.actionLabels.cancel_owner_withdrawal"),
-    gas_day_reopened: t("journals.actionLabels.gas_day_reopened"),
-    gas_mobile_gap: t("journals.actionLabels.gas_mobile_gap"),
-    cancel_vat_payment: t("journals.actionLabels.cancel_vat_payment"),
-    materiaux_pickup: t("journals.actionLabels.materiaux_pickup"),
-    materiaux_pickup_cancel: t("journals.actionLabels.materiaux_pickup_cancel"),
-  };
+  const ACTION_LABELS: Record<string, string> = Object.fromEntries(
+    AUDIT_ACTIONS.map((action) => [action, t(`journals.actionLabels.${action}`)]),
+  );
 
   const refreshReference = useCallback(async () => {
     const [productRows, variantRows, locationRows, batchRows, userRows, customerRows, storeRows, settings] =
@@ -300,7 +264,8 @@ export function JournalsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sales, salesFilters.customerSearch, salesFilters.storeId, customers]);
 
-  const knownActions = useMemo(() => Object.keys(ACTION_LABELS).sort(), []);
+  // Triées par libellé affiché (suit la langue).
+  const knownActions = [...AUDIT_ACTIONS].sort((a, b) => ACTION_LABELS[a]!.localeCompare(ACTION_LABELS[b]!));
 
   return (
     <main style={pageStyle}>

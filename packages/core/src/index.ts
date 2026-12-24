@@ -30,6 +30,7 @@ export * from "./domain/productImage";
 export * from "./services/AccountingService";
 export * from "./services/ApprovalService";
 export * from "./services/ApprovalRequestsService";
+export * from "./domain/auditActions";
 export * from "./services/AuditService";
 export * from "./services/BackupService";
 export * from "./services/CashSessionService";

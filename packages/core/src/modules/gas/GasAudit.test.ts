@@ -81,7 +81,7 @@ describe("contrôle quotidien", () => {
     // 2 vides attendues (échange), on en compte 0 : manque de 2 bouteilles
     await submitGasCount(db(), { storeId: biz.storeId, lines: [{ productId, full: 48, empty: 0, defective: 0 }], userId: biz.admin.id }, perms());
     await db().insert(schema.gasTours).values({ storeId: biz.storeId, driverId: biz.admin.id, status: "open", loaded: "[]", departPinAt: new Date().toISOString() }).run();
-    await closeSession(db(), { sessionId, userId: biz.admin.id, closingAmount: 1 }, perms());
+    await closeSession(db(), { sessionId, closingAmount: 1 }, perms());
     const checks = (await daily()).checks;
     expect(checks.find((c) => c.code === "countGap")).toMatchObject({ status: "danger", values: { count: 2, value: 20000 } });
     expect(checks.find((c) => c.code === "cashVariance")!.status).toBe("danger");
