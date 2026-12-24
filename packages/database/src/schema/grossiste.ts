@@ -99,3 +99,12 @@ export const grossisteCommissionPayouts = sqliteTable("grossiste_commission_payo
   cancelReason: text("cancel_reason"),
   cancelledBy: integer("cancelled_by"),
 });
+
+// Ancienne dette encaissée pendant une tournée : le règlement est celui du cœur, ceci dit qui détient les espèces.
+export const grossisteTourRepayments = sqliteTable("grossiste_tour_repayments", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  tourId: integer("tour_id").notNull(),
+  repaymentId: integer("repayment_id").notNull().unique(),
+  driverCash: real("driver_cash").notNull().default(0),
+  settlementId: integer("settlement_id"),
+});

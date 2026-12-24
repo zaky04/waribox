@@ -1,5 +1,8 @@
 import {
   closeTruckTour,
+  collectDebtOnTour,
+  listCollectableDebts,
+  type CollectableDebt,
   getTruckTourDetail,
   listArticles,
   listClientAccounts,
@@ -61,17 +64,21 @@ export function ToursPage() {
   const [start, setStart] = useState<{ driverId: string; orderIds: number[]; extra: Line[] } | null>(null);
   const [sale, setSale] = useState<SaleForm | null>(null);
   const [closing, setClosing] = useState<{ returned: Record<number, string>; counted: string } | null>(null);
+  const [debts, setDebts] = useState<CollectableDebt[]>([]);
+  const [collect, setCollect] = useState<{ creditId: string; amount: string; method: "cash" | "mobile_money" | "card" } | null>(null);
   const [lastSale, setLastSale] = useState<number | null>(null);
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
-    const [list, pending, stock, clients, users] = await Promise.all([
+    const [list, pending, stock, clients, users, open_] = await Promise.all([
       listTruckTours(db, storeId),
       listClientOrders(db, storeId, { status: "pending" }),
       listArticles(db, storeId),
       listClientAccounts(db),
       listUsers(db),
+      listCollectableDebts(db, storeId),
     ]);
+    setDebts(open_);
     setTours(list);
     setWaiting(pending.filter((o) => o.tourId == null));
     setArticles(stock);
@@ -212,6 +219,7 @@ export function ToursPage() {
                 setSelected(null);
                 setSale(null);
                 setClosing(null);
+                setCollect(null);
               }}
             >
               {t("grossiste.common.close")}
@@ -236,6 +244,17 @@ export function ToursPage() {
                 </span>
               ))}
               <strong>{t("grossiste.tours.cashDue", { amount: formatMoney(detail.cashDue) })}</strong>
+            </>
+          )}
+
+          {detail.collected.length > 0 && (
+            <>
+              <strong>{t("grossiste.tours.collected")}</strong>
+              {detail.collected.map((c) => (
+                <span key={c.id}>
+                  {c.customerName} — {formatMoney(c.amount)} ({t(`grossiste.methods.${c.method}`)})
+                </span>
+              ))}
             </>
           )}
 
@@ -265,15 +284,77 @@ export function ToursPage() {
             </div>
           ))}
 
-          {detail.tour.status === "open" && !sale && !closing && (
+          {detail.tour.status === "open" && !sale && !closing && !collect && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button type="button" style={secondaryButtonStyle} disabled={onTruck.length === 0} onClick={() => setSale({ customerId: "", quantities: {}, lines: [], method: "cash", paid: "" })}>
                 {t("grossiste.tours.roadSale")}
+              </button>
+              <button type="button" style={secondaryButtonStyle} disabled={debts.length === 0} onClick={() => setCollect({ creditId: "", amount: "", method: "cash" })}>
+                {t("grossiste.tours.collect")}
               </button>
               <button type="button" style={primaryButtonStyle} onClick={() => setClosing({ returned: {}, counted: "" })}>
                 {t("grossiste.tours.return")}
               </button>
             </div>
+          )}
+
+          {collect && (
+            <form
+              style={{ display: "flex", flexDirection: "column", gap: 8, borderTop: "1px solid var(--color-border)", paddingTop: 8 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!user) return;
+                void act(async () => {
+                  await collectDebtOnTour(
+                    db,
+                    { tourId: detail.tour.id, creditId: Number(collect.creditId), amount: Number(collect.amount), method: collect.method, userId: user.id },
+                    permissions,
+                  );
+                  setCollect(null);
+                }, t("grossiste.tours.collectedDone"));
+              }}
+            >
+              <strong>{t("grossiste.tours.collect")}</strong>
+              <label>
+                {t("grossiste.tours.debt")}
+                <select
+                  style={inputStyle}
+                  required
+                  value={collect.creditId}
+                  onChange={(e) => setCollect({ ...collect, creditId: e.target.value, amount: String(debts.find((d) => String(d.creditId) === e.target.value)?.remaining ?? "") })}
+                >
+                  <option value="">{t("grossiste.tours.pickDebt")}</option>
+                  {debts.map((d) => (
+                    <option key={d.creditId} value={d.creditId}>
+                      {d.customerName} — {d.reference} — {formatMoney(d.remaining)}
+                      {d.dueDate ? ` — ${t("grossiste.tours.dueOn", { date: d.dueDate })}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t("grossiste.tours.collectAmount")}
+                <input type="number" min="0" step="any" required style={inputStyle} value={collect.amount} onChange={(e) => setCollect({ ...collect, amount: e.target.value })} />
+              </label>
+              <label>
+                {t("grossiste.tours.method")}
+                <select style={inputStyle} value={collect.method} onChange={(e) => setCollect({ ...collect, method: e.target.value as "cash" | "mobile_money" | "card" })}>
+                  {METHODS.filter((m) => m !== "credit").map((m) => (
+                    <option key={m} value={m}>
+                      {t(`grossiste.methods.${m}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="submit" style={primaryButtonStyle} disabled={saving}>
+                  {t("grossiste.tours.confirmCollect")}
+                </button>
+                <button type="button" style={secondaryButtonStyle} onClick={() => setCollect(null)}>
+                  {t("grossiste.common.cancel")}
+                </button>
+              </div>
+            </form>
           )}
 
           {sale && (
@@ -410,6 +491,7 @@ export function ToursPage() {
             setSelected(tour.id);
             setSale(null);
             setClosing(null);
+                setCollect(null);
           }}
         >
           <span>

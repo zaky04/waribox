@@ -642,7 +642,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (tout le reste). La page exige une caisse ouverte. Limites : Maître seulement (tables hors instantané), aucun barème de
   commission calculé, les ventes payées « mobile money » n'entrent pas dans le solde de l'agent, pas de ticket.
 - **Grossiste / demi-gros** ([modules/grossiste](packages/core/src/modules/grossiste), activité `grossiste`, onglets Encours
-  clients / Commandes / Tournées / Commerciaux, migration 81). **Crédit** : le plafond reste celui du cœur ; une créance
+  clients / Commandes / Tournées / Commerciaux, migrations 81 et 88). **Crédit** : le plafond reste celui du cœur ; une créance
   échue (date de la créance + délai du client, sinon réglage, 30 j) fait tomber le droit à zéro, donc **accord d'un
   responsable** pour tout nouveau crédit (point d'extension neutre `registerCreditBlockRule`,
   [creditRules.ts](packages/core/src/services/creditRules.ts), lu par `checkCreditApproval`). **Tournées** : commandes en
@@ -656,6 +656,12 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   verrouillée). Le commercial d'une vente = celui de la commande, sinon de la fiche client. Limites : Maître seulement
   (tables hors instantané, une vente d'appareil relié n'est pas commissionnée), pas de PIN du livreur, pas de tarif de gros
   par quantité ni de cartons, chargement depuis la surface de vente uniquement.
+  **Échéance** : chaque créance d'un grossiste reçoit `dueDate` à sa création (`registerCreditDueRule`, aussi à la
+  réception d'une vente d'appareil relié) : Créances, relances et encours voient le même retard ; changer le délai ne
+  déplace pas les créances ouvertes (celles d'avant la migration 88 restent sans échéance). **Dette encaissée en tournée**
+  (`collectDebtOnTour`, `grossiste_tour_repayments`) : règlement ordinaire au nom du livreur, les espèces restent à
+  remettre (`registerRepaymentDrawerExclusion`). **Inventaire** : le comptage de la surface indique les quantités à bord,
+  à ajouter.
 - **Élevage de volailles** ([modules/volaille](packages/core/src/modules/volaille), activité `volaille`, onglets « Bandes » / « Plateaux et gros »,
   migration 82 : `poultry_flocks`, `poultry_operations`). **Aucun argent ne passe par le module** : poussins, aliment et soins
   sont des produits achetés normalement puis SORTIS du stock vers une bande (réserve puis surface, FEFO, lots périmés exclus) ;

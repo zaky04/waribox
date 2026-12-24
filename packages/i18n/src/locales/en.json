@@ -6612,7 +6612,15 @@
       "status": {
         "open": "Open",
         "closed": "Closed"
-      }
+      },
+      "collect": "Collect a debt",
+      "collected": "Debts collected",
+      "collectedDone": "Debt collected.",
+      "debt": "Debt to collect",
+      "pickDebt": "Pick the invoice",
+      "dueOn": "due {{date}}",
+      "collectAmount": "Amount received",
+      "confirmCollect": "Record the payment"
     },
     "commissions": {
       "title": "Sales reps and commissions",
@@ -6675,7 +6683,11 @@
       "nothingToSettle": "This driver has no cash to hand over.",
       "payTooMuch": "The amount exceeds what is due ({{due}}).",
       "payoutNotFound": "Payout not found or already cancelled.",
-      "expenseLocked": "This expense is a commission payout: cancel it from \"Sales reps\"."
+      "expenseLocked": "This expense is a commission payout: cancel it from \"Sales reps\".",
+      "method": "Payment method not accepted."
+    },
+    "inventory": {
+      "onBoard": "{{quantity}} on board a delivery round: add them to your count"
     }
   },
   "materiaux": {
