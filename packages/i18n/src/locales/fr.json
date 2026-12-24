@@ -7170,7 +7170,8 @@
       "creditNeedsName": "Saisissez le nom du client avant de mettre la note à crédit.",
       "reasonRequired": "Indiquez le motif de l'annulation.",
       "cancelWithItems": "La note porte des consommations : encaissez-la, ou faites-les retirer par un responsable.",
-      "depositChoiceRequired": "Choisissez ce que devient l'avance : rendue ou conservée."
+      "depositChoiceRequired": "Choisissez ce que devient l'avance : rendue ou conservée.",
+      "heldOnNotes": "{{name}} : {{quantity}} porté(s) sur des notes de chambre ouvertes. Vendez moins, ou encaissez d'abord la note."
     },
     "common": {
       "save": "Enregistrer",
@@ -7263,6 +7264,9 @@
       "open": "En cours",
       "done": "Encaissé",
       "cancelled": "Annulé"
+    },
+    "inventory": {
+      "onNotes": "{{quantity}} sur des notes de chambre ouvertes : plus en rayon, à ajouter au comptage."
     }
   },
   "lavage": {

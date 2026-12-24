@@ -5803,6 +5803,22 @@ Choix à connaître : les espèces annulées reviennent au tiroir de qui avait s
 Pas fait : salon, lavage et grossiste gardent la suppression (hors dépôt de gaz) ; une dépense venue d'un appareil relié
 et annulée sur le Maître n'est pas renvoyée à cet appareil.
 
+### 2026-12-14 — Premier essai réel Maître + téléphone : deux causes d'échec (0.1.8)
+
+**Coupure juste après la connexion.** L'effet « redémarrer le Maître au lancement » (`NetworkProvider`) se déclenchait aussi
+après un démarrage À LA MAIN (qui enregistre « tournait ») : `start()` était rappelé, un second écouteur de
+`network:master-event` s'ajoutait, relisait le hello comme une trame chiffrée et coupait la connexion, juste après
+l'instantané. Corrigé des deux côtés (décision prise une fois au lancement ; `start()` sans effet si déjà en écoute).
+Reproduit avec un client de test parlant le protocole 2 contre le Maître installé (défi → helloAck → instantané →
+coupure à 70 ms).
+
+**Pare-feu Windows.** Aucune règle pour l'exécutable du MSI (les règles existantes visaient l'ancienne installation par
+utilisateur) : la découverte mDNS passait, pas le port 51823. Les installateurs ajoutent la règle (sous-réseau local
+seulement) : `src-tauri/windows/firewall.wxs` et `firewall-hooks.nsh` (NSIS demande une élévation).
+
+Aussi : le message « Maître introuvable » d'une recherche restait affiché après un nouvel essai ; la saisie manuelle
+donnait 51820 en exemple au lieu de 51823. Non corrigé : « Rechercher le Maître » sur Android n'a pas été vérifié.
+
 ## 2026-12-23 — Grossiste, lot 1 : inventaire en tournée, dettes encaissées en route, échéances
 
 Trois manques qui faussaient des chiffres : le comptage d'inventaire signalait comme manquante la marchandise partie en
@@ -5818,3 +5834,16 @@ Trois manques trouvés en confrontant le module au métier. La quantité se tape
 Vérifié : build ; 125 fichiers de tests du cœur (lancés seuls, avec un délai allongé : le passage groupé échoue quand la machine est chargée) ; dans le navigateur en français : saisie 150,5, vente à enlever, enlèvement de 50,5, PDF duplicata, journal. Non essayé : anglais, largeur téléphone, impression sur imprimante.
 
 Constaté, non traité : de nombreuses actions d’autres métiers n’ont pas non plus de libellé dans le journal (`ACTION_LABELS`, JournalsPage).
+
+### 2026-12-23 — Auberge : stock des notes ouvertes et registre
+
+**Constaté à la relecture** : un article porté sur une note restait vendable ailleurs (départ bloqué) ; l'inventaire le comptait
+manquant ; le registre affichait le montant sans la remise et ne cherchait que dans les 200 derniers séjours.
+
+**Fait** : crochet de vente `auberge` qui refuse d'emporter ce qui est sur une note ; mention à l'inventaire ; registre sur le
+montant de la vente, recherche sur tous les séjours. Branche `fix/auberge-stock-registre`.
+
+**Vérifié** : build ; tests core 1060/1060 (délais allongés : en parallèle du reste, la machine dépasse les 5 s) ; à l'écran sur
+une base neuve : vente de 3 refusée avec 8 sur 10 sur la note, mention à l'inventaire, 16 500 F au registre après 1 500 F de remise.
+
+**Laissé de côté** : transferts et pertes d'un article porté sur une note ; vente depuis un appareil relié.

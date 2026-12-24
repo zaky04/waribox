@@ -10,7 +10,8 @@ import { registerAccountantSection } from "../../services/accountantExtensions";
 import { registerBalanceLiability } from "../../services/balanceExtensions";
 import { registerTreasuryEntries } from "../../services/journalExtensions";
 import { registerReceiptExtras } from "../../services/receiptExtensions";
-import { registerIngredientSource, registerSaleExtension, registerSalePrepayment, registerStockExemption } from "../../services/saleExtensions";
+import { getStockExemptVariants, registerIngredientSource, registerSaleExtension, registerSaleHook, registerSalePrepayment, registerStockExemption } from "../../services/saleExtensions";
+import { ensureLocationsForStore, getStockLevels } from "../../services/StockService";
 import { stayTotal } from "./billing";
 
 // Tout ce que l'auberge déclare au cœur (voir AubergeService).
@@ -49,6 +50,46 @@ async function openStay(db: Database, stayId: number) {
   if (!stay || stay.status !== "open") throw new Error(t("auberge.errors.stayClosed"));
   return stay;
 }
+
+/**
+ * Quantités portées sur les notes ouvertes de la boutique, par variante : encore dans le stock (elles en sortent au
+ * départ), mais déjà promises ou bues. `exceptStayId` : la note en cours d'encaissement.
+ */
+export async function getOpenNoteQuantities(db: Database, storeId: number, exceptStayId?: number): Promise<Map<number, number>> {
+  const rows = await db
+    .select({ stayId: schema.aubergeStays.id, variantId: schema.aubergeStayItems.variantId, quantity: schema.aubergeStayItems.quantity })
+    .from(schema.aubergeStayItems)
+    .innerJoin(schema.aubergeStays, eq(schema.aubergeStays.id, schema.aubergeStayItems.stayId))
+    .where(and(eq(schema.aubergeStays.storeId, storeId), eq(schema.aubergeStays.status, "open")));
+  const map = new Map<number, number>();
+  for (const row of rows) if (row.stayId !== exceptStayId) map.set(row.variantId, (map.get(row.variantId) ?? 0) + row.quantity);
+  return map;
+}
+
+// Aucune vente ne doit emporter ce qui est sur une note de chambre : le départ serait bloqué faute de stock. Le crochet
+// s'exécute après les sorties de la vente, dans sa transaction.
+registerSaleHook(AUBERGE_MODULE_ID, async (ctx) => {
+  const held = await getOpenNoteQuantities(ctx.db, ctx.storeId, (ctx.data as AubergeSaleData | undefined)?.stayId);
+  if (held.size === 0) return;
+  const surface = (await ensureLocationsForStore(ctx.db, ctx.storeId)).surface_vente;
+  const sold = [...new Set(ctx.items.filter((i) => (i.locationId ?? surface) === surface).map((i) => i.variantId))].filter((id) => held.has(id));
+  if (sold.length === 0) return;
+  const exempt = await getStockExemptVariants(ctx.db, sold);
+  const levels = await getStockLevels(ctx.db, ctx.storeId);
+  for (const id of sold) {
+    if (exempt.has(id)) continue;
+    const left = levels.filter((l) => l.variantId === id && l.locationId === surface).reduce((sum, l) => sum + l.quantity, 0);
+    if (left < held.get(id)! - 1e-9) {
+      const product = await ctx.db
+        .select({ name: schema.products.name })
+        .from(schema.productVariants)
+        .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+        .where(eq(schema.productVariants.id, id))
+        .get();
+      throw new Error(t("auberge.errors.heldOnNotes", { name: product?.name ?? "", quantity: held.get(id) }));
+    }
+  }
+});
 
 registerSalePrepayment(AUBERGE_MODULE_ID, {
   collect: async (db, data) => (await openStay(db, (data as AubergeSaleData).stayId)).deposit,

@@ -187,6 +187,7 @@ export function useWorkerConnection(db: Database, deviceId: string, deviceName: 
       clearHandshakeTimeout();
 
       setError(null);
+      setSearchError(null);
       setMasterName(null);
       setLastPayload(payload);
       fatalRef.current = false;

@@ -7170,7 +7170,8 @@
       "creditNeedsName": "Enter the guest's name before putting the bill on credit.",
       "reasonRequired": "Give the reason for cancelling.",
       "cancelWithItems": "The bill has items: collect it, or have a manager remove them.",
-      "depositChoiceRequired": "Choose what happens to the deposit: returned or kept."
+      "depositChoiceRequired": "Choose what happens to the deposit: returned or kept.",
+      "heldOnNotes": "{{name}}: {{quantity}} on open room bills. Sell less, or settle the bill first."
     },
     "common": {
       "save": "Save",
@@ -7263,6 +7264,9 @@
       "open": "Current",
       "done": "Paid",
       "cancelled": "Cancelled"
+    },
+    "inventory": {
+      "onNotes": "{{quantity}} on open room bills: no longer on the shelf, add them to your count."
     }
   },
   "lavage": {

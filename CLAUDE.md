@@ -616,7 +616,10 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `auberge_rooms` (prix à la nuit et au passage, 0 = non proposé ; « à nettoyer » après un départ), `auberge_stays` (une seule
   note ouverte par chambre, prix figé à l'arrivée) et `auberge_stay_items` (consommations). **Le stock ne sort qu'au départ**
   (`checkoutStay` = `createSale` + extension `auberge` qui relit la note et compare articles et total) ; à l'ajout, le rayon
-  moins ce qui est déjà sur les notes ouvertes doit suffire. Nuitées et passages sont vendus sous deux articles internes sans
+  moins ce qui est déjà sur les notes ouvertes doit suffire. La même réserve vaut pour TOUTE vente (crochet
+  `auberge`, `getOpenNoteQuantities`, surface de vente) ; l'inventaire de la surface indique les quantités sur notes à ajouter
+  au comptage. Les transferts, les pertes et les ventes d'un appareil relié ne sont pas contrôlés. Le registre montre le
+  montant de la vente (remise comprise) et sa recherche porte sur tous les séjours (200 affichés au plus). Nuitées et passages sont vendus sous deux articles internes sans
   stock (`business_settings.auberge_night_variant_id` / `auberge_passage_variant_id`). Décompte pur `billing.ts` : nuits =
   changements de jour local, passages = tranches avec 15 min de tolérance, au moins 1 ; facturer moins que l'écoulé, retirer
   une consommation ou annuler un séjour exige `approve_actions`. **Avance** (`auberge_deposit`) : hors chiffre d'affaires,
