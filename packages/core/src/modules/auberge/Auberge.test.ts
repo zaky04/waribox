@@ -10,6 +10,7 @@ import { getBalanceSheet, getIncomeStatement } from "../../services/AccountingSe
 import { getExpectedCashAmount, openSession } from "../../services/CashSessionService";
 import { createProduct } from "../../services/ProductsService";
 import { createPurchase } from "../../services/PurchasesService";
+import { createSale } from "../../services/SalesService";
 import { createSupplier } from "../../services/SuppliersService";
 import { getReceiptExtras } from "../../services/receiptExtensions";
 import { getCashFlow } from "../../services/ReportsService";
@@ -18,7 +19,7 @@ import { updateSettings } from "../../services/SettingsService";
 import { getStockLevels, transferStock } from "../../services/StockService";
 import { getJournalTresorerie } from "../../services/SyscohadaService";
 import { elapsedUnits, stayTotal } from "./billing";
-import "./AubergeExtensions";
+import { getOpenNoteQuantities } from "./AubergeExtensions";
 import {
   addStayDeposit,
   addStayItem,
@@ -187,6 +188,35 @@ describe("séjour", () => {
     await removeStayItem(db(), { itemId: item.id, userId: biz.admin.id }, admin());
     await expect(cancelStay(db(), { stayId: stay.id, reason: "x", userId: biz.admin.id }, cashier)).rejects.toThrow();
     await cancelStay(db(), { stayId: stay.id, reason: "x", userId: biz.admin.id }, admin());
+  });
+
+  it("interdit à une autre vente d'emporter ce qui est sur une note", async () => {
+    const stay = await arrive(room1.id);
+    const free = await stock();
+    await drink(stay.id, free - 2);
+    const sell = (quantity: number) =>
+      createSale(
+        db(),
+        { userId: biz.admin.id, storeId: biz.storeId, saleMode: "form", items: [{ variantId: beerId, quantity, unitPrice: 1000 }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface },
+        admin(),
+      );
+    await expect(sell(3)).rejects.toThrow(/notes de chambre|room bills/);
+    expect(await stock()).toBe(free);
+    await sell(2);
+    expect((await getOpenNoteQuantities(db(), biz.storeId)).get(beerId)).toBe(free - 2);
+    await pay(stay.id, 1);
+    expect(await stock()).toBe(0);
+    expect((await getOpenNoteQuantities(db(), biz.storeId)).size).toBe(0);
+  });
+
+  it("affiche au registre le montant remise comprise et cherche dans tous les séjours", async () => {
+    const stay = await arrive(room1.id, { guestName: "Ébène Traoré" });
+    await checkoutStay(db(), { stayId: stay.id, units: 1, discount: 1500, paymentMethod: "cash", userId: biz.admin.id }, admin());
+    await arrive(room2.id, { guestName: "Plus récent" });
+    // Hors des séjours affichés sans recherche, retrouvé quand même.
+    expect((await listStays(db(), biz.storeId, { limit: 1 })).map((s) => s.guestName)).toEqual(["Plus récent"]);
+    const found = await listStays(db(), biz.storeId, { search: "ébène", limit: 1 });
+    expect(found).toMatchObject([{ number: stay.number, saleTotal: 8500 }]);
   });
 
   it("cache les articles d'hébergement de la caisse et alimente comptabilité et registre", async () => {
