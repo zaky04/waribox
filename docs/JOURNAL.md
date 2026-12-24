@@ -5847,3 +5847,13 @@ montant de la vente, recherche sur tous les séjours. Branche `fix/auberge-stock
 une base neuve : vente de 3 refusée avec 8 sur 10 sur la note, mention à l'inventaire, 16 500 F au registre après 1 500 F de remise.
 
 **Laissé de côté** : transferts et pertes d'un article porté sur une note ; vente depuis un appareil relié.
+
+## 2026-12-24 — Journal des actions : la colonne « Détails » est lisible
+
+Elle affichait les métadonnées brutes (`variantId: 1, approvedBy: null`). `formatAuditDetails` (core) donne une ligne par
+information : libellés FR/EN, noms à la place des identifiants, codes traduits, montants formatés, avant/après et droits
+ajoutés ou retirés ; les valeurs vides sont omises. Affichage seulement : rien n’est réécrit dans `audit_log`, et la recherche
+porte toujours sur le texte stocké. Un test relève dans les types toutes les clés écrites par `logAction` et exige leur libellé.
+
+Vérifié : build, tests, et le journal dans le navigateur (six actions, FR et EN). Les autres formes de détails ne sont couvertes
+que par les tests. Restent « n° X » : employés du salon, tailleurs, commerciaux et lignes de documents.

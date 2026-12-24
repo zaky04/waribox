@@ -210,6 +210,11 @@ promotions, etc.), miroir des services de `packages/core`.
   remboursement : `POST /external/invoices/{invoice.id}/refund` avec les identifiants de la réponse de certification
   (`sales.fne_invoice_id`, `sale_items.fne_item_id`) ; sans eux (numéro saisi à la main, ancienne vente), avoir « à la main ».
 
+- **Journal des actions, colonne « Détails »** ([auditDetails.ts](packages/core/src/domain/auditDetails.ts)) : mise en forme à
+  l'affichage seulement (les métadonnées stockées sont chaînées par hachage, ne pas les réécrire). Toute nouvelle clé de
+  `metadata` exige un libellé FR et EN sous `journals.detailKeys` (`auditDetails.test.ts` les relève dans les types) ;
+  un nouveau code va dans `journals.detailValues`, un nouvel identifiant dans `REF_KEYS`, un montant dans `MONEY_KEYS`.
+
 - **Images choisies par l'utilisateur** : toujours les charger par [loadImageFile](apps/web/src/lib/loadImage.ts) (adresse
   `data:`), jamais par `URL.createObjectURL` : la CSP de l'application installée (`img-src 'self' data:`) refuse `blob:`, et
   le serveur de développement, sans CSP, ne le montre pas.

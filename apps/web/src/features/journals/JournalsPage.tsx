@@ -1,7 +1,9 @@
 import { formatAmount } from "../../lib/format";
 import {
   AUDIT_ACTIONS,
+  formatAuditDetails,
   getLocationDisplayName,
+  getRoleDisplayName,
   getRefundTotalsBySale,
   getSettings,
   hasPermission,
@@ -11,10 +13,13 @@ import {
   listCustomers,
   listLocations,
   listProducts,
+  listRoles,
   listSales,
   listStockMovements,
   listStores,
+  listSuppliers,
   listUsers,
+  type AuditRefKind,
 } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { variantDisplayName } from "../../lib/variantLabel";
@@ -108,6 +113,8 @@ export function JournalsPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [stores, setStores] = useState<Awaited<ReturnType<typeof listStores>>>([]);
   const [multiStoreEnabled, setMultiStoreEnabled] = useState(false);
+  const [roles, setRoles] = useState<Awaited<ReturnType<typeof listRoles>>>([]);
+  const [suppliers, setSuppliers] = useState<Awaited<ReturnType<typeof listSuppliers>>>([]);
 
   const [salesFilters, setSalesFilters] = useState<SalesFilterState>(EMPTY_SALES_FILTERS);
   const [stockFilters, setStockFilters] = useState<StockFilterState>(EMPTY_STOCK_FILTERS);
@@ -144,7 +151,7 @@ export function JournalsPage() {
   );
 
   const refreshReference = useCallback(async () => {
-    const [productRows, variantRows, locationRows, batchRows, userRows, customerRows, storeRows, settings] =
+    const [productRows, variantRows, locationRows, batchRows, userRows, customerRows, storeRows, settings, roleRows, supplierRows] =
       await Promise.all([
         listProducts(db),
         listAllVariants(db),
@@ -154,6 +161,8 @@ export function JournalsPage() {
         listCustomers(db),
         listStores(db),
         getSettings(db),
+        listRoles(db),
+        listSuppliers(db),
       ]);
     setProducts(productRows);
     setVariants(variantRows);
@@ -162,6 +171,8 @@ export function JournalsPage() {
     setUsers(userRows);
     setCustomers(customerRows);
     setStores(storeRows);
+    setRoles(roleRows);
+    setSuppliers(supplierRows);
     setMultiStoreEnabled(settings.multiStoreEnabled);
   }, [db]);
 
@@ -229,6 +240,31 @@ export function JournalsPage() {
     const variant = variants.find((v) => v.id === variantId);
     const product = products.find((p) => p.id === variant?.productId);
     return variant ? variantDisplayName(variant, product?.name ?? "—") : "—";
+  };
+  // Noms des lignes désignées par leur identifiant dans la colonne « Détails » du journal des actions.
+  const resolveRef = (kind: AuditRefKind, id: number): string | undefined => {
+    switch (kind) {
+      case "variant":
+        return variants.some((v) => v.id === id) ? variantLabel(id) : undefined;
+      case "product":
+        return products.find((p) => p.id === id)?.name;
+      case "location":
+        return locations.some((l) => l.id === id) ? locationName(id) : undefined;
+      case "user":
+        return users.find((u) => u.id === id)?.fullName;
+      case "customer":
+        return customerName(id) ?? undefined;
+      case "store":
+        return stores.find((s) => s.id === id)?.name;
+      case "supplier":
+        return suppliers.find((s) => s.id === id)?.name;
+      case "role": {
+        const name = roles.find((r) => r.id === id)?.name;
+        return name ? getRoleDisplayName(name) : undefined;
+      }
+      case "sale":
+        return sales.find((s) => s.id === id)?.number;
+    }
   };
   // Traçabilité fine vente/remboursement ↔ lot précis — batchId n'est posé
   // que sur les mouvements passés par consumeStockFefo ou par le retour
@@ -619,11 +655,7 @@ export function JournalsPage() {
                     <td style={tdStyle}>{userName(entry.userId)}</td>
                     <td style={tdStyle}>{ACTION_LABELS[entry.action] ?? entry.action}</td>
                     <td style={tdStyle}>
-                      {entry.metadata
-                        ? Object.entries(JSON.parse(entry.metadata) as Record<string, unknown>)
-                            .map(([k, v]) => `${k}: ${v}`)
-                            .join(", ")
-                        : "—"}
+                      <AuditDetails lines={formatAuditDetails(entry.metadata, resolveRef)} />
                     </td>
                   </tr>
                 ))}
@@ -640,5 +672,16 @@ export function JournalsPage() {
         </>
       )}
     </main>
+  );
+}
+
+function AuditDetails({ lines }: { lines: string[] }) {
+  if (lines.length === 0) return <>—</>;
+  return (
+    <>
+      {lines.map((line, index) => (
+        <div key={index}>{line}</div>
+      ))}
+    </>
   );
 }
