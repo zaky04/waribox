@@ -45,7 +45,7 @@ beforeAll(async () => {
   await createPurchase(db(), { userId: by(), supplierId, items: [{ variantId: feed, quantity: 1000, unitCost: 300 }], paymentMethod: "cash", storeId: biz.storeId }, perms());
 });
 
-afterAll(() => releaseDevices(device));
+afterAll(() => releaseDevices());
 
 describe("élevage : plateaux, date limite et résultat par bande", () => {
   let a: number;

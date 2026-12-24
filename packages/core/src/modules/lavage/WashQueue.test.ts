@@ -188,7 +188,7 @@ describe("lavage auto : file des véhicules", () => {
 
   it("droits et appareil relié", async () => {
     await expect(
-      saveWashTicket(db(), { storeId: biz.storeId, plate: "D-1", services: [{ variantId: simple, quantity: 1 }], userId: biz.cashier.id }, new Set()),
+      saveWashTicket(db(), { storeId: biz.storeId, plate: "D-1", services: [{ variantId: simple, quantity: 1 }], userId: biz.cashier.id }, {}),
     ).rejects.toThrow(PermissionError);
     setRelayDevice(true);
     await expect(enter("R-1")).rejects.toThrow(MasterOnlyError);
