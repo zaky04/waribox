@@ -58,7 +58,7 @@ Du plus grave au moins grave.
 8. **Réception incomplète d'une commande** (faible, lu dans le code) : la dette au fournisseur n'est pas réduite
    automatiquement, l'écart est seulement signalé (`services/PurchasesService.ts:466`). Est-ce voulu ?
 9. **Sauvegardes sans mot de passe** (déjà connu) : elles contiennent la clé FNE et les empreintes des mots de passe et
-   PIN. *Proposition : rendre le mot de passe de sauvegarde obligatoire pour Google Drive.*
+   PIN. **Google Drive corrigé** : sans mot de passe, plus aucun envoi (bouton désactivé, envoi automatique suspendu, alerte). Les fichiers locaux et téléchargés restent en clair si aucun mot de passe n'est choisi.
 
 Détails mineurs, lus dans le code : le mode de paiement d'un règlement de créance ou d'un remboursement rejoué n'est pas
 vérifié (`services/CreditsService.ts:143`) ; une approbation et un refus envoyés en même temps sur une demande de dépense

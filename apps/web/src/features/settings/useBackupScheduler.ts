@@ -1,7 +1,9 @@
-import { getLastSuccessfulBackup, getSettings, isBackupDue } from "@gestion-boutique/core";
+import { enqueueAlert, getLastSuccessfulBackup, getSettings, isBackupDue } from "@gestion-boutique/core";
+import { t } from "@gestion-boutique/i18n";
 import { loadFolderHandle } from "@gestion-boutique/sync";
 import { useEffect } from "react";
 import { useDatabase } from "../../app/DatabaseProvider";
+import { getBackupPassphrase } from "./backupPassphrase";
 import { runGoogleDriveBackup, runLocalBackup } from "./backupRunner";
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
@@ -36,6 +38,15 @@ export function useBackupScheduler(): void {
 
       const driveLast = await getLastSuccessfulBackup(db, "google_drive");
       if (settings.googleDriveClientId && isBackupDue(driveLast?.createdAt ?? null, settings.backupFrequency)) {
+        if (!getBackupPassphrase()) {
+          // Pas d'échec répété toutes les cinq minutes : le patron est prévenu une fois, l'écran Paramètres le dit.
+          await enqueueAlert(db, {
+            key: "backup:drive-passphrase",
+            severity: "danger",
+            text: `${settings.businessName?.trim() ? `[${settings.businessName.trim()}] ` : ""}${t("alerts.driveNeedsPassphrase")}`,
+          });
+          return;
+        }
         try {
           await runGoogleDriveBackup(db, settings.googleDriveClientId);
         } catch {

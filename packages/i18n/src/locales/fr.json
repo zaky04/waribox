@@ -419,7 +419,8 @@
       "androidAutoLocation": "Enregistrée automatiquement dans le dossier Téléchargements de l'appareil.",
       "errors": {
         "noFolderChosen": "Aucun dossier de sauvegarde choisi.",
-        "writePermissionDenied": "Permission d'écriture refusée pour le dossier de sauvegarde."
+        "writePermissionDenied": "Permission d'écriture refusée pour le dossier de sauvegarde.",
+        "drivePassphraseRequired": "Choisis d'abord un mot de passe de sauvegarde : rien n'est envoyé sur Google Drive sans chiffrement."
       },
       "encryption": {
         "heading": "Chiffrement des sauvegardes",
@@ -427,7 +428,7 @@
         "passphrase": "Mot de passe de chiffrement (8 caractères minimum)",
         "enable": "Activer le chiffrement",
         "disable": "Désactiver le chiffrement",
-        "disableConfirm": "Les prochaines sauvegardes ne seront plus chiffrées. Continuer ?",
+        "disableConfirm": "Les prochaines sauvegardes ne seront plus chiffrées. Continuer ? Les envois vers Google Drive s'arrêteront.",
         "active": "Chiffrement actif : les sauvegardes sont protégées par votre mot de passe.",
         "warning": "Notez ce mot de passe en lieu sûr : sans lui, une sauvegarde chiffrée est définitivement illisible (personne ne peut le retrouver).",
         "tooShort": "Le mot de passe doit faire au moins 8 caractères.",
@@ -444,7 +445,8 @@
         "decrypt": "impossible de la déchiffrer",
         "reread": "le fichier écrit n'est pas identique",
         "probe": "impossible de la rouvrir"
-      }
+      },
+      "driveNeedsPassphrase": "Les envois vers Google Drive sont suspendus tant qu'aucun mot de passe de sauvegarde n'est choisi (plus haut, « Chiffrement »)."
     },
     "maintenance": {
       "heading": "Maintenance",
@@ -3220,7 +3222,8 @@
       "stockLoss": "Perte de stock de {{value}} ({{reason}}) déclarée par {{who}}."
     },
     "test": "Test d'alerte WariBox : si vous lisez ce message, l'envoi automatique fonctionne.",
-    "backupNotRestorable": "ATTENTION : la sauvegarde {{file}} a été écrite mais le test de restauration a échoué ({{reason}}). Ne comptez pas dessus ; relancez une sauvegarde."
+    "backupNotRestorable": "ATTENTION : la sauvegarde {{file}} a été écrite mais le test de restauration a échoué ({{reason}}). Ne comptez pas dessus ; relancez une sauvegarde.",
+    "driveNeedsPassphrase": "Sauvegarde Google Drive suspendue : choisis un mot de passe de sauvegarde dans les Paramètres."
   },
   "alertsSettings": {
     "title": "Alertes au patron",

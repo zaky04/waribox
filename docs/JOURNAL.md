@@ -5474,3 +5474,11 @@ ou illimité sans seuil). Qui détient le droit d'approuver le domaine n'est pas
 renvoyée inchangée par l'écran ne compte pas. Sans identifiant de l'auteur (`updatedBy`), le contrôle « le sien » ne
 peut pas se faire (l'écran le fournit). Les tests du cœur passent avec un délai allongé : la machine était chargée.
 
+### 2026-12-24 — Google Drive : plus de sauvegarde en clair (suite de l'audit)
+
+`runGoogleDriveBackup` refuse tout envoi sans mot de passe de sauvegarde (avant toute demande de jeton). Le
+planificateur ne tente rien et met une alerte dans la file (une seule fois) ; Paramètres affiche pourquoi et désactive
+le bouton. Un commerce qui envoyait en clair voit donc ses envois suspendus jusqu'au choix d'un mot de passe. Les
+sauvegardes locales et téléchargées restent chiffrées seulement si un mot de passe existe. Vérifié dans le navigateur
+(bouton désactivé sans mot de passe, activé ensuite) ; aucun appel à Google.
+
