@@ -2180,6 +2180,20 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE expenses ADD COLUMN reverses_expense_id INTEGER",
     ],
   },
+  {
+    // Grossiste : anciennes dettes encaissées pendant une tournée.
+    id: 88,
+    statements: [
+      `CREATE TABLE grossiste_tour_repayments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tour_id INTEGER NOT NULL,
+        repayment_id INTEGER NOT NULL UNIQUE,
+        driver_cash REAL NOT NULL DEFAULT 0,
+        settlement_id INTEGER
+      )`,
+      "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

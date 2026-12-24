@@ -1,6 +1,7 @@
 import { schema } from "@gestion-boutique/database";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { todayISO } from "../../domain/expiry";
 import { seedBusiness, type SeededBusiness } from "../../test/seed";
 import { createDevice, releaseDevices, type TestDevice } from "../../test/testDb";
 import { ApprovalRequiredError } from "../../services/ApprovalService";
@@ -16,7 +17,7 @@ import { transferStock } from "../../services/StockService";
 import { createSupplier } from "../../services/SuppliersService";
 import { listClientAccounts, saveClientTerms, saveGrossisteSettings, saveRep } from "./GrossisteClients";
 import { getCommissionEvents, listRepCommissions, payRepCommission } from "./GrossisteCommissions";
-import { closeTruckTour, createClientOrder, getTruckTourDetail, listArticles, listClientOrders, releaseClientOrder, sellOnTour, startTruckTour } from "./GrossisteTours";
+import { closeTruckTour, collectDebtOnTour, createClientOrder, listCollectableDebts, getTruckTourDetail, listArticles, listClientOrders, releaseClientOrder, sellOnTour, startTruckTour } from "./GrossisteTours";
 
 let device: TestDevice;
 let biz: SeededBusiness;
@@ -59,7 +60,10 @@ describe("crédit : plafond et retard", () => {
     await updateSettings(db(), { defaultCreditLimit: 100000 }, perms());
     const first = await sale(5, { paymentMethod: "credit", amountPaid: 0 }, seller(), biz.cashier.id);
     expect((await listClientAccounts(db(), customerId))[0]).toMatchObject({ outstanding: 5000, available: 95000, overdue: 0 });
-    await db().update(schema.customerCredits).set({ createdAt: "2026-01-01 10:00:00" }).where(eq(schema.customerCredits.saleId, first.id)).run();
+    // L'échéance (délai de 15 jours du client) est posée sur la créance : l'écran Créances et les relances la voient.
+    const credit = (await db().select().from(schema.customerCredits).where(eq(schema.customerCredits.saleId, first.id)).get())!;
+    expect(credit.dueDate).toBe(new Date(Date.parse(`${todayISO()}T00:00:00Z`) + 15 * 86_400_000).toISOString().slice(0, 10));
+    await db().update(schema.customerCredits).set({ createdAt: "2026-01-01 10:00:00", dueDate: "2026-01-16" }).where(eq(schema.customerCredits.saleId, first.id)).run();
     const account = (await listClientAccounts(db(), customerId))[0]!;
     expect(account.overdue).toBe(5000);
     expect(account.daysLate).toBeGreaterThan(0);
@@ -150,5 +154,27 @@ describe("tournée : commandes et vente en route", () => {
     expect(after - drawer).toBe(10500);
     const settlement = (await db().select().from(schema.grossisteSettlements).get())!;
     expect(settlement).toMatchObject({ expected: 11000, counted: 10500, difference: -500 });
+  });
+
+  it("encaisse une ancienne dette en route : réglée tout de suite, espèces comptées seulement au retour", async () => {
+    const trip = await startTruckTour(db(), { storeId: biz.storeId, driverId: biz.admin.id, orderIds: [], extra: [{ variantId, quantity: 1 }], userId: biz.admin.id }, perms());
+    const [debt] = await listCollectableDebts(db(), biz.storeId);
+    const drawer = await getExpectedCashAmount(db(), session!);
+    const collect = (amount: number, method: "cash" | "card" = "cash") => collectDebtOnTour(db(), { tourId: trip.id, creditId: debt!.creditId, amount, method, userId: biz.admin.id }, perms());
+
+    await expect(collect(debt!.remaining + 1)).rejects.toThrow();
+    await collect(1000);
+    await collect(500, "card");
+    // Le livreur est ici aussi le caissier : sans l'exclusion, les 1 000 seraient déjà attendus dans son tiroir.
+    expect(await getExpectedCashAmount(db(), session!)).toEqual(drawer);
+    expect((await listCollectableDebts(db(), biz.storeId))[0]!.remaining).toBe(debt!.remaining - 1500);
+    expect((await getTruckTourDetail(db(), trip.id))!).toMatchObject({ cashDue: 1000 });
+    expect((await getTruckTourDetail(db(), trip.id))!.collected).toHaveLength(2);
+
+    await closeTruckTour(db(), { tourId: trip.id, returned: [{ variantId, quantity: 1 }], counted: 1000, userId: biz.admin.id }, perms());
+    expect((await getExpectedCashAmount(db(), session!)) - drawer).toBe(1000);
+    expect((await getTruckTourDetail(db(), trip.id))!.cashDue).toBe(0);
+    await expect(collect(100)).rejects.toThrow();
+    expect((await listCollectableDebts(db(), biz.storeId))[0]!.remaining).toBe(debt!.remaining - 1500);
   });
 });
