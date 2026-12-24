@@ -875,6 +875,11 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
       setUpdateError(t("settings.errors.updateNoFile"));
       return;
     }
+    // Même règle que la portée « opener » de l'application de bureau (capabilities/default.json).
+    if (!/(WariBox|waribox)[^\\/]*\.(exe|msi)$/.test(updateFilePath)) {
+      setUpdateError(t("settings.errors.updateNotInstaller"));
+      return;
+    }
     if (!updateCode.trim()) {
       setUpdateError(t("settings.errors.updateNoCode"));
       return;

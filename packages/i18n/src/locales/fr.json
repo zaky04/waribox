@@ -551,7 +551,8 @@
       "updateWrongCode": "Code de maintenance incorrect.",
       "updateFailed": "Mise à jour impossible.",
       "backupSkippedUnknown": "erreur inconnue",
-      "fneMissingBaseUrl": "Saisis l'URL de production fournie par la DGI."
+      "fneMissingBaseUrl": "Saisis l'URL de production fournie par la DGI.",
+      "updateNotInstaller": "Ce fichier n'est pas un installeur WariBox : son nom doit contenir « WariBox » et finir par .exe ou .msi."
     },
     "updateStep": {
       "backingUp": "Sauvegarde locale en cours...",

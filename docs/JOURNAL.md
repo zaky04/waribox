@@ -5482,3 +5482,12 @@ le bouton. Un commerce qui envoyait en clair voit donc ses envois suspendus jusq
 sauvegardes locales et téléchargées restent chiffrées seulement si un mot de passe existe. Vérifié dans le navigateur
 (bouton désactivé sans mot de passe, activé ensuite) ; aucun appel à Google.
 
+### 2026-12-24 — Permissions de l'application de bureau (suite de l'audit)
+
+`capabilities/default.json` : `opener:allow-open-path` limité à `**/*WariBox*` / `**/*waribox*` en `.exe`/`.msi` (l'écran
+refuse le même nom avec un message clair) ; HTTP natif : `https://**` et seulement `http://54.247.95.108` (bac à sable
+FNE) ; `opener:default` → `allow-default-urls`, `process:default` retiré. Une adresse FNE de production en `http://`
+serait donc bloquée. Motifs vérifiés avec les bibliothèques de correspondance de Tauri (test temporaire, retiré) et
+`cargo check` ; la fausse application Tauri ne démarre pas dans les tests sous Windows. Non essayé dans une application
+installée (mise à jour, FNE).
+

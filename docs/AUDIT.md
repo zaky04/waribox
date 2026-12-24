@@ -43,10 +43,9 @@ Du plus grave au moins grave.
 3. **Les mots de passe (empreintes) partent sur les appareils reliés** (moyenne, lu dans le code). C'est nécessaire pour
    se connecter hors ligne, mais un appareil volé permet de les essayer à loisir. Les PIN, eux, ne partent pas.
    *Proposition : mots de passe longs pour l'Admin et le Propriétaire.*
-4. **Permissions du logiciel de bureau très larges** (moyenne, lu dans le code) : ouvrir n'importe quel fichier (`**`) et
-   n'importe quelle adresse web (`apps/desktop/src-tauri/capabilities/default.json`). Une faille dans l'interface aurait
-   plus de portée que nécessaire. *Proposition : limiter aux dossiers et sites réellement utilisés, puis essayer
-   l'installation de mise à jour et l'ouverture des documents sur le vrai logiciel.*
+4. **Permissions du logiciel de bureau très larges** (moyenne) — **resserrées** : ouverture limitée aux installeurs
+   nommés « WariBox » (`.exe`, `.msi`) ; `http://` limité au bac à sable FNE ; redémarrage et « montrer dans le dossier »
+   retirés. `https://` reste ouvert (adresses FNE et d'alerte choisies par le commerçant).
 5. **Qui gère les utilisateurs pouvait relever ses propres plafonds** (moyenne) — **corrigé** : on ne change pas les
    siens (sauf l'approbation générale), et on n'en accorde pas de plus larges que les siens ; qui peut approuver un
    domaine règle librement ses seuils (`auth/limitRules.ts`, `LimitRules.test.ts`).
