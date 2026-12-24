@@ -16,7 +16,7 @@ import { getStockExemptVariants } from "../../services/saleExtensions";
 import { createSale } from "../../services/SalesService";
 import { getSettings } from "../../services/SettingsService";
 import { ensureLocationsForStore, getStockLevels } from "../../services/StockService";
-import { AUBERGE_DEPOSIT_KIND, AUBERGE_DEPOSIT_REFUND_KIND, AUBERGE_MODULE_ID, getLodgingVariantIds, type AubergeSaleData } from "./AubergeExtensions";
+import { AUBERGE_DEPOSIT_KIND, AUBERGE_DEPOSIT_REFUND_KIND, AUBERGE_MODULE_ID, getLodgingVariantIds, getOpenNoteQuantities, type AubergeSaleData } from "./AubergeExtensions";
 import { elapsedUnits, stayTotal, type StayKind } from "./billing";
 
 // Auberge / petit hôtel : chambres, séjours à la nuit ou au passage, consommations portées sur la note. La note est
@@ -137,15 +137,40 @@ export async function listRooms(db: Database, storeId: number): Promise<RoomStat
     .map((room) => ({ ...room, stay: open.find((s) => s.roomId === room.id) ?? null }));
 }
 
-/** Registre des clients : les séjours, les plus récents d'abord. */
-export async function listStays(db: Database, storeId: number, limit = 200): Promise<StayWithItems[]> {
-  const stays = await db
+export type RegisterStay = StayWithItems & {
+  /** Montant réellement facturé (remise comprise) ; null tant que la note n'est pas encaissée. */
+  saleTotal: number | null;
+};
+
+/**
+ * Registre des clients : les séjours, les plus récents d'abord, au plus `limit`. La recherche (numéro, chambre, nom,
+ * téléphone, pièce) porte sur TOUS les séjours, pas seulement sur ceux affichés sans elle.
+ */
+export async function listStays(db: Database, storeId: number, options: { search?: string; limit?: number } = {}): Promise<RegisterStay[]> {
+  const limit = options.limit ?? 200;
+  const wanted = options.search?.trim().toLocaleLowerCase() ?? "";
+  const query = db
     .select()
     .from(schema.aubergeStays)
     .where(eq(schema.aubergeStays.storeId, storeId))
-    .orderBy(desc(schema.aubergeStays.checkInAt), desc(schema.aubergeStays.id))
-    .limit(limit);
-  return withItems(db, stays);
+    .orderBy(desc(schema.aubergeStays.checkInAt), desc(schema.aubergeStays.id));
+  let stays: Stay[];
+  if (wanted) {
+    const rooms = await db.select().from(schema.aubergeRooms).where(eq(schema.aubergeRooms.storeId, storeId));
+    const names = new Map(rooms.map((r) => [r.id, r.name] as const));
+    // Filtré ici : le `lower` de SQLite ignore les majuscules accentuées.
+    stays = (await query)
+      .filter((s) => [s.number, names.get(s.roomId), s.guestName, s.guestPhone, s.guestIdNumber].some((v) => v?.toLocaleLowerCase().includes(wanted)))
+      .slice(0, limit);
+  } else {
+    stays = await query.limit(limit);
+  }
+  const sales = await inChunks(
+    stays.flatMap((s) => (s.saleId == null ? [] : [s.saleId])),
+    (ids) => db.select({ id: schema.sales.id, total: schema.sales.total }).from(schema.sales).where(inArray(schema.sales.id, ids)),
+  );
+  const totals = new Map(sales.map((s) => [s.id, s.total] as const));
+  return (await withItems(db, stays)).map((s) => ({ ...s, saleTotal: s.saleId == null ? null : (totals.get(s.saleId) ?? null) }));
 }
 
 // ---------------------------------------------------------------------------------------------------------------- Séjour
@@ -296,13 +321,7 @@ export async function addStayItem(
       const inStock = (await getStockLevels(db, stay.storeId))
         .filter((l) => l.variantId === input.variantId && l.locationId === surface)
         .reduce((sum, l) => sum + l.quantity, 0);
-      const held = await db
-        .select({ quantity: sql<number>`COALESCE(SUM(${schema.aubergeStayItems.quantity}), 0)` })
-        .from(schema.aubergeStayItems)
-        .innerJoin(schema.aubergeStays, eq(schema.aubergeStays.id, schema.aubergeStayItems.stayId))
-        .where(and(eq(schema.aubergeStays.storeId, stay.storeId), eq(schema.aubergeStays.status, "open"), eq(schema.aubergeStayItems.variantId, input.variantId)))
-        .get();
-      const available = inStock - Number(held?.quantity ?? 0);
+      const available = inStock - ((await getOpenNoteQuantities(db, stay.storeId)).get(input.variantId) ?? 0);
       if (input.quantity > available + 1e-9) throw new Error(t("auberge.errors.stock", { name: product.name, available: Math.max(0, available) }));
     }
     const grid = gridLabel(product.attributes);

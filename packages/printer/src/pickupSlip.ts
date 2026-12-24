@@ -10,6 +10,8 @@ export interface PickupSlipData {
   columns?: number;
   saleNumber: string;
   date: string;
+  /** Réimpression : date du duplicata ; « reste à enlever » est alors celui de ce jour-là. */
+  duplicateOn?: string;
   customerName: string;
   takerName?: string;
   vehicle?: string;
@@ -26,17 +28,18 @@ export function pickupSlipLines(data: PickupSlipData): TicketLine[] {
   lines.push(center(t("materiaux.slip.title"), true));
   lines.push(center(t("materiaux.slip.sale", { number: data.saleNumber })));
   lines.push(center(data.date));
+  if (data.duplicateOn) lines.push(center(t("materiaux.slip.duplicate", { date: data.duplicateOn }), true));
   lines.push({ text: separator });
   lines.push({ text: t("documents.common.customer", { name: data.customerName }) });
   if (data.takerName) lines.push({ text: t("materiaux.slip.taker", { name: data.takerName }) });
   if (data.vehicle) lines.push({ text: t("materiaux.slip.vehicle", { vehicle: data.vehicle }) });
   lines.push({ text: separator });
-  lines.push({ text: t("materiaux.slip.taken"), bold: true });
+  lines.push({ text: data.duplicateOn ? t("materiaux.slip.takenThen") : t("materiaux.slip.taken"), bold: true });
   for (const line of data.taken) lines.push({ text: t("materiaux.receipt.line", line) });
   lines.push({ text: separator });
   if (data.remaining.length === 0) lines.push({ text: t("materiaux.slip.nothing"), bold: true });
   else {
-    lines.push({ text: t("materiaux.slip.remaining"), bold: true });
+    lines.push({ text: data.duplicateOn ? t("materiaux.slip.remainingOn", { date: data.duplicateOn }) : t("materiaux.slip.remaining"), bold: true });
     for (const line of data.remaining) lines.push({ text: t("materiaux.receipt.line", line) });
   }
   lines.push({ text: "" });

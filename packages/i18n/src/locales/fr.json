@@ -837,13 +837,13 @@
       "save_mobile_money_operator": "Compte Mobile Money enregistré",
       "record_mobile_money": "Opération Mobile Money",
       "cancel_mobile_money": "Opération Mobile Money annulée",
+      "materiaux_pickup": "Enlèvement enregistré",
+      "materiaux_pickup_cancel": "Enlèvement annulé",
       "record_owner_withdrawal": "Retrait du propriétaire",
       "cancel_owner_withdrawal": "Retrait du propriétaire annulé",
       "gas_day_reopened": "Journée rouverte",
       "gas_mobile_gap": "Écart sur les paiements mobiles",
       "cancel_expense": "Dépense annulée",
-      "materiaux_pickup": "Enlèvement enregistré",
-      "materiaux_pickup_cancel": "Enlèvement annulé",
       "add_couture_deposit": "Acompte de couture encaissé",
       "assign_salon_service": "Prestation attribuée à un employé",
       "auberge_add_deposit": "Avance de séjour encaissée",
@@ -6900,7 +6900,10 @@
       "taken": "Enlevé ce jour",
       "remaining": "Reste à enlever",
       "nothing": "Tout a été enlevé.",
-      "signature": "Signature :"
+      "signature": "Signature :",
+      "duplicate": "DUPLICATA du {{date}}",
+      "takenThen": "Enlevé à ce passage",
+      "remainingOn": "Reste à enlever au {{date}}"
     },
     "errors": {
       "customerRequired": "Choisissez un client : ce qui reste à enlever doit être à son nom.",
@@ -7314,7 +7317,8 @@
       "creditNeedsName": "Saisissez le nom du client avant de mettre la note à crédit.",
       "reasonRequired": "Indiquez le motif de l'annulation.",
       "cancelWithItems": "La note porte des consommations : encaissez-la, ou faites-les retirer par un responsable.",
-      "depositChoiceRequired": "Choisissez ce que devient l'avance : rendue ou conservée."
+      "depositChoiceRequired": "Choisissez ce que devient l'avance : rendue ou conservée.",
+      "heldOnNotes": "{{name}} : {{quantity}} porté(s) sur des notes de chambre ouvertes. Vendez moins, ou encaissez d'abord la note."
     },
     "common": {
       "save": "Enregistrer",
@@ -7407,6 +7411,9 @@
       "open": "En cours",
       "done": "Encaissé",
       "cancelled": "Annulé"
+    },
+    "inventory": {
+      "onNotes": "{{quantity}} sur des notes de chambre ouvertes : plus en rayon, à ajouter au comptage."
     }
   },
   "lavage": {

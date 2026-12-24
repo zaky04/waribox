@@ -35,10 +35,12 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
     return () => setRelayDevice(false);
   }, [role]);
 
-  // Maître qui tournait avant la fermeture de l'application : redémarre tout seul.
+  // Maître qui tournait avant la fermeture de l'application : redémarre tout seul. Décidé UNE fois, à l'ouverture :
+  // sinon un démarrage à la main (qui enregistre « tournait ») en déclencherait un second aussitôt.
   const autoStartedRef = useRef(false);
   useEffect(() => {
     if (autoStartedRef.current || role !== "master" || !isDesktopTauriRuntime()) return;
+    autoStartedRef.current = true;
     let wasRunning = false;
     try {
       wasRunning = localStorage.getItem(MASTER_RUNNING_KEY) === "1";
@@ -46,7 +48,6 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
       wasRunning = false;
     }
     if (!wasRunning) return;
-    autoStartedRef.current = true;
     void master.start();
   }, [role, master]);
 
