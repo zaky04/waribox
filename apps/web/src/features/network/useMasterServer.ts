@@ -88,6 +88,7 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
   const [error, setError] = useState<string | null>(null);
   const [renewed, setRenewed] = useState(false);
   const unlistenRef = useRef<UnlistenFn | null>(null);
+  const startingRef = useRef(false);
   const unsubscribeSyncRef = useRef<(() => void) | null>(null);
   const connectionsRef = useRef<Map<string, MasterConnection>>(new Map());
   // Tout le protocole (poignée de main, synchronisation, vérification de PIN,
@@ -144,7 +145,8 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
           } else {
             await protocolRef.current.handleMessage(evt.connectionId, await connection.channel.open(evt.raw));
           }
-        } catch {
+        } catch (err) {
+          console.warn("[réseau] trame refusée, connexion coupée", err);
           drop();
         }
       });
@@ -240,6 +242,10 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
   }, []);
 
   const start = useCallback(async () => {
+    // Un seul écouteur des trames, quoi qu'il arrive : avec deux, chaque hello serait traité deux fois et la seconde
+    // lecture (trame « non chiffrée ») couperait la connexion de tous les appareils.
+    if (startingRef.current || unlistenRef.current) return;
+    startingRef.current = true;
     setError(null);
     setStarting(true);
     try {
@@ -290,6 +296,7 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
       unlistenRef.current = null;
       setError(err instanceof Error ? err.message : t("network.master.errors.startFailed"));
     } finally {
+      startingRef.current = false;
       setStarting(false);
     }
   }, [masterId, masterName, pushCredentials, t]);
@@ -309,6 +316,7 @@ export function useMasterServer(db: Database, masterId: string, masterName: stri
   useEffect(() => {
     return () => {
       unlistenRef.current?.();
+      unlistenRef.current = null;
       unsubscribeSyncRef.current?.();
     };
   }, []);

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mode réseau : sans règle entrante, le pare-feu Windows bloque les appareils reliés (la découverte mDNS passe, la
+     connexion au port du Maître non). La règle vise ce programme, le port 51823 (DEFAULT_MASTER_PORT, network.rs) et le
+     seul sous-réseau local ; « tous les profils » car beaucoup de Wi-Fi de boutique sont classés « publics ».
+     Même règle dans firewall-hooks.nsh. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="WariBoxFirewallMarker" Guid="6f0b6a0e-3c1d-4f57-9a0b-7d2e5a9c4b18">
+        <RegistryValue Root="HKLM" Key="Software\WariBox" Name="FirewallRule" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+    <CustomAction Id="WariBoxFirewallDelete" Directory="INSTALLDIR" Execute="deferred" Impersonate="no" Return="ignore"
+      ExeCommand='"[SystemFolder]netsh.exe" advfirewall firewall delete rule name="WariBox mode reseau"' />
+    <CustomAction Id="WariBoxFirewallAdd" Directory="INSTALLDIR" Execute="deferred" Impersonate="no" Return="ignore"
+      ExeCommand='"[SystemFolder]netsh.exe" advfirewall firewall add rule name="WariBox mode reseau" dir=in action=allow program="[INSTALLDIR]gestion-boutique-desktop.exe" protocol=TCP localport=51823 remoteip=localsubnet profile=any enable=yes' />
+    <InstallExecuteSequence>
+      <Custom Action="WariBoxFirewallDelete" After="InstallFiles" />
+      <Custom Action="WariBoxFirewallAdd" After="WariBoxFirewallDelete">NOT REMOVE="ALL"</Custom>
+    </InstallExecuteSequence>
+  </Fragment>
+</Wix>
