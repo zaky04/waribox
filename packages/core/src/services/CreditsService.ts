@@ -80,6 +80,8 @@ export async function recordCreditRepayment(
   db: Database,
   input: RecordCreditRepaymentInput,
   actingPermissions: PermissionSet,
+  /** Écritures d'un module dans la MÊME transaction (ex. dette encaissée en tournée). Un refus annule le règlement. */
+  alongside?: (repayment: { id: number; amount: number }) => Promise<void>,
 ) {
   assertRepayment(input, actingPermissions);
 
@@ -90,6 +92,7 @@ export async function recordCreditRepayment(
   const { updated, event } = await withTransaction(async () => {
     const done = await repayInTransaction(db, input);
     const { repayment } = done;
+    await alongside?.(repayment);
     const payload: CreditRepaymentCreatedEventPayload = {
       repayment: {
         syncId: repayment.syncId!,

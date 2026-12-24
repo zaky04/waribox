@@ -1,3 +1,4 @@
+import { creditDueDate } from "../services/creditRules";
 import type { Database } from "@gestion-boutique/database";
 import { packColumns } from "../domain/pack";
 import { schema } from "@gestion-boutique/database";
@@ -355,6 +356,7 @@ async function applySaleCreated(db: Database, payload: SaleCreatedEventPayload, 
       originalAmount: payload.credit.originalAmount,
       remainingBalance: payload.credit.remainingBalance,
       status: "open",
+      dueDate: await creditDueDate(db, customerId, payload.sale.createdAt),
     });
   }
 
