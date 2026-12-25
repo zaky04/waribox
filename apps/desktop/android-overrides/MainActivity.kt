@@ -11,6 +11,10 @@ import androidx.core.view.WindowInsetsControllerCompat
 // (gen/ est ignoré par git : voir CLAUDE.md, « Mode focus »). À recopier là-bas
 // après toute régénération de gen/ par `tauri android init`.
 class MainActivity : TauriActivity() {
+  // Tauri le désactive : le bouton Retour fermerait l'appli. Activé, il remonte
+  // les écrans visités (useTabHistory.ts) et ne quitte que depuis le premier.
+  override val handleBackNavigation: Boolean = true
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)

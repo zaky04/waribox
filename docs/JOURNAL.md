@@ -5866,3 +5866,14 @@ remplit les réglages d’apparence existants. Sur les fonds teintés clairs, le
 Vérifié : build web, contrastes calculés par script (texte, texte discret, couleur, statuts), tests des libellés du journal,
 et dans le navigateur sur une base neuve (grille, enregistrement, nuit, rechargement, Plein soleil, retour à Ticket).
 Non essayé : anglais à l’écran, largeur téléphone, application installée.
+
+## 2026-12-25 — Navigation sur téléphone et tablette
+
+Audit : la ligne d’onglets prenait jusqu’à 83 % de la hauteur d’un téléphone couché (gaz), le défilement passait d’un écran
+à l’autre, Retour ne remontait rien, le menu du téléphone ignorait le clavier. Corrigé : bouton menu sous 1024 px (plusieurs
+colonnes sur tablette, lignes de 44 px), barre du compte repliée au téléphone, historique des écrans, retour en haut,
+initiales du commerce découpées sur les espaces.
+
+Vérifié : build web ; dans le navigateur à 375, 768, 812 × 375 et 1280 px : menu, Échap, appui à côté, Retour et Suivant,
+défilement. Non essayé : le bouton Retour sur un appareil Android (ni compilation Kotlin), l’application installée.
+Retour change d’écran même si une fenêtre est ouverte dessus : elle se ferme avec l’écran.

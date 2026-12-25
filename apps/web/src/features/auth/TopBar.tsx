@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLanguageStore } from "../../stores/language";
 import { useThemeStore } from "../../stores/theme";
-import { IconMoon, IconSun } from "../../components/icons";
+import { IconIdCard, IconMoon, IconSun } from "../../components/icons";
 import { FocusToggleButton } from "../focus/FocusToggleButton";
 import { StoreSwitcher } from "../stores/StoreSwitcher";
 import { ChangePasswordModal } from "./ChangePasswordModal";
@@ -24,6 +24,7 @@ export function TopBar({ multiStoreEnabled, stores }: TopBarProps) {
   const { language, setLanguage } = useLanguageStore();
   const { t } = useTranslation();
   const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
 
   return (
     <header style={{ display: "flex", flexDirection: "column" }}>
@@ -77,7 +78,27 @@ export function TopBar({ multiStoreEnabled, stores }: TopBarProps) {
           <strong>{user?.fullName}</strong>{" "}
           <span style={{ color: "var(--color-text-muted)" }}>— {user?.roleName && getRoleDisplayName(user.roleName)}</span>
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <button
+          type="button"
+          className="topbar-toggle"
+          aria-expanded={actionsOpen}
+          aria-controls="topbar-actions"
+          onClick={() => setActionsOpen((v) => !v)}
+          style={{
+            alignItems: "center",
+            gap: 6,
+            minHeight: 40,
+            background: "transparent",
+            border: "1px solid var(--color-border)",
+            color: "var(--color-text)",
+            borderRadius: "var(--radius-md)",
+            padding: "6px 12px",
+          }}
+        >
+          <IconIdCard size={15} />
+          {t("topbar.account")}
+        </button>
+        <div id="topbar-actions" className={actionsOpen ? "topbar-actions open" : "topbar-actions"}>
           <StoreSwitcher enabled={multiStoreEnabled} stores={stores} />
           <button
             onClick={() => setShowPasswordModal(true)}

@@ -65,6 +65,7 @@
     "mobile_money": "Mobile Money"
   },
   "topbar": {
+    "account": "Account",
     "impersonatingPrefix": "Signed in as",
     "impersonatingSuffix": "— session opened by",
     "returnToSelf": "Return to my account",
