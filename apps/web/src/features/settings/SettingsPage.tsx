@@ -53,6 +53,7 @@ import {
   thStyle,
 } from "../../components/sharedStyles";
 import { applyAppearance } from "../../lib/appearance";
+import { ThemePicker } from "./ThemePicker";
 import { saveGeneratedFile } from "../../lib/saveFile";
 import { useAuth } from "../auth/useAuth";
 import { useThemeStore } from "../../stores/theme";
@@ -1196,6 +1197,22 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
           </div>
         )}
 
+
+        <div>
+          <strong style={{ fontSize: 14 }}>{t("settings.appearance.themesHeading")}</strong>
+          <div style={{ fontSize: 12.5, color: "var(--color-text-muted)", marginTop: 4 }}>{t("settings.appearance.themesHint")}</div>
+          <ThemePicker
+            mode={theme}
+            selected={{ accent: appearanceAccentColor, shape: appearanceShape, background: appearanceBackground, font: appearanceFont }}
+            onSelect={(o) => {
+              setAppearanceAccentColor(o.accent);
+              setAppearanceShape(o.shape);
+              setAppearanceBackground(o.background);
+              setAppearanceFont(o.font);
+              previewAppearance(o);
+            }}
+          />
+        </div>
 
         <div>
           <strong style={{ fontSize: 14 }}>{t("settings.appearance.accentColor")}</strong>

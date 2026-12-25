@@ -223,6 +223,13 @@ promotions, etc.), miroir des services de `packages/core`.
   [BackToHomeButton](apps/web/src/components/BackToHomeButton.tsx) (via `NavigationContext`) ; pour un panneau ou
   un éditeur, un bouton Annuler/Fermer dans le panneau. À vérifier dans le navigateur à chaque nouvel écran.
 
+## Thèmes d'apparence
+
+Paramètres → Apparence propose douze thèmes ([themes.ts](apps/web/src/lib/themes.ts) ; « Ticket » = défaut d'index.css).
+Aucune colonne propre : un thème remplit `appearance_accent_color` / `_shape` / `_background` (clé du thème) / `_font`,
+modifiables ensuite un par un. La nuit, la couleur du thème est remplacée par sa version claire (`applyAppearance`).
+Tout nouveau thème a ses deux palettes, texte et couleur à 4,5:1 au moins sur ses quatre fonds.
+
 ## Base de données / migrations
 
 Le schéma vit dans [packages/database/src/schema/*.ts](packages/database/src/schema).

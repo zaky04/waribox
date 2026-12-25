@@ -5857,3 +5857,12 @@ porte toujours sur le texte stocké. Un test relève dans les types toutes les c
 
 Vérifié : build, tests, et le journal dans le navigateur (six actions, FR et EN). Les autres formes de détails ne sont couvertes
 que par les tests. Restent « n° X » : employés du salon, tailleurs, commerciaux et lignes de documents.
+
+## 2026-12-25 — Douze thèmes au choix dans l’apparence
+
+Onze palettes en plus du défaut, chacune en clair et en nuit, choisies par une grille d’aperçus. Pas de migration : un thème
+remplit les réglages d’apparence existants. Sur les fonds teintés clairs, le jaune d’alerte est assombri (#854d0e).
+
+Vérifié : build web, contrastes calculés par script (texte, texte discret, couleur, statuts), tests des libellés du journal,
+et dans le navigateur sur une base neuve (grille, enregistrement, nuit, rechargement, Plein soleil, retour à Ticket).
+Non essayé : anglais à l’écran, largeur téléphone, application installée.
