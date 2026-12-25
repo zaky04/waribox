@@ -230,6 +230,13 @@ Aucune colonne propre : un thème remplit `appearance_accent_color` / `_shape` /
 modifiables ensuite un par un. La nuit, la couleur du thème est remplacée par sa version claire (`applyAppearance`).
 Tout nouveau thème a ses deux palettes, texte et couleur à 4,5:1 au moins sur ses quatre fonds.
 
+## Navigation
+
+Sous 1024 px, un bouton menu ([Nav.tsx](apps/web/src/app/Nav.tsx)) ; au-delà, la colonne de gauche. Sous 768 px, les actions
+du compte se replient derrière « Compte ». Changer d'écran passe par [useTabHistory](apps/web/src/app/useTabHistory.ts)
+(historique du navigateur, retour en haut de page) : ne pas appeler un `setTab` à part. Sur Android, `MainActivity.kt`
+doit garder `handleBackNavigation = true` (Tauri le désactive).
+
 ## Base de données / migrations
 
 Le schéma vit dans [packages/database/src/schema/*.ts](packages/database/src/schema).

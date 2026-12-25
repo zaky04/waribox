@@ -1,5 +1,5 @@
 import { hasPermission, type Permission } from "@gestion-boutique/core";
-import { useState, type ComponentType, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type ComponentType, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../features/auth/useAuth";
 import {
@@ -136,7 +136,7 @@ const MODULE_TABS: ModuleTab[] = [
 
 // Deux initiales pour la tuile du commerce quand aucun logo n'est chargé.
 function brandInitials(name: string | null): string {
-  const words = (name ?? "").trim().split(/s+/).filter(Boolean);
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return "WB";
   if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
   return (words[0]![0]! + words[1]![0]!).toUpperCase();
@@ -150,7 +150,7 @@ interface NavProps {
   // Bloc du commerce en haut de la colonne (placement "sidebar" seulement).
   businessName?: string | null;
   logoDataUrl?: string | null;
-  // "header" : barre horizontale (tablette) + bouton menu (mobile), dans
+  // "header" : bouton menu (téléphone et tablette, sous 1024px), dans
   // l'en-tête sticky. "sidebar" : colonne verticale à gauche, affichée
   // uniquement à partir de 1024px (voir index.css) — même liste d'onglets,
   // mêmes permissions, monté séparément par App.tsx à côté du contenu.
@@ -169,6 +169,30 @@ export function Nav({
   const { user } = useAuth();
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  // Menu ouvert : Échap ou un appui à côté le referme ; un changement d'écran
+  // (y compris par le bouton Retour) aussi.
+  useEffect(() => setMenuOpen(false), [active]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenuOpen(false);
+      toggleRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
   if (!user) return null;
 
   // Les onglets du module d'activité choisi s'insèrent à la suite du bloc Vente (après l'inventaire).
@@ -298,45 +322,27 @@ export function Nav({
   let lastGroup: NavGroup | undefined;
 
   return (
-    <>
-      {/* Bureau/tablette : retour à la ligne automatique, pas de défilement
-          horizontal (voir index.css pour le seuil de bascule avec le mode
-          téléphone ci-dessous). Pas de séparateurs de groupe ici — une ligne
-          qui retourne déjà à la ligne se prête mal à des ruptures de
-          section ; le regroupement reste réservé au menu mobile ci-dessous. */}
-      <nav
-        className="nav-full"
-        style={{
-          flexWrap: "wrap",
-          gap: 8,
-          padding: "8px 16px",
-          borderBottom: "1px solid var(--color-bg-elevated)",
-        }}
-      >
-        {visibleTabs.map((tab) => {
-          const Icon = resolveIcon(tab);
-          return (
-            <button key={tab.key} onClick={() => onChange(tab.key)} style={tabButtonStyle(tab)}>
-              <Icon size={16} />
-              {resolveLabel(tab)}
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* Mobile : un défilement horizontal de 18-19 onglets n'est pas
-          exploitable au comptoir (pas d'indice de "il en reste"), et un
-          retour à la ligne automatique prend 5-6 lignes de haut — un bouton
-          menu ouvrant la liste complète en dessous couvre les deux cas. */}
-      <div className="nav-compact" style={{ position: "relative", padding: "8px 16px", borderBottom: "1px solid var(--color-bg-elevated)" }}>
+    // Téléphone et tablette : une ligne d'onglets prend jusqu'à un tiers de la
+    // hauteur (30 onglets au gaz), un bouton ouvrant la liste la remplace.
+    <div
+      ref={menuRef}
+      className="nav-compact"
+      style={{ position: "relative", padding: "8px 16px", borderBottom: "1px solid var(--color-bg-elevated)" }}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setMenuOpen(false);
+      }}
+    >
         <button
+          ref={toggleRef}
+          type="button"
+          aria-expanded={menuOpen}
           onClick={() => setMenuOpen((v) => !v)}
-          onBlur={() => setTimeout(() => setMenuOpen(false), 150)}
           style={{
             display: "flex",
             alignItems: "center",
             gap: 8,
             width: "100%",
+            minHeight: 44,
             padding: "8px 16px",
             borderRadius: 8,
             border: "1px solid var(--color-border)",
@@ -350,60 +356,57 @@ export function Nav({
           <ActiveIcon size={16} />
           <span>{resolveLabel(activeTab)}</span>
         </button>
-        {menuOpen && (
-          <div
-            style={{
-              position: "absolute",
-              top: "100%",
-              left: 16,
-              right: 16,
-              marginTop: 4,
-              display: "flex",
-              flexDirection: "column",
-              gap: 2,
-              maxHeight: "70vh",
-              overflowY: "auto",
-              background: "var(--color-bg-elevated)",
-              border: "1px solid var(--color-border)",
-              borderRadius: 8,
-              boxShadow: "var(--shadow-card-strong)",
-              padding: 6,
-              zIndex: 20,
-            }}
-          >
-            {visibleTabs.map((tab) => {
-              const showGroupLabel = tab.group && tab.group !== lastGroup;
-              lastGroup = tab.group;
-              const Icon = resolveIcon(tab);
-              return (
-                <div key={tab.key}>
-                  {showGroupLabel && (
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: "var(--color-text-muted)",
-                        margin: "10px 12px 4px",
-                      }}
-                    >
-                      {t(`nav.groups.${tab.group}`)}
-                    </div>
-                  )}
-                  <button
-                    onMouseDown={() => {
-                      onChange(tab.key);
-                      setMenuOpen(false);
-                    }}
-                    style={tabButtonStyle(tab)}
-                  >
-                    <Icon size={16} />
-                    {resolveLabel(tab)}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </>
+      {menuOpen && (
+        <div
+          className="nav-menu"
+          style={{
+            position: "absolute",
+            top: "100%",
+            left: 16,
+            right: 16,
+            marginTop: 4,
+            display: "grid",
+            // Une colonne au téléphone, plusieurs sur tablette.
+            gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
+            gap: 2,
+            overflowY: "auto",
+            overscrollBehavior: "contain",
+            background: "var(--color-bg-elevated)",
+            border: "1px solid var(--color-border)",
+            borderRadius: 8,
+            boxShadow: "var(--shadow-card-strong)",
+            padding: 6,
+            zIndex: 20,
+          }}
+        >
+          {visibleTabs.map((tab) => {
+            const showGroupLabel = tab.group && tab.group !== lastGroup;
+            lastGroup = tab.group;
+            const Icon = resolveIcon(tab);
+            return (
+              <Fragment key={tab.key}>
+                {showGroupLabel && (
+                  <div style={{ gridColumn: "1 / -1", fontSize: 12, color: "var(--color-text-muted)", margin: "10px 12px 4px" }}>
+                    {t(`nav.groups.${tab.group}`)}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  aria-current={active === tab.key ? "page" : undefined}
+                  onClick={() => {
+                    onChange(tab.key);
+                    setMenuOpen(false);
+                  }}
+                  style={{ ...tabButtonStyle(tab), minHeight: 44, whiteSpace: "normal" }}
+                >
+                  <Icon size={16} />
+                  {resolveLabel(tab)}
+                </button>
+              </Fragment>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

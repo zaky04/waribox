@@ -22,7 +22,8 @@ import { useBackupScheduler } from "../features/settings/useBackupScheduler";
 import { useFneQueue } from "../features/fne/useFneQueue";
 import { useAlertDispatcher } from "../features/alerts/useAlertDispatcher";
 import { DatabaseProvider, useDatabase } from "./DatabaseProvider";
-import { Nav, type ModuleTab, type NavTab } from "./Nav";
+import { Nav, type ModuleTab } from "./Nav";
+import { useTabHistory } from "./useTabHistory";
 import { getModuleTabs } from "../modules/registry";
 import { NavigationContext } from "./NavigationContext";
 
@@ -74,7 +75,7 @@ function MainContent() {
   const { t } = useTranslation();
   const db = useDatabase();
   const { user } = useAuth();
-  const [tab, setTab] = useState<NavTab>("dashboard");
+  const [tab, setTab] = useTabHistory(user?.id);
   const [businessName, setBusinessName] = useState<string | null>(null);
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
   const [enabledModules, setEnabledModules] = useState<Record<ModuleTab, boolean>>(DEFAULT_ENABLED_MODULES);
@@ -92,14 +93,6 @@ function MainContent() {
   useFneQueue(db);
   useAlertDispatcher(db);
   useIdleLock(autoLockMinutes);
-
-  // Repart sur Accueil à chaque changement d'identité (connexion normale,
-  // impersonation par un Admin, retour à son propre compte) — évite de
-  // rester bloqué sur un onglet que le nouveau compte n'a plus le droit de
-  // voir (ex: Utilisateurs après avoir basculé sur un compte Vendeur).
-  useEffect(() => {
-    setTab("dashboard");
-  }, [user?.id]);
 
   // Un seul getSettings() par changement d'onglet, partagé par le bandeau
   // d'en-tête, la Nav et le sélecteur de boutique (au lieu de plusieurs
