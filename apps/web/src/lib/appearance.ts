@@ -1,9 +1,11 @@
 import { relativeLuminance, toRgba } from "./color";
+import { DARK_THEME_ON_ACCENT, findTheme } from "./themes";
 
 export interface AppearanceOptions {
   accent: string | null;
   shape: string | null;
-  // null = papier chaud (défaut) ; "white" | "grey" — thème clair uniquement.
+  // null = papier chaud (défaut) ; "white" | "grey" (thème clair uniquement) ;
+  // ou la clé d'un thème prédéfini (themes.ts), qui a ses fonds clair et nuit.
   background: string | null;
   // null = Familjen Grotesk (embarquée) ; "system" | "serif" — polices déjà
   // présentes sur l'appareil, rien à embarquer (l'app reste 100 % hors ligne).
@@ -31,7 +33,7 @@ const BACKGROUNDS: Record<string, Record<string, string>> = {
     "--color-dot": "#c4c8ce",
   },
 };
-const BACKGROUND_KEYS = ["--color-bg", "--color-bg-elevated", "--color-bg-side", "--color-ticket", "--color-border", "--color-rule-strong", "--color-dot", "--bg-grain"];
+const BACKGROUND_KEYS = ["--color-bg", "--color-bg-elevated", "--color-bg-side", "--color-ticket", "--color-border", "--color-rule-strong", "--color-dot", "--color-text", "--color-text-muted", "--color-caution", "--bg-grain"];
 
 const FONTS: Record<string, string> = {
   system: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
@@ -49,12 +51,18 @@ const FONTS: Record<string, string> = {
 export function applyAppearance(o: AppearanceOptions, theme: "dark" | "light") {
   const root = document.documentElement.style;
 
-  if (o.accent) {
-    root.setProperty("--color-accent", o.accent);
-    root.setProperty("--color-accent-2", o.accent);
-    root.setProperty("--gradient-accent", o.accent);
-    root.setProperty("--color-accent-soft", toRgba(o.accent, theme === "light" ? 0.12 : 0.22));
-    root.setProperty("--color-on-accent", relativeLuminance(o.accent) > 0.42 ? "#1d1b16" : "#ffffff");
+  const preset = findTheme(o.background);
+  // La couleur d'un thème est trop sombre la nuit : on prend sa version claire.
+  const nightAccent = theme === "dark" && preset && o.accent === preset.light.accent ? preset.dark.accent : null;
+  const accent = nightAccent ?? o.accent;
+
+  if (accent) {
+    root.setProperty("--color-accent", accent);
+    root.setProperty("--color-accent-2", accent);
+    root.setProperty("--gradient-accent", accent);
+    root.setProperty("--color-accent-soft", toRgba(accent, theme === "light" ? 0.12 : 0.22));
+    const onAccent = nightAccent || relativeLuminance(accent) > 0.42 ? DARK_THEME_ON_ACCENT : "#ffffff";
+    root.setProperty("--color-on-accent", onAccent);
   } else {
     root.removeProperty("--color-accent");
     root.removeProperty("--color-accent-2");
@@ -75,7 +83,24 @@ export function applyAppearance(o: AppearanceOptions, theme: "dark" | "light") {
   }
 
   for (const key of BACKGROUND_KEYS) root.removeProperty(key);
-  const bg = theme === "light" && o.background ? BACKGROUNDS[o.background] : undefined;
+  const palette = preset?.[theme];
+  const bg = palette
+    ? {
+        "--color-bg": palette.bg,
+        "--color-bg-elevated": palette.elevated,
+        "--color-bg-side": palette.side,
+        "--color-ticket": palette.ticket,
+        "--color-border": palette.border,
+        "--color-rule-strong": palette.ruleStrong,
+        "--color-dot": palette.dot,
+        "--color-text": palette.text,
+        "--color-text-muted": palette.muted,
+        // Le jaune par défaut passe sous 4,5:1 sur les fonds teintés.
+        ...(theme === "light" ? { "--color-caution": "#854d0e" } : {}),
+      }
+    : theme === "light" && o.background
+      ? BACKGROUNDS[o.background]
+      : undefined;
   if (bg) {
     for (const [k, v] of Object.entries(bg)) root.setProperty(k, v);
     root.setProperty("--bg-grain", "none");

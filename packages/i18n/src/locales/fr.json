@@ -315,6 +315,22 @@
     "appearance": {
       "heading": "Apparence",
       "hint": "Personnalise la couleur et la forme de toute l'app (boutons, onglets actifs, cartes...) — visible immédiatement sur cette page, appliqué partout après Enregistrer.",
+      "themesHeading": "Thèmes",
+      "themesHint": "Un thème règle la couleur, le fond, les coins et la police d’un coup ; chacun a une version jour et nuit. Les réglages ci-dessous permettent de l’ajuster.",
+      "themes": {
+        "ticket": "Ticket",
+        "craie": "Craie",
+        "lagune": "Lagune",
+        "savane": "Savane",
+        "hibiscus": "Hibiscus",
+        "plein_soleil": "Plein soleil",
+        "indigo": "Indigo",
+        "laterite": "Latérite",
+        "prune": "Prune",
+        "foret": "Forêt",
+        "ardoise": "Ardoise",
+        "cacao": "Cacao"
+      },
       "accentColor": "Couleur d'accent",
       "default": "Par défaut",
       "custom": "Personnalisé",

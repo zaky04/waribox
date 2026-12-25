@@ -315,6 +315,22 @@
     "appearance": {
       "heading": "Appearance",
       "hint": "Customize the color and shape of the whole app (buttons, active tabs, cards...) — visible right away on this page, applied everywhere after Save.",
+      "themesHeading": "Themes",
+      "themesHint": "A theme sets the color, background, corners and font at once; each has a day and a night version. The settings below let you adjust it.",
+      "themes": {
+        "ticket": "Ticket",
+        "craie": "Chalk",
+        "lagune": "Lagoon",
+        "savane": "Savannah",
+        "hibiscus": "Hibiscus",
+        "plein_soleil": "Full sun",
+        "indigo": "Indigo",
+        "laterite": "Laterite",
+        "prune": "Plum",
+        "foret": "Forest",
+        "ardoise": "Slate",
+        "cacao": "Cocoa"
+      },
       "accentColor": "Accent color",
       "default": "Default",
       "custom": "Custom",
