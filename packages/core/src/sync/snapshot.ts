@@ -53,6 +53,9 @@ export interface CatalogSnapshot {
   telephonieProfiles?: Array<typeof schema.telephonieProfiles.$inferSelect>;
   // Prestations d'un salon : sans elles, un appareil relié croirait qu'elles ont un stock (vide) et ne les vendrait pas.
   salonServices?: Array<typeof schema.salonServices.$inferSelect>;
+  // Balance et réassort : sans eux, une caisse reliée ne lit pas les étiquettes (supermarché, boucherie).
+  supermarketPlu?: Array<typeof schema.supermarketPlu.$inferSelect>;
+  supermarketShelfRules?: Array<typeof schema.supermarketShelfRules.$inferSelect>;
   garageVehicles?: Array<typeof schema.garageVehicles.$inferSelect>;
   garageOrders?: Array<typeof schema.garageOrders.$inferSelect>;
   garageOrderLines?: Array<typeof schema.garageOrderLines.$inferSelect>;
@@ -78,7 +81,10 @@ export interface CatalogSnapshot {
 }
 
 /** Tables remplacées en bloc, dans l'ordre d'application. */
-const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale", "boissonContainers", "boissonProfiles", "bakeryOrders", "telephonieProfiles", "salonServices", "garageVehicles", "garageOrders", "garageOrderLines", "serviceTariffs"] as const;
+const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale", "boissonContainers", "boissonProfiles", "bakeryOrders", "telephonieProfiles", "salonServices", "supermarketPlu", "supermarketShelfRules", "garageVehicles", "garageOrders", "garageOrderLines", "serviceTariffs"] as const;
+// Réglages que rien ne référence et qui ont d'autres colonnes uniques que l'identifiant (code PLU) : réécrits en bloc, un
+// échange de codes entre deux lignes heurterait l'unicité ligne à ligne.
+const REWRITTEN_TABLES: ReadonlySet<string> = new Set(["supermarketPlu", "supermarketShelfRules"]);
 const MERGED_TABLES = ["stockBatches", "customers"] as const;
 type ReplacedTable = (typeof REPLACED_TABLES)[number];
 
@@ -172,6 +178,8 @@ export async function buildCatalogSnapshot(db: Database, options: BuildSnapshotO
     bakeryOrders: byIdentity(await db.select().from(schema.bakeryOrders)),
     telephonieProfiles: byIdentity(await db.select().from(schema.telephonieProfiles)),
     salonServices: byIdentity(await db.select().from(schema.salonServices)),
+    supermarketPlu: byIdentity(await db.select().from(schema.supermarketPlu)),
+    supermarketShelfRules: byIdentity(await db.select().from(schema.supermarketShelfRules)),
     garageVehicles: byIdentity(await db.select().from(schema.garageVehicles)),
     garageOrders: byIdentity(await db.select().from(schema.garageOrders)),
     garageOrderLines: byIdentity(await db.select().from(schema.garageOrderLines)),
@@ -261,6 +269,8 @@ const TABLE_OBJECTS: Record<ReplacedTable, Parameters<Database["delete"]>[0]> = 
   bakeryOrders: schema.bakeryOrders,
   telephonieProfiles: schema.telephonieProfiles,
   salonServices: schema.salonServices,
+  supermarketPlu: schema.supermarketPlu,
+  supermarketShelfRules: schema.supermarketShelfRules,
   garageVehicles: schema.garageVehicles,
   garageOrders: schema.garageOrders,
   garageOrderLines: schema.garageOrderLines,
@@ -335,7 +345,9 @@ export async function applyCatalogSnapshot(db: Database, snapshot: CatalogSnapsh
   // ne sont pas activées dans ce projet, mais cet ordre évite un état intermédiaire incohérent.
   for (const name of REPLACED_TABLES) {
     const rows = snapshot[name];
-    if (rows) await syncById(db, TABLE_OBJECTS[name] as IdTable, rows as Record<string, unknown>[]);
+    if (!rows) continue;
+    if (REWRITTEN_TABLES.has(name)) await replaceAll(db, TABLE_OBJECTS[name], rows as Record<string, unknown>[]);
+    else await syncById(db, TABLE_OBJECTS[name] as IdTable, rows as Record<string, unknown>[]);
   }
   if (snapshot.stockBatches) await mergeBatches(db, snapshot.stockBatches);
   if (snapshot.customers) await mergeCustomers(db, snapshot.customers);
