@@ -1007,7 +1007,14 @@
       "upsert_gas_profile": "Gas cylinder profile saved",
       "wash_ticket_status": "Vehicle status changed",
       "wash_ticket_update": "Vehicle services or washer changed",
-      "grossiste_tour_repayment": "Debt collected on tour"
+      "grossiste_tour_repayment": "Debt collected on tour",
+      "plan_poultry_care": "Poultry care scheduled",
+      "complete_poultry_care": "Poultry care done",
+      "reopen_poultry_care": "Poultry care reopened",
+      "cancel_poultry_care": "Poultry care removed",
+      "record_poultry_weighing": "Flock weighing",
+      "set_poultry_egg_products": "Egg sizes changed",
+      "set_poultry_feed_weight": "Feed weight added"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1338,7 +1345,10 @@
       "warrantyMonths": "Warranty (months)",
       "writtenOffCost": "Cost written off",
       "yieldQuantity": "Yield",
-      "zone": "Zone"
+      "zone": "Zone",
+      "weight": "Weight (kg)",
+      "dueDay": "Due date",
+      "eggProducts": "Egg sizes"
     },
     "detailValues": {
       "yes": "Yes",
@@ -3827,7 +3837,8 @@
       "dayReopened": "Day {{day}} reopened ({{reason}}) — {{who}}.",
       "mobileGap": "Mobile payments: gap of {{difference}} at till closing — {{who}}.",
       "expenseCancelled": "Expense cancelled: {{amount}} ({{category}}) by {{who}}. Reason: {{reason}}",
-      "gasLowStock": "Low stock: {{product}}, {{count}} full for a threshold of {{threshold}} ({{store}})."
+      "gasLowStock": "Low stock: {{product}}, {{count}} full for a threshold of {{threshold}} ({{store}}).",
+      "poultryCare": "Poultry, {{flock}}: “{{name}}” due {{date}}, not yet marked as done."
     },
     "test": "WariBox alert test: if you read this message, automatic sending works.",
     "backupNotRestorable": "WARNING: backup {{file}} was written but the restore test failed ({{reason}}). Do not rely on it; run another backup."
@@ -7890,7 +7901,10 @@
       "revenue": "Flock sales",
       "soldMargin": "Margin on what is sold",
       "unsold": "Unsold stock (at cost)",
-      "result": "Result to date"
+      "result": "Result to date",
+      "averageWeight": "Average weight (last weighing)",
+      "conversion": "Feed conversion ratio",
+      "feedPerEgg": "Feed per good egg"
     },
     "actions": {
       "chicks": "Chicks",
@@ -7899,7 +7913,8 @@
       "mortality": "Deaths",
       "eggs": "Eggs",
       "birds": "Send to sale",
-      "expense": "Expense"
+      "expense": "Expense",
+      "weighing": "Weighing"
     },
     "hints": {
       "feed": "Feed leaves stock and its cost is added to the flock.",
@@ -7907,7 +7922,8 @@
       "mortality": "The flock cost is spread over the remaining birds.",
       "eggs": "Good eggs go into stock. They carry the feed and care used since laying started.",
       "birds": "Birds leave the flock and enter stock with their share of the cost. Then sell them on the Sales screen.",
-      "expense": "Link an expense already recorded (power, labour). It counts in the total cost, not in the value of eggs or birds."
+      "expense": "Link an expense already recorded (power, labour). It counts in the total cost, not in the value of eggs or birds.",
+      "weighing": "Weigh a sample of birds: average weight and feed conversion follow from it. Stock and cost are unchanged."
     },
     "product": "Product",
     "quantity": "Quantity",
@@ -7933,7 +7949,8 @@
     "lines": {
       "mortality": "{{heads}} dead",
       "eggs": "{{eggs}} eggs, {{broken}} broken",
-      "birds": "{{heads}} bird(s) → {{quantity}} {{product}}"
+      "birds": "{{heads}} bird(s) → {{quantity}} {{product}}",
+      "weighing": "{{heads}} bird(s) weighed: {{total}} kg, {{average}} kg on average"
     },
     "cancelEntry": "Cancel entry",
     "reason": "Reason",
@@ -7970,11 +7987,60 @@
       "outputUsed": "Cannot cancel: part of what entered stock has already been sold or moved.",
       "stillAlive": "{{headcount}} bird(s) remain: send them to sale or record deaths before closing.",
       "shelfInvalid": "The shelf life must be a whole number of days.",
-      "expenseOtherStore": "This expense belongs to another store."
+      "expenseOtherStore": "This expense belongs to another store.",
+      "eggProductsInvalid": "Choose at least one egg product, each only once.",
+      "eggProductUnknown": "This size does not belong to the flock.",
+      "weightInvalid": "Weight must be greater than 0.",
+      "careNameRequired": "Enter the vaccine or care name.",
+      "careDayInvalid": "The due date is invalid.",
+      "careNotFound": "Scheduled item not found.",
+      "careAlreadyDone": "This item is already marked as done."
     },
     "eggShelfDays": "Eggs keep for (days, empty = no date)",
     "eggHint": "Keep 1 egg per unit to sell single eggs, then add a tray of 30 and its price under “Trays and bulk”. Past the date, the till will not sell the eggs without a manager.",
     "resultHint": "Sales before tax of this flock's eggs and birds, credit included. The result to date takes off the whole cost: it rises as sales come in.",
-    "expenseDeleted": "Expense deleted: it no longer counts."
+    "expenseDeleted": "Expense deleted: it no longer counts.",
+    "sample": "Birds weighed",
+    "sampleWeight": "Total sample weight (kg)",
+    "feedWeight": "Weight of this feed (kg)",
+    "liveWeight": "Total live weight (kg, optional)",
+    "addWeight": "Enter the weight",
+    "goodEggsOf": "Good eggs: {{name}}",
+    "brokenExtra": "Broken eggs (additional)",
+    "conversionHint": "Feed conversion = kg of feed per kg of live weight, at the last weighing (or over the whole flock once every bird has left with its weight). Chick weight is only subtracted if they were weighed on arrival day.",
+    "feedPerEggHint": "Feed per egg = feed given since the first laying day ÷ good eggs.",
+    "weightMissing": "Some feed has no weight: enter it in the logbook.",
+    "grades": {
+      "title": "Egg sizes",
+      "hint": "One product per size (small, medium, large…). The cost of a collection is shared by sales value; by number of eggs if a size has no unit price.",
+      "add": "Another size",
+      "addButton": "Add a size",
+      "remove": "Remove",
+      "other": "Size {{number}}"
+    },
+    "care": {
+      "title": "Scheduled vaccinations and care",
+      "hint": "Enter your own schedule, with your vet. The app suggests no protocol: it reminds you the day before and flags late items.",
+      "empty": "Nothing scheduled.",
+      "name": "Vaccine or care",
+      "age": "At age (days)",
+      "date": "Due date",
+      "add": "Add to schedule",
+      "added": "Item added.",
+      "due": "Due {{date}} (day {{age}})",
+      "doneOn": "Done on {{date}}",
+      "status": {
+        "late": "Late",
+        "today": "Due today",
+        "tomorrow": "Due tomorrow",
+        "planned": "Scheduled"
+      },
+      "markDone": "Done today",
+      "done": "Marked as done.",
+      "reopen": "Mark not done",
+      "remove": "Remove",
+      "confirmRemove": "Confirm removal"
+    },
+    "cancelGroupHint": "Every size of this collection will be cancelled."
   }
 }

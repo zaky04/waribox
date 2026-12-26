@@ -685,7 +685,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   remettre (`registerRepaymentDrawerExclusion`). **Inventaire** : le comptage de la surface indique les quantités à bord,
   à ajouter.
 - **Élevage de volailles** ([modules/volaille](packages/core/src/modules/volaille), activité `volaille`, onglets « Bandes » / « Plateaux et gros »,
-  migration 82 : `poultry_flocks`, `poultry_operations`). **Aucun argent ne passe par le module** : poussins, aliment et soins
+  migrations 82 et 125 à 127 : `poultry_flocks`, `poultry_operations`, `poultry_egg_products`, `poultry_schedule`). **Aucun argent ne passe par le module** : poussins, aliment et soins
   sont des produits achetés normalement puis SORTIS du stock vers une bande (réserve puis surface, FEFO, lots périmés exclus) ;
   œufs et volailles ENTRENT en surface de vente dans un lot `VL-<n>` à leur coût de revient et se vendent à la caisse. Effectif,
   coût et indicateurs se recalculent depuis le carnet (`indicators.ts`). **Coût des œufs** : aliment + soins depuis le premier
@@ -699,8 +699,19 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   sont suivis jusqu'aux ventes (HT, remises et remboursements déduits, vente partagée au prorata des quantités) ; résultat à
   ce jour = ventes − coût total. Annulation
   avec motif (mouvements inverses), refusée si les œufs/volailles ont bougé ou si le coût est déjà parti ; l'arrivée des
-  poussins ne s'annule pas. Droit `manage_stock`, Maître seulement, tables hors instantané. Limites : pas de calendrier de
-  vaccination ni d'alerte, pas d'indice de consommation, le journal SYSCOHADA ne passe pas d'écriture pour la perte de clôture.
+  poussins ne s'annule pas. Droit `manage_stock`, Maître seulement, tables hors instantané.
+  **Calibres** : un produit par calibre (`poultry_egg_products` ; aucune ligne = `egg_variant_id` seul). Un ramassage à
+  plusieurs calibres = une saisie par calibre (liées par `group_id`, **annulées ensemble**), coût réparti par la valeur de
+  vente (`allocateCuttingCost` de la boucherie) ; au nombre d'œufs dès qu'un calibre n'a pas de prix à l'unité. Les cassés
+  sont portés par la première saisie. **Calendrier** (`PoultrySchedule.ts`) : vaccins et soins **saisis par l'éleveur** (âge
+  en jours ou date), aucun protocole proposé ; badge sur la bande (en retard, aujourd'hui, demain) et une alerte unique par
+  soin dans la file du propriétaire la veille (`collectPoultryCareAlerts`). « Fait » ne sort rien du stock (saisir aussi
+  « Soins »). **Pesées** : saisie `weighing` (échantillon, kg), sans effet sur stock ni coût. **Indice de consommation**
+  (chair) = kg d'aliment ÷ kg de poids vif à la dernière pesée, ou sur toute la bande quand tout est sorti avec son poids ;
+  poids des poussins retiré seulement s'ils sont pesés le jour d'arrivée. Pondeuses : grammes d'aliment par œuf bon. Le poids
+  d'un aliment (`weight_kg`) est d'office la quantité pour un produit au kg, saisi sinon (`setFeedWeight` après coup) ; un
+  seul aliment sans poids rend l'indice inconnu. Limites : calendrier non recopié d'une bande à l'autre, pas d'indice par
+  masse d'œufs, le journal SYSCOHADA ne passe pas d'écriture pour la perte de clôture.
 - **Vente** : un module s'enregistre via `registerSaleExtension` ([saleExtensions.ts](packages/core/src/services/saleExtensions.ts)) ;
   `createSale(..., extensions: { <id>: données })` l'exécute DANS la transaction de la vente (un refus annule tout).
   Le fichier du module doit être importé par `core/index.ts` (l'enregistrement est un effet de bord d'import ; dans un

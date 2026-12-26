@@ -18,7 +18,9 @@ import {
   recordMovement,
 } from "../../services/StockService";
 import { costOfMovements } from "../boucherie/ButcherService";
+import { allocateCuttingCost } from "../boucherie/cutting";
 import { computeFlockIndicators, flockAgeDays, type FlockIndicators } from "./indicators";
+import { listCare, type FlockCare } from "./PoultrySchedule";
 import { EMPTY_RESULT, getFlockResults, type FlockResult } from "./results";
 
 // Module « Élevage de volailles ».
@@ -29,6 +31,8 @@ import { EMPTY_RESULT, getFlockResults, type FlockResult } from "./results";
 //   clôture d'une bande, ce qui reste est une perte (compte de résultat).
 // - Œufs : le coût d'un ramassage = aliment et soins consommés depuis le début de la ponte et pas encore répercutés ;
 //   l'élevage d'avant la ponte reste porté par les poules et part avec elles à la réforme.
+// - Plusieurs calibres : le coût d'un ramassage se répartit selon la valeur de vente de chacun (au nombre d'œufs si un
+//   calibre n'a pas de prix à l'unité) ; une saisie par calibre, annulées ensemble.
 // - Volailles sorties : part du coût de la bande au prorata des sujets.
 // - Tout s'annule avec un motif (mouvements inverses) tant que ce qui en est sorti n'a pas bougé.
 // - Écritures réservées au Maître (tables non répliquées).
@@ -39,18 +43,39 @@ export type PoultryOperation = typeof schema.poultryOperations.$inferSelect;
 
 const EPSILON = 1e-6;
 const nowUtc = () => new Date().toISOString().replace("T", " ").slice(0, 19);
-const positive = (n: number) => Number.isFinite(n) && n > 0;
+export const positive = (n: number) => Number.isFinite(n) && n > 0;
 const count = (n: number) => Number.isInteger(n) && n >= 0;
 const addDays = (day: string, days: number) => new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
 
-function guard(actingPermissions: PermissionSet) {
+export function guard(actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_stock");
 }
 
-function checkDay(day: string, arrivalDate?: string) {
+export function checkDay(day: string, arrivalDate?: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)) || day > todayISO()) throw new Error(t("volaille.errors.dayInvalid"));
   if (arrivalDate && day < arrivalDate) throw new Error(t("volaille.errors.beforeArrival"));
+}
+
+async function salePriceOf(db: Database, variantId: number): Promise<number> {
+  const row = await db
+    .select({ price: schema.products.salePrice, override: schema.productVariants.priceOverride })
+    .from(schema.productVariants)
+    .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+    .where(eq(schema.productVariants.id, variantId))
+    .get();
+  return row?.override ?? row?.price ?? 0;
+}
+
+/** Kg d'une quantité d'un produit vendu au kg ; null pour les autres unités. */
+async function kilogramsOf(db: Database, variantId: number, quantity: number): Promise<number | null> {
+  const row = await db
+    .select({ unit: schema.products.unit })
+    .from(schema.productVariants)
+    .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+    .where(eq(schema.productVariants.id, variantId))
+    .get();
+  return row?.unit === "kg" ? quantity : null;
 }
 
 async function productOf(db: Database, variantId: number) {
@@ -72,12 +97,12 @@ const liveOperations = (db: Database, flockId: number) =>
     .orderBy(asc(schema.poultryOperations.id));
 
 /** Bande ouverte et ses chiffres, à relire DANS la transaction qui écrit. */
-async function openFlock(db: Database, flockId: number) {
+export async function openFlock(db: Database, flockId: number) {
   const flock = await db.select().from(schema.poultryFlocks).where(eq(schema.poultryFlocks.id, flockId)).get();
   if (!flock) throw new Error(t("volaille.errors.flockNotFound"));
   if (flock.closedAt) throw new Error(t("volaille.errors.closed"));
   const operations = await liveOperations(db, flockId);
-  return { flock, operations, indicators: computeFlockIndicators(flock.initialCount, flock.writtenOffCost, operations) };
+  return { flock, operations, indicators: computeFlockIndicators(flock.initialCount, flock.writtenOffCost, operations, flock.arrivalDate) };
 }
 
 /** Sort un intrant de la réserve puis de la surface de vente (lots non périmés), et renvoie son coût réel. */
@@ -152,6 +177,38 @@ async function finishOperation(db: Database, id: number, values: Partial<typeof 
   return db.update(schema.poultryOperations).set(values).where(eq(schema.poultryOperations.id, id)).returning().get();
 }
 
+/** Calibres d'une bande : ceux enregistrés, sinon le seul produit œufs. */
+async function eggProductsOf(db: Database, flock: PoultryFlock): Promise<number[]> {
+  const rows = await db.select().from(schema.poultryEggProducts).where(eq(schema.poultryEggProducts.flockId, flock.id)).orderBy(asc(schema.poultryEggProducts.id));
+  if (rows.length > 0) return rows.map((r) => r.variantId);
+  return flock.eggVariantId == null ? [] : [flock.eggVariantId];
+}
+
+async function writeEggProducts(db: Database, flockId: number, variantIds: number[]) {
+  await db.delete(schema.poultryEggProducts).where(eq(schema.poultryEggProducts.flockId, flockId)).run();
+  for (const variantId of variantIds) {
+    await productOf(db, variantId);
+    await db.insert(schema.poultryEggProducts).values({ flockId, variantId }).run();
+  }
+}
+
+export async function setEggProducts(
+  db: Database,
+  input: { flockId: number; variantIds: number[]; userId?: number },
+  actingPermissions: PermissionSet,
+): Promise<void> {
+  guard(actingPermissions);
+  const ids = input.variantIds;
+  if (ids.length === 0 || new Set(ids).size !== ids.length) throw new Error(t("volaille.errors.eggProductsInvalid"));
+  await withTransaction(async () => {
+    const { flock } = await openFlock(db, input.flockId);
+    if (flock.kind !== "layer") throw new Error(t("volaille.errors.notLayer"));
+    await writeEggProducts(db, flock.id, ids);
+    await db.update(schema.poultryFlocks).set({ eggVariantId: ids[0]! }).where(eq(schema.poultryFlocks.id, flock.id)).run();
+    await logAction(db, { userId: input.userId, action: "set_poultry_egg_products", entity: "poultry_flock", entityId: flock.id, metadata: { eggProducts: ids.length } });
+  });
+}
+
 export interface CreateFlockInput {
   storeId: number;
   name: string;
@@ -163,6 +220,8 @@ export interface CreateFlockInput {
   /** Produit « poussins » sorti du stock (absent = bande déjà en place, sans coût de départ). */
   chickVariantId?: number | null;
   eggVariantId?: number | null;
+  /** Calibres (le premier devient `eggVariantId`) ; absent = un seul produit. */
+  eggVariantIds?: number[];
   eggsPerUnit?: number;
   /** Date limite des œufs = jour du ramassage + ce nombre de jours (absent ou 0 = sans date). */
   eggShelfDays?: number | null;
@@ -181,6 +240,8 @@ export async function createFlock(db: Database, input: CreateFlockInput, actingP
   if (eggShelfDays !== null && !(Number.isInteger(eggShelfDays) && eggShelfDays > 0)) throw new Error(t("volaille.errors.shelfInvalid"));
   if (!Number.isInteger(eggsPerUnit) || eggsPerUnit <= 0) throw new Error(t("volaille.errors.eggsPerUnitInvalid"));
   checkDay(input.arrivalDate);
+  const eggProducts = input.kind === "layer" ? (input.eggVariantIds ?? []) : [];
+  if (new Set(eggProducts).size !== eggProducts.length) throw new Error(t("volaille.errors.eggProductsInvalid"));
   return withTransaction(async () => {
     const flock = await db
       .insert(schema.poultryFlocks)
@@ -192,7 +253,7 @@ export async function createFlock(db: Database, input: CreateFlockInput, actingP
         building: input.building?.trim() || null,
         arrivalDate: input.arrivalDate,
         initialCount: input.initialCount,
-        eggVariantId: input.eggVariantId ?? null,
+        eggVariantId: eggProducts[0] ?? input.eggVariantId ?? null,
         eggsPerUnit,
         eggShelfDays,
         birdVariantId: input.birdVariantId ?? null,
@@ -200,6 +261,7 @@ export async function createFlock(db: Database, input: CreateFlockInput, actingP
       })
       .returning()
       .get();
+    if (eggProducts.length > 0) await writeEggProducts(db, flock.id, eggProducts);
     if (input.chickVariantId != null) {
       const operation = await addOperation(db, { flockId: flock.id, type: "chicks", day: input.arrivalDate, variantId: input.chickVariantId, quantity: input.initialCount, createdBy: input.userId });
       const cost = await takeFromStock(db, { storeId: input.storeId, variantId: input.chickVariantId, quantity: input.initialCount, operationId: operation.id, userId: input.userId, note: name });
@@ -218,16 +280,19 @@ export interface FeedInput {
   quantity: number;
   day: string;
   note?: string;
+  /** Kg distribués (aliment seulement) ; inutile pour un produit compté en kg. */
+  weightKg?: number | null;
   userId?: number;
 }
 
 export async function recordFlockInput(db: Database, input: FeedInput, actingPermissions: PermissionSet): Promise<PoultryOperation> {
   guard(actingPermissions);
   if (!positive(input.quantity)) throw new Error(t("volaille.errors.quantityInvalid"));
+  if (input.weightKg != null && !positive(input.weightKg)) throw new Error(t("volaille.errors.weightInvalid"));
   return withTransaction(async () => {
     const { flock } = await openFlock(db, input.flockId);
     checkDay(input.day, flock.arrivalDate);
-    const operation = await addOperation(db, { flockId: flock.id, type: input.type, day: input.day, variantId: input.variantId, quantity: input.quantity, note: input.note?.trim() || null, createdBy: input.userId });
+    const operation = await addOperation(db, { flockId: flock.id, type: input.type, day: input.day, variantId: input.variantId, quantity: input.quantity, weightKg: input.type === "feed" ? (input.weightKg ?? (await kilogramsOf(db, input.variantId, input.quantity))) : null, note: input.note?.trim() || null, createdBy: input.userId });
     const cost = await takeFromStock(db, { storeId: flock.storeId, variantId: input.variantId, quantity: input.quantity, operationId: operation.id, userId: input.userId, note: flock.name });
     const done = await finishOperation(db, operation.id, { cost });
     await logAction(db, { userId: input.userId, action: "record_poultry_input", entity: "poultry_flock", entityId: flock.id, metadata: { type: input.type, quantity: input.quantity, cost } });
@@ -252,55 +317,131 @@ export async function recordMortality(
   });
 }
 
+export interface EggsInput {
+  flockId: number;
+  /** Un seul calibre : œufs ramassés, cassés compris. */
+  eggs?: number;
+  /** Plusieurs calibres : œufs BONS de chacun ; les cassés se comptent à part. */
+  grades?: Array<{ variantId: number; eggs: number }>;
+  broken?: number;
+  day: string;
+  note?: string;
+  userId?: number;
+}
+
 /** Ramassage : les œufs bons entrent en stock ; les cassés ne coûtent rien de plus, les bons portent tout. */
-export async function recordEggs(
-  db: Database,
-  input: { flockId: number; eggs: number; broken?: number; day: string; note?: string; userId?: number },
-  actingPermissions: PermissionSet,
-): Promise<PoultryOperation> {
+export async function recordEggs(db: Database, input: EggsInput, actingPermissions: PermissionSet): Promise<PoultryOperation> {
   guard(actingPermissions);
   const broken = input.broken ?? 0;
-  if (!count(input.eggs) || input.eggs === 0 || !count(broken) || broken > input.eggs) throw new Error(t("volaille.errors.eggsInvalid"));
+  const entered = input.grades;
+  if (!count(broken)) throw new Error(t("volaille.errors.eggsInvalid"));
+  if (entered) {
+    const total = entered.reduce((n, g) => n + g.eggs, 0);
+    if (entered.some((g) => !count(g.eggs)) || total + broken === 0 || new Set(entered.map((g) => g.variantId)).size !== entered.length) throw new Error(t("volaille.errors.eggsInvalid"));
+  } else if (input.eggs === undefined || !count(input.eggs) || input.eggs === 0 || broken > input.eggs) {
+    throw new Error(t("volaille.errors.eggsInvalid"));
+  }
   return withTransaction(async () => {
     const { flock, operations, indicators } = await openFlock(db, input.flockId);
     checkDay(input.day, flock.arrivalDate);
     if (flock.kind !== "layer") throw new Error(t("volaille.errors.notLayer"));
-    if (flock.eggVariantId == null) throw new Error(t("volaille.errors.eggProductMissing"));
-    const good = input.eggs - broken;
-    const quantity = good / flock.eggsPerUnit;
+    const products = await eggProductsOf(db, flock);
+    if (products.length === 0) throw new Error(t("volaille.errors.eggProductMissing"));
+    if (entered?.some((g) => !products.includes(g.variantId))) throw new Error(t("volaille.errors.eggProductUnknown"));
+    let graded = entered ? entered.filter((g) => g.eggs > 0) : [{ variantId: flock.eggVariantId!, eggs: input.eggs! - broken }];
+    // Tout est cassé : une saisie sans entrée en stock, sur le premier calibre.
+    if (graded.length === 0) graded = [{ variantId: products[0]!, eggs: 0 }];
+    const good = graded.reduce((n, g) => n + g.eggs, 0);
+
     const layStart = [input.day, ...operations.filter((o) => o.type === "eggs").map((o) => o.day)].sort()[0]!;
     const fed = operations.filter((o) => (o.type === "feed" || o.type === "care") && o.day >= layStart).reduce((n, o) => n + o.cost, 0);
     const passed = operations.filter((o) => o.type === "eggs").reduce((n, o) => n + o.cost, 0);
     const cost = good > 0 ? Math.max(0, Math.min(fed - passed, indicators.capital)) : 0;
-    const operation = await addOperation(db, { flockId: flock.id, type: "eggs", day: input.day, eggs: input.eggs, broken, variantId: flock.eggVariantId, quantity, cost, note: input.note?.trim() || null, createdBy: input.userId });
-    if (good === 0) return operation;
-    const stockBatchId = await putInStock(db, { storeId: flock.storeId, variantId: flock.eggVariantId, quantity, cost, operationId: operation.id, userId: input.userId, note: flock.name, expiryDate: flock.eggShelfDays ? addDays(input.day, flock.eggShelfDays) : undefined });
-    const done = await finishOperation(db, operation.id, { stockBatchId });
-    await logAction(db, { userId: input.userId, action: "record_poultry_eggs", entity: "poultry_flock", entityId: flock.id, metadata: { eggs: input.eggs, broken, cost } });
-    return done;
+    const prices = await Promise.all(graded.map((g) => salePriceOf(db, g.variantId)));
+    // Un calibre sans prix à l'unité (vendu seulement au plateau) ne doit pas laisser tout le coût aux autres.
+    const byValue = prices.every((price) => price > 0);
+    const weights = graded.map((g, i) => ({ weight: g.eggs, salePrice: byValue ? prices[i]! : 1 }));
+    const unitCosts = allocateCuttingCost(weights, cost);
+
+    let first: PoultryOperation | null = null;
+    for (const [i, grade] of graded.entries()) {
+      const quantity = grade.eggs / flock.eggsPerUnit;
+      const lineCost = unitCosts[i]! * grade.eggs;
+      const lineBroken = i === 0 ? broken : 0;
+      let operation = await addOperation(db, { flockId: flock.id, type: "eggs", day: input.day, eggs: grade.eggs + lineBroken, broken: lineBroken, variantId: grade.variantId, quantity, cost: lineCost, note: input.note?.trim() || null, createdBy: input.userId });
+      const groupId = graded.length > 1 ? (first?.id ?? operation.id) : null;
+      const stockBatchId = grade.eggs > 0
+        ? await putInStock(db, { storeId: flock.storeId, variantId: grade.variantId, quantity, cost: lineCost, operationId: operation.id, userId: input.userId, note: flock.name, expiryDate: flock.eggShelfDays ? addDays(input.day, flock.eggShelfDays) : undefined })
+        : null;
+      operation = await finishOperation(db, operation.id, { stockBatchId, groupId });
+      first ??= operation;
+    }
+    await logAction(db, { userId: input.userId, action: "record_poultry_eggs", entity: "poultry_flock", entityId: flock.id, metadata: { eggs: good + broken, broken, cost } });
+    return first!;
   });
 }
 
 /** Sortie de volailles vers la vente : `heads` sujets quittent la bande, `quantity` (pièces ou kg) entre en stock. */
 export async function transferBirds(
   db: Database,
-  input: { flockId: number; heads: number; quantity: number; day: string; note?: string; userId?: number },
+  input: { flockId: number; heads: number; quantity: number; weightKg?: number | null; day: string; note?: string; userId?: number },
   actingPermissions: PermissionSet,
 ): Promise<PoultryOperation> {
   guard(actingPermissions);
   if (!Number.isInteger(input.heads) || input.heads <= 0) throw new Error(t("volaille.errors.headsInvalid"));
   if (!positive(input.quantity)) throw new Error(t("volaille.errors.quantityInvalid"));
+  if (input.weightKg != null && !positive(input.weightKg)) throw new Error(t("volaille.errors.weightInvalid"));
   return withTransaction(async () => {
     const { flock, indicators } = await openFlock(db, input.flockId);
     checkDay(input.day, flock.arrivalDate);
     if (flock.birdVariantId == null) throw new Error(t("volaille.errors.birdProductMissing"));
     if (input.heads > indicators.headcount) throw new Error(t("volaille.errors.tooManyHeads", { headcount: indicators.headcount }));
     const cost = Math.max(0, (indicators.capital * input.heads) / indicators.headcount);
-    const operation = await addOperation(db, { flockId: flock.id, type: "birds", day: input.day, heads: input.heads, variantId: flock.birdVariantId, quantity: input.quantity, cost, note: input.note?.trim() || null, createdBy: input.userId });
+    const operation = await addOperation(db, { flockId: flock.id, type: "birds", day: input.day, heads: input.heads, variantId: flock.birdVariantId, quantity: input.quantity, weightKg: input.weightKg ?? (await kilogramsOf(db, flock.birdVariantId, input.quantity)), cost, note: input.note?.trim() || null, createdBy: input.userId });
     const stockBatchId = await putInStock(db, { storeId: flock.storeId, variantId: flock.birdVariantId, quantity: input.quantity, cost, operationId: operation.id, userId: input.userId, note: flock.name });
     const done = await finishOperation(db, operation.id, { stockBatchId });
     await logAction(db, { userId: input.userId, action: "transfer_poultry_birds", entity: "poultry_flock", entityId: flock.id, metadata: { heads: input.heads, quantity: input.quantity, cost } });
     return done;
+  });
+}
+
+/** Pesée d'un échantillon : `sample` sujets, `totalKg` au total. Ne touche ni au stock ni au coût. */
+export async function recordWeighing(
+  db: Database,
+  input: { flockId: number; sample: number; totalKg: number; day: string; note?: string; userId?: number },
+  actingPermissions: PermissionSet,
+): Promise<PoultryOperation> {
+  guard(actingPermissions);
+  if (!Number.isInteger(input.sample) || input.sample <= 0) throw new Error(t("volaille.errors.headsInvalid"));
+  if (!positive(input.totalKg)) throw new Error(t("volaille.errors.weightInvalid"));
+  return withTransaction(async () => {
+    const { flock, operations } = await openFlock(db, input.flockId);
+    checkDay(input.day, flock.arrivalDate);
+    const alive =
+      flock.initialCount -
+      operations.filter((o) => (o.type === "mortality" && o.day <= input.day) || (o.type === "birds" && o.day < input.day)).reduce((n, o) => n + o.heads, 0);
+    if (input.sample > alive) throw new Error(t("volaille.errors.tooManyHeads", { headcount: alive }));
+    const operation = await addOperation(db, { flockId: flock.id, type: "weighing", day: input.day, heads: input.sample, weightKg: input.totalKg, note: input.note?.trim() || null, createdBy: input.userId });
+    await logAction(db, { userId: input.userId, action: "record_poultry_weighing", entity: "poultry_flock", entityId: flock.id, metadata: { heads: input.sample, weight: input.totalKg, day: input.day } });
+    return operation;
+  });
+}
+
+/** Complète le poids d'un aliment saisi sans lui (saisies d'avant, ou produit compté en sacs). */
+export async function setFeedWeight(
+  db: Database,
+  input: { operationId: number; weightKg: number; userId?: number },
+  actingPermissions: PermissionSet,
+): Promise<void> {
+  guard(actingPermissions);
+  if (!positive(input.weightKg)) throw new Error(t("volaille.errors.weightInvalid"));
+  await withTransaction(async () => {
+    const operation = await db.select().from(schema.poultryOperations).where(eq(schema.poultryOperations.id, input.operationId)).get();
+    if (!operation || operation.type !== "feed") throw new Error(t("volaille.errors.operationNotFound"));
+    if (operation.cancelledAt) throw new Error(t("volaille.errors.alreadyCancelled"));
+    await openFlock(db, operation.flockId);
+    await finishOperation(db, operation.id, { weightKg: input.weightKg });
+    await logAction(db, { userId: input.userId, action: "set_poultry_feed_weight", entity: "poultry_flock", entityId: operation.flockId, metadata: { weight: input.weightKg } });
   });
 }
 
@@ -347,30 +488,43 @@ export async function cancelOperation(
     if ((operation.type === "feed" || operation.type === "care") && operation.cost > indicators.capital + EPSILON) {
       throw new Error(t("volaille.errors.costAlreadyPassed"));
     }
-    if (operation.stockBatchId != null) {
-      const remaining = await getEffectiveBatchRemaining(db, [operation.variantId!]);
-      if ((remaining.get(operation.stockBatchId) ?? 0) + 1e-9 < operation.quantity) throw new Error(t("volaille.errors.outputUsed"));
+    // Un ramassage à plusieurs calibres s'annule en entier : la répartition du coût n'a de sens que complète.
+    const group =
+      operation.groupId == null
+        ? [operation]
+        : await db
+            .select()
+            .from(schema.poultryOperations)
+            .where(and(eq(schema.poultryOperations.groupId, operation.groupId), isNull(schema.poultryOperations.cancelledAt)));
+    const outputs = group.filter((o) => o.stockBatchId != null);
+    if (outputs.length > 0) {
+      const remaining = await getEffectiveBatchRemaining(db, [...new Set(outputs.map((o) => o.variantId!))]);
+      if (outputs.some((o) => (remaining.get(o.stockBatchId!) ?? 0) + 1e-9 < o.quantity)) throw new Error(t("volaille.errors.outputUsed"));
     }
-    if (operation.type !== "expense") {
-      const movements = await db
-        .select()
-        .from(schema.stockMovements)
-        .where(and(inArray(schema.stockMovements.referenceType, ["poultry_input", "poultry_output"]), eq(schema.stockMovements.referenceId, operation.id)));
-      for (const movement of movements) {
-        await recordMovement(db, {
-          variantId: movement.variantId,
-          locationId: movement.locationId,
-          quantityDelta: -movement.quantityDelta,
-          movementType: "adjustment",
-          referenceType: "poultry_cancel",
-          referenceId: operation.id,
-          batchId: movement.batchId ?? undefined,
-          userId: input.userId,
-          note: reason,
-        });
+    let done = operation;
+    for (const row of group) {
+      if (row.type !== "expense") {
+        const movements = await db
+          .select()
+          .from(schema.stockMovements)
+          .where(and(inArray(schema.stockMovements.referenceType, ["poultry_input", "poultry_output"]), eq(schema.stockMovements.referenceId, row.id)));
+        for (const movement of movements) {
+          await recordMovement(db, {
+            variantId: movement.variantId,
+            locationId: movement.locationId,
+            quantityDelta: -movement.quantityDelta,
+            movementType: "adjustment",
+            referenceType: "poultry_cancel",
+            referenceId: row.id,
+            batchId: movement.batchId ?? undefined,
+            userId: input.userId,
+            note: reason,
+          });
+        }
       }
+      const cancelled = await finishOperation(db, row.id, { cancelledAt: nowUtc(), cancelledBy: input.userId, cancelReason: reason });
+      if (row.id === operation.id) done = cancelled;
     }
-    const done = await finishOperation(db, operation.id, { cancelledAt: nowUtc(), cancelledBy: input.userId, cancelReason: reason });
     await logAction(db, { userId: input.userId, action: "cancel_poultry_operation", entity: "poultry_flock", entityId: flock.id, metadata: { type: operation.type, reason } });
     return done;
   });
@@ -428,6 +582,10 @@ export interface FlockView extends PoultryFlock {
   ageDays: number;
   indicators: FlockIndicators;
   result: FlockResult;
+  /** Calibres d'œufs (un seul = bande simple). */
+  eggVariantIds: number[];
+  /** Calendrier de la bande, par date. */
+  care: FlockCare[];
 }
 
 export async function listFlocks(db: Database, storeId: number): Promise<FlockView[]> {
@@ -439,10 +597,14 @@ export async function listFlocks(db: Database, storeId: number): Promise<FlockVi
     .where(and(inArray(schema.poultryOperations.flockId, flocks.map((f) => f.id)), isNull(schema.poultryOperations.cancelledAt)));
   const live = await withLiveExpenses(db, operations);
   const results = await getFlockResults(db, operations);
-  return flocks.map((flock) => ({
+  const care = await listCare(db, flocks.map((f) => f.id));
+  const eggProducts = await Promise.all(flocks.map((f) => eggProductsOf(db, f)));
+  return flocks.map((flock, index) => ({
     ...flock,
+    eggVariantIds: eggProducts[index]!,
+    care: care.filter((c) => c.flockId === flock.id),
     ageDays: flockAgeDays(flock.arrivalDate, flock.closedAt?.slice(0, 10) ?? todayISO()),
-    indicators: computeFlockIndicators(flock.initialCount, flock.writtenOffCost, live.filter((o) => o.flockId === flock.id)),
+    indicators: computeFlockIndicators(flock.initialCount, flock.writtenOffCost, live.filter((o) => o.flockId === flock.id), flock.arrivalDate),
     result: results.get(flock.id) ?? { ...EMPTY_RESULT },
   }));
 }

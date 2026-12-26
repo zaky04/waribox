@@ -2194,6 +2194,48 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  // 89 à 124 : réservés à d'autres branches.
+  {
+    // Volailles : plusieurs calibres d'œufs par bande ; un ramassage = une saisie par calibre, liées par `group_id`.
+    id: 125,
+    statements: [
+      `CREATE TABLE poultry_egg_products (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        flock_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL,
+        UNIQUE (flock_id, variant_id)
+      )`,
+      "ALTER TABLE poultry_operations ADD COLUMN group_id INTEGER",
+    ],
+  },
+  {
+    // Volailles : calendrier de vaccination et de soins, saisi par l'éleveur.
+    id: 126,
+    statements: [
+      `CREATE TABLE poultry_schedule (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        flock_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        due_day TEXT NOT NULL,
+        note TEXT,
+        done_day TEXT,
+        done_by INTEGER,
+        cancelled_at TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_poultry_schedule_flock ON poultry_schedule(flock_id)",
+    ],
+  },
+  {
+    // Volailles : poids en kg (aliment, pesées, sorties) pour l'indice de consommation.
+    id: 127,
+    statements: [
+      "ALTER TABLE poultry_operations ADD COLUMN weight_kg REAL",
+      `UPDATE poultry_operations SET weight_kg = quantity WHERE type IN ('feed', 'birds') AND variant_id IN (
+        SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id WHERE p.unit = 'kg')`,
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
