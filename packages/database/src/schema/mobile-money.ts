@@ -12,6 +12,7 @@ export const mobileMoneyOperators = sqliteTable("mobile_money_operators", {
     .notNull()
     .references(() => stores.id),
   name: text("name").notNull(),
+  kind: text("kind").notNull().default("money"), // 'money' (argent électronique) | 'airtime' (crédit et forfaits)
   lowBalanceThreshold: real("low_balance_threshold").notNull().default(0),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
@@ -25,10 +26,14 @@ export const mobileMoneyOperations = sqliteTable("mobile_money_operations", {
   storeId: integer("store_id")
     .notNull()
     .references(() => stores.id),
-  type: text("type").notNull(), // 'deposit' | 'withdrawal' | 'supply' | 'cashout' | 'commission' | 'opening' | 'count'
+  type: text("type").notNull(), // 'deposit' | 'withdrawal' | 'supply' | 'cashout' | 'commission' | 'opening' | 'count' | 'airtime_sale'
   amount: real("amount").notNull(),
   fee: real("fee").notNull().default(0), // frais payés par le client en espèces
   floatDelta: real("float_delta").notNull(),
+  // Effet sur la valeur du compte au coût : égal à floatDelta pour l'argent ; pour le crédit, ce qu'il a coûté.
+  valueDelta: real("value_delta").notNull().default(0),
+  customerName: text("customer_name"),
+  idDocument: text("id_document"), // type et numéro ; jamais à l'audit, sur un ticket ni dans les exports
   method: text("method"), // NULL = aucun argent ne bouge hors du solde électronique
   phone: text("phone"),
   reference: text("reference"),

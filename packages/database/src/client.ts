@@ -2194,6 +2194,19 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  {
+    // Mobile Money : identité du client, crédit téléphonique et forfaits (au coût), alerte de caisse basse.
+    id: 119,
+    statements: [
+      "ALTER TABLE mobile_money_operators ADD COLUMN kind TEXT NOT NULL DEFAULT 'money'",
+      "ALTER TABLE mobile_money_operations ADD COLUMN value_delta REAL NOT NULL DEFAULT 0",
+      "UPDATE mobile_money_operations SET value_delta = float_delta",
+      "ALTER TABLE mobile_money_operations ADD COLUMN customer_name TEXT",
+      "ALTER TABLE mobile_money_operations ADD COLUMN id_document TEXT",
+      "ALTER TABLE business_settings ADD COLUMN mobile_money_require_identity INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE business_settings ADD COLUMN mobile_money_low_cash_threshold REAL NOT NULL DEFAULT 0",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

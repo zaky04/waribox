@@ -1007,7 +1007,8 @@
       "upsert_gas_profile": "Gas cylinder profile saved",
       "wash_ticket_status": "Vehicle status changed",
       "wash_ticket_update": "Vehicle services or washer changed",
-      "grossiste_tour_repayment": "Debt collected on tour"
+      "grossiste_tour_repayment": "Debt collected on tour",
+      "save_mobile_money_settings": "Mobile Money settings changed"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1338,7 +1339,9 @@
       "warrantyMonths": "Warranty (months)",
       "writtenOffCost": "Cost written off",
       "yieldQuantity": "Yield",
-      "zone": "Zone"
+      "zone": "Zone",
+      "requireIdentity": "ID required on withdrawals",
+      "lowCashThreshold": "Low cash threshold"
     },
     "detailValues": {
       "yes": "Yes",
@@ -3827,7 +3830,9 @@
       "dayReopened": "Day {{day}} reopened ({{reason}}) — {{who}}.",
       "mobileGap": "Mobile payments: gap of {{difference}} at till closing — {{who}}.",
       "expenseCancelled": "Expense cancelled: {{amount}} ({{category}}) by {{who}}. Reason: {{reason}}",
-      "gasLowStock": "Low stock: {{product}}, {{count}} full for a threshold of {{threshold}} ({{store}})."
+      "gasLowStock": "Low stock: {{product}}, {{count}} full for a threshold of {{threshold}} ({{store}}).",
+      "mobileMoneyLowFloat": "Low balance: {{operator}} at {{balance}} (threshold {{threshold}}), {{store}}.",
+      "mobileMoneyLowCash": "Low cash: {{cash}} in the drawer (threshold {{threshold}}), {{who}}'s drawer, {{store}}."
     },
     "test": "WariBox alert test: if you read this message, automatic sending works.",
     "backupNotRestorable": "WARNING: backup {{file}} was written but the restore test failed ({{reason}}). Do not rely on it; run another backup."
@@ -6968,7 +6973,8 @@
       "cashout": "Sell-back",
       "commission": "Commission received",
       "opening": "Opening balance",
-      "count": "Balance check"
+      "count": "Balance check",
+      "airtime_sale": "Airtime / bundle sale"
     },
     "errors": {
       "nameRequired": "Enter the operator name.",
@@ -6982,18 +6988,24 @@
       "noteRequired": "There is a difference: say why.",
       "reasonRequired": "Enter the reason for cancelling.",
       "alreadyCancelled": "Transaction not found or already cancelled.",
-      "cancelInsufficientFloat": "Cannot cancel: the electronic balance would become negative."
+      "cancelInsufficientFloat": "Cannot cancel: the electronic balance would become negative.",
+      "identityRequired": "Enter the customer's name and ID document.",
+      "wrongAccount": "This operation does not apply to the {{operator}} account.",
+      "airtimeAlreadyUsed": "Cannot cancel: this airtime has been sold or checked since. Cancel those operations first."
     },
     "income": {
       "fees": "Mobile Money fees",
       "commissions": "Mobile Money commissions",
-      "differences": "Mobile Money balance differences"
+      "differences": "Mobile Money balance differences",
+      "airtimeMargin": "Airtime margin"
     },
     "accounts": {
       "commissions": "Mobile Money commissions",
       "shortfall": "Balance differences (loss)",
       "surplus": "Balance differences (gain)",
-      "opening": "Opening electronic balance (to reclassify)"
+      "opening": "Opening electronic balance (to reclassify)",
+      "airtime": "Airtime held for resale",
+      "airtimeMargin": "Airtime margin"
     },
     "journal": {
       "cancelled": "Cancellation: {{label}}"
@@ -7002,8 +7014,26 @@
       "sheet": "Mobile Money",
       "deposits": "Mobile Money deposits",
       "withdrawals": "Mobile Money withdrawals",
-      "fee": "Fee"
-    }
+      "fee": "Fee",
+      "airtimeSales": "Airtime and bundle sales"
+    },
+    "customerName": "Customer name",
+    "idDocument": "ID document (type and number)",
+    "requiredHint": "Name and ID document are required for a withdrawal.",
+    "accountKind": "Account type",
+    "kindMoney": "Electronic money",
+    "kindAirtime": "Airtime and bundles",
+    "pricePaid": "Price paid by the customer (cash)",
+    "units": "Airtime taken from the account (if different from the price)",
+    "bundle": "Bundle (optional)",
+    "costPaid": "Amount paid for this airtime",
+    "saleMargin": "Margin: {{amount}}",
+    "todayAirtime": "Airtime and bundles today: {{sales}} sold, {{margin}} margin.",
+    "settings": "Settings",
+    "requireIdentity": "Require the customer's name and ID document on withdrawals",
+    "lowCashThreshold": "Alert when cash in the drawer falls to (0 = never)",
+    "lowCash": "Low cash: {{amount}} in the drawer",
+    "airtimeAsset": "Airtime stock (at cost)"
   },
   "grossiste": {
     "nav": {

@@ -5877,3 +5877,19 @@ initiales du commerce découpées sur les espaces.
 Vérifié : build web ; dans le navigateur à 375, 768, 812 × 375 et 1280 px : menu, Échap, appui à côté, Retour et Suivant,
 défilement. Non essayé : le bouton Retour sur un appareil Android (ni compilation Kotlin), l’application installée.
 Retour change d’écran même si une fenêtre est ouverte dessus : elle se ferme avec l’écran.
+
+## 2026-12-26 — Mobile Money : identité au retrait, crédit et forfaits, alertes
+
+Trois manques de l'audit métier. **Identité** : nom et pièce d'identité sur dépôt et retrait, facultatifs ; un réglage de la
+page (droit `supervise_mobile_money`) les rend obligatoires au **retrait** seulement. La pièce n'est ni à l'audit, ni dans le
+dossier comptable ; à l'écran, elle n'est montrée qu'au superviseur. Aucun seuil légal (rien n'a été vérifié).
+**Crédit et forfaits** : compte « crédit » tenu en valeur faciale (`kind = airtime`), acheté au prix payé, vendu en espèces ;
+coût au coût moyen pondéré figé sur la vente (`value_delta`). Seule la **marge** entre dans le résultat (autres revenus) : le
+prix des ventes n'est pas compté en chiffre d'affaires ni dans les marges de Rapports. Comptes 3112 / 7073 **non validés par
+un comptable**. Un achat de crédit déjà vendu ou contrôlé ne s'annule plus. **Alertes** : solde bas (seuil par compte, qui
+n'était qu'un badge) et caisse basse (nouveau seuil), une par passage, dans la file du propriétaire. Migration 119.
+
+Vérifié : tests du module, essai dans le navigateur (base neuve ; bureau, 375 px, anglais). Non essayé : envoi réel d'une
+alerte, application installée. Limites : vente de crédit en espèces seulement, pas de catalogue de forfaits ni de ticket,
+caisse basse détectée toutes les 60 s application ouverte ; hors activité « Point Mobile Money », seules les caisses de
+personnes ayant saisi une opération depuis l'ouverture sont surveillées.

@@ -1007,7 +1007,8 @@
       "upsert_gas_profile": "Fiche bouteille de gaz enregistrée",
       "wash_ticket_status": "Statut d'un véhicule changé",
       "wash_ticket_update": "Prestations ou laveur d'un véhicule modifiés",
-      "grossiste_tour_repayment": "Dette encaissée en tournée"
+      "grossiste_tour_repayment": "Dette encaissée en tournée",
+      "save_mobile_money_settings": "Réglages Mobile Money modifiés"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1338,7 +1339,9 @@
       "warrantyMonths": "Garantie (mois)",
       "writtenOffCost": "Coût passé en perte",
       "yieldQuantity": "Rendement",
-      "zone": "Zone"
+      "zone": "Zone",
+      "requireIdentity": "Identité exigée au retrait",
+      "lowCashThreshold": "Seuil de caisse basse"
     },
     "detailValues": {
       "yes": "Oui",
@@ -3827,7 +3830,9 @@
       "dayReopened": "Journée du {{day}} rouverte ({{reason}}) — {{who}}.",
       "mobileGap": "Paiements mobiles : écart de {{difference}} à la clôture de caisse — {{who}}.",
       "expenseCancelled": "Dépense annulée : {{amount}} ({{category}}) par {{who}}. Motif : {{reason}}",
-      "gasLowStock": "Stock bas : {{product}}, {{count}} pleine(s) pour un seuil de {{threshold}} ({{store}})."
+      "gasLowStock": "Stock bas : {{product}}, {{count}} pleine(s) pour un seuil de {{threshold}} ({{store}}).",
+      "mobileMoneyLowFloat": "Solde bas : {{operator}} à {{balance}} (seuil {{threshold}}), {{store}}.",
+      "mobileMoneyLowCash": "Caisse basse : {{cash}} en espèces (seuil {{threshold}}), caisse de {{who}}, {{store}}."
     },
     "test": "Test d'alerte WariBox : si vous lisez ce message, l'envoi automatique fonctionne.",
     "backupNotRestorable": "ATTENTION : la sauvegarde {{file}} a été écrite mais le test de restauration a échoué ({{reason}}). Ne comptez pas dessus ; relancez une sauvegarde."
@@ -6968,7 +6973,8 @@
       "cashout": "Déstockage",
       "commission": "Commission reçue",
       "opening": "Solde de départ",
-      "count": "Contrôle du solde"
+      "count": "Contrôle du solde",
+      "airtime_sale": "Vente de crédit / forfait"
     },
     "errors": {
       "nameRequired": "Indiquez le nom de l'opérateur.",
@@ -6982,18 +6988,24 @@
       "noteRequired": "Il y a un écart : indiquez pourquoi.",
       "reasonRequired": "Indiquez le motif de l'annulation.",
       "alreadyCancelled": "Opération introuvable ou déjà annulée.",
-      "cancelInsufficientFloat": "Impossible d'annuler : le solde électronique deviendrait négatif."
+      "cancelInsufficientFloat": "Impossible d'annuler : le solde électronique deviendrait négatif.",
+      "identityRequired": "Indiquez le nom et la pièce d'identité du client.",
+      "wrongAccount": "Cette opération ne convient pas au compte {{operator}}.",
+      "airtimeAlreadyUsed": "Impossible d'annuler : ce crédit a déjà été vendu ou contrôlé depuis. Annulez d'abord ces opérations."
     },
     "income": {
       "fees": "Frais Mobile Money",
       "commissions": "Commissions Mobile Money",
-      "differences": "Écarts de solde Mobile Money"
+      "differences": "Écarts de solde Mobile Money",
+      "airtimeMargin": "Marge sur crédit téléphonique"
     },
     "accounts": {
       "commissions": "Commissions Mobile Money",
       "shortfall": "Écarts de solde (perte)",
       "surplus": "Écarts de solde (gain)",
-      "opening": "Solde électronique de départ (à reclasser)"
+      "opening": "Solde électronique de départ (à reclasser)",
+      "airtime": "Crédit téléphonique à revendre",
+      "airtimeMargin": "Marge sur crédit téléphonique"
     },
     "journal": {
       "cancelled": "Annulation : {{label}}"
@@ -7002,8 +7014,26 @@
       "sheet": "Mobile Money",
       "deposits": "Dépôts Mobile Money",
       "withdrawals": "Retraits Mobile Money",
-      "fee": "Frais"
-    }
+      "fee": "Frais",
+      "airtimeSales": "Ventes de crédit et forfaits"
+    },
+    "customerName": "Nom du client",
+    "idDocument": "Pièce d'identité (type et numéro)",
+    "requiredHint": "Le nom et la pièce d'identité sont obligatoires pour un retrait.",
+    "accountKind": "Type de compte",
+    "kindMoney": "Argent électronique",
+    "kindAirtime": "Crédit téléphonique et forfaits",
+    "pricePaid": "Prix payé par le client (espèces)",
+    "units": "Crédit sorti du compte (si différent du prix)",
+    "bundle": "Forfait (facultatif)",
+    "costPaid": "Montant payé pour ce crédit",
+    "saleMargin": "Marge : {{amount}}",
+    "todayAirtime": "Crédit et forfaits du jour : {{sales}} vendus, {{margin}} de marge.",
+    "settings": "Réglages",
+    "requireIdentity": "Exiger le nom et la pièce d'identité du client sur les retraits",
+    "lowCashThreshold": "Alerte si les espèces en caisse descendent à (0 = jamais)",
+    "lowCash": "Caisse basse : {{amount}} en espèces",
+    "airtimeAsset": "Crédit téléphonique (au coût)"
   },
   "grossiste": {
     "nav": {
