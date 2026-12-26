@@ -514,7 +514,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `registerThirdPartyShares` / `registerMiscEntries` (journaux). Limites : pas de taux par produit ni de plafond, pas de
   saisie de prise en charge depuis un devis, les Créances clients ne listent pas les assureurs.
 - **Habillement / chaussures** ([modules/habillement](packages/core/src/modules/habillement), onglets « Tailles et couleurs »
-  et « Échanges ») : aucune table propre. Un article en grille = un produit dont chaque case est une **variante ordinaire**
+  et « Échanges ») : la grille n'a aucune table propre. Un article en grille = un produit dont chaque case est une **variante ordinaire**
   (`attributes` = `{"taille","couleur"}`, lecture neutre dans [variantGrid.ts](packages/core/src/domain/variantGrid.ts)) ;
   la première case réutilise la variante de base. `createClothingArticle` / `addClothingCells` écrivent produit, cases,
   codes-barres et stock de départ dans UNE transaction ; l'approbation du stock porte sur la valeur **totale**. **Tout écran
@@ -528,8 +528,21 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   couleurs ; vide ou égal au prix de l'article = la case suit l'article. Sur un article existant : droit
   `edit_product_prices` et seuil d'approbation prix. **Ticket d'échange** : ticket commun de la vente de remplacement,
   avec ce qui a été repris et la différence (`registerReceiptExtras`, relu dans le journal d'audit).
+  **Avoirs** ([HabillementVouchers.ts](packages/core/src/modules/habillement/HabillementVouchers.ts), migration 131) : au
+  remboursement ou à l'échange, « rendre en avoir » au lieu d'argent (`extensions.habillement.asVoucher`, payeur de
+  remboursement : ce qui reste dû sur la vente est effacé d'abord). L'avoir n'est **pas du chiffre d'affaires** : dette au
+  bilan, compte 4198 au journal des ventes (**non validé par un comptable**), feuille « Avoirs » du dossier comptable, solde
+  jamais stocké. Il se dépense à l'écran Ventes (panneau `VoucherSalePanel`, `onCovered` retire le montant du reste à payer),
+  comme une avance (`registerSalePrepayment`) sans paiement. **Ce qu'un avoir a payé ne redevient jamais de l'argent** : au
+  retour, cette part revient en un nouvel avoir. Numéro `BA-AAAA-000001`, au porteur (le client est noté s'il est connu),
+  bon imprimable ([voucherSlip.ts](packages/printer/src/voucherSlip.ts)). **Délai d'échange**
+  (`business_settings.exchange_delay_days`, migration 132, 0 = sans limite, réglé sur la page Échanges) : au-delà, tout
+  remboursement ou échange exige un responsable quel que soit le montant (`registerRefundDeadline`, neutre). Conséquence :
+  en habillement, les remboursements se font **sur le Maître** (un appareil relié ne connaît pas les avoirs).
   Limites : promotions « facture » et points non appliqués à la vente de remplacement, le code-barres et les étiquettes de la
-  page Produits ne visent que la première case (les étiquettes par case sont sur la page Tailles et couleurs).
+  page Produits ne visent que la première case (les étiquettes par case sont sur la page Tailles et couleurs) ; un avoir
+  n'expire pas, ne se vend pas (pas de carte cadeau), ne s'annule pas et ne se rend pas en argent ; il ne se dépense pas
+  depuis un devis.
 - **Téléphonie / électronique** ([modules/telephonie](packages/core/src/modules/telephonie), activité `telephonie`, onglets
   Atelier / Garantie / IMEI et séries, migration 48) : le stock reste celui du cœur ; `telephonie_units` dit QUELS appareils le
   composent (numéro normalisé, unique ; jamais plus d'appareils en stock que de stock à l'enregistrement),

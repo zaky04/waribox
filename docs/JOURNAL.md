@@ -5877,3 +5877,17 @@ initiales du commerce découpées sur les espaces.
 Vérifié : build web ; dans le navigateur à 375, 768, 812 × 375 et 1280 px : menu, Échap, appui à côté, Retour et Suivant,
 défilement. Non essayé : le bouton Retour sur un appareil Android (ni compilation Kotlin), l’application installée.
 Retour change d’écran même si une fenêtre est ouverte dessus : elle se ferme avec l’écran.
+
+## 2026-12-26 — Habillement : avoirs et délai d'échange
+
+Deux manques confirmés dans le code : au retour on ne pouvait rendre que de l'argent, et un retour n'avait aucune limite de
+temps. **Avoirs** (migration 131) : rendus au remboursement ou à l'échange, dépensés à la caisse, dette au bilan et non
+chiffre d'affaires, compte 4198 (à faire valider par un comptable). La part payée par avoir ne redevient jamais de l'argent.
+**Délai** (migration 132, désactivé par défaut) : au-delà, accord d'un responsable ; il vaut aussi pour le remboursement
+simple, sinon il suffisait de l'éviter par Historique des ventes. Points d'extension neutres ajoutés : `registerRefundDeadline`,
+données d'écran pour `registerRefundPayer`, `onCovered` sur le panneau de vente. Les remboursements d'un commerce
+d'habillement se font désormais sur le Maître. Migrations 89 à 130 réservées à d'autres branches (`integrity.test.ts`).
+
+Vérifié : tests (`HabillementVouchers.test.ts`), build, et dans le navigateur sur une base neuve à 375 px et en bureau (vente,
+remboursement en avoir avec message de délai, bon, paiement par avoir, échange), FR et un passage en anglais. Non essayé :
+impression sur imprimante, accord par PIN d'un second compte à l'écran, application installée.

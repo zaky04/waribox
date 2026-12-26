@@ -1007,7 +1007,9 @@
       "upsert_gas_profile": "Gas cylinder profile saved",
       "wash_ticket_status": "Vehicle status changed",
       "wash_ticket_update": "Vehicle services or washer changed",
-      "grossiste_tour_repayment": "Debt collected on tour"
+      "grossiste_tour_repayment": "Debt collected on tour",
+      "clothing_voucher_issued": "Store credit issued (clothing)",
+      "clothing_voucher_used": "Store credit used (clothing)"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -3065,6 +3067,12 @@
       "deposit": "Deposit on {{date}}: {{amount}}",
       "balance": "Balance due: {{amount}}",
       "keep": "Please bring this slip on collection."
+    },
+    "voucherSlip": {
+      "title": "STORE CREDIT",
+      "amount": "Amount: {{amount}}",
+      "balance": "Left to use: {{amount}}",
+      "keep": "Keep this slip and show its number."
     }
   },
   "roles": {
@@ -6133,7 +6141,9 @@
       "paidMore": "Difference paid by the customer: {{amount}}",
       "debtReduced": "Debt cleared: {{amount}}",
       "returnValue": "Returned items: {{amount}}",
-      "exchangeOf": "Exchange of receipt no. {{number}}"
+      "exchangeOf": "Exchange of receipt no. {{number}}",
+      "voucherUsed": "Store credit {{number}} used: {{amount}} ({{balance}} left)",
+      "voucherIssued": "Store credit {{number}}: {{amount}} ({{balance}} left)"
     },
     "nav": {
       "articles": "Sizes and colours",
@@ -6208,7 +6218,46 @@
       "returnRequired": "Say what the customer brings back.",
       "newItemRequired": "Say what the customer leaves with.",
       "otherStore": "This receipt is from another store.",
-      "incomplete": "The return is recorded but the new sale failed ({{reason}}). Already given back to the customer: {{amount}}. Redo the sale from the Sales page."
+      "incomplete": "The return is recorded but the new sale failed ({{reason}}). Already given back to the customer: {{amount}}. Redo the sale from the Sales page.",
+      "voucherNotFound": "Store credit {{number}} not found.",
+      "voucherEmpty": "Store credit {{number}} is fully used.",
+      "voucherOverpaid": "The amount paid is more than what is left after the store credit.",
+      "exchangeDelay": "The exchange period is a number of days between 0 and 365.",
+      "incompleteVoucher": "Store credit {{number}} of {{amount}} was created."
+    },
+    "balance": {
+      "vouchers": "Store credit owed to customers"
+    },
+    "journal": {
+      "account": "Customers, store credit"
+    },
+    "export": {
+      "sheet": "Store credit",
+      "issued": "Issued",
+      "used": "Used",
+      "totalIssued": "Store credit issued",
+      "totalUsed": "Store credit used"
+    },
+    "late": "Sold {{days}} days ago, past the {{delay}}-day period: a manager's approval is needed.",
+    "delay": {
+      "label": "Exchange and return period (days)",
+      "hint": "0 = no limit. After it, a manager must approve the exchange or refund."
+    },
+    "vouchers": {
+      "open": "Store credit to be used",
+      "none": "No store credit",
+      "search": "Number or customer name",
+      "payTitle": "Pay with store credit",
+      "applied": "Store credit: {{amount}}. Left to pay: {{due}}",
+      "refundAsVoucher": "Give store credit instead of money",
+      "exchangeAsVoucher": "If money is owed to the customer, keep it as store credit",
+      "share": "Given as store credit: {{amount}}",
+      "used": "Paid with store credit",
+      "remaining": "Left as store credit",
+      "left": "Store credit {{number}}: {{amount}} to be used.",
+      "created": "Store credit {{number}} created: {{amount}}. Give this number to the customer.",
+      "slipPdf": "Store credit slip (PDF)",
+      "slipPrint": "Print the slip"
     }
   },
   "boissons": {

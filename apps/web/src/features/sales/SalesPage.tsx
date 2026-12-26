@@ -190,6 +190,8 @@ export function SalesPage() {
   const [pickedSerials, setPickedSerials] = useState<PickedSerial[]>([]);
   // Saisie du panneau de l'activité (voir modules/salePanel.ts), jointe à la vente sous l'identifiant du module.
   const [panelData, setPanelData] = useState<unknown>(undefined);
+  // Ce que le panneau règle déjà (avoir d'habillement) : retiré de ce que le client doit encore.
+  const [panelCovered, setPanelCovered] = useState(0);
   // Copie à jour pour la lecture de code-barres (deux lectures peuvent précéder le rendu suivant).
   const pickedRef = useRef<PickedSerial[]>([]);
   pickedRef.current = pickedSerials;
@@ -494,7 +496,8 @@ export function SalesPage() {
     return { variantId: line.variantId, total: roundMoney(gross - (percent > 0 ? gross * (percent / 100) : 0)) };
   });
   const cover = useInsurance(insuranceEnabled, insurance, insuranceLines, invoicePromoDiscount + redemptionDiscount);
-  const amountDue = cover.active ? Math.max(0, roundMoney(total - cover.share)) : total;
+  const prepaidByPanel = cart.length > 0 ? Math.min(panelCovered, total) : 0;
+  const amountDue = cover.active ? Math.max(0, roundMoney(total - cover.share)) : prepaidByPanel > 0 ? roundMoney(total - prepaidByPanel) : total;
 
   const paidValuePreview = amountPaid === "" ? amountDue : Number(amountPaid);
   const needsCustomerIdentification = paymentMethod === "credit" || paidValuePreview < amountDue;
@@ -560,6 +563,7 @@ export function SalesPage() {
           lines={cart.map((l) => ({ variantId: l.variantId, quantity: l.quantity }))}
           clientPicker={withPicker ? { options: customers.map((c) => ({ value: String(c.id), label: c.fullName })), value: customerId, onChange: setCustomerId } : undefined}
           onChange={setPanelData}
+          onCovered={setPanelCovered}
         />
       </Suspense>
     ) : null;
@@ -656,6 +660,7 @@ export function SalesPage() {
 
       setLastSaleNumber(sale.number);
       setPanelData(undefined);
+      setPanelCovered(0);
       setLastReceipt({
         notes: notes.length > 0 ? notes : undefined,
         businessName: businessSettings?.businessName ?? undefined,
@@ -687,7 +692,7 @@ export function SalesPage() {
         tax: taxTotal,
         total,
         paymentMethod,
-        amountPaid: paidValue,
+        amountPaid: roundMoney(paidValue + prepaidByPanel),
       });
       setReceiptPhone(customers.find((c) => c.id === Number(customerId))?.phone ?? "");
       setPrintError(null);
@@ -960,7 +965,7 @@ export function SalesPage() {
             professionals={professionals.map((c) => ({ value: String(c.id), label: c.fullName }))}
             customerId={professionalSelected ? customerId : ""}
             onCustomer={setCustomerId}
-            total={total}
+            total={amountDue}
             onIncrease={(key) => {
               const line = cart.find((l) => l.key === key);
               if (line) updateQuantity(key, line.quantity + lineStep(line));
@@ -1460,6 +1465,12 @@ export function SalesPage() {
                   ))}
                 </div>
               </div>
+
+              {prepaidByPanel > 0 && (
+                <p role="status" style={{ margin: 0, fontWeight: 600 }}>
+                  {t("habillement.vouchers.applied", { amount: formatMoney(prepaidByPanel), due: formatMoney(amountDue) })}
+                </p>
+              )}
 
               <label>
                 {t("sales.amountPaid")}

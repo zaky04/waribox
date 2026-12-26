@@ -13,6 +13,13 @@ import { registerReceiptExtras } from "../../services/receiptExtensions";
 import { createSale, type CreateSaleInput, type SaleItemInput } from "../../services/SalesService";
 import { getSettings } from "../../services/SettingsService";
 import { registerSaleExtension } from "../../services/saleExtensions";
+import {
+  applyVoucherInSale,
+  getLateReturn,
+  getVoucherRestitution,
+  listRefundVouchers,
+  VOUCHER_EXTENSION,
+} from "./HabillementVouchers";
 
 // Échange d'article : un remboursement de ce qui revient + une vente de ce qui part, par les deux services du cœur
 // (chacun dans SA transaction : elles ne sont pas réentrantes). Pour ne pas rembourser un échange dont la vente serait
@@ -20,13 +27,15 @@ import { registerSaleExtension } from "../../services/saleExtensions";
 // rien n'est écrit. Le client paie (ou reçoit) la différence : l'argent rendu et l'argent encaissé passent tous deux par le
 // tiroir, du même mode de paiement.
 
-const EXTENSION = "habillement";
+const EXTENSION = VOUCHER_EXTENSION;
 
 class DryRunDone extends Error {}
 
 registerSaleExtension(EXTENSION, async (ctx) => {
-  const data = ctx.data as { dryRun?: boolean; refundId?: number; originalSaleId?: number };
+  const data = ctx.data as { dryRun?: boolean; refundId?: number; originalSaleId?: number; voucher?: string };
   if (data.dryRun) throw new DryRunDone();
+  if (data.voucher) await applyVoucherInSale(ctx.db, { saleId: ctx.saleId, number: data.voucher, amountPaid: ctx.amountPaid, userId: ctx.userId });
+  if (data.refundId == null) return;
   await logAction(ctx.db, {
     userId: ctx.userId,
     action: "clothing_exchange",
@@ -58,9 +67,15 @@ registerReceiptExtras(EXTENSION, async (db, saleId) => {
   ]);
   if (!refund || !original || !sale) return {};
   const cashBack = payment?.amount ?? 0;
-  const difference = roundMoney(sale.total - cashBack);
+  const issued = await listRefundVouchers(db, refundId);
+  const inVoucher = issued.reduce((sum, v) => sum + v.amount, 0);
+  const uses = await db.select().from(schema.clothingVoucherUses).where(eq(schema.clothingVoucherUses.saleId, saleId));
+  const paidByVoucher = uses.reduce((sum, u) => sum + u.amount, 0);
+  const difference = roundMoney(sale.total - paidByVoucher - cashBack);
+  const debtReduced = roundMoney(refund.total - cashBack - inVoucher);
   const notes = [t("habillement.receipt.exchangeOf", { number: original.number }), t("habillement.receipt.returnValue", { amount: formatAmountPlain(refund.total) })];
-  if (refund.total - cashBack > 0.001) notes.push(t("habillement.receipt.debtReduced", { amount: formatAmountPlain(roundMoney(refund.total - cashBack)) }));
+  if (debtReduced > 0.001) notes.push(t("habillement.receipt.debtReduced", { amount: formatAmountPlain(debtReduced) }));
+  for (const v of issued) notes.push(t("habillement.receipt.voucherIssued", { number: v.number, amount: formatAmountPlain(v.amount), balance: formatAmountPlain(v.balance) }));
   notes.push(
     difference > 0
       ? t("habillement.receipt.paidMore", { amount: formatAmountPlain(difference) })
@@ -92,6 +107,8 @@ export interface ExchangeRequest {
    * manuelle : la vente la soumet à l'approbation habituelle des remises.
    */
   samePrice: boolean;
+  /** Rendre en avoir ce qui reviendrait au client, au lieu d'argent. */
+  asVoucher?: boolean;
 }
 
 export interface ExchangeQuote {
@@ -100,10 +117,17 @@ export interface ExchangeQuote {
   returnValue: number;
   /** Part de cette valeur qui efface d'abord la dette de la vente d'origine. */
   debtReduced: number;
+  /** Argent que le remboursement rend (rien pour la part payée avec un avoir, ni si tout est rendu en avoir). */
   cashRefund: number;
   newTotal: number;
+  /** Partie de l'article de remplacement réglée par l'avoir créé par ce retour. */
+  voucherUsed: number;
+  /** Ce qui restera sur cet avoir après l'échange. */
+  voucherLeft: number;
   /** Positif : à encaisser ; négatif : à rendre. */
   difference: number;
+  /** Délai de retour dépassé : un responsable devra approuver. */
+  late: { days: number; delay: number } | null;
 }
 
 /** Chiffrage affiché à la caisse ; l'exécution repasse par les services, qui revérifient tout. */
@@ -179,9 +203,22 @@ export async function quoteClothingExchange(db: Database, request: ExchangeReque
   const credits = await db.select().from(schema.customerCredits).where(eq(schema.customerCredits.saleId, sale.id));
   const debt = credits.reduce((s, c) => s + Math.max(0, c.remainingBalance), 0);
   const debtReduced = roundMoney(Math.min(returnValue, debt));
-  const cashRefund = roundMoney(returnValue - debtReduced);
+  const restitution = await getVoucherRestitution(db, sale.id, returnValue);
+  const inVoucher = request.asVoucher ? restitution.available : restitution.fromVoucher;
+  const cashRefund = roundMoney(returnValue - debtReduced - inVoucher);
   const newTotal = roundMoney(items.reduce((s, i) => s + i.quantity * i.unitPrice - (i.discount ?? 0), 0));
-  return { items, returnValue, debtReduced, cashRefund, newTotal, difference: roundMoney(newTotal - cashRefund) };
+  const voucherUsed = roundMoney(Math.min(inVoucher, newTotal));
+  return {
+    items,
+    returnValue,
+    debtReduced,
+    cashRefund,
+    newTotal,
+    voucherUsed,
+    voucherLeft: roundMoney(inVoucher - voucherUsed),
+    difference: roundMoney(newTotal - voucherUsed - cashRefund),
+    late: await getLateReturn(db, sale),
+  };
 }
 
 export interface ExchangeInput extends ExchangeRequest {
@@ -233,9 +270,11 @@ export async function exchangeClothing(db: Database, input: ExchangeInput, actin
       method: input.method,
       userId: input.userId,
       approval: input.approval,
+      ...(input.asVoucher ? { extensions: { [EXTENSION]: { asVoucher: true } } } : {}),
     },
     actingPermissions,
   );
+  const [voucher] = await listRefundVouchers(db, refund.id);
   const payment = await db
     .select({ amount: schema.payments.amount })
     .from(schema.payments)
@@ -246,14 +285,24 @@ export async function exchangeClothing(db: Database, input: ExchangeInput, actin
   try {
     const sale = await createSale(
       db,
-      { ...saleInput, extensions: { [EXTENSION]: { refundId: refund.id, originalSaleId: input.saleId } } },
+      { ...saleInput, extensions: { [EXTENSION]: { refundId: refund.id, originalSaleId: input.saleId, voucher: voucher?.number } } },
       actingPermissions,
     );
-    return { refund, sale, cashRefunded, newTotal: sale.total, difference: roundMoney(sale.total - cashRefunded) };
+    const [after] = voucher ? await listRefundVouchers(db, refund.id) : [];
+    const voucherUsed = after ? roundMoney(after.amount - after.balance) : 0;
+    return {
+      refund,
+      sale,
+      cashRefunded,
+      newTotal: sale.total,
+      voucher: after ?? null,
+      difference: roundMoney(sale.total - voucherUsed - cashRefunded),
+    };
   } catch (err) {
     // Volontairement une autre erreur : surtout pas de nouvelle tentative de tout l'échange (le retour est déjà fait).
     throw new ExchangeIncompleteError(
-      t("habillement.errors.incomplete", { reason: err instanceof Error ? err.message : String(err), amount: cashRefunded }),
+      t("habillement.errors.incomplete", { reason: err instanceof Error ? err.message : String(err), amount: cashRefunded }) +
+        (voucher ? ` ${t("habillement.errors.incompleteVoucher", { number: voucher.number, amount: voucher.amount })}` : ""),
       refund.id,
       cashRefunded,
     );

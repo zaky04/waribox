@@ -12,7 +12,7 @@ import { isRelayDevice, MasterOnlyError } from "../domain/relayGuard";
 import { loadActorPermissions } from "../sync/workerApproval";
 import { assertReplayTime } from "../sync/replay";
 import { buildSyncEvent, emitSyncEvent, type RefundCreatedEventPayload } from "../sync/syncEvents";
-import { getRefundThirdPartyShare, getStockExemptVariants, isRefundMasterOnly, runRefundExtensions } from "./saleExtensions";
+import { getLateRefund, getRefundThirdPartyShare, getStockExemptVariants, isRefundMasterOnly, runRefundExtensions } from "./saleExtensions";
 import { getSettings } from "./SettingsService";
 import { ensureLocationsForStore } from "./StockService";
 import { emitFneQueued } from "../fne/fneEvents";
@@ -304,6 +304,8 @@ async function createRefundInTransaction(
     userId: input.userId,
     actingPermissions,
     verifiedApproverId,
+    // Délai de retour dépassé : un responsable, même pour un petit montant.
+    thresholdOverride: (await getLateRefund(db, sale)) ? 0 : undefined,
   });
 
   const refund = await db
@@ -416,7 +418,7 @@ async function createRefundInTransaction(
   // payé qu'une partie, et la créance restait due pour des articles rendus.
   // Part portée par un tiers (assurance) : elle lui revient, on ne la rend pas au client.
   const thirdParty = roundMoney(
-    Math.min(total, await getRefundThirdPartyShare({ db, saleId: sale.id, refundId: refund.id, total, saleTotal: sale.total, everythingReturned })),
+    Math.min(total, await getRefundThirdPartyShare({ db, saleId: sale.id, refundId: refund.id, total, saleTotal: sale.total, everythingReturned }, input.extensions)),
   );
   const owedToClient = roundMoney(total - thirdParty);
   let creditReduced = 0;
@@ -533,13 +535,19 @@ async function createRefundInTransaction(
  * Ce qu'un remboursement de `total` rendra réellement au client, sans rien écrire : la part d'un tiers (assurance) lui
  * revient et la marchandise d'une vente à crédit efface d'abord ce que le client doit. Même règle que createRefund.
  */
-export async function previewRefundSplit(db: Database, input: { saleId: number; total: number; everythingReturned: boolean }) {
+export async function previewRefundSplit(
+  db: Database,
+  input: { saleId: number; total: number; everythingReturned: boolean; extensions?: Record<string, unknown> },
+) {
   const none = { thirdParty: 0, creditReduced: 0, cash: input.total };
   if (input.total <= 0) return none;
   const sale = await db.select().from(schema.sales).where(eq(schema.sales.id, input.saleId)).get();
   if (!sale) return none;
   const thirdParty = roundMoney(
-    Math.min(input.total, await getRefundThirdPartyShare({ db, saleId: sale.id, refundId: null, total: input.total, saleTotal: sale.total, everythingReturned: input.everythingReturned })),
+    Math.min(input.total, await getRefundThirdPartyShare(
+      { db, saleId: sale.id, refundId: null, total: input.total, saleTotal: sale.total, everythingReturned: input.everythingReturned },
+      input.extensions,
+    )),
   );
   const owedToClient = roundMoney(input.total - thirdParty);
   const credits = await db.select().from(schema.customerCredits).where(eq(schema.customerCredits.saleId, input.saleId));

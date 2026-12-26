@@ -71,6 +71,7 @@ export interface UpdateSettingsInput {
   expressSurchargePercent?: number;
   serviceReminderDays?: number;
   butcherLossTolerancePercent?: number;
+  exchangeDelayDays?: number;
   locationLatePercent?: number;
   autoLockMinutes?: number;
   enableSales?: boolean;
@@ -231,6 +232,9 @@ export async function updateSettings(db: Database, input: UpdateSettingsInput, a
   }
   if (values.butcherLossTolerancePercent !== undefined && !(values.butcherLossTolerancePercent >= 0 && values.butcherLossTolerancePercent <= 100)) {
     throw new Error(t("coreErrors.settings.lossTolerance"));
+  }
+  if (values.exchangeDelayDays !== undefined && !(Number.isInteger(values.exchangeDelayDays) && values.exchangeDelayDays >= 0 && values.exchangeDelayDays <= 365)) {
+    throw new Error(t("habillement.errors.exchangeDelay"));
   }
   if (values.serviceReminderDays !== undefined && !(Number.isInteger(values.serviceReminderDays) && values.serviceReminderDays >= 0 && values.serviceReminderDays <= 90)) {
     throw new Error(t("coreErrors.settings.reminderDays"));

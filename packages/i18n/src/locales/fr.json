@@ -1007,7 +1007,9 @@
       "upsert_gas_profile": "Fiche bouteille de gaz enregistrée",
       "wash_ticket_status": "Statut d'un véhicule changé",
       "wash_ticket_update": "Prestations ou laveur d'un véhicule modifiés",
-      "grossiste_tour_repayment": "Dette encaissée en tournée"
+      "grossiste_tour_repayment": "Dette encaissée en tournée",
+      "clothing_voucher_issued": "Avoir émis (habillement)",
+      "clothing_voucher_used": "Avoir utilisé (habillement)"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -3065,6 +3067,12 @@
       "deposit": "Acompte du {{date}} : {{amount}}",
       "balance": "Reste à payer : {{amount}}",
       "keep": "Reçu à présenter au retrait."
+    },
+    "voucherSlip": {
+      "title": "BON D'AVOIR",
+      "amount": "Montant : {{amount}}",
+      "balance": "Reste à utiliser : {{amount}}",
+      "keep": "Conservez ce bon et présentez son numéro."
     }
   },
   "roles": {
@@ -6133,7 +6141,9 @@
       "paidMore": "Différence payée par le client : {{amount}}",
       "debtReduced": "Dette effacée : {{amount}}",
       "returnValue": "Articles repris : {{amount}}",
-      "exchangeOf": "Échange du ticket n° {{number}}"
+      "exchangeOf": "Échange du ticket n° {{number}}",
+      "voucherUsed": "Avoir {{number}} utilisé : {{amount}} (reste {{balance}})",
+      "voucherIssued": "Avoir {{number}} : {{amount}} (reste {{balance}})"
     },
     "nav": {
       "articles": "Tailles et couleurs",
@@ -6208,7 +6218,46 @@
       "returnRequired": "Indiquez ce que le client rapporte.",
       "newItemRequired": "Indiquez avec quoi le client repart.",
       "otherStore": "Ce ticket ne vient pas de cette boutique.",
-      "incomplete": "Le retour est enregistré mais la nouvelle vente a échoué ({{reason}}). Déjà rendu au client : {{amount}}. Refaites la vente depuis la page Ventes."
+      "incomplete": "Le retour est enregistré mais la nouvelle vente a échoué ({{reason}}). Déjà rendu au client : {{amount}}. Refaites la vente depuis la page Ventes.",
+      "voucherNotFound": "Avoir {{number}} introuvable.",
+      "voucherEmpty": "L'avoir {{number}} est entièrement utilisé.",
+      "voucherOverpaid": "Le montant payé dépasse ce qui reste après l'avoir.",
+      "exchangeDelay": "Le délai d'échange est un nombre de jours entre 0 et 365.",
+      "incompleteVoucher": "Un avoir {{number}} de {{amount}} a été créé."
+    },
+    "balance": {
+      "vouchers": "Avoirs dus aux clients"
+    },
+    "journal": {
+      "account": "Clients, avoirs à utiliser"
+    },
+    "export": {
+      "sheet": "Avoirs",
+      "issued": "Émis",
+      "used": "Utilisé",
+      "totalIssued": "Avoirs émis",
+      "totalUsed": "Avoirs utilisés"
+    },
+    "late": "Vendu il y a {{days}} jours, au-delà du délai de {{delay}} jours : l'accord d'un responsable est nécessaire.",
+    "delay": {
+      "label": "Délai d'échange et de retour (jours)",
+      "hint": "0 = pas de limite. Au-delà, un responsable doit approuver l'échange ou le remboursement."
+    },
+    "vouchers": {
+      "open": "Avoirs à utiliser",
+      "none": "Aucun avoir",
+      "search": "Numéro ou nom du client",
+      "payTitle": "Payer avec un avoir",
+      "applied": "Avoir : {{amount}}. Reste à payer : {{due}}",
+      "refundAsVoucher": "Rendre en avoir (bon d'achat) au lieu d'argent",
+      "exchangeAsVoucher": "Si le client doit recevoir de l'argent, le garder en avoir",
+      "share": "Rendu en avoir : {{amount}}",
+      "used": "Réglé par l'avoir",
+      "remaining": "Reste en avoir",
+      "left": "Avoir {{number}} : {{amount}} à utiliser.",
+      "created": "Avoir {{number}} créé : {{amount}}. Donnez ce numéro au client.",
+      "slipPdf": "Bon d'avoir (PDF)",
+      "slipPrint": "Imprimer le bon"
     }
   },
   "boissons": {
