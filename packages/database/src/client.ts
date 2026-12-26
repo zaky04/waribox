@@ -2194,6 +2194,18 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  {
+    // Pharmacie : produit qui n'est pas un médicament, produits inscrits au registre des stupéfiants, validité des
+    // ordonnances et quantité totale prescrite (tout est saisi par le pharmacien, rien n'est prédéfini).
+    id: 101,
+    statements: [
+      "ALTER TABLE products ADD COLUMN not_medicine INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE products ADD COLUMN is_controlled INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE products ADD COLUMN controlled_since TEXT",
+      "ALTER TABLE sale_items ADD COLUMN prescribed_quantity REAL",
+      "ALTER TABLE business_settings ADD COLUMN pharmacy_prescription_validity_days INTEGER NOT NULL DEFAULT 0",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

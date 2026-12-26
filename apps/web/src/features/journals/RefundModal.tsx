@@ -1,6 +1,6 @@
 import { useApproval } from "../approval/ApprovalProvider";
 import { formatAmount } from "../../lib/format";
-import { getStockExemptVariants, getNothingToRestockVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listRefundsForSale, listSaleItems, planRefundAmounts, previewRefundSplit, listSaleSerials, joinSerials, getSalePending, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
+import { getStockExemptVariants, getNothingToRestockVariants, getRestockOffByDefaultVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listRefundsForSale, listSaleItems, planRefundAmounts, previewRefundSplit, listSaleSerials, joinSerials, getSalePending, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { getCurrency } from "@gestion-boutique/i18n";
 import { useEffect, useState } from "react";
@@ -52,6 +52,8 @@ export function RefundModal({
   const [madeToOrder, setMadeToOrder] = useState<Set<number>>(new Set());
   // Parmi elles, celles où il n'y a rien à remettre (prestations, main-d'œuvre) : pas de case à cocher.
   const [nothingToRestock, setNothingToRestock] = useState<Set<number>>(new Set());
+  // Pharmacie : un médicament rendu ne revient pas en rayon sans que le pharmacien le coche.
+  const [restockOff, setRestockOff] = useState<Set<number>>(new Set());
   // Téléphonie : appareils de la vente encore chez le client, et ceux cochés comme rendus.
   const [soldSerials, setSoldSerials] = useState<SaleSerial[]>([]);
   const [returned, setReturned] = useState<string[]>([]);
@@ -66,13 +68,15 @@ export function RefundModal({
       setMadeToOrder(exempt);
       setNothingToRestock(await getNothingToRestockVariants(db, saleItems.map((i) => i.variantId), sale.id));
       setPending(await getSalePending(db, sale.id));
+      const off = await getRestockOffByDefaultVariants(db, saleItems.map((i) => i.variantId));
+      setRestockOff(off);
       setSoldSerials((await listSaleSerials(db, sale.id)).filter((s) => !s.refunded));
       setItems(saleItems);
       setRefunded(refundedQty);
       setRefundedTotal((await listRefundsForSale(db, sale.id)).reduce((sum, r) => sum + r.total, 0));
       const initialLines: Record<number, RefundLineState> = {};
       for (const item of saleItems) {
-        initialLines[item.id] = { quantity: "", restock: !exempt.has(item.variantId) };
+        initialLines[item.id] = { quantity: "", restock: !exempt.has(item.variantId) && !off.has(item.variantId) };
       }
       setLines(initialLines);
       setLoading(false);
@@ -115,7 +119,7 @@ export function RefundModal({
     const selected = items
       .map((item) => {
         const qty = Number(lines[item.id]?.quantity ?? 0);
-        return { saleItemId: item.id, quantity: qty, restock: lines[item.id]?.restock ?? !madeToOrder.has(item.variantId) };
+        return { saleItemId: item.id, quantity: qty, restock: lines[item.id]?.restock ?? (!madeToOrder.has(item.variantId) && !restockOff.has(item.variantId)) };
       })
       .filter((line) => line.quantity > 0);
 
@@ -218,7 +222,7 @@ export function RefundModal({
                           onChange={(e) =>
                             setLines((prev) => ({
                               ...prev,
-                              [item.id]: { quantity: e.target.value, restock: prev[item.id]?.restock ?? !madeToOrder.has(item.variantId) },
+                              [item.id]: { quantity: e.target.value, restock: prev[item.id]?.restock ?? (!madeToOrder.has(item.variantId) && !restockOff.has(item.variantId)) },
                             }))
                           }
                         />
@@ -243,6 +247,10 @@ export function RefundModal({
             </table>
             {items.some((i) => madeToOrder.has(i.variantId) && !nothingToRestock.has(i.variantId)) && (
               <p style={{ marginTop: 8, fontSize: 13, color: "var(--color-text-muted)" }}>{t("journals.refundModal.madeToOrderHint")}</p>
+            )}
+
+            {items.some((i) => restockOff.has(i.variantId) && !madeToOrder.has(i.variantId)) && (
+              <p style={{ marginTop: 8, fontSize: 13, color: "var(--color-text-muted)" }}>{t("pharmacy.restockHint")}</p>
             )}
 
             {pending.size > 0 && (

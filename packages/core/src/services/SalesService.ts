@@ -1,4 +1,4 @@
-import { getAuthorizedUnitPrices, getSalePrepayment, getStockExemptVariants, runSaleExtensions, runSaleHooks } from "./saleExtensions";
+import { getAuthorizedUnitPrices, getSalePrepayment, getStockExemptVariants, isExpiredSaleForbidden, runSaleExtensions, runSaleHooks } from "./saleExtensions";
 import { creditDueDate } from "./creditRules";
 import { roundMoney } from "../domain/money";
 import { computeTaxAmount, saleTaxTotal } from "../domain/tax";
@@ -37,6 +37,8 @@ export interface SaleItemInput {
   pack?: PackInput;
   /** Emplacement de sortie du stock quand ce n'est pas la surface de vente (même boutique, ex. la réserve). */
   locationId?: number;
+  /** Pharmacie : quantité totale prescrite par l'ordonnance pour cette ligne, saisie par le vendeur (facultative). */
+  prescribedQuantity?: number;
 }
 
 export type PaymentMethod = "cash" | "card" | "mobile_money" | "credit";
@@ -190,6 +192,10 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         throw new Error(t("coreErrors.sales.insufficientStock", { available: info.total }));
       }
       if (item.quantity > info.sellable + 1e-9) {
+        // Activité qui interdit la vente de périmés : aucune dérogation, même approuvée.
+        if (await isExpiredSaleForbidden(db)) {
+          throw new Error(t("coreErrors.pharmacy.expiredSaleForbidden", { available: info.sellable, expired: info.expiredRemaining }));
+        }
         if (!input.expiredOverride) {
           throw new ExpiredStockError(
             t("coreErrors.pharmacy.expiredStock", { available: info.sellable, expired: info.expiredRemaining }),
@@ -375,6 +381,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         taxRate: item.taxRate ?? 0,
         total: computeItemTotal(item),
         ...pack,
+        prescribedQuantity: item.prescribedQuantity || null,
       });
       itemEvents.push({
         syncId: itemSyncId,
@@ -385,6 +392,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         taxRate: item.taxRate ?? 0,
         total: computeItemTotal(item),
         ...pack,
+        ...(item.prescribedQuantity ? { prescribedQuantity: item.prescribedQuantity } : {}),
       });
 
       if (stockExempt.has(item.variantId)) continue;

@@ -61,6 +61,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         Page: lazy(() => import("../features/pharmacie/PrescriptionRegisterPage").then((m) => ({ default: m.PrescriptionRegisterPage }))),
       },
       {
+        key: "module:pharmacie:controlled",
+        labelKey: "pharmacy.controlled.tab",
+        icon: IconLayers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/pharmacie/ControlledRegisterPage").then((m) => ({ default: m.ControlledRegisterPage }))),
+      },
+      {
         key: "module:pharmacie:insurance",
         labelKey: "pharmacy.insurance.tab",
         icon: IconLayers,

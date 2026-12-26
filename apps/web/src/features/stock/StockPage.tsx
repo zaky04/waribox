@@ -1,5 +1,6 @@
 import {
   getStockExemptVariants,
+  getExpiryRequiredVariants,
   addManualStockEntry,
   getLocationDisplayName,
   getLowStockProducts,
@@ -100,6 +101,7 @@ export function StockPage() {
   const [lowStockOnly, setLowStockOnly] = useState(false);
   // Articles sans stock propre (ex. plats du restaurant) : jamais « stock bas ».
   const [exempt, setExempt] = useState<Set<number>>(new Set());
+  const [expiryRequired, setExpiryRequired] = useState<Set<number>>(new Set());
 
   const refresh = useCallback(async () => {
     const storeId = currentStoreId ?? undefined;
@@ -116,6 +118,7 @@ export function StockPage() {
     setProducts(productsRows);
     setVariants(variantsRows);
     setExempt(await getStockExemptVariants(db, variantsRows.map((v) => v.id)));
+    setExpiryRequired(new Set((await getExpiryRequiredVariants(db, variantsRows.map((v) => v.id))).keys()));
     setLocations(locationsRows);
     setLevels(levelsRows);
     setLowStock(lowStockRows);
@@ -157,11 +160,7 @@ export function StockPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [variants, search, filterLocationId, lowStockOnly, levels, locations, products, exempt]);
 
-  const selectedProductTracksExpiry = useMemo(() => {
-    const variant = variants.find((v) => v.id === Number(variantId));
-    if (!variant) return false;
-    return products.find((p) => p.id === variant.productId)?.trackExpiry ?? false;
-  }, [variantId, variants, products]);
+  const selectedProductTracksExpiry = expiryRequired.has(Number(variantId));
 
   const handleEntry = async () => {
     setEntryError(null);

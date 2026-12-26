@@ -510,7 +510,19 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (créance client, journal 411/4112) ou perte de la pharmacie (charge, 651/4112). **Remboursement** d'une vente assurée : la
   part de l'organisme lui revient (`registerRefundPayer`), seul ce que le patient a porté lui est rendu ; si l'organisme avait
   déjà payé, la créance devient négative et se déduit du règlement suivant. Vente assurée réservée au Maître, hors caisse
-  simplifiée ; tables hors instantané. Points d'extension neutres ajoutés : `registerRefundPayer`, `registerBalanceAsset`,
+  simplifiée ; tables hors instantané.
+  **Contrôles de délivrance** (migration 101, activité pharmacie seulement) : un lot périmé ne se vend **pas**, aucune
+  dérogation (`registerExpiredSaleBan`, tous les produits). Est un **médicament** tout produit non coché
+  `products.not_medicine` (un produit sur ordonnance ou au registre en reste un) : péremption obligatoire à l'achat, à la
+  réception et à l'entrée manuelle (`registerExpiryRequirement`, `getExpiryRequiredVariants` ; l'import CSV ne sait donc
+  pas poser leur stock), et « Remettre en stock » décoché au remboursement (`registerRestockOffByDefault`).
+  **Ordonnance** : durée de validité saisie par le pharmacien (Ordonnances, droit `manage_settings`, 0 = pas de contrôle) ;
+  quantité totale prescrite, renouvellements compris, saisie à la vente (`sale_items.prescribed_quantity`, répliquée) ; même
+  ordonnance = prescripteur + patient + date (références différentes = deux ordonnances) ; servir une seconde fois exige la
+  quantité, la première enregistrée fait foi (retours déduits, plaquettes en fraction de boîte). **Registre des
+  stupéfiants** (onglet « Stupéfiants », `ControlledRegister.ts`) : produits que le pharmacien coche, aucune liste fournie ;
+  lecture du grand livre de stock avec solde ; `controlled_since` n'est jamais effacé. Limites : le Maître ne recontrôle pas
+  une vente reçue d'un appareil relié (chacun ne voit que les ordonnances qu'il connaît). Points d'extension neutres ajoutés : `registerRefundPayer`, `registerBalanceAsset`,
   `registerThirdPartyShares` / `registerMiscEntries` (journaux). Limites : pas de taux par produit ni de plafond, pas de
   saisie de prise en charge depuis un devis, les Créances clients ne listent pas les assureurs.
 - **Habillement / chaussures** ([modules/habillement](packages/core/src/modules/habillement), onglets « Tailles et couleurs »

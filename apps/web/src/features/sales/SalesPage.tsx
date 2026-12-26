@@ -184,6 +184,8 @@ export function SalesPage() {
   // Pack Pharmacie : ordonnance (si le panier contient un produit sur ordonnance)
   // et équivalents proposés pour un produit du panier.
   const [prescription, setPrescription] = useState(EMPTY_PRESCRIPTION);
+  // Quantité totale prescrite, par variante (saisie libre, facultative).
+  const [prescribedQuantities, setPrescribedQuantities] = useState<Record<number, string>>({});
   const [insurance, setInsurance] = useState(EMPTY_INSURANCE);
   // Téléphonie : produits suivis à l'IMEI (vide pour les autres activités) et numéros choisis pour le panier.
   const [trackedProducts, setTrackedProducts] = useState<Set<number>>(new Set());
@@ -506,6 +508,12 @@ export function SalesPage() {
 
   const cartNeedsPrescription = cart.some((l) => products.find((p) => p.id === l.productId)?.requiresPrescription);
 
+  const prescribedLines = cart.flatMap((line, index) =>
+    products.find((p) => p.id === line.productId)?.requiresPrescription && cart.findIndex((l) => l.variantId === line.variantId) === index
+      ? [{ variantId: line.variantId, productId: line.productId, name: line.productName }]
+      : [],
+  );
+
   const showEquivalents = async (productId: number) => {
     const source = products.find((p) => p.id === productId);
     if (!source || !surfaceLocationId) return;
@@ -620,6 +628,9 @@ export function SalesPage() {
             taxRate: line.taxRate,
             discount: percent > 0 ? line.quantity * line.unitPrice * (percent / 100) : undefined,
             pack: line.pack && { name: line.pack.name, factor: line.pack.factor },
+            prescribedQuantity: prescribedLines.some((l) => l.variantId === line.variantId)
+              ? Number(prescribedQuantities[line.variantId] ?? "") || undefined
+              : undefined,
           };
         }),
         discount: invoicePromoDiscount > 0 ? invoicePromoDiscount : undefined,
@@ -694,6 +705,7 @@ export function SalesPage() {
       setCart([]);
       setPickedSerials([]);
       setPrescription(EMPTY_PRESCRIPTION);
+      setPrescribedQuantities({});
       setInsurance(EMPTY_INSURANCE);
       setEquivalents(null);
       setCustomerId("");
@@ -1363,7 +1375,15 @@ export function SalesPage() {
             </div>
 
             <div style={{ ...cardStyle, marginTop: 0 }}>
-              {cartNeedsPrescription && <PrescriptionFields value={prescription} onChange={setPrescription} />}
+              {cartNeedsPrescription && (
+                <PrescriptionFields
+                  value={prescription}
+                  onChange={setPrescription}
+                  lines={prescribedLines}
+                  quantities={prescribedQuantities}
+                  onQuantityChange={(variantId, quantity) => setPrescribedQuantities((prev) => ({ ...prev, [variantId]: quantity }))}
+                />
+              )}
               {serialPicker}
               {insuranceEnabled && cart.length > 0 && (
                 <InsuranceSaleFields

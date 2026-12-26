@@ -5877,3 +5877,21 @@ initiales du commerce découpées sur les espaces.
 Vérifié : build web ; dans le navigateur à 375, 768, 812 × 375 et 1280 px : menu, Échap, appui à côté, Retour et Suivant,
 défilement. Non essayé : le bouton Retour sur un appareil Android (ni compilation Kotlin), l’application installée.
 Retour change d’écran même si une fenêtre est ouverte dessus : elle se ferme avec l’écran.
+
+## 2026-12-26 — Pharmacie : cinq corrections après l'audit métier
+
+Constats vérifiés dans le code, tous confirmés (dérogation PIN sur les périmés ; remise en stock cochée ; aucune validité
+ni suivi des quantités ; péremption exigée seulement si la fiche était « suivie », et jamais par le service à l'entrée
+manuelle ; pas de registre). Migration 101. Détail des règles dans CLAUDE.md, section Pharmacie.
+
+Décisions prises (à confirmer par l'utilisateur) : en pharmacie **aucun** produit périmé ne se vend (parapharmacie
+comprise) ; tout produit est un médicament sauf case « pas un médicament » ; une ordonnance trop ancienne ou dépassée est
+refusée sans dérogation.
+
+À confirmer par un pharmacien, rien n'étant inventé : durée de validité d'une ordonnance (vide par défaut), règles de
+renouvellement, liste des stupéfiants (cochée produit par produit), mentions et forme légales du registre (pièce d'identité
+de l'acquéreur, numéro d'ordre, adresse… non saisies), durée de conservation.
+
+Limites : entrées sans date déjà en stock toujours vendables ; l'import CSV ne pose pas le stock d'un médicament (message
+par ligne) ; surplus d'inventaire sans date ; le Maître ne recontrôle pas les ventes d'un appareil relié ; la même
+ordonnance écrite avec un autre nom de prescripteur passe pour une autre.

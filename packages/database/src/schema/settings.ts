@@ -204,6 +204,8 @@ export const businessSettings = sqliteTable("business_settings", {
   serviceReminderDays: integer("service_reminder_days").notNull().default(3),
   // Boucherie : part d’une pièce (en %) qu’une découpe peut perdre (os, parures) sans l’approbation d’un responsable.
   butcherLossTolerancePercent: real("butcher_loss_tolerance_percent").notNull().default(10),
+  // Pharmacie : âge maximal (jours) d'une ordonnance servie, fixé par le pharmacien. 0 = pas de contrôle.
+  pharmacyPrescriptionValidityDays: integer("pharmacy_prescription_validity_days").notNull().default(0),
   // Location de matériel : pénalité de retard en % du tarif du jour, et articles internes sous lesquels la location,
   // la pénalité et la casse sont vendues.
   locationLatePercent: real("location_late_percent").notNull().default(100),
