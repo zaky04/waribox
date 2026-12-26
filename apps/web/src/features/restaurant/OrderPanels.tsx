@@ -1,8 +1,9 @@
-import { buildFloor, planPayment, tableKey, type OrderSplit, type OrderView, type PaymentMethod } from "@gestion-boutique/core";
+import { buildFloor, listApprovers, listUsers, planPayment, tableKey, type ApprovalInput, type OrderSplit, type OrderView, type PaymentMethod } from "@gestion-boutique/core";
 import type { schema } from "@gestion-boutique/database";
 import { getCurrency } from "@gestion-boutique/i18n";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useDatabase } from "../../app/DatabaseProvider";
 import { inputStyle, primaryButtonStyle } from "../../components/sharedStyles";
 import { formatMoney } from "../../lib/format";
 import { formatQuantity } from "./quantity";
@@ -111,6 +112,114 @@ export function SplitPanel({ order, busy, onPay, onCancel }: { order: OrderView;
         <button type="button" style={secondaryButton} disabled={busy || !ready} onClick={() => onPay(split, "card")}>{t("restaurant.orders.payCard")}</button>
         <button type="button" style={secondaryButton} onClick={onCancel}>{t("restaurant.common.cancel")}</button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Motif d'une annulation ou d'une correction. Ce qui est parti en cuisine demande en plus le code d'un responsable
+ * quand la personne n'a pas elle-même `approve_actions` ; la quantité n'est demandée que pour corriger une ligne.
+ */
+export function ReversalPanel({
+  title,
+  confirmLabel,
+  lossHint,
+  needsManager,
+  maxQuantity,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  confirmLabel: string;
+  lossHint: boolean;
+  needsManager: boolean;
+  maxQuantity?: number;
+  busy: boolean;
+  onConfirm: (input: { reason: string; quantity: number; approval?: ApprovalInput }) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const db = useDatabase();
+  const [reason, setReason] = useState("");
+  const [quantity, setQuantity] = useState("0");
+  const [approvers, setApprovers] = useState<{ id: number; fullName: string }[] | null>(null);
+  const [approverId, setApproverId] = useState("");
+  const [pin, setPin] = useState("");
+
+  useEffect(() => {
+    if (!needsManager) return;
+    void (async () => {
+      const [withCode, users] = await Promise.all([listApprovers(db), listUsers(db)]);
+      const allowed = withCode.filter((a) => users.find((u) => u.id === a.id)?.permissions.approve_actions);
+      setApprovers(allowed);
+      setApproverId(allowed[0] ? String(allowed[0].id) : "");
+    })();
+  }, [db, needsManager]);
+
+  return (
+    <form
+      style={panelStyle}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onConfirm({ reason, quantity: Number(quantity), approval: needsManager ? { approverId: Number(approverId), pin } : undefined });
+        setPin("");
+      }}
+    >
+      <strong>{title}</strong>
+      {lossHint && <small style={{ color: "var(--color-text-muted)" }}>{t("restaurant.orders.lossHint")}</small>}
+      {maxQuantity !== undefined && (
+        <label style={rowStyle}>
+          {t("restaurant.orders.newQuantity")}
+          <input style={{ ...inputStyle, marginTop: 0, width: 90 }} type="number" min="0" max={maxQuantity} step="any" value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
+        </label>
+      )}
+      <input style={{ ...inputStyle, marginTop: 0 }} placeholder={t("restaurant.orders.reason")} aria-label={t("restaurant.orders.reason")} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} required />
+      {needsManager && approvers?.length === 0 && <small role="alert" style={{ color: "var(--color-danger, #b00020)" }}>{t("restaurant.orders.noApprover")}</small>}
+      {needsManager && !!approvers?.length && (
+        <div style={rowStyle}>
+          <select style={{ ...inputStyle, flex: "1 1 160px", marginTop: 0 }} aria-label={t("restaurant.orders.approver")} value={approverId} onChange={(e) => setApproverId(e.target.value)}>
+            {approvers.map((a) => <option key={a.id} value={a.id}>{a.fullName}</option>)}
+          </select>
+          <input style={{ ...inputStyle, flex: "1 1 120px", marginTop: 0 }} type="password" inputMode="numeric" autoComplete="off" placeholder={t("restaurant.orders.pin")} aria-label={t("restaurant.orders.pin")} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))} required />
+        </div>
+      )}
+      <div style={rowStyle}>
+        <button type="submit" style={primaryButtonStyle} disabled={busy || reason.trim() === "" || (needsManager && !approverId)}>{confirmLabel}</button>
+        <button type="button" style={secondaryButton} onClick={onCancel}>{t("restaurant.common.cancel")}</button>
+      </div>
+    </form>
+  );
+}
+
+/** Ce qui ne peut plus être servi aujourd'hui. */
+export function AvailabilityPanel({
+  products,
+  unavailable,
+  busy,
+  onToggle,
+  onClose,
+}: {
+  products: { id: number; name: string }[];
+  unavailable: Set<number>;
+  busy: boolean;
+  onToggle: (variantId: number, unavailable: boolean) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div style={{ ...panelStyle, border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", padding: 12, marginBottom: 12 }}>
+      <strong>{t("restaurant.orders.availability")}</strong>
+      <small style={{ color: "var(--color-text-muted)" }}>{t("restaurant.orders.availabilityHint")}</small>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 8 }}>
+        {products.map((p) => (
+          <label key={p.id} style={rowStyle}>
+            <input type="checkbox" checked={unavailable.has(p.id)} disabled={busy} onChange={(e) => onToggle(p.id, e.target.checked)} />
+            {p.name}
+          </label>
+        ))}
+      </div>
+      <div><button type="button" style={secondaryButton} onClick={onClose}>{t("restaurant.common.close")}</button></div>
     </div>
   );
 }

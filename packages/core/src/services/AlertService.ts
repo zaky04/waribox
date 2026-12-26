@@ -75,6 +75,16 @@ export function eventAlertFromAudit(row: AuditRowLite, names: Map<number, string
       text: t(approver ? "alerts.event.discountApproved" : "alerts.event.discount", { amount: money(meta.unauthorizedDiscount), number: String(meta.number ?? ""), who, approver: approver ?? "" }),
     };
   }
+  // Une commande annulée sans rien en cuisine ne réveille personne.
+  if (row.action === "cancel_restaurant_order" && Number(meta.count) > 0) {
+    return { severity: "warning", text: t("alerts.event.restaurantCancelled", { table: String(meta.table ?? ""), amount: money(meta.total), who, reason: String(meta.reason ?? "—") }) };
+  }
+  if (row.action === "correct_restaurant_order_line") {
+    return { severity: "warning", text: t("alerts.event.restaurantCorrected", { table: String(meta.table ?? ""), product: String(meta.product ?? ""), before: String(meta.before ?? ""), after: String(meta.after ?? ""), who, reason: String(meta.reason ?? "—") }) };
+  }
+  if (row.action === "restaurant_expired_ingredient") {
+    return { severity: "danger", text: t("alerts.event.expiredIngredient", { product: String(meta.product ?? ""), quantity: String(Math.round(Number(meta.quantity) * 1000) / 1000), who }) };
+  }
   if (row.action === "cancel_service_order") {
     return { severity: "warning", text: t("alerts.event.ticketCancelled", { number: String(meta.number ?? ""), amount: money(meta.total), who, reason: String(meta.reason ?? "—") }) };
   }

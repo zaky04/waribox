@@ -127,8 +127,8 @@ describe("tables de la salle", () => {
     await expect(deleteRestaurantTable(db(), table.id, biz.admin.id, perms())).rejects.toThrow();
     await expect(save("Autre nom", "Terrasse", table.id)).rejects.toThrow();
     await save("Terrasse 1", "Jardin", table.id);
-    await cancelOrder(db(), id, biz.admin.id, perms());
-    await cancelOrder(db(), free, biz.admin.id, perms());
+    await cancelOrder(db(), { orderId: id, reason: "test", userId: biz.admin.id }, perms());
+    await cancelOrder(db(), { orderId: free, reason: "test", userId: biz.admin.id }, perms());
     await deleteRestaurantTable(db(), table.id, biz.admin.id, perms());
     expect(await listRestaurantTables(db(), biz.storeId)).toHaveLength(2);
   });
@@ -146,8 +146,8 @@ describe("transfert", () => {
     const moved = await getOrder(db(), id);
     expect(moved.tableLabel).toBe("Salle 2");
     expect(moved.lines.map((l) => [l.quantity, l.sent])).toEqual([[2, true]]);
-    await cancelOrder(db(), busy, biz.admin.id, perms());
-    await cancelOrder(db(), id, biz.admin.id, perms());
+    await cancelOrder(db(), { orderId: busy, reason: "test", userId: biz.admin.id }, perms());
+    await cancelOrder(db(), { orderId: id, reason: "test", userId: biz.admin.id }, perms());
     await expect(move("C")).rejects.toThrow();
   });
 });
@@ -167,7 +167,7 @@ describe("fusion", () => {
     await expect(mergeOrders(db(), { sourceId: source, targetId: target }, perms())).rejects.toThrow();
     await expect(mergeOrders(db(), { sourceId: target, targetId: source }, perms())).rejects.toThrow();
     await expect(addOrderLine(db(), { orderId: source, variantId: beer, quantity: 1 }, perms())).rejects.toThrow();
-    await cancelOrder(db(), await tableWith("M1", [], false), biz.admin.id, perms());
+    await cancelOrder(db(), { orderId: await tableWith("M1", [], false), reason: "test", userId: biz.admin.id }, perms());
 
     const before = await riceStock();
     const sale = await pay(target);
@@ -226,7 +226,7 @@ describe("addition partagée par plats", () => {
     // un plat envoyé peut être payé même si une autre ligne attend
     await pay(id, lines([dishLine!.id, 1]));
     expect((await getOrder(db(), id)).lines.map((l) => [l.quantity, l.sent])).toEqual([[1, true], [1, false]]);
-    await cancelOrder(db(), id, biz.admin.id, perms());
+    await cancelOrder(db(), { orderId: id, reason: "test", userId: biz.admin.id }, perms());
   });
 });
 
@@ -294,7 +294,7 @@ describe("addition partagée en parts égales", () => {
     expect(await riceStock()).toBe(rice0);
     expect((await getOrder(db(), id)).lines.map((l) => l.quantity)).toEqual([1]);
     for (const parts of [0, 1.5, 51]) await expect(pay(id, { kind: "equal", parts })).rejects.toThrow();
-    await cancelOrder(db(), id, biz.admin.id, perms());
+    await cancelOrder(db(), { orderId: id, reason: "test", userId: biz.admin.id }, perms());
   });
 
   it("devise à centimes : la part garde deux décimales", () => {

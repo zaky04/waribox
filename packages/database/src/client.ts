@@ -2194,6 +2194,41 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  {
+    // Restaurant : serveur de la commande, plats signalés indisponibles.
+    id: 92,
+    statements: [
+      "ALTER TABLE restaurant_orders ADD COLUMN server_id INTEGER",
+      `CREATE TABLE restaurant_unavailable (
+        store_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        marked_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (store_id, variant_id)
+      )`,
+    ],
+  },
+  {
+    // Restaurant : menus (fiches composées de plats et de boissons).
+    id: 93,
+    statements: [
+      `CREATE TABLE restaurant_menus (
+        variant_id INTEGER PRIMARY KEY REFERENCES product_variants(id)
+      )`,
+    ],
+  },
+  {
+    // Restaurant : accompagnements proposés avec un plat.
+    id: 94,
+    statements: [
+      `CREATE TABLE restaurant_dish_options (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        dish_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        option_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        UNIQUE (dish_variant_id, option_variant_id)
+      )`,
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

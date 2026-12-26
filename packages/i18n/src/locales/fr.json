@@ -789,7 +789,8 @@
       "other": "Autre",
       "inventory": "Écart d'inventaire",
       "cutting": "Perte de découpe",
-      "rental_damage": "Location : cassé ou non rendu"
+      "rental_damage": "Location : cassé ou non rendu",
+      "restaurant_cancel": "Plat préparé annulé"
     },
     "actionLabels": {
       "create_sale": "Vente enregistrée",
@@ -1007,7 +1008,13 @@
       "upsert_gas_profile": "Fiche bouteille de gaz enregistrée",
       "wash_ticket_status": "Statut d'un véhicule changé",
       "wash_ticket_update": "Prestations ou laveur d'un véhicule modifiés",
-      "grossiste_tour_repayment": "Dette encaissée en tournée"
+      "grossiste_tour_repayment": "Dette encaissée en tournée",
+      "assign_restaurant_server": "Serveur attribué à une table",
+      "correct_restaurant_order_line": "Ligne en cuisine corrigée",
+      "restaurant_dish_available": "Plat de nouveau disponible",
+      "restaurant_dish_unavailable": "Plat signalé indisponible",
+      "restaurant_expired_ingredient": "Ingrédient périmé utilisé",
+      "set_restaurant_dish_options": "Accompagnements d’un plat enregistrés"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1338,7 +1345,10 @@
       "warrantyMonths": "Garantie (mois)",
       "writtenOffCost": "Coût passé en perte",
       "yieldQuantity": "Rendement",
-      "zone": "Zone"
+      "zone": "Zone",
+      "dishVariantId": "Plat",
+      "serverId": "Serveur",
+      "table": "Table"
     },
     "detailValues": {
       "yes": "Oui",
@@ -3051,7 +3061,8 @@
       }
     },
     "kitchenTicket": {
-      "table": "Table {{table}}"
+      "table": "Table {{table}}",
+      "server": "Serveur : {{name}}"
     },
     "fne": {
       "deliveryFee": "Frais de livraison"
@@ -3827,7 +3838,10 @@
       "dayReopened": "Journée du {{day}} rouverte ({{reason}}) — {{who}}.",
       "mobileGap": "Paiements mobiles : écart de {{difference}} à la clôture de caisse — {{who}}.",
       "expenseCancelled": "Dépense annulée : {{amount}} ({{category}}) par {{who}}. Motif : {{reason}}",
-      "gasLowStock": "Stock bas : {{product}}, {{count}} pleine(s) pour un seuil de {{threshold}} ({{store}})."
+      "gasLowStock": "Stock bas : {{product}}, {{count}} pleine(s) pour un seuil de {{threshold}} ({{store}}).",
+      "restaurantCancelled": "Table {{table}} : commande en cuisine annulée ({{amount}}) par {{who}}. Motif : {{reason}}",
+      "restaurantCorrected": "Table {{table}} : {{product}} passé de {{before}} à {{after}} après envoi en cuisine, par {{who}}. Motif : {{reason}}",
+      "expiredIngredient": "Ingrédient périmé utilisé : {{product}} ({{quantity}}) — vente encaissée par {{who}}."
     },
     "test": "Test d'alerte WariBox : si vous lisez ce message, l'envoi automatique fonctionne.",
     "backupNotRestorable": "ATTENTION : la sauvegarde {{file}} a été écrite mais le test de restauration a échoué ({{reason}}). Ne comptez pas dessus ; relancez une sauvegarde."
@@ -5979,7 +5993,13 @@
       "preparationIngredients": "Ingrédients (pour la quantité obtenue)",
       "preparationBadge": "Préparation : {{quantity}} {{unit}}",
       "subSheet": "sous-fiche",
-      "costUnit": "Coût par {{unit}}"
+      "costUnit": "Coût par {{unit}}",
+      "menu": "C’est un menu (formule à prix fixe)",
+      "menuHint": "Un menu peut contenir des plats et des boissons : à la vente, leurs ingrédients et les bouteilles sortent du stock.",
+      "menuIngredients": "Composition (pour un menu)",
+      "menuBadge": "Menu",
+      "options": "Accompagnements proposés",
+      "optionsHint": "Des articles du catalogue, vendus à leur prix (prix 0 = offert)."
     },
     "orders": {
       "title": "Commandes par table",
@@ -6007,7 +6027,28 @@
       "kitchenTitle": "Ticket cuisine — table {{table}}",
       "print": "Imprimer",
       "printerRequired": "Connectez une imprimante pour imprimer.",
-      "paying": "Encaissement…"
+      "paying": "Encaissement…",
+      "withDish": "avec {{dish}}",
+      "server": "Serveur",
+      "accompaniments": "Accompagnements",
+      "free": "offert",
+      "unavailableTag": "indisponible",
+      "shortTag": "stock insuffisant",
+      "availability": "Plats indisponibles",
+      "availabilityHint": "Cochez ce qui ne peut plus être servi : on ne pourra plus l’ajouter à une commande.",
+      "correct": "Corriger",
+      "correctTitle": "Corriger « {{name}} » (déjà en cuisine)",
+      "newQuantity": "Quantité à garder (0 = retirer)",
+      "cancelTitle": "Annuler la commande de la table {{table}}",
+      "reason": "Motif",
+      "lossHint": "Les plats partis en cuisine sont considérés préparés : leurs ingrédients sortent en perte.",
+      "approver": "Responsable",
+      "pin": "Code du responsable",
+      "noApprover": "Aucun responsable avec un code : faites-le faire depuis son compte.",
+      "confirmCancel": "Confirmer l’annulation",
+      "confirmCorrect": "Confirmer la correction",
+      "warnExpired": "{{name}} : {{quantity}} {{unit}} périmé à utiliser — vérifiez avant de servir.",
+      "warnMissing": "{{name}} : il manque {{quantity}} {{unit}} en stock."
     },
     "errors": {
       "restockUnavailable": "La remise en stock des ingrédients n'est pas possible pour cette vente (encaissée avec une ancienne version). Décochez « Remettre en stock ».",
@@ -6037,7 +6078,17 @@
       "sharesInvalid": "Nombre de parts invalide.",
       "yieldInvalid": "La quantité obtenue doit être supérieure à zéro.",
       "cycle": "Boucle : cette préparation se retrouverait dans ses propres ingrédients.",
-      "preparationUsed": "Cette préparation sert dans d'autres fiches : retirez-la d'abord de ces fiches."
+      "preparationUsed": "Cette préparation sert dans d'autres fiches : retirez-la d'abord de ces fiches.",
+      "menuNotPreparation": "Un menu ne peut pas être une préparation.",
+      "ingredientIsMenu": "Un menu ne peut pas entrer dans une autre fiche.",
+      "dishInMenu": "Ce plat fait partie d’un menu : retirez-le d’abord du menu.",
+      "optionNotOffered": "Cet accompagnement n’est pas proposé avec ce plat.",
+      "unavailable": "{{name}} est signalé indisponible.",
+      "serverNotFound": "Serveur introuvable.",
+      "reasonRequired": "Indiquez le motif.",
+      "managerRequired": "Un responsable doit approuver : ce qui est parti en cuisine ne s’annule pas seul.",
+      "lineNotSent": "Cette ligne n’est pas encore partie en cuisine : retirez-la simplement.",
+      "correctionInvalid": "La quantité gardée doit être inférieure à la quantité actuelle."
     },
     "floor": {
       "title": "Plan de salle",
