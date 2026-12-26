@@ -48,7 +48,21 @@ const packagingTab = (sector: "boutique" | "supermarche" | "quincaillerie"): Mod
 });
 
 export const ACTIVITY_MODULES: ActivityModule[] = [
-  { id: "boutique", labelKey: "settings.business.sectorBoutique", tabs: [packagingTab("boutique")], starterPack: "generic" },
+  {
+    id: "boutique",
+    labelKey: "settings.business.sectorBoutique",
+    tabs: [
+      packagingTab("boutique"),
+      {
+        key: "module:boutique:consignment",
+        labelKey: "consignment.nav",
+        icon: IconBag,
+        permission: "manage_purchases",
+        Page: lazy(() => import("../features/consignment/ConsignmentPage").then((m) => ({ default: m.ConsignmentPage }))),
+      },
+    ],
+    starterPack: "generic",
+  },
   {
     id: "pharmacie",
     labelKey: "settings.business.sectorPharmacie",

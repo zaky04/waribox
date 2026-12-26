@@ -442,6 +442,20 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (un Maître plus ancien l'ignore). Limites : les opérations d'avant la migration 36 restent en unités, étiquettes à
   l'unité (une par carton saisi), la fenêtre de remboursement et les
   rapports restent en unité de base.
+- **Dépôt-vente fournisseur** ([modules/consignment](packages/core/src/modules/consignment), activité `boutique`, onglet
+  « Dépôt-vente », migrations 122-124) : marchandise confiée, payée une fois vendue, invendus rendus. La réception crée un
+  lot ordinaire au **prix convenu**, numéroté `DV-<ligne>` (recopié par les transferts) : vente, remboursement, pertes,
+  marges et inventaire du cœur n'ont rien à savoir. **Ce qui est dû n'est jamais stocké** : (reçu − rendu − reste réel des
+  lots) × prix, donc vendu, perdu ou manquant à l'inventaire ; un retour client remis en stock le diminue (sans remise en
+  stock, il reste dû). Trop payé = créance déduite du règlement suivant. Le stock confié **n'est pas à l'actif**
+  (`registerNotOwnedBatches`, neutre, stockOwnershipExtensions.ts) ; le solde est au passif (`registerBalanceLiability`).
+  Journaux : débit Achats / crédit Fournisseurs à chaque sortie d'un lot confié, règlements en trésorerie contre
+  Fournisseurs (`consignment_payment` / `_cancel`, tiroir si espèces ; annulation avec motif, rien n'est supprimé). La page
+  Dettes signale ce qui est dû. Droits `manage_purchases` (réception, retour, plafond « stock ») et `manage_debts`
+  (paiement ; annuler exige aussi `approve_actions`). Maître seulement (tables hors instantané ; les ventes d'un appareil
+  relié comptent). Limites : le même article à soi et confié se consomme en FEFO (le plus ancien d'abord, pas de choix au
+  comptoir), un écart d'inventaire sans lot n'a pas d'écriture au journal, pas de bon de dépôt imprimé, pas de commission
+  en % (on saisit le prix à payer par unité).
 - **Matériaux de construction** ([modules/materiaux](packages/core/src/modules/materiaux), activité `materiaux`, onglet
   « Enlèvements », migration 77) : payé à la caisse, enlevé en plusieurs fois. La vente est **ordinaire** : le stock
   **sort à l'encaissement** (la marchandise ne peut plus être vendue) ; le **reste à livrer** n'est jamais stocké

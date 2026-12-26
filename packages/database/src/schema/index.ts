@@ -43,3 +43,4 @@ export * from "./materiaux";
 export * from "./location";
 export * from "./owner";
 export * from "./poultry";
+export * from "./consignment";

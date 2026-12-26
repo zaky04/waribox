@@ -1007,7 +1007,11 @@
       "upsert_gas_profile": "Gas cylinder profile saved",
       "wash_ticket_status": "Vehicle status changed",
       "wash_ticket_update": "Vehicle services or washer changed",
-      "grossiste_tour_repayment": "Debt collected on tour"
+      "grossiste_tour_repayment": "Debt collected on tour",
+      "consignment_receive": "Consignment received",
+      "consignment_return": "Unsold goods returned to consignor",
+      "consignment_payment": "Consignor payment",
+      "consignment_payment_cancel": "Consignor payment cancelled"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -7976,5 +7980,74 @@
     "eggHint": "Keep 1 egg per unit to sell single eggs, then add a tray of 30 and its price under “Trays and bulk”. Past the date, the till will not sell the eggs without a manager.",
     "resultHint": "Sales before tax of this flock's eggs and birds, credit included. The result to date takes off the whole cost: it rises as sales come in.",
     "expenseDeleted": "Expense deleted: it no longer counts."
+  },
+  "consignment": {
+    "title": "Consignment stock",
+    "nav": "Consignment",
+    "intro": "Goods entrusted by a supplier: nothing is owed on receipt, each item sold (or lost) is owed at the agreed price, and unsold items are returned. If you also own stock of the same item, the oldest stock leaves first.",
+    "newDeposit": "New deposit",
+    "none": "No consignment goods.",
+    "supplier": "Consignor (supplier)",
+    "noSupplier": "Add the consignor on the Suppliers page first.",
+    "location": "Location",
+    "article": "Item",
+    "quantity": "Quantity",
+    "unitCost": "Price to pay per unit",
+    "expiry": "Expiry date",
+    "removeLine": "Remove",
+    "addLine": "Add an item",
+    "note": "Note",
+    "save": "Record receipt",
+    "return": "Return",
+    "returnQuantity": "Quantity returned: {{article}}",
+    "confirmReturn": "Return to consignor",
+    "pay": "Pay the consignor",
+    "amountPaid": "Amount paid",
+    "confirmPayment": "Record payment",
+    "cancelPayment": "Cancel this payment",
+    "confirmCancel": "Confirm cancellation",
+    "reason": "Reason",
+    "cancelled": "Cancelled: {{reason}}",
+    "totals": {
+      "due": "Sold (to pay)",
+      "paid": "Already paid",
+      "balance": "Left to pay",
+      "overpaid": "Overpaid",
+      "stock": "Still in the shop"
+    },
+    "columns": {
+      "date": "Received on",
+      "article": "Item",
+      "received": "Received",
+      "returned": "Returned",
+      "inStock": "In shop",
+      "sold": "Gone",
+      "unitCost": "Price",
+      "amount": "Owed"
+    },
+    "errors": {
+      "sector": "Consignment is only for the shop activity.",
+      "lineRequired": "Add at least one item.",
+      "location": "Choose a location of this store.",
+      "supplierRequired": "Choose a consignor.",
+      "article": "This item has no stock: it cannot be taken on consignment.",
+      "notFound": "Consignment line not found.",
+      "reasonRequired": "Give the reason for cancelling.",
+      "alreadyCancelled": "This payment is already cancelled."
+    },
+    "balance": {
+      "payable": "Consignment: owed to consignors",
+      "overpaid": "Consignment: overpaid to consignors"
+    },
+    "journal": {
+      "payment": "Consignment, payment to {{supplier}}",
+      "paymentCancel": "Consignment, payment to {{supplier}} cancelled",
+      "consumed": "Consignment, goods gone ({{lot}})"
+    },
+    "export": {
+      "paid": "Paid to consignors (consignment)",
+      "sheet": "Consignment"
+    },
+    "debtsNotice": "Consignment: {{amount}} to pay to consignors (Consignment page)."
   }
 }

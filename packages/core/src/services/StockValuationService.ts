@@ -3,14 +3,16 @@ import { schema } from "@gestion-boutique/database";
 import { sql } from "drizzle-orm";
 import { deductUntrackedExits } from "../domain/expiry";
 import { roundMoney } from "../domain/money";
+import { getNotOwnedBatches } from "./stockOwnershipExtensions";
 
 // Stock évalué au coût réel des lots restants (bilan). Le reste de chaque lot est le même que celui affiché
 // ailleurs (les sorties sans lot sont retirées en FEFO, voir getEffectiveBatchRemaining). Repli sur le prix
 // d'achat du produit pour un lot sans coût et pour le stock hors lot ; pour un article sans prix d'achat
-// (fabriqué), la moyenne des coûts de ses lots, comme les pertes (LossesService). Calcul en une passe : quatre
+// (fabriqué), la moyenne des coûts de ses lots, comme les pertes (LossesService). Calcul en une passe : cinq
 // lectures, quel que soit le nombre d'articles.
 export async function getStockValueAtCost(db: Database): Promise<number> {
-  const [totals, byBatch, batches, variants] = await Promise.all([
+  const [notOwned, totals, byBatch, batches, variants] = await Promise.all([
+    getNotOwnedBatches(db),
     db
       .select({
         variantId: schema.stockMovements.variantId,
@@ -62,7 +64,8 @@ export async function getStockValueAtCost(db: Database): Promise<number> {
     for (const { batch } of lots) {
       const count = left.get(batch.id) ?? 0;
       inLots += count;
-      value += count * (batch.unitCost ?? unit);
+      // Marchandise confiée (dépôt-vente) : en magasin, mais pas à nous.
+      if (!notOwned.has(batch.id)) value += count * (batch.unitCost ?? unit);
     }
     value += (quantity - inLots) * unit;
   }
