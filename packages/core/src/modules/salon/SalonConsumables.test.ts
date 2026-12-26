@@ -108,7 +108,7 @@ describe("produits consommés par une prestation", () => {
 
     // Remboursée : la prestation a été faite, les produits ne reviennent pas et leur coût reste.
     const line = (await db().select().from(schema.saleItems).where(eq(schema.saleItems.saleId, sale.id)))[0]!;
-    await createRefund(db(), { saleId: sale.id, userId: biz.admin.id, items: [{ saleItemId: line.id, quantity: 2, restock: false }], method: "cash", reason: "test", surfaceLocationId: biz.locations.surface }, perms());
+    await createRefund(db(), { saleId: sale.id, userId: biz.admin.id, items: [{ saleItemId: line.id, quantity: 2, restock: false }], method: "cash", reason: "test" }, perms());
     expect(await stock(dye, biz.locations.surface)).toBe(7);
     expect((await getMarginsSummary(db(), range)).cost).toBe(8500);
   });
