@@ -115,6 +115,8 @@ export interface CreatePurchaseInput {
   approval?: ApprovalInput;
   // Données propres à un module d'activité (voir saleExtensions.ts).
   extensions?: Record<string, unknown>;
+  /** La marchandise est déjà en main (rachat au comptoir) : entrée en stock même si les achats se font en deux temps. */
+  immediate?: boolean;
 }
 
 export async function createPurchase(
@@ -181,7 +183,7 @@ async function purchaseInTransaction(
     const settings = await getSettings(db);
     // Achats en deux temps : la facture est saisie ici, le stock n'entre qu'à la
     // réception contrôlée (receivePurchase).
-    const twoStep = settings.requirePurchaseReceipt;
+    const twoStep = settings.requirePurchaseReceipt && !input.immediate;
     // En deux temps, lot et péremption se saisissent à la réception, pas ici.
     if (!twoStep) {
       assertExpiryProvided(await getTrackedVariants(db, input.items.map((i) => i.variantId)), input.items);

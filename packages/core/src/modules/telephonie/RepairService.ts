@@ -7,6 +7,7 @@ import { requirePermission, type PermissionSet } from "../../domain/permissions"
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { inChunks } from "../../domain/periodReads";
 import { assertValidAmount } from "../../domain/validation";
+import { todayISO } from "../../domain/expiry";
 import { checkApproval, verifyApprovalInput, type ApprovalInput } from "../../services/ApprovalService";
 import { logAction } from "../../services/AuditService";
 import { findOrCreateCustomerByNameAndPhone } from "../../services/CustomersService";
@@ -14,8 +15,9 @@ import { nextDocumentNumber } from "../../services/documentNumber";
 import { createSale } from "../../services/SalesService";
 import { getSettings } from "../../services/SettingsService";
 import { ensureLocationsForStore } from "../../services/StockService";
-import { consumeRepairParts, REPAIR_DEPOSIT_KIND, REPAIR_DEPOSIT_REFUND_KIND, REPAIR_EXTENSION_ID, type RepairSaleData } from "./RepairExtensions";
-import { normalizeSerial } from "./serials";
+import { consumeMountedParts, consumeRepairParts, REPAIR_DEPOSIT_KIND, REPAIR_DEPOSIT_REFUND_KIND, REPAIR_EXTENSION_ID, type RepairSaleData } from "./RepairExtensions";
+import { normalizeSerial, warrantyEndAfterDays } from "./serials";
+import { getTechnicianOfStore } from "./TechnicianService";
 import { getVariantProfiles } from "./TelephonieService";
 
 // Atelier de réparation : un appareil est déposé, chiffré (devis), réparé puis remis. L'acompte n'est PAS une vente :
@@ -31,6 +33,19 @@ export type OpenRepairStatus = (typeof OPEN_REPAIR_STATUSES)[number];
 
 const METHODS: RepairPaymentMethod[] = ["cash", "card", "mobile_money"];
 const CLOSED = ["delivered", "cancelled"];
+const MAX_WARRANTY_DAYS = 3650;
+/** Un appareil prêt depuis ce nombre de jours est à relancer. */
+export const UNCOLLECTED_REPAIR_DAYS = 7;
+
+/** Appareil prêt que le client n'est pas venu chercher. `now` et `readyAt` en UTC. */
+export function isUncollected(repair: Pick<Repair, "status" | "readyAt">, now: Date = new Date()): boolean {
+  if (repair.status !== "ready" || !repair.readyAt) return false;
+  return now.getTime() - Date.parse(repair.readyAt.replace(" ", "T") + "Z") >= UNCOLLECTED_REPAIR_DAYS * 86_400_000;
+}
+
+function assertWarrantyDays(days: number) {
+  if (!Number.isInteger(days) || days < 0 || days > MAX_WARRANTY_DAYS) throw new Error(t("telephonie.errors.repairWarrantyInvalid"));
+}
 
 function assertMethod(method: RepairPaymentMethod) {
   if (!METHODS.includes(method)) throw new Error(t("telephonie.errors.methodInvalid"));
@@ -62,6 +77,10 @@ export interface RepairFields {
   intakeNotes?: string;
   /** Devis TTC ; absent = pas encore chiffré. */
   quote?: number | null;
+  /** Garantie donnée sur la réparation, en jours à partir de la remise (absent = inchangée, 0 = aucune). */
+  warrantyDays?: number;
+  /** Technicien qui répare (absent = inchangé, null = personne). */
+  technicianId?: number | null;
 }
 
 function cleanFields(input: RepairFields) {
@@ -70,7 +89,10 @@ function cleanFields(input: RepairFields) {
   if (!device) throw new Error(t("telephonie.errors.deviceRequired"));
   if (!problem) throw new Error(t("telephonie.errors.problemRequired"));
   if (input.quote != null) assertValidAmount(input.quote, { allowZero: true });
+  if (input.warrantyDays != null) assertWarrantyDays(input.warrantyDays);
   return {
+    ...(input.warrantyDays != null ? { warrantyDays: input.warrantyDays } : {}),
+    ...(input.technicianId !== undefined ? { technicianId: input.technicianId } : {}),
     device,
     problem,
     serial: normalizeSerial(input.serial ?? "") || null,
@@ -120,6 +142,7 @@ export async function createRepair(db: Database, input: CreateRepairInput, actin
         : undefined;
     if (!customer) throw new Error(t("telephonie.errors.customerRequired"));
     await ensureRepairVariant(db);
+    if (fields.technicianId != null) await getTechnicianOfStore(db, fields.technicianId, input.storeId, true);
     const repair = await db
       .insert(schema.telephonieRepairs)
       .values({
@@ -141,23 +164,40 @@ export async function createRepair(db: Database, input: CreateRepairInput, actin
   });
 }
 
-/** Corrige la fiche et le devis d'une réparation en cours. */
-export async function updateRepair(db: Database, input: RepairFields & { repairId: number; userId: number }, actingPermissions: PermissionSet) {
+/**
+ * Corrige la fiche et le devis d'une réparation en cours. Baisser un devis déjà donné est une remise : elle demande le
+ * droit de l'approuver ou un responsable, quel que soit le montant.
+ */
+export async function updateRepair(
+  db: Database,
+  input: RepairFields & { repairId: number; userId: number; approval?: ApprovalInput },
+  actingPermissions: PermissionSet,
+) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   const fields = cleanFields(input);
+  // Responsable vérifié hors transaction (son compteur d'essais doit survivre à un refus).
+  const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
   await withTransaction(async () => {
     const repair = await getOpenRepair(db, input.repairId);
+    // Effacer un devis puis en redonner un plus bas contournerait l'approbation.
+    if (fields.quote == null && repair.quote != null) throw new Error(t("telephonie.errors.quoteCannotBeErased"));
     if (fields.quote != null && fields.quote < repair.deposit) throw new Error(t("telephonie.errors.quoteBelowDeposit"));
-    // Un devis donné ne s'efface pas tant que la réparation a dépassé la réception.
-    if (fields.quote == null && repair.status !== "received") throw new Error(t("telephonie.errors.quoteRequired"));
+    if (fields.technicianId != null && fields.technicianId !== repair.technicianId) {
+      await getTechnicianOfStore(db, fields.technicianId, repair.storeId, true);
+    }
+    const reduction = repair.quote != null && fields.quote != null ? roundMoney(repair.quote - fields.quote) : 0;
+    const approvedBy =
+      reduction > 0
+        ? await checkApproval(db, { kind: "discount", amount: reduction, userId: input.userId, actingPermissions, verifiedApproverId, thresholdOverride: 0 })
+        : null;
     await db.update(schema.telephonieRepairs).set(fields).where(eq(schema.telephonieRepairs.id, repair.id)).run();
     await logAction(db, {
       userId: input.userId,
       action: "update_repair",
       entity: "telephonie_repair",
       entityId: repair.id,
-      metadata: { number: repair.number, quoteBefore: repair.quote, quote: fields.quote },
+      metadata: { number: repair.number, quoteBefore: repair.quote, quote: fields.quote, ...(approvedBy != null ? { approvedBy } : {}) },
     });
   });
 }
@@ -173,7 +213,10 @@ export async function setRepairStatus(
   await withTransaction(async () => {
     const repair = await getOpenRepair(db, input.repairId);
     if (input.status !== "received" && repair.quote == null) throw new Error(t("telephonie.errors.quoteRequired"));
-    await db.update(schema.telephonieRepairs).set({ status: input.status }).where(eq(schema.telephonieRepairs.id, repair.id)).run();
+    // Date de mise à disposition : gardée tant que l'appareil reste prêt, oubliée s'il retourne à l'atelier.
+    const ready =
+      input.status !== "ready" ? { readyAt: null, remindedAt: null } : repair.status === "ready" ? {} : { readyAt: sql`CURRENT_TIMESTAMP` };
+    await db.update(schema.telephonieRepairs).set({ status: input.status, ...ready }).where(eq(schema.telephonieRepairs.id, repair.id)).run();
     await logAction(db, { userId: input.userId, action: "set_repair_status", entity: "telephonie_repair", entityId: repair.id, metadata: { number: repair.number, status: input.status } });
   });
 }
@@ -208,6 +251,7 @@ async function sellRepair(
   paymentMethod: RepairPaymentMethod,
   userId: number,
   actingPermissions: PermissionSet,
+  cancel?: Pick<RepairSaleData, "reason" | "mountedParts">,
 ) {
   const settings = await getSettings(db);
   const variantId = settings.telephonieRepairVariantId!;
@@ -231,7 +275,7 @@ async function sellRepair(
       paymentMethod,
       surfaceLocationId: locations.surface_vente,
       storeId: repair.storeId,
-      extensions: { [REPAIR_EXTENSION_ID]: { repairId: repair.id, outcome } satisfies RepairSaleData },
+      extensions: { [REPAIR_EXTENSION_ID]: { repairId: repair.id, outcome, ...cancel } satisfies RepairSaleData },
     },
     actingPermissions,
   );
@@ -240,14 +284,20 @@ async function sellRepair(
 /** Remise de l'appareil : encaisse le solde et crée la vente du devis. Réparation gratuite : close sans vente. */
 export async function deliverRepair(
   db: Database,
-  input: { repairId: number; paymentMethod: RepairPaymentMethod; userId: number },
+  input: { repairId: number; paymentMethod: RepairPaymentMethod; warrantyDays?: number; userId: number },
   actingPermissions: PermissionSet,
 ) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   assertMethod(input.paymentMethod);
-  const repair = await getOpenRepair(db, input.repairId);
+  if (input.warrantyDays != null) assertWarrantyDays(input.warrantyDays);
+  let repair = await getOpenRepair(db, input.repairId);
   if (repair.status !== "ready") throw new Error(t("telephonie.errors.repairNotReady"));
+  // La garantie annoncée à la remise est enregistrée avant la vente, dont le ticket la porte.
+  if (input.warrantyDays != null && input.warrantyDays !== repair.warrantyDays) {
+    await db.update(schema.telephonieRepairs).set({ warrantyDays: input.warrantyDays }).where(eq(schema.telephonieRepairs.id, repair.id)).run();
+    repair = { ...repair, warrantyDays: input.warrantyDays };
+  }
   if (repair.quote! > 0) return sellRepair(db, repair, "delivered", input.paymentMethod, input.userId, actingPermissions);
   await withTransaction(async () => {
     const current = await getOpenRepair(db, repair.id);
@@ -257,7 +307,7 @@ export async function deliverRepair(
     if (used > 0) requirePermission(actingPermissions, "record_stock_losses");
     await db
       .update(schema.telephonieRepairs)
-      .set({ status: "delivered", closedBy: input.userId, closedAt: sql`CURRENT_TIMESTAMP` })
+      .set({ status: "delivered", warrantyEnd: warrantyEndAfterDays(todayISO(), current.warrantyDays), closedBy: input.userId, closedAt: sql`CURRENT_TIMESTAMP` })
       .where(eq(schema.telephonieRepairs.id, current.id))
       .run();
     await logAction(db, { userId: input.userId, action: "deliver_free_repair", entity: "telephonie_repair", entityId: current.id, metadata: { number: current.number } });
@@ -267,9 +317,12 @@ export async function deliverRepair(
 
 export interface CancelRepairInput {
   repairId: number;
+  reason: string;
   /** Obligatoire si un acompte a été versé. */
   deposit?: "refund" | "keep";
   refundMethod?: RepairPaymentMethod;
+  /** Obligatoire si des pièces sont prévues : celles restées montées sur l'appareil (liste vide = aucune). */
+  mountedParts?: RepairPart[];
   userId: number;
   approval?: ApprovalInput;
 }
@@ -277,13 +330,22 @@ export interface CancelRepairInput {
 export async function cancelRepair(db: Database, input: CancelRepairInput, actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
+  const reason = input.reason?.trim();
+  if (!reason) throw new Error(t("telephonie.errors.cancelReasonRequired"));
   const repair = await getOpenRepair(db, input.repairId);
   if (repair.deposit > 0 && input.deposit !== "refund" && input.deposit !== "keep") {
     throw new Error(t("telephonie.errors.depositChoiceRequired"));
   }
+  const listed = await listRepairParts(db, [repair.id]);
+  if (listed.length > 0 && !input.mountedParts) throw new Error(t("telephonie.errors.mountedPartsRequired"));
+  const mounted = input.mountedParts?.filter((p) => p.quantity !== 0) ?? [];
+  if (mounted.length > 0) requirePermission(actingPermissions, "record_stock_losses");
 
   if (repair.deposit > 0 && input.deposit === "keep") {
-    await sellRepair(db, repair, "kept", (repair.depositMethod as RepairPaymentMethod | null) ?? "cash", input.userId, actingPermissions);
+    await sellRepair(db, repair, "kept", (repair.depositMethod as RepairPaymentMethod | null) ?? "cash", input.userId, actingPermissions, {
+      reason,
+      mountedParts: input.mountedParts,
+    });
   } else {
     const refund = repair.deposit > 0;
     const method = input.refundMethod ?? "cash";
@@ -308,9 +370,10 @@ export async function cancelRepair(db: Database, input: CancelRepairInput, actin
           storeId: current.storeId,
         });
       }
+      await consumeMountedParts(db, current, input.mountedParts, input.userId);
       await db
         .update(schema.telephonieRepairs)
-        .set({ status: "cancelled", depositOutcome: refund ? "refunded" : null, closedBy: input.userId, closedAt: sql`CURRENT_TIMESTAMP` })
+        .set({ status: "cancelled", cancelReason: reason, depositOutcome: refund ? "refunded" : null, closedBy: input.userId, closedAt: sql`CURRENT_TIMESTAMP` })
         .where(eq(schema.telephonieRepairs.id, current.id))
         .run();
     });
@@ -320,7 +383,64 @@ export async function cancelRepair(db: Database, input: CancelRepairInput, actin
     action: "cancel_repair",
     entity: "telephonie_repair",
     entityId: repair.id,
-    metadata: { number: repair.number, deposit: repair.deposit, outcome: repair.deposit > 0 ? input.deposit : null },
+    metadata: {
+      number: repair.number,
+      reason,
+      deposit: repair.deposit,
+      outcome: repair.deposit > 0 ? input.deposit : null,
+      ...(mounted.length > 0 ? { parts: mounted.map((p) => [p.variantId, p.quantity]) } : {}),
+    },
+  });
+}
+
+/** Retour sous garantie : une réparation gratuite, liée à celle qui est garantie. */
+export async function createWarrantyRepair(
+  db: Database,
+  input: { repairId: number; problem: string; intakeNotes?: string; userId: number },
+  actingPermissions: PermissionSet,
+): Promise<Repair> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  const problem = input.problem.trim();
+  if (!problem) throw new Error(t("telephonie.errors.problemRequired"));
+  return withTransaction(async () => {
+    const origin = await db.select().from(schema.telephonieRepairs).where(eq(schema.telephonieRepairs.id, input.repairId)).get();
+    if (!origin || origin.status !== "delivered" || !origin.warrantyEnd || origin.warrantyEnd < todayISO()) {
+      throw new Error(t("telephonie.errors.notUnderWarranty"));
+    }
+    const repair = await db
+      .insert(schema.telephonieRepairs)
+      .values({
+        number: await nextDocumentNumber(db, schema.telephonieRepairs, "REP"),
+        storeId: origin.storeId,
+        customerId: origin.customerId,
+        customerName: origin.customerName,
+        customerPhone: origin.customerPhone,
+        device: origin.device,
+        serial: origin.serial,
+        problem,
+        intakeNotes: input.intakeNotes?.trim() || null,
+        quote: 0,
+        technicianId: origin.technicianId,
+        warrantyOfId: origin.id,
+        createdBy: input.userId,
+      })
+      .returning()
+      .get();
+    await logAction(db, { userId: input.userId, action: "create_repair", entity: "telephonie_repair", entityId: repair.id, metadata: { number: repair.number, warrantyOf: origin.number } });
+    return repair;
+  });
+}
+
+/** Note qu'un message de relance a été préparé pour un appareil prêt (rien n'est envoyé par l'application). */
+export async function markRepairReminded(db: Database, input: { repairId: number; userId: number }, actingPermissions: PermissionSet) {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  await withTransaction(async () => {
+    const repair = await getOpenRepair(db, input.repairId);
+    if (repair.status !== "ready") throw new Error(t("telephonie.errors.repairNotReady"));
+    await db.update(schema.telephonieRepairs).set({ remindedAt: sql`CURRENT_TIMESTAMP` }).where(eq(schema.telephonieRepairs.id, repair.id)).run();
+    await logAction(db, { userId: input.userId, action: "remind_repair", entity: "telephonie_repair", entityId: repair.id, metadata: { number: repair.number } });
   });
 }
 

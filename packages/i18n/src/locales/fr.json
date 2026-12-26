@@ -781,6 +781,7 @@
       "gas_defective_return": "Défectueuse remplacée"
     },
     "lossReasons": {
+      "repair_cancelled": "Pièces montées (réparation annulée)",
       "repair_free": "Pièces d'une réparation offerte",
       "expiry": "Péremption",
       "unsold": "Invendus",
@@ -1007,7 +1008,13 @@
       "upsert_gas_profile": "Fiche bouteille de gaz enregistrée",
       "wash_ticket_status": "Statut d'un véhicule changé",
       "wash_ticket_update": "Prestations ou laveur d'un véhicule modifiés",
-      "grossiste_tour_repayment": "Dette encaissée en tournée"
+      "grossiste_tour_repayment": "Dette encaissée en tournée",
+      "cancel_repair_commission": "Versement de commission technicien annulé",
+      "create_buyback": "Rachat d'un appareil d'occasion",
+      "pay_out_trade_in": "Reprise payée au vendeur",
+      "pay_repair_commission": "Commission technicien versée",
+      "remind_repair": "Relance d'un appareil non retiré",
+      "save_repair_technician": "Fiche technicien enregistrée"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1338,9 +1345,12 @@
       "warrantyMonths": "Garantie (mois)",
       "writtenOffCost": "Coût passé en perte",
       "yieldQuantity": "Rendement",
-      "zone": "Zone"
+      "zone": "Zone",
+      "technician": "Technicien",
+      "warrantyOf": "Garantie de"
     },
     "detailValues": {
+      "trade_in": "Reprise (troc)",
       "yes": "Oui",
       "no": "Non",
       "cash": "Espèces",
@@ -6749,7 +6759,9 @@
     "nav": {
       "repairs": "Atelier",
       "warranty": "Garantie",
-      "serials": "IMEI et séries"
+      "serials": "IMEI et séries",
+      "buybacks": "Rachats",
+      "technicians": "Techniciens"
     },
     "common": {
       "save": "Enregistrer",
@@ -6792,7 +6804,23 @@
       "repairClosed": "Cette réparation est déjà remise ou annulée.",
       "repairNotReady": "L'appareil doit être « prêt » avant la remise.",
       "repairSaleMismatch": "La réparation a changé entre-temps : rechargez et recommencez.",
-      "depositChoiceRequired": "Dites ce que devient l'acompte : le rendre ou le conserver."
+      "depositChoiceRequired": "Dites ce que devient l'acompte : le rendre ou le conserver.",
+      "quoteCannotBeErased": "Un devis donné ne s'efface pas : saisissez son nouveau montant.",
+      "cancelReasonRequired": "Indiquez le motif de l'annulation.",
+      "mountedPartsRequired": "Dites quelles pièces sont restées montées sur l'appareil (0 si aucune).",
+      "mountedPartsInvalid": "Pièces montées : la quantité dépasse celle prévue.",
+      "repairWarrantyInvalid": "La garantie est un nombre de jours entier, de 0 à 3650.",
+      "notUnderWarranty": "Cette réparation n'est pas (ou plus) sous garantie.",
+      "sellerNameRequired": "Indiquez le nom du vendeur.",
+      "sellerIdRequired": "Indiquez le numéro de la pièce d'identité du vendeur.",
+      "tradeInClosed": "Cette reprise n'est plus disponible.",
+      "tradeInTooHigh": "La reprise dépasse le reste à payer : le client ne paie que la différence.",
+      "technicianNotFound": "Technicien introuvable ou inactif.",
+      "technicianName": "Indiquez le nom du technicien.",
+      "commissionPercent": "La commission est un pourcentage de 0 à 100.",
+      "payTooMuch": "Le montant dépasse le reste dû ({{due}}).",
+      "payoutNotFound": "Versement introuvable ou déjà annulé.",
+      "expenseLocked": "Commission d'un technicien : annulez-la depuis l'onglet Techniciens."
     },
     "picker": {
       "title": "IMEI / numéros de série vendus",
@@ -6852,7 +6880,9 @@
       "covered": "Sous garantie jusqu'au {{date}}",
       "expired": "Garantie terminée le {{date}}",
       "noWarranty": "Sans garantie",
-      "refunded": "Vente remboursée"
+      "refunded": "Vente remboursée",
+      "boughtBack": "Racheté par la boutique",
+      "repairWarranty": "garantie de la réparation jusqu'au {{date}}"
     },
     "repairs": {
       "inStock": "{{count}} en stock",
@@ -6917,7 +6947,93 @@
         "kept": "Acompte conservé",
         "totalReceived": "Acomptes réparations reçus",
         "totalRefunded": "Acomptes réparations rendus"
+      },
+      "cancelReason": "Motif de l'annulation",
+      "mountedParts": "Pièces restées montées sur l'appareil (elles sortent du stock en perte)",
+      "mountedOf": "{{part}} : montées (sur {{quantity}})",
+      "warrantyDays": "Garantie de la réparation (jours, 0 = aucune)",
+      "technician": "Technicien",
+      "noTechnician": "Personne",
+      "technicianShort": "Technicien : {{name}}",
+      "readySince": "Prêt depuis le {{date}}",
+      "uncollected": "Non retiré",
+      "uncollectedTitle": "{{count}} appareil(s) non retiré(s) depuis {{days}} jours ou plus",
+      "remind": "Message au client",
+      "reminded": "Message préparé le {{date}}",
+      "whatsapp": "Bonjour {{name}}, votre appareil ({{device}}, ticket {{number}}) est prêt. Vous pouvez venir le retirer. {{business}}",
+      "warrantyUntil": "Sous garantie jusqu'au {{date}}",
+      "warrantyEnded": "Garantie terminée le {{date}}",
+      "warrantyReturn": "Retour sous garantie",
+      "warrantyReturnTitle": "Retour sous garantie de {{number}}",
+      "warrantyOf": "Retour sous garantie de {{number}}",
+      "cancelledBecause": "Annulée : {{reason}}",
+      "reductionHint": "Baisser un devis déjà donné demande l'accord d'un responsable.",
+      "receiptWarranty": "Réparation {{number}} - garantie jusqu'au {{date}}"
+    },
+    "buybacks": {
+      "title": "Rachats et reprises d'occasion",
+      "new": "Nouveau rachat",
+      "hint": "L'appareil entre en réserve sous un article suivi à l'IMEI (créez par exemple un article « Occasion » dans Produits). Son prix de rachat est son coût.",
+      "noTracked": "Aucun article suivi à l'IMEI : activez le suivi d'un article dans « IMEI et séries ».",
+      "product": "Article",
+      "chooseProduct": "Choisir un article",
+      "serial": "IMEI / n° de série (double SIM : IMEI1 + IMEI2)",
+      "sellerName": "Nom du vendeur",
+      "sellerPhone": "Téléphone du vendeur",
+      "sellerIdType": "Type de pièce d'identité",
+      "sellerIdNumber": "Numéro de la pièce d'identité",
+      "condition": "État et accessoires",
+      "price": "Prix de rachat",
+      "method": "Règlement",
+      "tradeIn": "Reprise : à déduire d'un achat du client",
+      "save": "Enregistrer le rachat",
+      "saved": "Rachat {{number}} enregistré.",
+      "savedTradeIn": "Reprise {{number}} enregistrée : choisissez-la à la caisse, dans « Reprise à déduire ».",
+      "list": "Derniers rachats",
+      "empty": "Aucun rachat pour l'instant.",
+      "pending": "À déduire",
+      "used": "Déduite d'une vente",
+      "paidOut": "Payée au vendeur",
+      "payOut": "Payer au vendeur",
+      "sellerLine": "Vendeur : {{name}} · {{idType}} {{idNumber}}",
+      "saleLabel": "Reprise à déduire",
+      "saleNone": "Aucune",
+      "saleOption": "{{number}} — {{seller}} ({{amount}})",
+      "saleDue": "Reprise déduite : {{amount}} · reste à payer : {{due}}",
+      "supplierName": "Rachats d'occasion",
+      "balanceLiability": "Reprises à déduire",
+      "receiptNote": "Reprise {{number}} déduite : {{amount}}",
+      "journal": {
+        "tradeIn": "Reprise d'appareil {{number}}",
+        "payout": "Reprise payée {{number}}"
       }
+    },
+    "technicians": {
+      "title": "Techniciens et commissions",
+      "new": "Nouveau technicien",
+      "name": "Nom",
+      "phone": "Téléphone",
+      "percent": "Commission (%)",
+      "percentHint": "Pourcentage du prix de la réparation, pièces déduites, acquis à la remise de l'appareil.",
+      "active": "Actif",
+      "inactive": "Inactif",
+      "edit": "Modifier",
+      "empty": "Aucun technicien.",
+      "from": "Du",
+      "to": "Au",
+      "earned": "Acquis sur la période : {{amount}}",
+      "due": "Reste dû : {{amount}}",
+      "detail": "Détail",
+      "line": "{{number}} · {{device}} : {{commission}} (sur {{base}})",
+      "pay": "Verser",
+      "amount": "Montant",
+      "payouts": "Versements",
+      "cancelPayout": "Annuler ce versement",
+      "reason": "Motif",
+      "cancelled": "annulé : {{reason}}",
+      "expenseNote": "Commission technicien {{name}}",
+      "payableAccount": "Personnel, rémunérations dues",
+      "balance": "Commissions dues aux techniciens"
     }
   },
   "mobileMoney": {

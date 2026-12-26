@@ -2194,6 +2194,90 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  {
+    // Téléphonie : atelier (motif d'annulation, relances, garantie de la réparation).
+    id: 113,
+    statements: [
+      "ALTER TABLE telephonie_repairs ADD COLUMN cancel_reason TEXT",
+      "ALTER TABLE telephonie_repairs ADD COLUMN ready_at TEXT",
+      "ALTER TABLE telephonie_repairs ADD COLUMN reminded_at TEXT",
+      "ALTER TABLE telephonie_repairs ADD COLUMN warranty_days INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE telephonie_repairs ADD COLUMN warranty_end TEXT",
+      "ALTER TABLE telephonie_repairs ADD COLUMN warranty_of_id INTEGER",
+      "ALTER TABLE telephonie_repairs ADD COLUMN technician_id INTEGER",
+      "UPDATE telephonie_repairs SET ready_at = CURRENT_TIMESTAMP WHERE status = 'ready'",
+    ],
+  },
+  {
+    // Téléphonie : rachat et reprise d'appareils d'occasion.
+    id: 114,
+    statements: [
+      `CREATE TABLE telephonie_buybacks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        serial TEXT NOT NULL,
+        serial2 TEXT,
+        seller_name TEXT NOT NULL,
+        seller_phone TEXT,
+        seller_id_type TEXT,
+        seller_id_number TEXT NOT NULL,
+        condition_notes TEXT,
+        price REAL NOT NULL,
+        method TEXT NOT NULL,
+        purchase_id INTEGER NOT NULL,
+        sale_id INTEGER,
+        closed_at TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_telephonie_buybacks_store ON telephonie_buybacks(store_id, created_at)",
+      "ALTER TABLE telephonie_unit_sales ADD COLUMN bought_back_at TEXT",
+      "ALTER TABLE telephonie_unit_sales ADD COLUMN variant_id INTEGER",
+      "ALTER TABLE business_settings ADD COLUMN telephonie_buyback_supplier_id INTEGER",
+    ],
+  },
+  {
+    // Téléphonie : techniciens et commissions.
+    id: 115,
+    statements: [
+      `CREATE TABLE telephonie_technicians (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        name TEXT NOT NULL,
+        phone TEXT,
+        commission_percent REAL NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE telephonie_commission_entries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        technician_id INTEGER NOT NULL,
+        repair_id INTEGER NOT NULL,
+        sale_id INTEGER NOT NULL,
+        refund_id INTEGER,
+        base_amount REAL NOT NULL,
+        commission REAL NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE telephonie_commission_payouts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        technician_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        method TEXT NOT NULL,
+        expense_id INTEGER NOT NULL,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancelled_by INTEGER,
+        cancel_reason TEXT
+      )`,
+      "CREATE INDEX idx_telephonie_commission_entries ON telephonie_commission_entries(technician_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

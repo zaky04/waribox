@@ -48,6 +48,8 @@ export const telephonieUnitSales = sqliteTable("telephonie_unit_sales", {
   warrantyMonths: integer("warranty_months").notNull().default(0),
   warrantyEnd: text("warranty_end"), // jour local AAAA-MM-JJ, inclus
   refundId: integer("refund_id"), // renseigné quand l'appareil a été repris
+  boughtBackAt: text("bought_back_at"), // renseigné quand la boutique a racheté l'appareil au client
+  variantId: integer("variant_id"), // article vendu, gardé quand le rachat range l'appareil sous un autre
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 
@@ -75,6 +77,14 @@ export const telephonieRepairs = sqliteTable("telephonie_repairs", {
   status: text("status").notNull().default("received"), // 'received' | 'quoted' | 'repairing' | 'ready' | 'delivered' | 'cancelled'
   depositOutcome: text("deposit_outcome"), // 'refunded' | 'kept'
   saleId: integer("sale_id"),
+  cancelReason: text("cancel_reason"),
+  // Posé au passage à « prêt » : sert aux relances des appareils non retirés.
+  readyAt: text("ready_at"),
+  remindedAt: text("reminded_at"),
+  warrantyDays: integer("warranty_days").notNull().default(0), // 0 = réparation sans garantie
+  warrantyEnd: text("warranty_end"), // jour local, inclus, posé à la remise
+  warrantyOfId: integer("warranty_of_id"), // retour sous garantie d'une réparation
+  technicianId: integer("technician_id"),
   createdBy: integer("created_by").references(() => users.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   closedBy: integer("closed_by").references(() => users.id),
@@ -91,4 +101,70 @@ export const telephonieRepairParts = sqliteTable("telephonie_repair_parts", {
     .notNull()
     .references(() => productVariants.id),
   quantity: real("quantity").notNull(),
+});
+
+// Rachat d'un appareil d'occasion à un particulier : la marchandise entre par un achat ordinaire, cette ligne garde qui
+// l'a vendue. Avec `method` « trade_in », la valeur reste due jusqu'à être déduite d'une vente (ou payée).
+export const telephonieBuybacks = sqliteTable("telephonie_buybacks", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  number: text("number").notNull().unique(),
+  storeId: integer("store_id")
+    .notNull()
+    .references(() => stores.id),
+  variantId: integer("variant_id")
+    .notNull()
+    .references(() => productVariants.id),
+  serial: text("serial").notNull(),
+  serial2: text("serial2"),
+  sellerName: text("seller_name").notNull(),
+  sellerPhone: text("seller_phone"),
+  sellerIdType: text("seller_id_type"),
+  sellerIdNumber: text("seller_id_number").notNull(),
+  conditionNotes: text("condition_notes"),
+  price: real("price").notNull(),
+  method: text("method").notNull(), // 'cash' | 'mobile_money' | 'card' | 'trade_in'
+  purchaseId: integer("purchase_id").notNull(),
+  saleId: integer("sale_id"), // vente dont la reprise a été déduite
+  closedAt: text("closed_at"), // reprise déduite ou payée
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const telephonieTechnicians = sqliteTable("telephonie_technicians", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id")
+    .notNull()
+    .references(() => stores.id),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  commissionPercent: real("commission_percent").notNull().default(0),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Grand livre : une ligne à la remise, une ligne négative au remboursement.
+export const telephonieCommissionEntries = sqliteTable("telephonie_commission_entries", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  technicianId: integer("technician_id").notNull(),
+  repairId: integer("repair_id").notNull(),
+  saleId: integer("sale_id").notNull(),
+  refundId: integer("refund_id"),
+  baseAmount: real("base_amount").notNull(),
+  commission: real("commission").notNull(),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const telephonieCommissionPayouts = sqliteTable("telephonie_commission_payouts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  technicianId: integer("technician_id").notNull(),
+  amount: real("amount").notNull(),
+  method: text("method").notNull(),
+  expenseId: integer("expense_id").notNull(),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelledBy: integer("cancelled_by"),
+  cancelReason: text("cancel_reason"),
 });

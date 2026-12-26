@@ -219,6 +219,20 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         permission: "manage_stock",
         Page: lazy(() => import("../features/telephonie/SerialsPage").then((m) => ({ default: m.SerialsPage }))),
       },
+      {
+        key: "module:telephonie:buybacks",
+        labelKey: "telephonie.nav.buybacks",
+        icon: IconBox,
+        permission: "manage_purchases",
+        Page: lazy(() => import("../features/telephonie/BuybacksPage").then((m) => ({ default: m.BuybacksPage }))),
+      },
+      {
+        key: "module:telephonie:technicians",
+        labelKey: "telephonie.nav.technicians",
+        icon: IconLayers,
+        permission: "manage_expenses",
+        Page: lazy(() => import("../features/telephonie/TechniciansPage").then((m) => ({ default: m.TechniciansPage }))),
+      },
     ],
   },
   {

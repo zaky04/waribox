@@ -45,7 +45,9 @@ export function WarrantyPage() {
                 {s.customerName ? ` — ${s.customerName}` : ""}
                 {s.customerPhone ? ` (${s.customerPhone})` : ""}
               </div>
-              {s.refunded ? (
+              {s.boughtBack ? (
+                <span style={badgeStyle("info")}>{t("telephonie.warranty.boughtBack")}</span>
+              ) : s.refunded ? (
                 <span style={badgeStyle("danger")}>{t("telephonie.warranty.refunded")}</span>
               ) : s.warrantyEnd ? (
                 <span style={badgeStyle(s.underWarranty ? "ok" : "warning")}>
@@ -59,6 +61,7 @@ export function WarrantyPage() {
           {r.repairs.map((repair) => (
             <div key={repair.number} style={{ fontSize: 13, color: "var(--color-text-muted)" }}>
               {repair.number} · {repair.device} · {repair.problem} · {t(`telephonie.repairs.status.${repair.status}`)} ({formatDateTime(repair.createdAt)})
+              {repair.warrantyEnd ? ` · ${t("telephonie.warranty.repairWarranty", { date: formatDay(repair.warrantyEnd) })}` : ""}
             </div>
           ))}
         </div>

@@ -34,6 +34,8 @@ import {
   type PaymentMethod,
   findUnitInStock,
   getReceiptExtras,
+  listOpenTradeIns,
+  type Buyback,
   listSaleSerials,
   listSerialProfiles,
   getSaleInsurance,
@@ -179,6 +181,8 @@ export function SalesPage() {
   const [redeemPointsInput, setRedeemPointsInput] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [amountPaid, setAmountPaid] = useState<string>("");
+  const [tradeIns, setTradeIns] = useState<Buyback[]>([]);
+  const [tradeInId, setTradeInId] = useState("");
   const [cashReceived, setCashReceived] = useState<string>("");
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   // Pack Pharmacie : ordonnance (si le panier contient un produit sur ordonnance)
@@ -494,7 +498,24 @@ export function SalesPage() {
     return { variantId: line.variantId, total: roundMoney(gross - (percent > 0 ? gross * (percent / 100) : 0)) };
   });
   const cover = useInsurance(insuranceEnabled, insurance, insuranceLines, invoicePromoDiscount + redemptionDiscount);
-  const amountDue = cover.active ? Math.max(0, roundMoney(total - cover.share)) : total;
+  // Téléphonie : une reprise enregistrée est déduite de ce que le client paie (appareil principal, hors caisse simplifiée).
+  const tradeInEnabled = businessSettings?.sectorType === "telephonie" && !isRelayDevice() && mode !== "simple";
+  useEffect(() => {
+    if (!tradeInEnabled || currentStoreId == null) {
+      setTradeIns([]);
+      return;
+    }
+    let stale = false;
+    void listOpenTradeIns(db, currentStoreId).then((rows) => {
+      if (!stale) setTradeIns(rows);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [db, tradeInEnabled, currentStoreId, lastSaleNumber]);
+  const tradeIn = tradeInEnabled && cart.length > 0 ? tradeIns.find((x) => String(x.id) === tradeInId) : undefined;
+  const dueBeforeTradeIn = cover.active ? Math.max(0, roundMoney(total - cover.share)) : total;
+  const amountDue = tradeIn ? Math.max(0, roundMoney(dueBeforeTradeIn - tradeIn.price)) : dueBeforeTradeIn;
 
   const paidValuePreview = amountPaid === "" ? amountDue : Number(amountPaid);
   const needsCustomerIdentification = paymentMethod === "credit" || paidValuePreview < amountDue;
@@ -594,6 +615,7 @@ export function SalesPage() {
           ? { pharmacie: { insurerId: Number(insurance.insurerId), memberNumber: insurance.memberNumber, patientName, rate: cover.rate } }
           : {}),
         ...(activity?.SalePanel && panelData !== undefined ? { [activity.id]: panelData } : {}),
+        ...(tradeIn ? { "telephonie-tradein": { buybackId: tradeIn.id } } : {}),
       };
 
       const submitSale = (expiredOverride: boolean) => approval.run((a) => createSale(db, {
@@ -700,6 +722,7 @@ export function SalesPage() {
       setNewCustomerName("");
       setRedeemPointsInput("");
       setAmountPaid("");
+      setTradeInId("");
       setPaymentMethod("cash");
       setCashReceived("");
       await refresh();
@@ -1376,6 +1399,18 @@ export function SalesPage() {
                 />
               )}
               {salePanel(false)}
+              {tradeIns.length > 0 && cart.length > 0 && (
+                <label>
+                  {t("telephonie.buybacks.saleLabel")}
+                  <select style={inputStyle} value={tradeInId} onChange={(e) => setTradeInId(e.target.value)}>
+                    <option value="">{t("telephonie.buybacks.saleNone")}</option>
+                    {tradeIns.map((x) => (
+                      <option key={x.id} value={x.id}>{t("telephonie.buybacks.saleOption", { number: x.number, seller: x.sellerName, amount: formatAmount(x.price) })}</option>
+                    ))}
+                  </select>
+                  {tradeIn && <span style={{ color: "var(--color-success)", fontSize: 13 }}>{t("telephonie.buybacks.saleDue", { amount: formatAmount(tradeIn.price), due: formatAmount(amountDue) })}</span>}
+                </label>
+              )}
 
               <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: 0 }}>{t("sales.customerOptionalHint")}</p>
 
