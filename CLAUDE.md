@@ -615,6 +615,19 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   réservées au Maître ; trois tables dans l'instantané, sans clé étrangère vers les clients (numérotation différente). Limites :
   un seul acompte rendu en bloc, prix figé au devis
   (sous le catalogue = approbation).
+  **Argent et pièces** (migrations 110-112) : le **début des travaux** (`started_at`, posé à « en cours » ou « terminé »,
+  jamais effacé) ferme la correction libre : retirer une pièce, en mettre moins ou moins cher, ou baisser le total de
+  main-d'œuvre (`reducesRepair`) exige `approve_actions` et un motif (action d'audit `reduce_repair_order`). Toute annulation
+  exige un motif, et `approve_actions` après le début. **Pièces retenues** : un ordre accepté ou commencé retient ses pièces
+  (`getReservedParts`, crochet de vente, par emplacement) ; pour la facture d'un ordre seuls comptent les ordres commencés
+  avant lui (pas de blocage mutuel). L'inventaire les signale. **Annulation** : les pièces posées (`usedParts`, obligatoire
+  après le début, 0 compris) sortent en perte `repair_abandoned` au coût des lots. **Mécanicien** : les employés, taux et
+  versements du salon (onglet Commissions) ; commission sur la main-d'œuvre seule, écrite dans la transaction de la facture,
+  reprise au remboursement. **Garantie** : mois (et km facultatifs) fixés à la facture, mention sur le ticket, avertissement
+  à l'ouverture d'un devis du même véhicule. **Entretien** : `next_service_date` sur le véhicule, liste à 14 jours
+  (`listServiceReminders`), message WhatsApp préparé, rien n'est envoyé seul. Limites : transferts, pertes et ventes d'un
+  appareil relié ne sont pas contrôlés contre les pièces retenues ; la garantie n'ouvre pas de réparation gratuite ;
+  une facture sans mécanicien ne s'attribue pas après coup ; pas de rappel au kilométrage.
 - **Couture / tailleur** ([modules/couture](packages/core/src/modules/couture), activité `couture`, onglets Commandes / Mesures /
   Tailleurs, migration 81). **Mesures** : une fiche par client et par personne habillée ; la pièce commandée en garde une copie
   texte (`measurements`), corriger la fiche ne change pas les commandes prises. **Commande** (`couture_orders` + `couture_order_items`) :

@@ -37,7 +37,7 @@ const MONEY_KEYS = new Set([
   "inputCost", "lossCost", "lowBalanceThreshold", "missingValue", "nightPrice", "openBalance", "openingAmount",
   "orderTotal", "passagePrice", "penalty", "perBottle", "previousUnitCost", "price", "priceBefore", "purchasePrice",
   "quote", "quoteBefore", "refundAmount", "refunded", "remainingBalance", "rentalTotal", "replacementPrice",
-  "salePrice", "shortfallValue", "surplusValue", "total", "trocSurcharge", "unauthorizedDiscount", "unitCost",
+  "salePrice", "shortfallValue", "surplusValue", "total", "totalAfter", "totalBefore", "trocSurcharge", "unauthorizedDiscount", "unitCost",
   "unitPrice", "value", "writtenOffCost",
 ]);
 

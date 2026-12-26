@@ -5877,3 +5877,19 @@ initiales du commerce découpées sur les espaces.
 Vérifié : build web ; dans le navigateur à 375, 768, 812 × 375 et 1280 px : menu, Échap, appui à côté, Retour et Suivant,
 défilement. Non essayé : le bouton Retour sur un appareil Android (ni compilation Kotlin), l’application installée.
 Retour change d’écran même si une fenêtre est ouverte dessus : elle se ferme avec l’écran.
+
+## 2026-12-26 — Garage : contrôles d'argent, pièces retenues, mécanicien, garantie et entretien
+
+Suite de l'audit métier (branche `claude/garage-corrections-73ffaf`). Migrations 110 à 112 (89 à 109 réservées à d'autres
+branches, déclarées dans `integrity.test.ts` : à nettoyer à la fusion).
+
+- Main-d'œuvre et lignes : après le début des travaux, retrait ou baisse = `approve_actions` + motif + audit (modèle lavage).
+  Motif obligatoire à toute annulation.
+- Pièces : retenues dès le devis accepté (choix : un devis seul ne bloque rien) ; à l'annulation, les pièces posées sortent en
+  perte. La saisie propose la quantité entière quand les travaux ont commencé, 0 sinon.
+- Mécanicien et commissions : réutilisation des tables et de l'écran du salon, main-d'œuvre seulement.
+- Garantie et rappel d'entretien : champs à la facturation et sur la fiche véhicule ; message WhatsApp préparé.
+- Les ordres déjà « en cours » ou « terminés » sont considérés commencés (migration 110).
+
+Essayé dans le navigateur (dont largeur téléphone) : devis, refus sans motif, facture avec garantie et rappel, annulation
+avec pièces posées, rappels, commissions. Non essayé : impression thermique, envoi WhatsApp réel, appareil relié.

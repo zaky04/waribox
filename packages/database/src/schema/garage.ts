@@ -17,6 +17,10 @@ export const garageVehicles = sqliteTable("garage_vehicles", {
   model: text("model").notNull(),
   mileage: integer("mileage"),
   notes: text("notes"),
+  // Rappel d'entretien : date (jour local) et quoi faire ; `reminded_at` = dernier message préparé (rien n'est envoyé seul).
+  nextServiceDate: text("next_service_date"),
+  nextServiceNote: text("next_service_note"),
+  remindedAt: text("reminded_at"),
   createdBy: integer("created_by").references(() => users.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
@@ -45,6 +49,15 @@ export const garageOrders = sqliteTable("garage_orders", {
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   closedBy: integer("closed_by").references(() => users.id),
   closedAt: text("closed_at"),
+  // Début des travaux, jamais effacé : ensuite retirer ou baisser une ligne demande un responsable et un motif.
+  startedAt: text("started_at"),
+  cancelReason: text("cancel_reason"),
+  // Mécanicien (employé `salon_staff`), sans clé étrangère : ces employés ne sont pas dans l'instantané réseau.
+  mechanicId: integer("mechanic_id"),
+  // Garantie fixée à la facturation (0 = aucune) ; `warranty_km` limite en kilomètres parcourus depuis la réception.
+  warrantyMonths: integer("warranty_months").notNull().default(0),
+  warrantyKm: integer("warranty_km"),
+  warrantyUntil: text("warranty_until"),
 });
 
 export const garageOrderLines = sqliteTable("garage_order_lines", {

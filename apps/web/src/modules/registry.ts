@@ -426,6 +426,14 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         permission: "manage_sales",
         Page: lazy(() => import("../features/garage/GarageVehiclesPage").then((m) => ({ default: m.GarageVehiclesPage }))),
       },
+      // Commissions des mécaniciens : les employés, taux et versements du salon.
+      {
+        key: "module:garage:commissions",
+        labelKey: "salon.nav.commissions",
+        icon: IconPercent,
+        permission: "manage_expenses",
+        Page: lazy(() => import("../features/salon/SalonCommissionsPage").then((m) => ({ default: m.SalonCommissionsPage }))),
+      },
     ],
   },
   {

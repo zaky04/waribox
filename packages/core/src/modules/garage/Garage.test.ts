@@ -5,6 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ADMIN_APPROVAL_PIN, seedBusiness, type SeededBusiness } from "../../test/seed";
 import { createDevice, releaseDevices, type TestDevice } from "../../test/testDb";
 import { todayISO } from "../../domain/expiry";
+import { getReceiptExtras } from "../../services/receiptExtensions";
+import { getCommissionStatement } from "../salon/SalonCommissions";
+import { saveSalonStaff } from "../salon/SalonService";
 import { MasterOnlyError, setRelayDevice } from "../../domain/relayGuard";
 import { buildAccountantExport } from "../../services/AccountantExportService";
 import { getBalanceSheet, getIncomeStatement } from "../../services/AccountingService";
@@ -21,11 +24,15 @@ import { updateSettings } from "../../services/SettingsService";
 import { getStockLevels, transferStock } from "../../services/StockService";
 import { getJournalTresorerie } from "../../services/SyscohadaService";
 import { buildCatalogSnapshot } from "../../sync/snapshot";
-import "./GarageExtensions";
+import { addMonths, GARAGE_LOSS_REASON, getReservedPartQuantities } from "./GarageExtensions";
 import {
   addGarageDeposit,
   cancelRepairOrder,
+  getActiveWarranties,
   getRepairInvoice,
+  listServiceReminders,
+  markServiceReminded,
+  setServiceReminder,
   getRepairOrder,
   getVehicleHistory,
   invoiceRepairOrder,
@@ -230,7 +237,7 @@ describe("garage — devis, acompte, facture", () => {
     await expect(forge(other.id, 2)).rejects.toThrow(t("garage.errors.saleMismatch"));
     expect(await stock(filterId)).toBe(19);
     expect((await reload(other.id)).status).toBe("accepted");
-    await cancelRepairOrder(db(), { orderId: other.id, userId: biz.admin.id }, admin());
+    await cancelRepairOrder(db(), { orderId: other.id, reason: "Test", userId: biz.admin.id }, admin());
   });
 
   it("le remboursement rend les pièces au stock mais jamais la main-d'œuvre", async () => {
@@ -269,7 +276,7 @@ describe("garage — devis, acompte, facture", () => {
     await accept(created.id);
     await expect(invoice(created.id)).rejects.toThrow();
     expect((await reload(created.id)).status).toBe("accepted");
-    await cancelRepairOrder(db(), { orderId: created.id, userId: biz.admin.id }, admin());
+    await cancelRepairOrder(db(), { orderId: created.id, reason: "Test", userId: biz.admin.id }, admin());
   });
 
   it("une pièce sous le prix catalogue demande un responsable", async () => {
@@ -294,7 +301,7 @@ describe("garage — annulation", () => {
     await deposit(created.id, 4000);
     return created.id;
   };
-  const cancel = (orderId: number, choice?: "refund" | "keep") => cancelRepairOrder(db(), { orderId, deposit: choice, userId: biz.admin.id }, admin());
+  const cancel = (orderId: number, choice?: "refund" | "keep") => cancelRepairOrder(db(), { orderId, reason: "Test", deposit: choice, userId: biz.admin.id }, admin());
 
   it("avec acompte, il faut choisir ; le rendre le fait sortir de caisse", async () => {
     const id = await open();
@@ -303,7 +310,7 @@ describe("garage — annulation", () => {
     await expect(
       cancelRepairOrder(
         db(),
-        { orderId: id, deposit: "refund", userId: biz.cashier.id, approval: { approverId: biz.admin.id, pin: ADMIN_APPROVAL_PIN } },
+        { orderId: id, reason: "Test", deposit: "refund", userId: biz.cashier.id, approval: { approverId: biz.admin.id, pin: ADMIN_APPROVAL_PIN } },
         biz.cashier.permissions,
       ),
     ).rejects.toThrow();
@@ -441,7 +448,7 @@ describe("garage — boutiques et appareil relié", () => {
       await expect(accept(created.id)).rejects.toThrow(MasterOnlyError);
       await expect(deposit(created.id, 1)).rejects.toThrow(MasterOnlyError);
       await expect(invoice(created.id)).rejects.toThrow(MasterOnlyError);
-      await expect(cancelRepairOrder(db(), { orderId: created.id, userId: biz.admin.id }, admin())).rejects.toThrow(MasterOnlyError);
+      await expect(cancelRepairOrder(db(), { orderId: created.id, reason: "Test", userId: biz.admin.id }, admin())).rejects.toThrow(MasterOnlyError);
     } finally {
       setRelayDevice(false);
     }
@@ -449,5 +456,184 @@ describe("garage — boutiques et appareil relié", () => {
     expect(snapshot.garageVehicles).toHaveLength(1);
     expect(snapshot.garageOrders!.length).toBeGreaterThan(5);
     expect(snapshot.garageOrderLines!.length).toBeGreaterThan(5);
+  });
+});
+
+// Un article neuf, avec `quantity` pièces en surface de vente.
+async function stocked(name: string, quantity: number) {
+  const { defaultVariant } = await createProduct(db(), { name, unit: "unite", purchasePrice: 500, salePrice: 1000, createdBy: biz.admin.id }, admin());
+  const variantId = defaultVariant.id;
+  const supplierId = (await createSupplier(db(), { name: `F ${name}`, createdBy: biz.admin.id }, admin())).id;
+  await createPurchase(
+    db(),
+    { userId: biz.admin.id, supplierId, storeId: biz.storeId, paymentMethod: "card", items: [{ variantId, quantity, unitCost: 500 }] },
+    admin(),
+  );
+  await transferStock(db(), { variantId, fromLocationId: biz.locations.reserve, toLocationId: biz.locations.surface, quantity, userId: biz.admin.id }, admin());
+  return variantId;
+}
+const part = (variantId: number, quantity: number): RepairLineInput => ({ kind: "part", variantId, quantity, unitPrice: 1000 });
+const labor = (unitPrice: number, label = "Pose"): RepairLineInput => ({ kind: "labor", label, quantity: 1, unitPrice });
+const start = (orderId: number) => setGarageStatus(db(), { orderId, status: "in_progress", userId: biz.admin.id }, admin());
+const audit = async (action: string) => db().select().from(schema.auditLog).where(eq(schema.auditLog.action, action));
+const counterSale = (variantId: number, quantity: number) =>
+  createSale(
+    db(),
+    { userId: biz.admin.id, saleMode: "pos", items: [{ variantId, quantity, unitPrice: 1000 }], paymentMethod: "cash", surfaceLocationId: biz.locations.surface, storeId: biz.storeId },
+    admin(),
+  );
+
+describe("garage — contrôles d'argent une fois les travaux commencés", () => {
+  const edit = (orderId: number, next: RepairLineInput[], user = biz.cashier, reason?: string) =>
+    saveRepairOrder(db(), { orderId, description: "Freins", lines: next, reason, userId: user.id }, user.permissions);
+
+  it("avant le début, les lignes se corrigent librement ; après, retirer ou baisser demande un responsable et un motif", async () => {
+    const pad = await stocked("Disques", 5);
+    const created = await quote({ lines: [part(pad, 2), labor(7000)] });
+    await accept(created.id);
+    await edit(created.id, [part(pad, 2), labor(6000)]);
+    await start(created.id);
+    // Baisser la main-d'œuvre, retirer une pièce, en mettre moins : tous refusés au caissier.
+    await expect(edit(created.id, [part(pad, 2), labor(1000)])).rejects.toThrow(t("garage.errors.reduceNeedsManager"));
+    await expect(edit(created.id, [labor(6000)], biz.cashier, "x")).rejects.toThrow(t("garage.errors.reduceNeedsManager"));
+    await expect(edit(created.id, [part(pad, 1), labor(9000)])).rejects.toThrow(t("garage.errors.reduceNeedsManager"));
+    // Revenir en arrière ne déverrouille rien.
+    await accept(created.id);
+    await expect(edit(created.id, [part(pad, 2), labor(1000)])).rejects.toThrow(t("garage.errors.reduceNeedsManager"));
+    // Ajouter du travail reste libre.
+    await edit(created.id, [part(pad, 2), labor(6000), labor(500, "Purge")]);
+    await expect(edit(created.id, [part(pad, 2), labor(5000)], biz.admin)).rejects.toThrow(t("garage.errors.reasonRequired"));
+    expect((await reload(created.id)).total).toBe(8500);
+    await edit(created.id, [part(pad, 2), labor(5000)], biz.admin, "Geste commercial");
+    const rows = await audit("reduce_repair_order");
+    expect(rows).toHaveLength(1);
+    expect(JSON.parse(rows[0]!.metadata!)).toMatchObject({ totalBefore: 8500, totalAfter: 7000, reason: "Geste commercial" });
+    await cancelRepairOrder(db(), { orderId: created.id, reason: "Fin du test", usedParts: [{ lineId: (await reload(created.id)).lines[0]!.id, quantity: 0 }], userId: biz.admin.id }, admin());
+  });
+
+  it("annuler exige un motif, un responsable après le début, et les pièces posées sortent en perte", async () => {
+    const pad = await stocked("Bougies", 6);
+    const created = await quote({ lines: [part(pad, 4), labor(3000)] });
+    await accept(created.id);
+    await start(created.id);
+    await deposit(created.id, 2000);
+    const lineId = (await reload(created.id)).lines[0]!.id;
+    const cancel = (over: Partial<Parameters<typeof cancelRepairOrder>[1]>, user = biz.admin) =>
+      cancelRepairOrder(db(), { orderId: created.id, reason: "Client parti", deposit: "keep", userId: user.id, ...over }, user.permissions);
+    await expect(cancel({ reason: "  " })).rejects.toThrow(t("garage.errors.reasonRequired"));
+    await expect(cancel({ usedParts: [{ lineId, quantity: 3 }] }, biz.cashier)).rejects.toThrow(t("garage.errors.cancelNeedsManager"));
+    await expect(cancel({})).rejects.toThrow(t("garage.errors.usedPartsRequired"));
+    await expect(cancel({ usedParts: [{ lineId, quantity: 5 }] })).rejects.toThrow(t("garage.errors.usedPartsInvalid"));
+    expect((await reload(created.id)).status).toBe("in_progress");
+    expect(await stock(pad)).toBe(6);
+    await cancel({ usedParts: [{ lineId, quantity: 3 }] });
+    expect(await stock(pad)).toBe(3);
+    const losses = await db().select().from(schema.stockMovements).where(eq(schema.stockMovements.referenceType, GARAGE_LOSS_REASON));
+    expect(losses.map((m) => [m.movementType, m.quantityDelta, m.note])).toEqual([["loss", -3, created.number]]);
+    const order = await reload(created.id);
+    expect([order.status, order.cancelReason, order.depositOutcome]).toEqual(["cancelled", "Client parti", "kept"]);
+    expect(await gap()).toBeCloseTo(0, 6);
+    expect((await getIncomeStatement(db(), range)).lossesTotal).toBeGreaterThanOrEqual(1500);
+  });
+});
+
+describe("garage — pièces retenues", () => {
+  it("un ordre accepté retient ses pièces ; un devis non", async () => {
+    const pad = await stocked("Amortisseur", 3);
+    const created = await quote({ lines: [part(pad, 2)] });
+    await counterSale(pad, 1);
+    await accept(created.id);
+    expect((await getReservedPartQuantities(db(), biz.storeId, false)).get(pad)).toBe(2);
+    await expect(counterSale(pad, 1)).rejects.toThrow(t("garage.errors.partsReserved", { name: "Amortisseur", quantity: 2, orders: created.number }));
+    expect(await stock(pad)).toBe(2);
+    // L'ordre, lui, se facture avec ses pièces ; la retenue tombe.
+    await invoice(created.id);
+    expect((await getReservedPartQuantities(db(), biz.storeId, false)).has(pad)).toBe(false);
+  });
+
+  it("deux ordres sur la même pièce ne se bloquent pas : le premier commencé passe", async () => {
+    const pad = await stocked("Embrayage", 1);
+    const second = await quote({ lines: [part(pad, 1)] });
+    const first = await quote({ lines: [part(pad, 1)] });
+    await accept(second.id);
+    await accept(first.id);
+    await start(first.id);
+    await expect(invoice(second.id)).rejects.toThrow(first.number);
+    await invoice(first.id);
+    expect(await stock(pad)).toBe(0);
+    await cancelRepairOrder(db(), { orderId: second.id, reason: "Plus de pièce", userId: biz.admin.id }, admin());
+  });
+});
+
+describe("garage — mécanicien et commission", () => {
+  it("la commission porte sur la main-d'œuvre payée, reprise au remboursement", async () => {
+    const mechanic = await saveSalonStaff(db(), { storeId: biz.storeId, name: "Yao", commissionKind: "percent", commissionValue: 10, userId: biz.admin.id }, admin());
+    const pad = await stocked("Radiateur", 2);
+    const created = await quote({ lines: [part(pad, 1), labor(10000)], mechanicId: mechanic.id });
+    expect(created.mechanicId).toBe(mechanic.id);
+    await accept(created.id);
+    const sale = await invoiceRepairOrder(db(), { orderId: created.id, paymentMethod: "cash", discount: 1100, userId: biz.admin.id }, admin());
+    const statement = () => getCommissionStatement(db(), { staffId: mechanic.id, from: day, to: day }, admin());
+    // Remise de 10 % répartie : la main-d'œuvre a rapporté 9 000, la commission est de 900.
+    expect((await statement()).lines.map((l) => [l.baseAmount, l.commission])).toEqual([[9000, 900]]);
+    expect(await gap()).toBeCloseTo(0, 6);
+    const items = await listSaleItems(db(), sale.id);
+    await createRefund(
+      db(),
+      { saleId: sale.id, userId: biz.admin.id, method: "cash", reason: "erreur", items: items.map((i) => ({ saleItemId: i.id, quantity: i.quantity })) },
+      admin(),
+    );
+    expect((await statement()).earned).toBe(0);
+  });
+
+  it("un mécanicien inconnu ou désactivé est refusé", async () => {
+    await expect(quote({ mechanicId: 9999 })).rejects.toThrow(t("salon.errors.staffNotFound"));
+    const gone = await saveSalonStaff(db(), { storeId: biz.storeId, name: "Parti", commissionKind: "percent", commissionValue: 10, isActive: false, userId: biz.admin.id }, admin());
+    await expect(quote({ mechanicId: gone.id })).rejects.toThrow(t("salon.errors.staffNotFound"));
+  });
+});
+
+describe("garage — garantie et entretien", () => {
+  const inDays = (n: number) => new Date(Date.parse(day) + n * 86_400_000).toISOString().slice(0, 10);
+
+  it("ajoute des mois sans déborder sur le mois suivant", () => {
+    expect([addMonths("2026-01-31", 1), addMonths("2026-11-15", 3), addMonths("2028-02-29", 12)]).toEqual(["2026-02-28", "2027-02-15", "2029-02-28"]);
+  });
+
+  it("la garantie est fixée à la facture, figure sur le ticket et s'arrête au kilométrage", async () => {
+    const created = await quote({ lines: [labor(5000, "Alternateur")], mileage: 100000 });
+    await accept(created.id);
+    const bill = (warrantyMonths: number, warrantyKm?: number) =>
+      invoiceRepairOrder(db(), { orderId: created.id, paymentMethod: "cash", userId: biz.admin.id, warrantyMonths, warrantyKm }, admin());
+    await expect(bill(-1)).rejects.toThrow(t("garage.errors.warrantyInvalid"));
+    const sale = await bill(3, 5000);
+    const order = await reload(created.id);
+    expect([order.warrantyUntil, order.warrantyKm]).toEqual([addMonths(day, 3), 5000]);
+    const note = (await getReceiptExtras(db(), sale.id)).notes.join(" ");
+    expect(note).toContain("105000");
+    expect(note).toContain(order.number);
+    const active = async (on: string, km?: number) => (await getActiveWarranties(db(), car.id, on, km)).map((o) => o.id);
+    expect(await active(day, 104000)).toContain(created.id);
+    expect(await active(day, 106000)).not.toContain(created.id);
+    expect(await active(inDays(200))).not.toContain(created.id);
+  });
+
+  it("le rappel d'entretien apparaît à l'approche de la date, sans rien envoyer", async () => {
+    const created = await quote({ lines: [labor(5000, "Révision")] });
+    await accept(created.id);
+    await invoiceRepairOrder(db(), { orderId: created.id, paymentMethod: "cash", userId: biz.admin.id, nextServiceDate: inDays(90), nextServiceNote: "Vidange" }, admin());
+    const due = async (on = day) => (await listServiceReminders(db(), on)).map((v) => [v.id, v.nextServiceNote, v.remindedAt != null]);
+    expect(await due()).toEqual([]);
+    expect(await due(inDays(80))).toEqual([[car.id, "Vidange", false]]);
+    await markServiceReminded(db(), car.id, admin());
+    expect(await due(inDays(95))).toEqual([[car.id, "Vidange", true]]);
+    // Une nouvelle date efface le message déjà préparé ; « Fait » retire le rappel.
+    const set = (date: string | null) => setServiceReminder(db(), { vehicleId: car.id, date, note: "Courroie", userId: biz.admin.id }, admin());
+    await set(inDays(5));
+    expect(await due()).toEqual([[car.id, "Courroie", false]]);
+    await expect(set("12/01/2027")).rejects.toThrow(t("garage.errors.serviceDateInvalid"));
+    await set(null);
+    expect(await due(inDays(365))).toEqual([]);
+    expect(await audit("set_service_reminder")).toHaveLength(2);
   });
 });

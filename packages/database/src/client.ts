@@ -2194,6 +2194,27 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  {
+    id: 110,
+    statements: [
+      "ALTER TABLE garage_orders ADD COLUMN started_at TEXT",
+      "ALTER TABLE garage_orders ADD COLUMN cancel_reason TEXT",
+      // Un ordre déjà en cours ou terminé a commencé : ses retraits de lignes demandent aussi un responsable.
+      "UPDATE garage_orders SET started_at = created_at WHERE status IN ('in_progress', 'done')",
+    ],
+  },
+  { id: 111, statements: ["ALTER TABLE garage_orders ADD COLUMN mechanic_id INTEGER"] },
+  {
+    id: 112,
+    statements: [
+      "ALTER TABLE garage_orders ADD COLUMN warranty_months INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE garage_orders ADD COLUMN warranty_km INTEGER",
+      "ALTER TABLE garage_orders ADD COLUMN warranty_until TEXT",
+      "ALTER TABLE garage_vehicles ADD COLUMN next_service_date TEXT",
+      "ALTER TABLE garage_vehicles ADD COLUMN next_service_note TEXT",
+      "ALTER TABLE garage_vehicles ADD COLUMN reminded_at TEXT",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

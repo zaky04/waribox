@@ -4,6 +4,7 @@ import {
   getOpenNoteQuantities,
   getOnBoard,
   getOutQuantities,
+  getReservedPartQuantities,
   getOpenStockCount,
   getStockCountLines,
   getStockCountReport,
@@ -68,6 +69,8 @@ export function InventoryPage() {
   const [onNotes, setOnNotes] = useState<Map<number, number>>(new Map());
   // À bord d'une tournée de grossiste : toujours dans le stock de la surface, mais pas sur place.
   const [onBoard, setOnBoard] = useState<Map<number, number>>(new Map());
+  // Retenu pour des réparations : une pièce déjà posée n'est plus en rayon mais pas encore sortie du stock.
+  const [forRepairs, setForRepairs] = useState<Map<number, number>>(new Map());
   const countsSurface = locations.find((l) => String(l.id) === locationId)?.type.startsWith("surface_vente");
 
   useEffect(() => {
@@ -77,6 +80,10 @@ export function InventoryPage() {
     void getOpenNoteQuantities(db, currentStoreId).then(setOnNotes);
     void getOnBoard(db, currentStoreId).then(setOnBoard);
   }, [db, currentStoreId, openCount]);
+  useEffect(() => {
+    if (currentStoreId == null) return;
+    void getReservedPartQuantities(db, currentStoreId, !countsSurface).then(setForRepairs);
+  }, [db, currentStoreId, openCount, countsSurface]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -266,6 +273,9 @@ export function InventoryPage() {
                       )}
                       {countsSurface && onNotes.has(line.variantId) && (
                         <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("auberge.inventory.onNotes", { quantity: onNotes.get(line.variantId) })}</div>
+                      )}
+                      {forRepairs.has(line.variantId) && (
+                        <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("garage.inventory.held", { quantity: forRepairs.get(line.variantId) })}</div>
                       )}
                     </td>
                     <td style={tdStyle}>
