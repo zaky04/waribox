@@ -218,7 +218,8 @@
     "removeOne": "Retirer un exemplaire",
     "addOne": "Ajouter un exemplaire",
     "quantityLabel": "Quantité de {{product}}",
-    "modeSimple": "Simple"
+    "modeSimple": "Simple",
+    "offerApplied": "Offre : {{quantity}} pour {{price}}"
   },
   "salesHistory": {
     "creditNoteCertified": "Avoir FNE {{reference}}",
@@ -1007,7 +1008,9 @@
       "upsert_gas_profile": "Fiche bouteille de gaz enregistrée",
       "wash_ticket_status": "Statut d'un véhicule changé",
       "wash_ticket_update": "Prestations ou laveur d'un véhicule modifiés",
-      "grossiste_tour_repayment": "Dette encaissée en tournée"
+      "grossiste_tour_repayment": "Dette encaissée en tournée",
+      "supermarket_offer": "Offre par quantité enregistrée",
+      "supermarket_offer_removed": "Offre par quantité retirée"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1338,7 +1341,8 @@
       "warrantyMonths": "Garantie (mois)",
       "writtenOffCost": "Coût passé en perte",
       "yieldQuantity": "Rendement",
-      "zone": "Zone"
+      "zone": "Zone",
+      "payQuantity": "Unités payées"
     },
     "detailValues": {
       "yes": "Oui",
@@ -5849,7 +5853,8 @@
       "scale": "Balance",
       "shelf": "Réassort",
       "markdown": "Démarque",
-      "labels": "Étiquettes"
+      "labels": "Étiquettes",
+      "offers": "Offres par quantité"
     },
     "errors": {
       "pluRange": "Le code balance (PLU) doit être un nombre entier de 1 à 99999.",
@@ -5860,7 +5865,11 @@
       "notExpiring": "Ce produit n'a pas de péremption proche à démarquer.",
       "alreadyMarkedDown": "Une remise est déjà en cours sur ce produit.",
       "freshStockMixed": "Ce produit a aussi des lots frais : la remise s'appliquerait à tout le produit. Vendez ou retirez d'abord les lots qui périment.",
-      "percentRange": "La remise doit être comprise entre 0 et 90 %."
+      "percentRange": "La remise doit être comprise entre 0 et 90 %.",
+      "offerQuantity": "Le lot compte au moins 2 unités (nombre entier).",
+      "offerKind": "Choisissez « payer moins d’unités » ou « un prix pour le lot ».",
+      "offerPay": "Les unités payées : un nombre entier, plus petit que le lot.",
+      "offerPrice": "Le prix du lot doit être plus bas que le prix à l’unité multiplié par la quantité."
     },
     "scale": {
       "title": "Balance et vente au poids",
@@ -5943,6 +5952,29 @@
       "generated": "Planche générée : {{count}} étiquette(s).",
       "nothingSelected": "Cochez au moins un produit.",
       "close": "Fermer"
+    },
+    "offers": {
+      "title": "Offres par quantité",
+      "hint": "« 3 pour 2 » ou « 3 pour 1 000 F » : la caisse l’applique seule, sans s’ajouter à une promotion ou à un prix de gros (le moins cher l’emporte). Au remboursement, le client récupère ce qu’il a payé moins le prix de ce qu’il garde.",
+      "product": "Produit",
+      "kind": "Type d’offre",
+      "kindPay": "N pour le prix de M",
+      "kindPrice": "N pour un prix",
+      "quantity": "Quantité du lot (N)",
+      "payQuantity": "Unités payées (M)",
+      "groupPrice": "Prix du lot",
+      "startDate": "Début (facultatif)",
+      "endDate": "Fin (facultatif)",
+      "save": "Enregistrer l’offre",
+      "saved": "Offre enregistrée.",
+      "removed": "Offre retirée.",
+      "remove": "Retirer",
+      "empty": "Aucune offre.",
+      "offer": "Offre",
+      "period": "Période",
+      "always": "Sans limite",
+      "payDescription": "{{quantity}} pour le prix de {{pay}}",
+      "priceDescription": "{{quantity}} pour {{price}}"
     }
   },
   "restaurant": {

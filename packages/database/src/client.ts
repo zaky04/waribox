@@ -2194,6 +2194,23 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  {
+    // Supermarché : offres par quantité (« 3 pour 2 », « N pour un prix ») et trace sur la ligne vendue.
+    id: 104,
+    statements: [
+      `CREATE TABLE supermarket_offers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        variant_id INTEGER NOT NULL UNIQUE REFERENCES product_variants(id),
+        group_quantity INTEGER NOT NULL,
+        pay_quantity INTEGER,
+        group_price REAL,
+        start_date TEXT,
+        end_date TEXT
+      )`,
+      "ALTER TABLE sale_items ADD COLUMN offer_quantity REAL",
+      "ALTER TABLE sale_items ADD COLUMN offer_price REAL",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

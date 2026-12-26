@@ -73,6 +73,9 @@ export interface SyncSaleItemPayload {
   // Conditionnement vendu — absents des événements émis avant son introduction.
   packName?: string | null;
   packFactor?: number | null;
+  // Offre par quantité appliquée à la ligne (le remboursement s'en sert).
+  offerQuantity?: number | null;
+  offerPrice?: number | null;
 }
 
 export interface SyncStockMovementPayload {

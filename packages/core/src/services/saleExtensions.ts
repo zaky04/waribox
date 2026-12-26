@@ -244,6 +244,29 @@ export async function getAuthorizedUnitPrices(
   return best;
 }
 
+// Offres par quantité d'un module (« 3 pour 2 » au supermarché) : pour chaque variante demandée, le lot en cours. Le prix
+// du lot est soit fixé (`groupPrice`), soit celui de `payQuantity` unités au prix du catalogue.
+export interface QuantityOfferRule {
+  variantId: number;
+  groupQuantity: number;
+  payQuantity: number | null;
+  groupPrice: number | null;
+}
+export type QuantityOfferSource = (db: Database, variantIds: number[]) => Promise<QuantityOfferRule[]>;
+
+const offerSources = new Map<string, QuantityOfferSource>();
+
+export function registerQuantityOffers(moduleId: string, source: QuantityOfferSource): void {
+  offerSources.set(moduleId, source);
+}
+
+export async function getQuantityOfferRules(db: Database, variantIds: number[]): Promise<QuantityOfferRule[]> {
+  const rules: QuantityOfferRule[] = [];
+  if (variantIds.length === 0) return rules;
+  for (const source of offerSources.values()) rules.push(...(await source(db, variantIds)));
+  return rules;
+}
+
 // Argent encaissé AVANT la vente (acompte) : la vente ne l'encaisse pas une seconde fois. `collect` est appelé DANS la
 // transaction de la vente avec les données de l'extension du même module ; il relit et vérifie ce qui a été encaissé
 // (l'écran ne donne jamais le montant). `paidFor` sert à réimprimer le ticket d'une vente déjà enregistrée.

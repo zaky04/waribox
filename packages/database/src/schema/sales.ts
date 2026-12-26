@@ -68,6 +68,9 @@ export const saleItems = sqliteTable("sale_items", {
   // Ligne vendue en conditionnement (voir core domain/pack.ts) : `quantity` et `unitPrice` restent en unité de base.
   packName: text("pack_name"),
   packFactor: real("pack_factor"),
+  // Offre par quantité appliquée (« 3 pour 2 ») : unités et prix d'un lot au moment de la vente. NULL = sans offre.
+  offerQuantity: real("offer_quantity"),
+  offerPrice: real("offer_price"),
   // Identifiant DGI de la ligne sur la facture certifiée (`invoice.items[].id`), exigé par l'appel d'avoir.
   fneItemId: text("fne_item_id"),
 });

@@ -191,6 +191,8 @@ export const AUDIT_ACTIONS = [
   "stock_loss",
   "stock_transfer",
   "supermarket_markdown",
+  "supermarket_offer",
+  "supermarket_offer_removed",
   "sync_device_identity_refused",
   "sync_device_user_allowed",
   "sync_device_user_removed",

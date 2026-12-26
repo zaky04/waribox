@@ -1,3 +1,4 @@
+import { returnedLineValue } from "../domain/quantityOffer";
 import { invoiceDiscountFactor, planRefundAmounts, roundMoney } from "../domain/money";
 import { apportionTax } from "../domain/tax";
 import type { Database } from "@gestion-boutique/database";
@@ -248,11 +249,11 @@ async function createRefundInTransaction(
       );
     }
 
-    // Prorata sur le total déjà stocké de la ligne (TTC, remise incluse)
-    // plutôt que quantité×prix unitaire — évite de recalculer/dupliquer la
-    // logique de remise appliquée à la vente d'origine.
-    const fraction = requested.quantity / saleItem.quantity;
-    const lineTotal = saleItem.total * fraction * paidFactor;
+    // Prorata sur le total déjà stocké de la ligne (TTC, remise incluse) ; une ligne avec offre par quantité rend ce
+    // qui a été payé moins le prix, à l'offre, de ce que le client garde (voir domain/quantityOffer.ts).
+    const value = returnedLineValue(saleItem, refundedSoFar + requested.quantity) - returnedLineValue(saleItem, refundedSoFar);
+    const fraction = saleItem.total > 0 ? value / saleItem.total : requested.quantity / saleItem.quantity;
+    const lineTotal = value * paidFactor;
 
     subtotal += saleItem.unitPrice * requested.quantity;
     taxTotal += (taxShareById.get(saleItem.id) ?? 0) * fraction;
@@ -287,7 +288,7 @@ async function createRefundInTransaction(
   // L'argent rendu s'arrondit aux décimales de la devise (au franc en francs CFA).
   const amounts = planRefundAmounts({
     lines: lines.map((l) => l.total),
-    priorExact: saleItems.reduce((s, i) => s + (i.total * paidFactor * (alreadyRefunded[i.id] ?? 0)) / i.quantity, 0),
+    priorExact: saleItems.reduce((s, i) => s + returnedLineValue(i, alreadyRefunded[i.id] ?? 0) * paidFactor, 0),
     decimals: getCurrency().decimals,
     saleTotal: sale.total,
     refundedTotal: prior.reduce((s, r) => s + r.total, 0),

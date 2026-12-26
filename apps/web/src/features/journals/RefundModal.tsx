@@ -1,6 +1,6 @@
 import { useApproval } from "../approval/ApprovalProvider";
 import { formatAmount } from "../../lib/format";
-import { getStockExemptVariants, getNothingToRestockVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listRefundsForSale, listSaleItems, planRefundAmounts, previewRefundSplit, listSaleSerials, joinSerials, getSalePending, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
+import { getStockExemptVariants, getNothingToRestockVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listRefundsForSale, listSaleItems, planRefundAmounts, returnedLineValue, previewRefundSplit, listSaleSerials, joinSerials, getSalePending, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { getCurrency } from "@gestion-boutique/i18n";
 import { useEffect, useState } from "react";
@@ -87,8 +87,13 @@ export function RefundModal({
   const picked = items.map((item) => ({ item, qty: Math.max(0, Number(lines[item.id]?.quantity ?? 0) || 0) }));
   const everythingReturned = picked.every((p) => (refunded[p.item.id] ?? 0) + p.qty >= p.item.quantity);
   const previewTotal = planRefundAmounts({
-    lines: picked.filter((p) => p.qty > 0).map((p) => (p.item.total * paidFactor * p.qty) / p.item.quantity),
-    priorExact: items.reduce((sum, item) => sum + (item.total * paidFactor * (refunded[item.id] ?? 0)) / item.quantity, 0),
+    lines: picked
+      .filter((p) => p.qty > 0)
+      .map((p) => {
+        const before = refunded[p.item.id] ?? 0;
+        return (returnedLineValue(p.item, before + p.qty) - returnedLineValue(p.item, before)) * paidFactor;
+      }),
+    priorExact: items.reduce((sum, item) => sum + returnedLineValue(item, refunded[item.id] ?? 0) * paidFactor, 0),
     decimals: getCurrency().decimals,
     saleTotal: sale.total,
     refundedTotal,

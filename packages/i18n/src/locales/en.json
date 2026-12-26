@@ -218,7 +218,8 @@
     "removeOne": "Remove one",
     "addOne": "Add one",
     "quantityLabel": "Quantity of {{product}}",
-    "modeSimple": "Simple"
+    "modeSimple": "Simple",
+    "offerApplied": "Offer: {{quantity}} for {{price}}"
   },
   "salesHistory": {
     "creditNoteCertified": "FNE credit note {{reference}}",
@@ -1007,7 +1008,9 @@
       "upsert_gas_profile": "Gas cylinder profile saved",
       "wash_ticket_status": "Vehicle status changed",
       "wash_ticket_update": "Vehicle services or washer changed",
-      "grossiste_tour_repayment": "Debt collected on tour"
+      "grossiste_tour_repayment": "Debt collected on tour",
+      "supermarket_offer": "Quantity offer saved",
+      "supermarket_offer_removed": "Quantity offer removed"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1338,7 +1341,8 @@
       "warrantyMonths": "Warranty (months)",
       "writtenOffCost": "Cost written off",
       "yieldQuantity": "Yield",
-      "zone": "Zone"
+      "zone": "Zone",
+      "payQuantity": "Paid units"
     },
     "detailValues": {
       "yes": "Yes",
@@ -5849,7 +5853,8 @@
       "scale": "Scale",
       "shelf": "Restock",
       "markdown": "Markdown",
-      "labels": "Shelf labels"
+      "labels": "Shelf labels",
+      "offers": "Quantity offers"
     },
     "errors": {
       "pluRange": "The scale code (PLU) must be a whole number from 1 to 99999.",
@@ -5860,7 +5865,11 @@
       "notExpiring": "This product has no near expiry to mark down.",
       "alreadyMarkedDown": "A discount is already running on this product.",
       "freshStockMixed": "This product also has fresh lots: the discount would apply to the whole product. Sell or remove the expiring lots first.",
-      "percentRange": "The discount must be between 0 and 90%."
+      "percentRange": "The discount must be between 0 and 90%.",
+      "offerQuantity": "A lot has at least 2 units (whole number).",
+      "offerKind": "Choose either “pay for fewer units” or “one price for the lot”.",
+      "offerPay": "Paid units: a whole number, smaller than the lot.",
+      "offerPrice": "The lot price must be lower than the unit price times the quantity."
     },
     "scale": {
       "title": "Scale and sale by weight",
@@ -5943,6 +5952,29 @@
       "generated": "Sheet generated: {{count}} label(s).",
       "nothingSelected": "Tick at least one product.",
       "close": "Close"
+    },
+    "offers": {
+      "title": "Quantity offers",
+      "hint": "“3 for 2” or “3 for 1,000”: the till applies it on its own, never on top of a promotion or a wholesale price (the cheaper one wins). On a refund, the customer gets back what they paid minus the price of what they keep.",
+      "product": "Product",
+      "kind": "Offer type",
+      "kindPay": "N for the price of M",
+      "kindPrice": "N for one price",
+      "quantity": "Lot quantity (N)",
+      "payQuantity": "Paid units (M)",
+      "groupPrice": "Lot price",
+      "startDate": "Start (optional)",
+      "endDate": "End (optional)",
+      "save": "Save offer",
+      "saved": "Offer saved.",
+      "removed": "Offer removed.",
+      "remove": "Remove",
+      "empty": "No offer.",
+      "offer": "Offer",
+      "period": "Period",
+      "always": "No limit",
+      "payDescription": "{{quantity}} for the price of {{pay}}",
+      "priceDescription": "{{quantity}} for {{price}}"
     }
   },
   "restaurant": {
