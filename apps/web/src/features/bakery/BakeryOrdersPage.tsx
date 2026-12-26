@@ -1,18 +1,25 @@
 import {
+  addBakeryOrderDeposit,
   cancelBakeryOrder,
   completeBakeryOrder,
   createBakeryOrder,
   getSettings,
   hasPermission,
   isRelayDevice,
+  listAllVariants,
+  listBakeryOrderIngredients,
   listBakeryOrders,
   listCustomers,
+  listProducts,
+  listRecipes,
   pickupUrgency,
   todayISO,
   updateBakeryOrder,
   type BakeryOrder,
+  type BakeryOrderIngredient,
   type BakeryOrderList,
   type BakeryPaymentMethod,
+  type RecipeView,
 } from "@gestion-boutique/core";
 import { buildBakeryOrderTicket, buildBakeryOrderTicketPdf, type BakeryOrderTicketData } from "@gestion-boutique/printer";
 import { useCallback, useEffect, useState } from "react";
@@ -22,6 +29,8 @@ import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle } from
 import { formatDateTime } from "../../lib/dateTime";
 import { formatMoney } from "../../lib/format";
 import { saveGeneratedFile } from "../../lib/saveFile";
+import { unitLabel } from "../../lib/unitLabel";
+import { variantDisplayName } from "../../lib/variantLabel";
 import { useApproval } from "../approval/ApprovalProvider";
 import { useAuth } from "../auth/useAuth";
 import { usePrinter } from "../printer/usePrinter";
@@ -32,11 +41,11 @@ const rowStyle = { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "cente
 
 type Panel =
   | { kind: "create" }
-  | { kind: "edit" | "deliver" | "cancel"; order: BakeryOrder }
+  | { kind: "edit" | "deliver" | "cancel" | "deposit"; order: BakeryOrder }
   | { kind: "created"; order: BakeryOrder }
   | null;
 
-const emptyForm = () => ({ customerId: "", customerName: "", phone: "", description: "", pickupDate: todayISO(), pickupTime: "12:00", price: "", deposit: "0", method: "cash" as BakeryPaymentMethod });
+const emptyForm = () => ({ customerId: "", customerName: "", phone: "", description: "", pickupDate: todayISO(), pickupTime: "12:00", price: "", deposit: "0", method: "cash" as BakeryPaymentMethod, lines: [] as { variantId: string; quantity: string }[] });
 
 export function BakeryOrdersPage() {
   const { t } = useTranslation();
@@ -53,6 +62,11 @@ export function BakeryOrdersPage() {
   // Aucun choix d'acompte n'est coché d'avance : l'annulation doit dire explicitement ce que devient l'argent.
   const [outcome, setOutcome] = useState<"refund" | "keep" | "">("");
   const [error, setError] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [amount, setAmount] = useState("");
+  const [ingredients, setIngredients] = useState<Map<number, BakeryOrderIngredient[]>>(new Map());
+  const [recipes, setRecipes] = useState<RecipeView[]>([]);
+  const [articles, setArticles] = useState<{ id: number; label: string; unit: string }[]>([]);
   const [busy, setBusy] = useState(false);
 
   const permissions = user?.permissions ?? {};
@@ -62,7 +76,11 @@ export function BakeryOrdersPage() {
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
-    const [orders, rows, s] = await Promise.all([listBakeryOrders(db, storeId), listCustomers(db), getSettings(db)]);
+    const [orders, rows, s, r, products, variants] = await Promise.all([listBakeryOrders(db, storeId), listCustomers(db), getSettings(db), listRecipes(db, { activeOnly: true }), listProducts(db), listAllVariants(db)]);
+    setIngredients(await listBakeryOrderIngredients(db, orders.pending.map((o) => o.id)));
+    setRecipes(r);
+    const productById = new Map(products.filter((x) => x.isActive).map((x) => [x.id, x] as const));
+    setArticles(variants.filter((v) => v.isActive && productById.has(v.productId)).map((v) => ({ id: v.id, label: variantDisplayName(v, productById.get(v.productId)!.name), unit: productById.get(v.productId)!.unit })));
     setList(orders);
     setCustomers(rows);
     setSettings(s);
@@ -73,10 +91,12 @@ export function BakeryOrdersPage() {
     setError(null);
     setOutcome("");
     setMethod("cash");
+    setReason("");
+    setAmount("");
     if (next?.kind === "create") setForm(emptyForm());
     if (next?.kind === "edit") {
       const o = next.order;
-      setForm({ ...emptyForm(), description: o.description, pickupDate: o.pickupDate, pickupTime: o.pickupTime, price: String(o.price), deposit: String(o.deposit) });
+      setForm({ ...emptyForm(), description: o.description, pickupDate: o.pickupDate, pickupTime: o.pickupTime, price: String(o.price), deposit: String(o.deposit), lines: (ingredients.get(o.id) ?? []).map((i) => ({ variantId: String(i.variantId), quantity: String(i.quantity) })) });
     }
     setPanel(next);
   };
@@ -137,6 +157,40 @@ export function BakeryOrdersPage() {
 
   const errorLine = error && <p role="alert" style={{ color: "var(--color-danger, #b00020)" }}>{error}</p>;
 
+  // Ce que le gâteau consomme : sorti du stock à la remise, et compté dans la marge.
+  const setLine = (index: number, patch: { variantId?: string; quantity?: string }) => set({ lines: form.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
+  const ingredientsField = (
+    <fieldset style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+      <legend>{t("bakery.orders.ingredients")}</legend>
+      <small style={{ color: "var(--color-text-muted)" }}>{t("bakery.orders.ingredientsHint")}</small>
+      {recipes.length > 0 && (
+        <select
+          style={{ ...inputStyle, marginTop: 0 }}
+          aria-label={t("bakery.orders.fromRecipe")}
+          value=""
+          onChange={(e) => {
+            const recipe = recipes.find((r) => String(r.id) === e.target.value);
+            if (recipe) set({ lines: recipe.ingredients.map((i) => ({ variantId: String(i.ingredientVariantId), quantity: String(i.quantity) })) });
+          }}
+        >
+          <option value="">{t("bakery.orders.fromRecipe")}</option>
+          {recipes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </select>
+      )}
+      {form.lines.map((line, index) => (
+        <div key={index} style={rowStyle}>
+          <select style={{ ...inputStyle, marginTop: 0, flex: "2 1 160px", width: "auto" }} aria-label={t("bakery.recipes.pickIngredient")} value={line.variantId} onChange={(e) => setLine(index, { variantId: e.target.value })} required>
+            <option value="">{t("bakery.recipes.pickIngredient")}</option>
+            {articles.map((a) => <option key={a.id} value={a.id}>{`${a.label} (${unitLabel(a.unit)})`}</option>)}
+          </select>
+          <input style={{ ...inputStyle, marginTop: 0, flex: "1 1 80px", width: "auto" }} type="number" min="0" step="any" aria-label={t("bakery.recipes.qty")} placeholder={t("bakery.recipes.qty")} value={line.quantity} onChange={(e) => setLine(index, { quantity: e.target.value })} required />
+          <button type="button" style={secondaryButton} onClick={() => set({ lines: form.lines.filter((_, i) => i !== index) })}>{t("bakery.recipes.remove")}</button>
+        </div>
+      ))}
+      <div><button type="button" style={secondaryButton} onClick={() => set({ lines: [...form.lines, { variantId: "", quantity: "" }] })}>{t("bakery.recipes.addIngredient")}</button></div>
+    </fieldset>
+  );
+
   const orderForm = (editing: BakeryOrder | null) => (
     <form
       style={{ ...cardStyle, alignItems: "stretch", gap: 8 }}
@@ -144,9 +198,9 @@ export function BakeryOrdersPage() {
         e.preventDefault();
         if (storeId === undefined || !user) return;
         void run(async () => {
-          const common = { description: form.description, pickupDate: form.pickupDate, pickupTime: form.pickupTime, price: Number(form.price), userId: user.id };
+          const common = { description: form.description, pickupDate: form.pickupDate, pickupTime: form.pickupTime, price: Number(form.price), userId: user.id, ingredients: form.lines.map((l) => ({ variantId: Number(l.variantId), quantity: Number(l.quantity) })) };
           if (editing) {
-            await updateBakeryOrder(db, { ...common, orderId: editing.id }, permissions);
+            await approval.run((granted) => updateBakeryOrder(db, { ...common, orderId: editing.id, approval: granted }, permissions));
             return;
           }
           const order = await createBakeryOrder(
@@ -187,6 +241,8 @@ export function BakeryOrdersPage() {
         {!editing && field(t("bakery.orders.deposit"), <input style={{ ...inputStyle, marginTop: 0 }} type="number" min="0" step="any" value={form.deposit} onChange={(e) => set({ deposit: e.target.value })} />)}
         {!editing && Number(form.deposit) > 0 && field(t("bakery.orders.method"), methodSelect(form.method, (m) => set({ method: m })))}
       </div>
+      {editing && Number(form.price) < editing.price && <small style={{ color: "var(--color-text-muted)" }}>{t("bakery.orders.priceHint")}</small>}
+      {ingredientsField}
       {errorLine}
       <div style={rowStyle}>
         <button type="submit" style={primaryButtonStyle} disabled={busy}>{t("bakery.orders.save")}</button>
@@ -196,6 +252,23 @@ export function BakeryOrdersPage() {
   );
 
   const actionPanel = (o: BakeryOrder) => {
+    if (panel?.kind === "deposit") {
+      return (
+        <form
+          style={{ ...rowStyle, borderTop: "1px solid var(--color-border)", paddingTop: 8 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (user) void run(async () => { await addBakeryOrderDeposit(db, { orderId: o.id, amount: Number(amount), method, userId: user.id }, permissions); });
+          }}
+        >
+          <input style={{ ...inputStyle, width: 160, marginTop: 0 }} type="number" min="0" step="any" max={o.price - o.deposit} aria-label={t("bakery.orders.depositAmount")} placeholder={t("bakery.orders.depositAmount")} value={amount} onChange={(e) => setAmount(e.target.value)} required />
+          {methodSelect(method, setMethod)}
+          <button type="submit" style={primaryButtonStyle} disabled={busy}>{t("bakery.orders.addDepositConfirm")}</button>
+          <button type="button" style={secondaryButton} onClick={() => open(null)}>{t("bakery.orders.back")}</button>
+          {errorLine}
+        </form>
+      );
+    }
     if (panel?.kind === "deliver") {
       const balance = o.price - o.deposit;
       return (
@@ -224,14 +297,15 @@ export function BakeryOrdersPage() {
         ) : (
           <span>{t("bakery.orders.cancelNoDeposit")}</span>
         )}
+        {field(t("bakery.orders.reason"), <input style={{ ...inputStyle, marginTop: 0 }} value={reason} onChange={(e) => setReason(e.target.value)} />, "none")}
         {errorLine}
         <div style={rowStyle}>
           <button
             type="button"
             style={primaryButtonStyle}
-            disabled={busy || (o.deposit > 0 && !outcome)}
+            disabled={busy || !reason.trim() || (o.deposit > 0 && !outcome)}
             onClick={() => user && void run(async () => {
-              await approval.run((granted) => cancelBakeryOrder(db, { orderId: o.id, deposit: outcome || undefined, refundMethod: method, userId: user.id, approval: granted }, permissions));
+              await approval.run((granted) => cancelBakeryOrder(db, { orderId: o.id, reason, deposit: outcome || undefined, refundMethod: method, userId: user.id, approval: granted }, permissions));
             })}
           >
             {t("bakery.orders.cancelConfirm")}
@@ -290,11 +364,13 @@ export function BakeryOrdersPage() {
                   </div>
                   <div style={{ whiteSpace: "pre-wrap" }}>{o.description}</div>
                   <small>{t("bakery.orders.summary", { price: formatMoney(o.price), deposit: formatMoney(o.deposit), balance: formatMoney(o.price - o.deposit) })}</small>
-                  {panel && (panel.kind === "deliver" || panel.kind === "cancel") && panel.order.id === o.id ? (
+                  {!relay && (ingredients.get(o.id)?.length ?? 0) === 0 && <small style={{ color: "var(--color-text-muted)" }}>{t("bakery.orders.noIngredients")}</small>}
+                  {panel && (panel.kind === "deliver" || panel.kind === "cancel" || panel.kind === "deposit") && panel.order.id === o.id ? (
                     actionPanel(o)
                   ) : (
                     <div style={rowStyle}>
                       {!relay && <button type="button" style={primaryButtonStyle} onClick={() => open({ kind: "deliver", order: o })}>{t("bakery.orders.deliver")}</button>}
+                      {!relay && o.deposit < o.price && <button type="button" style={secondaryButton} onClick={() => open({ kind: "deposit", order: o })}>{t("bakery.orders.addDeposit")}</button>}
                       {!relay && <button type="button" style={secondaryButton} onClick={() => open({ kind: "edit", order: o })}>{t("bakery.orders.edit")}</button>}
                       {!relay && <button type="button" style={secondaryButton} onClick={() => open({ kind: "cancel", order: o })}>{t("bakery.orders.cancelOrder")}</button>}
                       {ticketButtons(o)}
@@ -319,6 +395,7 @@ export function BakeryOrdersPage() {
               <span style={{ color: "var(--color-text-muted)" }}>
                 {formatMoney(o.price)}
                 {o.depositOutcome ? ` · ${t(`bakery.orders.${o.depositOutcome}`)} (${formatMoney(o.deposit)})` : ""}
+                {o.cancelReason ? ` · ${o.cancelReason}` : ""}
               </span>
             </div>
           ))}

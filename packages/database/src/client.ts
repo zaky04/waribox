@@ -2194,6 +2194,49 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  {
+    // Boulangerie : annulation d'une fournée faite, motif d'annulation d'une commande.
+    id: 95,
+    statements: [
+      "ALTER TABLE bakery_productions ADD COLUMN cancelled_at TEXT",
+      "ALTER TABLE bakery_productions ADD COLUMN cancelled_by INTEGER",
+      "ALTER TABLE bakery_productions ADD COLUMN cancel_reason TEXT",
+      "ALTER TABLE bakery_orders ADD COLUMN cancel_reason TEXT",
+    ],
+  },
+  {
+    // Boulangerie : ce que consomme une commande spéciale.
+    id: 96,
+    statements: [
+      `CREATE TABLE bakery_order_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        quantity REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_bakery_order_items_order ON bakery_order_items(order_id)",
+    ],
+  },
+  {
+    // Boulangerie : revendeurs et dépôts de pain.
+    id: 97,
+    statements: [
+      `CREATE TABLE bakery_resellers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL UNIQUE REFERENCES customers(id),
+        discount_percent REAL NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE bakery_reseller_prices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        reseller_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        price REAL NOT NULL
+      )`,
+      "CREATE UNIQUE INDEX idx_bakery_reseller_prices ON bakery_reseller_prices(reseller_id, variant_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

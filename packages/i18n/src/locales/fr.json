@@ -1007,7 +1007,11 @@
       "upsert_gas_profile": "Fiche bouteille de gaz enregistrée",
       "wash_ticket_status": "Statut d'un véhicule changé",
       "wash_ticket_update": "Prestations ou laveur d'un véhicule modifiés",
-      "grossiste_tour_repayment": "Dette encaissée en tournée"
+      "grossiste_tour_repayment": "Dette encaissée en tournée",
+      "add_bakery_order_deposit": "Acompte ajouté à une commande",
+      "cancel_done_bakery_production": "Fournée faite annulée",
+      "save_bakery_reseller": "Revendeur enregistré",
+      "set_bakery_reseller_active": "Revendeur activé / désactivé"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1338,7 +1342,9 @@
       "warrantyMonths": "Garantie (mois)",
       "writtenOffCost": "Coût passé en perte",
       "yieldQuantity": "Rendement",
-      "zone": "Zone"
+      "zone": "Zone",
+      "expiredIngredients": "Ingrédients périmés utilisés",
+      "discountPercent": "Commission (%)"
     },
     "detailValues": {
       "yes": "Oui",
@@ -4980,7 +4986,8 @@
       "recipes": "Recettes",
       "production": "Production",
       "endOfDay": "Fin de journée",
-      "orders": "Commandes spéciales"
+      "orders": "Commandes spéciales",
+      "resellers": "Revendeurs"
     },
     "common": {
       "save": "Enregistrer",
@@ -5008,7 +5015,12 @@
       "cycle": "Boucle dans les recettes : un produit ne peut pas dépendre de lui-même, même par une sous-recette.",
       "duplicateSize": "Chaque taille doit être un produit différent du produit principal.",
       "sizeIntermediate": "Un intermédiaire n'a pas plusieurs tailles.",
-      "sizeNotFound": "Cette taille n'appartient pas à la recette."
+      "sizeNotFound": "Cette taille n'appartient pas à la recette.",
+      "reasonRequired": "Indiquez le motif de l'annulation.",
+      "expired": "Pas assez d'ingrédients frais. Périmés nécessaires : {{lines}}.",
+      "expiredLine": "{{name}} : {{quantity}}",
+      "productionNotDone": "Cette fournée n'est pas « faite ».",
+      "outputUsed": "Impossible d'annuler : une partie de ce produit a déjà été vendue, jetée, déplacée ou utilisée."
     },
     "recipes": {
       "title": "Recettes",
@@ -5081,7 +5093,14 @@
       "size": "Taille à fabriquer",
       "useSeasons": "Tenir compte des fêtes",
       "suggestUnsold": "Invendus habituels : {{quantity}} par jour.",
-      "suggestUnsoldDown": "Invendus habituels : {{quantity}} par jour. Arrondi à la demi-fournée inférieure."
+      "suggestUnsoldDown": "Invendus habituels : {{quantity}} par jour. Arrondi à la demi-fournée inférieure.",
+      "useExpired": "Utiliser le périmé (accord d'un responsable)",
+      "fixDone": "Corriger",
+      "cancelDone": "Annuler cette fournée",
+      "fixHint": "La fournée est annulée puis replanifiée : validez-la de nouveau avec la bonne quantité.",
+      "cancelDoneHint": "Les ingrédients reviennent en réserve et le produit fini sort du stock. Impossible s'il a déjà été vendu ou jeté.",
+      "cancelReason": "Motif (obligatoire)",
+      "confirmCancel": "Confirmer l'annulation"
     },
     "endOfDay": {
       "title": "Fin de journée",
@@ -5179,6 +5198,67 @@
         "customerRequired": "Indiquez le client.",
         "priceBelowDeposit": "Le prix ne peut pas descendre sous l'acompte déjà versé.",
         "depositChoiceRequired": "Choisissez : rendre l'acompte ou le conserver."
+      },
+      "ingredients": "Ingrédients utilisés",
+      "ingredientsHint": "Sortis du stock à la remise ; leur coût entre dans la marge.",
+      "fromRecipe": "Reprendre les ingrédients d'une recette…",
+      "noIngredients": "Aucun ingrédient saisi : le coût de cette commande est inconnu.",
+      "priceHint": "Baisser le prix demande l'accord d'un responsable.",
+      "addDeposit": "Ajouter un acompte",
+      "depositAmount": "Montant",
+      "addDepositConfirm": "Encaisser l'acompte",
+      "reason": "Motif de l'annulation (obligatoire)"
+    },
+    "resellers": {
+      "title": "Revendeurs et dépôts",
+      "hint": "Livrez à crédit au prix revendeur, reprenez les invendus (la dette baisse), encaissez quand il paie.",
+      "relay": "Les revendeurs se gèrent sur l'appareil principal.",
+      "add": "Nouveau revendeur",
+      "edit": "Modifier",
+      "empty": "Aucun revendeur pour l'instant.",
+      "customer": "Client",
+      "newCustomer": "Nouveau client…",
+      "name": "Nom",
+      "phone": "Téléphone",
+      "discount": "Commission (% sur le prix public)",
+      "discountShort": "commission {{percent}} %",
+      "prices": "Prix convenus (vide = prix public moins la commission)",
+      "priceLine": "{{name}} (public {{price}})",
+      "noProducts": "Aucune recette active : créez d'abord les produits à livrer dans Recettes.",
+      "due": "Doit {{amount}}",
+      "nothingDue": "Rien à encaisser",
+      "deliver": "Livrer",
+      "deliverLine": "{{name}} à {{price}}",
+      "total": "Total de la livraison : {{amount}}",
+      "paidNow": "Payé maintenant (vide = tout à crédit)",
+      "method": "Mode de paiement",
+      "deliverConfirm": "Enregistrer la livraison",
+      "delivered": "Livraison {{number}} enregistrée.",
+      "collect": "Encaisser",
+      "amount": "Montant reçu",
+      "collectConfirm": "Enregistrer le paiement",
+      "history": "Livraisons et invendus",
+      "noDelivery": "Aucune livraison.",
+      "lineSummary": "{{name}} : {{quantity}} à {{price}} · repris {{returned}}",
+      "returnQty": "Invendus repris",
+      "returnConfirm": "Reprendre les invendus",
+      "returned": "Invendus repris. Ils reviennent en stock : sortez-les en Fin de journée s'ils ne se vendent plus.",
+      "returnHint": "La dette baisse d'abord. De l'argent n'est rendu que si la livraison était déjà payée.",
+      "returnReason": "Invendus repris au revendeur",
+      "owes": "reste dû {{amount}}",
+      "disable": "Désactiver",
+      "enable": "Réactiver",
+      "inactive": "désactivé",
+      "save": "Enregistrer",
+      "errors": {
+        "notFound": "Revendeur introuvable.",
+        "discountInvalid": "La commission doit être entre 0 et 99 %.",
+        "customerRequired": "Indiquez le client.",
+        "exists": "Ce client est déjà un revendeur.",
+        "inactive": "Ce revendeur est désactivé.",
+        "linesRequired": "Indiquez au moins une quantité.",
+        "deliveryNotFound": "Livraison introuvable.",
+        "tooMuch": "Le montant dépasse ce qu'il doit."
       }
     }
   },

@@ -9,7 +9,7 @@ import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../../domain/lo
 import { roundMoney } from "../../domain/money";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly } from "../../domain/relayGuard";
-import type { ApprovalInput } from "../../services/ApprovalService";
+import { checkApproval, requireApproval, verifyApprovalInput, type ApprovalInput } from "../../services/ApprovalService";
 import { getDayMovementTotals } from "../../services/dayMovements";
 import { logAction } from "../../services/AuditService";
 import { registerIngredientSource } from "../../services/saleExtensions";
@@ -17,6 +17,7 @@ import {
   consumeStockFefo,
   createBatch,
   ensureLocationsForStore,
+  getEffectiveBatchRemaining,
   getSellableQuantity,
   getStockLevels,
   recordMovement,
@@ -404,16 +405,36 @@ export interface CompleteProductionInput {
   productionId: number;
   /** Pièces réellement obtenues (défaut : la quantité prévue). */
   producedQuantity?: number;
+  /** Compléter avec des ingrédients périmés quand le frais ne suffit pas : exige l'accord d'un responsable. */
+  useExpired?: boolean;
+  approval?: ApprovalInput;
   userId?: number;
 }
 
+/** Le frais ne suffit pas, le périmé compléterait : rien n'est sorti tant qu'un responsable ne l'a pas demandé. */
+export class ExpiredIngredientsError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ExpiredIngredientsError";
+  }
+}
+
+interface ExpiredConsent {
+  allowed: boolean;
+  verifiedApproverId: number | null;
+  permissions: PermissionSet;
+}
+
 /**
- * Réalise une fournée : sort les ingrédients (FEFO, réserve), entre le produit fini (surface de vente) dans un lot au
+ * Réalise une fournée : sort les ingrédients (lots frais d'abord, FEFO, réserve), entre le produit fini (surface de vente) dans un lot au
  * coût de revient réel. Tout ou rien : un ingrédient manquant annule l'ensemble, et une fournée déjà faite ne se refait pas.
  */
 export async function completeProduction(db: Database, input: CompleteProductionInput, actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_stock");
+  // Code du responsable vérifié hors transaction (son compteur d'essais doit survivre à un refus).
+  const verifiedApproverId = input.useExpired ? await verifyApprovalInput(db, input.userId, input.approval) : null;
+  const expired: ExpiredConsent = { allowed: input.useExpired ?? false, verifiedApproverId, permissions: actingPermissions };
 
   return withTransaction(async () => {
     const production = await db.select().from(schema.bakeryProductions).where(eq(schema.bakeryProductions.id, input.productionId)).get();
@@ -421,7 +442,7 @@ export async function completeProduction(db: Database, input: CompleteProduction
     if (production.status !== "planned") throw new Error(t("bakery.errors.productionNotPlanned"));
     const produced = input.producedQuantity ?? production.plannedQuantity;
     if (!(Number.isFinite(produced) && produced > 0)) throw new Error(t("bakery.errors.producedInvalid"));
-    return completeInTx(db, production, produced, input.userId, 0);
+    return completeInTx(db, production, produced, input.userId, 0, expired);
   });
 }
 
@@ -455,6 +476,7 @@ async function completeInTx(
   produced: number,
   userId: number | undefined,
   depth: number,
+  expired: ExpiredConsent,
 ) {
   if (depth > MAX_SUBRECIPE_DEPTH) throw new Error(t("bakery.errors.cycle"));
   const recipe = await db.select().from(schema.bakeryRecipes).where(eq(schema.bakeryRecipes.id, production.recipeId)).get();
@@ -469,6 +491,8 @@ async function completeInTx(
         .where(and(eq(schema.stockMovements.variantId, variantId), eq(schema.stockMovements.locationId, locations.reserve)))
         .get()
     )?.total ?? 0;
+  // Ce qui est frais : le solde moins les lots périmés.
+  const freshBalance = async (variantId: number) => (await getSellableQuantity(db, variantId, locations.reserve)).sellable;
 
   const products = await db
     .select({ variantId: schema.productVariants.id, name: schema.products.name, purchasePrice: schema.products.purchasePrice })
@@ -480,7 +504,8 @@ async function completeInTx(
 
   // 1) Sous-recettes : fabriquer ce qui manque d'un intermédiaire (avant de toucher aux matières premières).
   for (const need of needs) {
-    const available = await reserveBalance(need.ingredientVariantId);
+    // Un intermédiaire périmé ne compte pas : on en refait du frais.
+    const available = await freshBalance(need.ingredientVariantId);
     if (available + 1e-9 >= need.needed) continue;
     const sub = await producerOf(db, need.ingredientVariantId);
     if (!sub) continue; // matière première : le contrôle de manque ci-dessous le signalera
@@ -500,7 +525,7 @@ async function completeInTx(
       })
       .returning()
       .get();
-    await completeInTx(db, subProduction, subProduction.plannedQuantity, userId, depth + 1);
+    await completeInTx(db, subProduction, subProduction.plannedQuantity, userId, depth + 1, expired);
   }
 
   // 2) Tout est vérifié AVANT de sortir quoi que ce soit : un manque se signale ingrédient par ingrédient.
@@ -513,20 +538,43 @@ async function completeInTx(
   }
   if (shortages.length > 0) throw new Error(t("bakery.errors.shortage", { lines: shortages.join(" ; ") }));
 
+  // Le frais ne suffit pas : le périmé ne sort qu'à la demande, avec l'accord d'un responsable.
+  const fresh = new Map<number, number>();
+  const stale: string[] = [];
+  let staleValue = 0;
+  for (const need of needs) {
+    const available = Math.min(need.needed, await freshBalance(need.ingredientVariantId));
+    fresh.set(need.ingredientVariantId, available);
+    const missing = roundQuantity(need.needed - available);
+    if (missing <= 0) continue;
+    const product = productByVariant.get(need.ingredientVariantId);
+    stale.push(t("bakery.errors.expiredLine", { name: product?.name ?? `#${need.ingredientVariantId}`, quantity: missing }));
+    staleValue += missing * (product?.purchasePrice ?? 0);
+  }
+  let approvedBy: number | null = null;
+  if (stale.length > 0) {
+    if (!expired.allowed) throw new ExpiredIngredientsError(t("bakery.errors.expired", { lines: stale.join(" ; ") }));
+    // Seuil à zéro : quel que soit le réglage des approbations, il faut un responsable.
+    approvedBy = await checkApproval(db, { kind: "stock", amount: Math.max(0.01, roundMoney(staleValue)), userId, actingPermissions: expired.permissions, verifiedApproverId: expired.verifiedApproverId, thresholdOverride: 0 });
+  }
+
   // 3) Sortie des ingrédients, au coût réel des lots sortis (repli : prix d'achat de la fiche).
   let ingredientCost = 0;
   for (const need of needs) {
-    const movements = await consumeStockFefo(db, {
+    const out = {
       variantId: need.ingredientVariantId,
       locationId: locations.reserve,
-      quantity: need.needed,
-      movementType: "adjustment",
+      movementType: "adjustment" as const,
       referenceType: "bakery_production",
       referenceId: production.id,
       userId,
       note: recipe.name,
-      includeExpired: true,
-    });
+    };
+    const freshQuantity = fresh.get(need.ingredientVariantId)!;
+    const movements = freshQuantity > 0 ? await consumeStockFefo(db, { ...out, quantity: freshQuantity, includeExpired: false }) : [];
+    // Le complément (accord donné ci-dessus) : les lots périmés, les seuls qui restent.
+    const rest = roundQuantity(need.needed - freshQuantity);
+    if (rest > 0) movements.push(...(await consumeStockFefo(db, { ...out, quantity: rest, includeExpired: true, approvedBy: approvedBy ?? undefined })));
     const batchIds = movements.map((m) => m.batchId).filter((id): id is number => id != null);
     const batches = batchIds.length > 0 ? await db.select().from(schema.stockBatches).where(inArray(schema.stockBatches.id, batchIds)) : [];
     const costByBatch = new Map(batches.map((b) => [b.id, b.unitCost] as const));
@@ -581,7 +629,7 @@ async function completeInTx(
     action: "complete_bakery_production",
     entity: "bakery_production",
     entityId: production.id,
-    metadata: { recipe: recipe.name, planned: production.plannedQuantity, produced, ingredientCost, unitCost, parent: production.parentProductionId ?? null },
+    metadata: { recipe: recipe.name, planned: production.plannedQuantity, produced, ingredientCost, unitCost, parent: production.parentProductionId ?? null, ...(stale.length > 0 ? { expiredIngredients: stale.join(" ; "), approvedBy: approvedBy ?? userId ?? null } : {}) },
   });
   return done;
 }
@@ -599,6 +647,95 @@ export async function cancelProduction(db: Database, productionId: number, userI
   });
 }
 
+const CANCEL_REFERENCE = "bakery_production_cancel";
+
+export interface CancelDoneProductionInput {
+  productionId: number;
+  reason: string;
+  /** Corriger : replanifier la même fournée, à valider de nouveau avec les bonnes quantités. */
+  replan?: boolean;
+  userId?: number;
+  approval?: ApprovalInput;
+}
+
+// La fournée a encore tout son produit : rien n'a été vendu, jeté, transféré, consommé ou compté en moins.
+async function isOutputIntact(db: Database, production: typeof schema.bakeryProductions.$inferSelect): Promise<boolean> {
+  if (production.stockBatchId == null) return false;
+  const batch = await db.select().from(schema.stockBatches).where(eq(schema.stockBatches.id, production.stockBatchId)).get();
+  if (!batch) return false;
+  const remaining = await getEffectiveBatchRemaining(db, [batch.variantId]);
+  return (remaining.get(batch.id) ?? 0) + 1e-9 >= (production.producedQuantity ?? 0);
+}
+
+// Mouvements inverses d'une fournée, puis des sous-fournées faites pour elle dont le produit est resté entier. SANS transaction.
+async function reverseProduction(db: Database, production: typeof schema.bakeryProductions.$inferSelect, reason: string, userId: number | undefined, approvedBy: number | null) {
+  const movements = await db
+    .select()
+    .from(schema.stockMovements)
+    .where(and(eq(schema.stockMovements.referenceType, "bakery_production"), eq(schema.stockMovements.referenceId, production.id)))
+    .orderBy(schema.stockMovements.id);
+  for (const movement of movements) {
+    await recordMovement(db, {
+      variantId: movement.variantId,
+      locationId: movement.locationId,
+      quantityDelta: -movement.quantityDelta,
+      movementType: "adjustment",
+      referenceType: CANCEL_REFERENCE,
+      referenceId: production.id,
+      batchId: movement.batchId ?? undefined,
+      userId,
+      note: reason,
+      approvedBy: approvedBy ?? undefined,
+      syncId: `bk-${production.id}:rev:${movement.syncId ?? movement.id}`,
+    });
+  }
+  await db
+    .update(schema.bakeryProductions)
+    .set({ status: "cancelled", cancelledAt: new Date().toISOString().replace("T", " ").slice(0, 19), cancelledBy: userId, cancelReason: reason })
+    .where(eq(schema.bakeryProductions.id, production.id))
+    .run();
+  const children = await db
+    .select()
+    .from(schema.bakeryProductions)
+    .where(and(eq(schema.bakeryProductions.parentProductionId, production.id), eq(schema.bakeryProductions.status, "done")));
+  for (const child of children) if (await isOutputIntact(db, child)) await reverseProduction(db, child, reason, userId, approvedBy);
+}
+
+/**
+ * Annule une fournée FAITE (erreur de saisie) : le produit ressort de son lot et les ingrédients reviennent dans les
+ * leurs. Refusé dès que le produit a bougé. Rien n'est effacé : mouvements inverses datés du jour, motif obligatoire.
+ */
+export async function cancelDoneProduction(db: Database, input: CancelDoneProductionInput, actingPermissions: PermissionSet) {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_stock");
+  const reason = input.reason.trim();
+  if (!reason) throw new Error(t("bakery.errors.reasonRequired"));
+  const found = await db.select().from(schema.bakeryProductions).where(eq(schema.bakeryProductions.id, input.productionId)).get();
+  if (!found) throw new Error(t("bakery.errors.productionNotFound"));
+  // Comme les autres corrections de stock : un responsable au-delà du seuil (code vérifié hors transaction).
+  const approvedBy = await requireApproval(db, { kind: "stock", amount: found.ingredientCost ?? 0, userId: input.userId, actingPermissions, approval: input.approval });
+
+  return withTransaction(async () => {
+    const production = (await db.select().from(schema.bakeryProductions).where(eq(schema.bakeryProductions.id, input.productionId)).get())!;
+    if (production.status !== "done") throw new Error(t("bakery.errors.productionNotDone"));
+    if (!(await isOutputIntact(db, production))) throw new Error(t("bakery.errors.outputUsed"));
+    await reverseProduction(db, production, reason, input.userId, approvedBy);
+    if (input.replan) {
+      await db.insert(schema.bakeryProductions).values({
+        storeId: production.storeId,
+        recipeId: production.recipeId,
+        outputVariantId: production.outputVariantId,
+        batches: production.batches,
+        plannedQuantity: production.plannedQuantity,
+        plannedFor: todayISO(),
+        note: production.note,
+        createdBy: input.userId,
+      });
+    }
+    await logAction(db, { userId: input.userId, action: "cancel_done_bakery_production", entity: "bakery_production", entityId: production.id, metadata: { reason, ingredientCost: production.ingredientCost, approvedBy } });
+  });
+}
+
 export interface ProductionView {
   id: number;
   recipeId: number;
@@ -613,6 +750,8 @@ export interface ProductionView {
   ingredientCost: number | null;
   unitCost: number | null;
   doneAt: string | null;
+  /** Motif, quand une fournée faite a été annulée. */
+  cancelReason: string | null;
   /** Fournée d'un intermédiaire déclenchée automatiquement par cette fournée parente (null = fournée demandée). */
   parentProductionId: number | null;
 }
@@ -654,6 +793,7 @@ export async function listProductions(
     ingredientCost: p.ingredientCost,
     unitCost: p.unitCost,
     doneAt: p.doneAt,
+    cancelReason: p.cancelReason,
     parentProductionId: p.parentProductionId,
   }));
 }
@@ -898,8 +1038,12 @@ export async function getSuggestedPlan(db: Database, storeId: number, day: strin
     .select()
     .from(schema.bakeryProductions)
     .where(and(eq(schema.bakeryProductions.storeId, storeId), inArray(schema.bakeryProductions.status, ["planned", "done"])));
-  const levels = await getStockLevels(db, storeId);
   const reserve = (await ensureLocationsForStore(db, storeId)).reserve;
+  // Réserve FRAÎCHE des ingrédients : un lot périmé n'est pas disponible pour une fournée.
+  const freshReserve = new Map<number, number>();
+  for (const variantId of new Set(allRecipes.flatMap((r) => r.ingredients.map((i) => i.ingredientVariantId)))) {
+    freshReserve.set(variantId, (await getSellableQuantity(db, variantId, reserve)).sellable);
+  }
   // Produit → sa recette (avec le rendement de CE produit), pour développer les besoins d'un ingrédient fabriqué.
   const recipeByOutput = new Map(
     allRecipes.flatMap((r) => [
@@ -949,11 +1093,9 @@ export async function getSuggestedPlan(db: Database, storeId: number, day: strin
     const shortages: SuggestedPlanRow["shortages"] = [];
     if (suggestedBatches > 0) {
       // Besoins en matières premières, sous-recettes développées (l'intermédiaire déjà en réserve est déduit d'abord).
-      const reserveStock = new Map<number, number>();
-      for (const l of levels) if (l.locationId === reserve) reserveStock.set(l.variantId, (reserveStock.get(l.variantId) ?? 0) + l.quantity);
-      const raw = explodeRawNeeds(recipeByOutput, o.ingredients, suggestedBatches, new Map(reserveStock));
+      const raw = explodeRawNeeds(recipeByOutput, o.ingredients, suggestedBatches, new Map(freshReserve));
       for (const [variantId, needed] of raw) {
-        const available = roundQuantity(reserveStock.get(variantId) ?? 0);
+        const available = roundQuantity(freshReserve.get(variantId) ?? 0);
         if (available + 1e-9 < needed) shortages.push({ name: nameOf.get(variantId) ?? `#${variantId}`, needed: roundQuantity(needed), available });
       }
     }

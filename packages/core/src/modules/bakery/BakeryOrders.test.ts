@@ -96,11 +96,11 @@ describe("commandes spéciales — saisie", () => {
         updateBakeryOrder(db(), { orderId: o.id, description: "x", pickupDate: day, pickupTime: "10:00", price: 100, userId: biz.admin.id }, admin()),
       ).rejects.toThrow(MasterOnlyError);
       await expect(completeBakeryOrder(db(), { orderId: o.id, paymentMethod: "cash", userId: biz.admin.id }, admin())).rejects.toThrow(MasterOnlyError);
-      await expect(cancelBakeryOrder(db(), { orderId: o.id, userId: biz.admin.id }, admin())).rejects.toThrow(MasterOnlyError);
+      await expect(cancelBakeryOrder(db(), { reason: "Essai", orderId: o.id, userId: biz.admin.id }, admin())).rejects.toThrow(MasterOnlyError);
     } finally {
       setRelayDevice(false);
     }
-    await cancelBakeryOrder(db(), { orderId: o.id, userId: biz.admin.id }, admin());
+    await cancelBakeryOrder(db(), { reason: "Essai", orderId: o.id, userId: biz.admin.id }, admin());
   });
 });
 
@@ -156,7 +156,7 @@ describe("commandes spéciales — acompte puis remise", () => {
 
   it("une commande remise ne se remet pas, ne s'annule pas, ne se modifie pas", async () => {
     await expect(completeBakeryOrder(db(), { orderId: id, paymentMethod: "cash", userId: biz.admin.id }, admin())).rejects.toThrow();
-    await expect(cancelBakeryOrder(db(), { orderId: id, deposit: "refund", userId: biz.admin.id }, admin())).rejects.toThrow();
+    await expect(cancelBakeryOrder(db(), { reason: "Essai", orderId: id, deposit: "refund", userId: biz.admin.id }, admin())).rejects.toThrow();
     await expect(updateBakeryOrder(db(), { orderId: id, description: "x", pickupDate: day, pickupTime: "10:00", price: 9000, userId: biz.admin.id }, admin())).rejects.toThrow();
     expect(await db().select().from(schema.sales)).toHaveLength(1);
   });
@@ -183,9 +183,9 @@ describe("commandes spéciales — acompte puis remise", () => {
 describe("commandes spéciales — annulation", () => {
   it("un acompte versé exige un choix explicite", async () => {
     const o = await order();
-    await expect(cancelBakeryOrder(db(), { orderId: o.id, userId: biz.admin.id }, admin())).rejects.toThrow();
+    await expect(cancelBakeryOrder(db(), { reason: "Essai", orderId: o.id, userId: biz.admin.id }, admin())).rejects.toThrow();
     expect((await reload(o.id)).status).toBe("pending");
-    await cancelBakeryOrder(db(), { orderId: o.id, deposit: "refund", userId: biz.admin.id }, admin());
+    await cancelBakeryOrder(db(), { reason: "Essai", orderId: o.id, deposit: "refund", userId: biz.admin.id }, admin());
   });
 
   it("remboursé : l'argent ressort, rien n'est vendu, la dette disparaît", async () => {
@@ -194,14 +194,14 @@ describe("commandes spéciales — annulation", () => {
     const cash = await drawer();
     const salesBefore = (await db().select().from(schema.sales)).length;
     expect(await liability()).toBe(2000);
-    await cancelBakeryOrder(db(), { orderId: o.id, deposit: "refund", refundMethod: "cash", userId: biz.admin.id }, admin());
+    await cancelBakeryOrder(db(), { reason: "Essai", orderId: o.id, deposit: "refund", refundMethod: "cash", userId: biz.admin.id }, admin());
     expect(await cashFlow()).toBe(flow - 2000);
     expect(await drawer()).toBe(cash - 2000);
     expect(await db().select().from(schema.sales)).toHaveLength(salesBefore);
     expect((await reload(o.id)).depositOutcome).toBe("refunded");
     expect(await liability()).toBe(0);
     expect(await gap()).toBe(0);
-    await expect(cancelBakeryOrder(db(), { orderId: o.id, deposit: "refund", userId: biz.admin.id }, admin())).rejects.toThrow();
+    await expect(cancelBakeryOrder(db(), { reason: "Essai", orderId: o.id, deposit: "refund", userId: biz.admin.id }, admin())).rejects.toThrow();
   });
 
   it("conservé : il devient un produit sans TVA et sans argent nouveau", async () => {
@@ -209,7 +209,7 @@ describe("commandes spéciales — annulation", () => {
     const flow = await cashFlow();
     const cash = await drawer();
     const before = (await getIncomeStatement(db(), range)).revenue;
-    await cancelBakeryOrder(db(), { orderId: o.id, deposit: "keep", userId: biz.admin.id }, admin());
+    await cancelBakeryOrder(db(), { reason: "Essai", orderId: o.id, deposit: "keep", userId: biz.admin.id }, admin());
     const done = await reload(o.id);
     expect([done.status, done.depositOutcome]).toEqual(["cancelled", "kept"]);
     const sale = (await db().select().from(schema.sales).where(eq(schema.sales.id, done.saleId!)).get())!;
@@ -226,7 +226,7 @@ describe("commandes spéciales — annulation", () => {
   it("sans acompte : annulation simple, sans aucun paiement", async () => {
     const payments = (await db().select().from(schema.payments)).length;
     const o = await order({ deposit: 0 });
-    await cancelBakeryOrder(db(), { orderId: o.id, userId: biz.admin.id }, admin());
+    await cancelBakeryOrder(db(), { reason: "Essai", orderId: o.id, userId: biz.admin.id }, admin());
     expect((await reload(o.id)).status).toBe("cancelled");
     expect(await db().select().from(schema.payments)).toHaveLength(payments);
   });
@@ -237,15 +237,15 @@ describe("commandes spéciales — annulation", () => {
     // Même avec l'accord d'un responsable : sans le droit de rembourser, l'argent ne sort pas.
     const granted = { approverId: biz.admin.id, pin: ADMIN_APPROVAL_PIN };
     await expect(
-      cancelBakeryOrder(db(), { orderId: o.id, deposit: "refund", userId: biz.cashier.id, approval: granted }, { ...cashierPerms, manage_refunds: false }),
+      cancelBakeryOrder(db(), { reason: "Essai", orderId: o.id, deposit: "refund", userId: biz.cashier.id, approval: granted }, { ...cashierPerms, manage_refunds: false }),
     ).rejects.toThrow();
     expect((await reload(o.id)).status).toBe("pending");
     await updateSettings(db(), { approvalRefundThreshold: 1000 }, admin());
     const perms = { ...cashierPerms, manage_refunds: true };
-    await expect(cancelBakeryOrder(db(), { orderId: o.id, deposit: "refund", userId: biz.cashier.id }, perms)).rejects.toThrow(ApprovalRequiredError);
+    await expect(cancelBakeryOrder(db(), { reason: "Essai", orderId: o.id, deposit: "refund", userId: biz.cashier.id }, perms)).rejects.toThrow(ApprovalRequiredError);
     expect((await reload(o.id)).status).toBe("pending");
     expect(await paymentsFor("bakery_order_refund", o.id)).toHaveLength(0);
-    await cancelBakeryOrder(db(), { orderId: o.id, deposit: "refund", userId: biz.cashier.id, approval: granted }, perms);
+    await cancelBakeryOrder(db(), { reason: "Essai", orderId: o.id, deposit: "refund", userId: biz.cashier.id, approval: granted }, perms);
     expect((await reload(o.id)).depositOutcome).toBe("refunded");
     await updateSettings(db(), { approvalRefundThreshold: null }, admin());
   });
@@ -266,7 +266,7 @@ describe("commandes spéciales — protections et lectures", () => {
     await expect(sell(9000, 999)).rejects.toThrow();
     expect(await db().select().from(schema.sales)).toHaveLength(before);
     expect((await reload(o.id)).status).toBe("pending");
-    await cancelBakeryOrder(db(), { orderId: o.id, deposit: "refund", userId: biz.admin.id }, admin());
+    await cancelBakeryOrder(db(), { reason: "Essai", orderId: o.id, deposit: "refund", userId: biz.admin.id }, admin());
     await expect(sell(9000, o.id)).rejects.toThrow();
   });
 

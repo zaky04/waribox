@@ -5877,3 +5877,25 @@ initiales du commerce découpées sur les espaces.
 Vérifié : build web ; dans le navigateur à 375, 768, 812 × 375 et 1280 px : menu, Échap, appui à côté, Retour et Suivant,
 défilement. Non essayé : le bouton Retour sur un appareil Android (ni compilation Kotlin), l’application installée.
 Retour change d’écran même si une fenêtre est ouverte dessus : elle se ferme avec l’écran.
+
+## 2026-12-26 — Boulangerie : périmés, annulation de fournée, commandes spéciales, revendeurs
+
+Constats d'audit vérifiés dans le code, puis corrigés (migrations 95 à 97).
+
+- Une fournée sortait les ingrédients **périmés en premier**, sans le dire. Frais d'abord ; le périmé demande désormais un
+  responsable, même sans seuil d'approbation réglé. Les autres appelants de `consumeStockFefo` ne changent pas.
+- Une fournée faite ne s'annulait pas : annulation avec motif sur le modèle de la découpe, et « Corriger » (annuler puis
+  replanifier). Refusée dès que le produit a été vendu, jeté ou déplacé.
+- Commandes spéciales : ingrédients sortis à la remise (la marge n'est plus de 100 % quand ils sont saisis), acompte
+  complémentaire, baisse de prix sous approbation (la hausse reste libre), motif d'annulation obligatoire. Le bilan lit les
+  acomptes dans les paiements : un acompte ajouté après une date ne la modifie plus.
+- Revendeurs : choix le plus simple — vente à crédit au prix revendeur (commission ou prix convenu), invendus repris =
+  remboursement avec remise en stock, encaissement = règlements de créance. Pas de consignation (le pain est vendu à la
+  livraison), pas de table de livraisons : ce sont les ventes du client.
+
+Vérifié : `BakeryCorrections.test.ts` ; dans le navigateur (ordinateur et 375 px) : blocage puis accord sur le périmé,
+annulation d'une fournée, commande avec ingrédient et acompte ajouté, livraison et invendus repris d'un revendeur.
+Non essayé à l'écran : saisie du code d'un responsable par un employé, remise d'une commande, encaissement d'un revendeur,
+anglais, appareil relié (couverts en partie par les tests seulement).
+Pas fait : invendus repris non revendables mis en perte automatiquement (passer par Fin de journée) ; ingrédients d'un
+gâteau annulé après fabrication ; bon de livraison propre aux revendeurs.
