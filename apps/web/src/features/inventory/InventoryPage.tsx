@@ -2,6 +2,7 @@ import {
   closeStockCount,
   getHeldQuantities,
   getOpenNoteQuantities,
+  getOpenTabQuantities,
   getOnBoard,
   getOutQuantities,
   getOpenStockCount,
@@ -66,6 +67,8 @@ export function InventoryPage() {
   const [rented, setRented] = useState<Map<number, number>>(new Map());
   // Porté sur une note de chambre (auberge) : plus en rayon, pas encore sorti du stock. À ajouter au comptage.
   const [onNotes, setOnNotes] = useState<Map<number, number>>(new Map());
+  // Servi sur une addition de buvette, pas encore encaissé : plus en rayon, pas encore sorti du stock.
+  const [onTabs, setOnTabs] = useState<Map<number, number>>(new Map());
   // À bord d'une tournée de grossiste : toujours dans le stock de la surface, mais pas sur place.
   const [onBoard, setOnBoard] = useState<Map<number, number>>(new Map());
   const countsSurface = locations.find((l) => String(l.id) === locationId)?.type.startsWith("surface_vente");
@@ -76,6 +79,7 @@ export function InventoryPage() {
     void getOutQuantities(db, currentStoreId).then(setRented);
     void getOpenNoteQuantities(db, currentStoreId).then(setOnNotes);
     void getOnBoard(db, currentStoreId).then(setOnBoard);
+    void getOpenTabQuantities(db, currentStoreId).then(setOnTabs);
   }, [db, currentStoreId, openCount]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -263,6 +267,9 @@ export function InventoryPage() {
                       )}
                       {countsSurface && held.has(line.variantId) && (
                         <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("materiaux.inventory.held", { quantity: held.get(line.variantId) })}</div>
+                      )}
+                      {countsSurface && onTabs.has(line.variantId) && (
+                        <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("boissons.inventory.onTabs", { quantity: onTabs.get(line.variantId) })}</div>
                       )}
                       {countsSurface && onNotes.has(line.variantId) && (
                         <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("auberge.inventory.onNotes", { quantity: onNotes.get(line.variantId) })}</div>

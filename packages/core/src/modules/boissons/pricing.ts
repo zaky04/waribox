@@ -17,3 +17,13 @@ export function wholeCrates(quantity: number, bottlesPerCrate: number): number {
 export function cratePriceOf(profile: CrateInfo, unitPrice: number): number {
   return profile.cratePrice > 0 ? profile.cratePrice : unitPrice * profile.bottlesPerCrate;
 }
+
+/** Prix d'une bouteille : au frais, le prix « frais » s'il est plus haut que le prix ambiant (0 = pas de prix frais). */
+export function bottlePriceOf(profile: { coldPrice?: number }, unitPrice: number, cold: boolean): number {
+  return cold ? Math.max(profile.coldPrice ?? 0, unitPrice) : unitPrice;
+}
+
+/** Casiers panachés possibles entre boissons : même type de casier et même contenance (null = pas de panaché). */
+export function mixKeyOf(profile: { crateContainerId: number | null; bottlesPerCrate: number }): string | null {
+  return profile.crateContainerId == null || profile.bottlesPerCrate <= 0 ? null : `${profile.crateContainerId}:${profile.bottlesPerCrate}`;
+}

@@ -95,7 +95,7 @@ export { computeTaxAmount };
 export async function computeUnauthorizedDiscountForItems(
   db: Database,
   settings: { enablePromotions: boolean },
-  items: { variantId: number; quantity: number; unitPrice: number; discount?: number }[],
+  items: { variantId: number; quantity: number; unitPrice: number; discount?: number; pack?: { name: string; factor: number } }[],
   invoiceDiscount: number,
   customerId: number | null,
 ): Promise<number> {

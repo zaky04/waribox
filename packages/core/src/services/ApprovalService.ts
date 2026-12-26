@@ -281,6 +281,7 @@ export interface RequireApprovalInput {
   userId?: number;
   actingPermissions: PermissionSet;
   approval?: ApprovalInput;
+  thresholdOverride?: number;
 }
 
 // Version tout-en-un pour les actions sans transaction englobante (stock).

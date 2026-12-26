@@ -24,6 +24,8 @@ export const AUDIT_ACTIONS = [
   "boisson_profile",
   "boisson_profile_removed",
   "boisson_return_empties_to_supplier",
+  "boisson_tab_cancel",
+  "boisson_tab_line_cancel",
   "butcher_cutting",
   "cancel_bakery_order",
   "cancel_bakery_production",

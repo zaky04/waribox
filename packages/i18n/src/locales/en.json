@@ -1007,7 +1007,9 @@
       "upsert_gas_profile": "Gas cylinder profile saved",
       "wash_ticket_status": "Vehicle status changed",
       "wash_ticket_update": "Vehicle services or washer changed",
-      "grossiste_tour_repayment": "Debt collected on tour"
+      "grossiste_tour_repayment": "Debt collected on tour",
+      "boisson_tab_cancel": "Bill closed without payment (drinks)",
+      "boisson_tab_line_cancel": "Served drink cancelled"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1338,7 +1340,8 @@
       "warrantyMonths": "Warranty (months)",
       "writtenOffCost": "Cost written off",
       "yieldQuantity": "Yield",
-      "zone": "Zone"
+      "zone": "Zone",
+      "coldPrice": "Cold price"
     },
     "detailValues": {
       "yes": "Yes",
@@ -6232,7 +6235,8 @@
       "sale": "Drinks sale",
       "receive": "Drinks delivery",
       "containers": "Containers",
-      "deposits": "Deposits"
+      "deposits": "Deposits",
+      "tabs": "Tables and tabs"
     },
     "errors": {
       "depositMethod": "That payment method is not accepted for the deposit.",
@@ -6253,7 +6257,22 @@
       "tooManyCrates": "More crates than the sale contains.",
       "returnedExceedsSold": "More containers returned than sold.",
       "customerRequired": "Pick a customer: the deposit must be in their name.",
-      "noEmptyToGiveBack": "{{needed}} empty(ies) must be given back to the customer but the shop only has {{available}}. Adjust the empties and try again."
+      "noEmptyToGiveBack": "{{needed}} empty(ies) must be given back to the customer but the shop only has {{available}}. Adjust the empties and try again.",
+      "coldBelowUnit": "The cold price cannot be lower than the room-temperature price.",
+      "mixedDifferent": "A mixed crate can only combine drinks with the same crate type and capacity.",
+      "mixedIncomplete": "A mixed crate must be full: {{capacity}} bottles per crate.",
+      "tableRequired": "Enter the table name.",
+      "tabCustomerRequired": "Choose the customer for the tab.",
+      "tabBusy": "A bill is already open for \"{{label}}\".",
+      "tabNotFound": "Bill not found.",
+      "tabClosed": "This bill is already closed.",
+      "tabChanged": "The bill changed in the meantime: reopen it and try again.",
+      "tabEmpty": "This bill is empty.",
+      "tabStock": "\"{{name}}\": {{available}} bottle(s) available on the sales floor.",
+      "servedOnTabs": "\"{{name}}\": {{count}} bottle(s) are served on open bills. Settle them before selling this stock.",
+      "cancelReason": "Enter the reason for the cancellation.",
+      "cancelQuantity": "Invalid quantity to cancel.",
+      "takenExceedsServed": "More bottles taken away than served."
     },
     "common": {
       "save": "Save",
@@ -6294,7 +6313,9 @@
       "crateContainer": "Deposit crate",
       "perCrate": "Bottles per crate (0 = no crate)",
       "cratePrice": "Price of a crate of drinks (0 = bottle price × count)",
-      "noDrinks": "No drink set up yet."
+      "noDrinks": "No drink set up yet.",
+      "coldPrice": "Price of a cold bottle (0 = no cold price)",
+      "coldColumn": "Cold: {{amount}}"
     },
     "sale": {
       "title": "Drinks sale",
@@ -6317,7 +6338,18 @@
       "submit": "Take payment",
       "done": "Sale recorded: drinks {{drinks}}, deposit {{deposit}}.",
       "crateSummary": "{{count}} crate(s)",
-      "bottleSummary": "{{count}} bottle(s)"
+      "bottleSummary": "{{count}} bottle(s)",
+      "cold": "Served cold ({{amount}} per bottle)",
+      "coldMark": "cold",
+      "mixedTitle": "Mixed crate",
+      "mixedHint": "Build a crate from several drinks that share the same crate type: {{capacity}} bottles per crate.",
+      "mixedType": "Crate type",
+      "mixedCrates": "Number of crates",
+      "mixedBottles": "Bottles",
+      "mixedReturned": "of which returned",
+      "mixedCount": "{{count}} / {{total}} bottles",
+      "mixedAdd": "Add the mixed crate",
+      "mixedSummary": "Mixed crate × {{count}}: {{detail}}"
     },
     "receive": {
       "depositTotal": "Deposit to pay: {{amount}}",
@@ -6369,6 +6401,45 @@
     "balance": {
       "supplierDeposits": "Deposits paid to suppliers",
       "deposits": "Container deposits to give back"
+    },
+    "cold": "Cold",
+    "mixedCrate": "Mixed crate",
+    "tabs": {
+      "title": "Tables and tabs",
+      "hint": "Serve a table or a customer's tab, then settle it. Stock leaves at payment; what has been served can no longer be sold elsewhere.",
+      "table": "Table",
+      "ardoise": "Customer tab",
+      "tableName": "Table name or number",
+      "customer": "Tab customer",
+      "pickCustomer": "Choose a customer",
+      "open": "Open",
+      "none": "No open bill.",
+      "add": "Serve",
+      "quantity": "Quantity",
+      "coldOption": "Cold",
+      "empty": "Nothing served yet.",
+      "total": "Total: {{amount}}",
+      "cancelLine": "Cancel",
+      "cancelTab": "Close without payment",
+      "cancelTitle": "Cancel {{name}}",
+      "cancelTabTitle": "Close the bill \"{{label}}\" without payment",
+      "cancelQuantity": "Quantity to cancel",
+      "reason": "Reason (required)",
+      "confirmCancel": "Confirm cancellation",
+      "cancelHint": "Manager only; the cancellation is logged. Stock has not moved: a drink consumed and never paid must be recorded as a loss.",
+      "pay": "Take payment",
+      "taken": "Bottles taken away — {{name}}",
+      "takenHint": "Bottles left on site go to empties; those taken away carry a deposit.",
+      "tableCustomer": "Customer (required: deposit or credit)",
+      "optionalCustomer": "Customer (optional)",
+      "paid": "Bill settled: {{amount}}.",
+      "back": "Back to bills",
+      "deposit": "Deposit: {{amount}}",
+      "toCollect": "To collect: {{amount}}"
+    },
+    "coldCrate": "Cold crate",
+    "inventory": {
+      "onTabs": "{{quantity}} served on open bills: add them to the count."
     }
   },
   "garage": {

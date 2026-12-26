@@ -2194,6 +2194,45 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  {
+    // Boissons : prix d'une bouteille fraîche (le prix du produit reste le prix ambiant).
+    id: 128,
+    statements: ["ALTER TABLE boisson_profiles ADD COLUMN cold_price REAL NOT NULL DEFAULT 0"],
+  },
+  {
+    // Buvette : additions par table et ardoises.
+    id: 129,
+    statements: [
+      `CREATE TABLE boisson_tabs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        kind TEXT NOT NULL,
+        label TEXT NOT NULL,
+        customer_id INTEGER REFERENCES customers(id),
+        status TEXT NOT NULL DEFAULT 'open',
+        sale_id INTEGER,
+        cancel_reason TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER REFERENCES users(id),
+        closed_at TEXT
+      )`,
+      `CREATE TABLE boisson_tab_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tab_id INTEGER NOT NULL REFERENCES boisson_tabs(id),
+        variant_id INTEGER NOT NULL,
+        quantity INTEGER NOT NULL,
+        cold INTEGER NOT NULL DEFAULT 0,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancelled_by INTEGER REFERENCES users(id),
+        cancel_reason TEXT
+      )`,
+      "CREATE INDEX idx_boisson_tabs_store ON boisson_tabs(store_id, status)",
+      "CREATE INDEX idx_boisson_tab_lines_tab ON boisson_tab_lines(tab_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

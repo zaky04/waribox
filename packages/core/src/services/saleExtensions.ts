@@ -218,9 +218,15 @@ export async function getStockExemptVariants(db: Database, variantIds: number[],
 export interface PriceContext {
   customerId: number | null;
 }
+/** Ligne jugée par une règle de prix ; `pack` : le conditionnement dont elle se réclame, s'il y en a un. */
+export interface PriceLine {
+  variantId: number;
+  quantity: number;
+  pack?: { name: string; factor: number };
+}
 export type PriceRule = (
   db: Database,
-  lines: { variantId: number; quantity: number }[],
+  lines: PriceLine[],
   context: PriceContext,
 ) => Promise<(number | null)[]>;
 
@@ -232,7 +238,7 @@ export function registerPriceRule(moduleId: string, rule: PriceRule): void {
 
 export async function getAuthorizedUnitPrices(
   db: Database,
-  lines: { variantId: number; quantity: number }[],
+  lines: PriceLine[],
   context: PriceContext,
 ): Promise<(number | null)[]> {
   const best: (number | null)[] = lines.map(() => null);

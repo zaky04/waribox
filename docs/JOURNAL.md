@@ -5877,3 +5877,19 @@ initiales du commerce découpées sur les espaces.
 Vérifié : build web ; dans le navigateur à 375, 768, 812 × 375 et 1280 px : menu, Échap, appui à côté, Retour et Suivant,
 défilement. Non essayé : le bouton Retour sur un appareil Android (ni compilation Kotlin), l’application installée.
 Retour change d’écran même si une fenêtre est ouverte dessus : elle se ferme avec l’écran.
+
+## 2026-12-26 — Boissons / buvette : casier panaché, prix frais, tables et ardoises
+
+Trois manques d'un audit métier, confirmés dans le code avant correction.
+- **Casier panaché** : un casier ne pouvait porter qu'une boisson (la consigne de casier était comptée par variante). Nouveau
+  groupe `mixed` dans la vente ; `PriceRule` reçoit désormais le conditionnement de la ligne (`PriceLine.pack`), pour
+  n'accorder le prix casier qu'à des casiers entiers.
+- **Prix frais / ambiant** : migration 128. La trace « Frais » a une contenance de 1 : le remboursement ne compte un casier
+  que si la contenance dépasse 1.
+- **Tables et ardoises** : migration 129. Encaissement par `createSale`, annulations avec motif et responsable.
+- Ticket : une part de conditionnement non entière s'imprime en unités (`saleReceipt.ts`).
+- `integrity.test.ts` : 89 à 127 déclarés comme réservés (branches parallèles ; 130 non utilisé) ; à la fusion, ne garder que les vrais
+  trous et trier `MIGRATIONS` par id.
+- Preuves : `BoissonsBuvette.test.ts` (parcours sur base SQLite) ; écrans essayés dans le navigateur, bureau et 375 px.
+- Non fait : partage d'addition, transfert de table, panaché / frais sur l'écran Ventes normal, essai sur un appareil
+  physique.

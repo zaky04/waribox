@@ -12,7 +12,7 @@ import { registerPriceRule } from "../../services/saleExtensions";
 import { getSettings } from "../../services/SettingsService";
 import { getStockLevels } from "../../services/StockService";
 import "./BoissonsPaymentKinds";
-import { wholeCrates } from "./pricing";
+import { mixKeyOf, wholeCrates } from "./pricing";
 
 // Module « Dépôt de boissons / buvette » : emballages consignés (bouteilles et casiers), stock de vides et soldes par
 // client.
@@ -105,6 +105,8 @@ export interface ProfileInput {
   bottlesPerCrate: number;
   /** Prix TTC du casier de boisson (consigne en plus), 0 = prix unitaire × contenance. */
   cratePrice: number;
+  /** Prix TTC d'une bouteille servie fraîche, 0 = pas de prix frais (le prix du produit est le prix ambiant). */
+  coldPrice?: number;
   userId?: number;
   approval?: ApprovalInput;
 }
@@ -130,6 +132,11 @@ export async function saveProfile(db: Database, input: ProfileInput, actingPermi
     throw new Error(t("boissons.errors.wrongKind"));
   }
   const unitPrice = await unitPriceOf(db, input.productId);
+  const coldPrice = input.coldPrice ?? 0;
+  if (!Number.isFinite(coldPrice) || coldPrice < 0) throw new Error(t("boissons.errors.priceInvalid"));
+  if (coldPrice > 0 && coldPrice < unitPrice) throw new Error(t("boissons.errors.coldBelowUnit"));
+  const previous = await db.select().from(schema.boissonProfiles).where(eq(schema.boissonProfiles.productId, input.productId)).get();
+  if (coldPrice !== (previous?.coldPrice ?? 0)) requirePermission(actingPermissions, "edit_product_prices");
   // Vendre le casier sous le prix des bouteilles est une décision de prix (comme un conditionnement de quincaillerie).
   const reduction = input.cratePrice > 0 ? roundMoney(unitPrice * capacity - input.cratePrice) : 0;
   let approvedBy: number | null = null;
@@ -144,6 +151,7 @@ export async function saveProfile(db: Database, input: ProfileInput, actingPermi
     crateContainerId: input.crateContainerId,
     bottlesPerCrate: capacity,
     cratePrice: input.cratePrice,
+    coldPrice,
   };
   const saved = await db
     .insert(schema.boissonProfiles)
@@ -183,10 +191,24 @@ async function crateVariants(db: Database): Promise<Array<{ variantId: number; p
 // laissées par une activité précédente n'autorisent rien.
 registerPriceRule(BOISSONS_MODULE_ID, async (db, lines) => {
   const crates = new Map((await crateVariants(db)).map((c) => [c.variantId, c.profile]));
+  // Casier panaché : les lignes marquées (conditionnement de la contenance, quantité partielle) comptent ensemble par
+  // type de casier ; le prix casier n'est autorisé que si elles font des casiers entiers.
+  const mixedKey = (line: (typeof lines)[number]) => {
+    const profile = crates.get(line.variantId);
+    if (!profile || line.pack?.factor !== profile.bottlesPerCrate || wholeCrates(line.quantity, profile.bottlesPerCrate)) return null;
+    return mixKeyOf(profile);
+  };
+  const mixed = new Map<string, number>();
+  for (const line of lines) {
+    const key = mixedKey(line);
+    if (key) mixed.set(key, (mixed.get(key) ?? 0) + line.quantity);
+  }
   return lines.map((line) => {
     const profile = crates.get(line.variantId);
-    if (!profile || profile.cratePrice <= 0 || !wholeCrates(line.quantity, profile.bottlesPerCrate)) return null;
-    return profile.cratePrice / profile.bottlesPerCrate;
+    if (!profile || profile.cratePrice <= 0) return null;
+    const key = mixedKey(line);
+    const whole = key ? wholeCrates(mixed.get(key)!, profile.bottlesPerCrate) : wholeCrates(line.quantity, profile.bottlesPerCrate);
+    return whole ? profile.cratePrice / profile.bottlesPerCrate : null;
   });
 });
 

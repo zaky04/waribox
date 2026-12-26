@@ -385,6 +385,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         Page: lazy(() => import("../features/boissons/BoissonsSalePage").then((m) => ({ default: m.BoissonsSalePage }))),
       },
       {
+        key: "module:boissons:tabs",
+        labelKey: "boissons.nav.tabs",
+        icon: IconLayers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/boissons/BoissonsTabsPage").then((m) => ({ default: m.BoissonsTabsPage }))),
+      },
+      {
         key: "module:boissons:receive",
         labelKey: "boissons.nav.receive",
         icon: IconBag,
