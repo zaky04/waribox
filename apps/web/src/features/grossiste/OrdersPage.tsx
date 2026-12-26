@@ -1,6 +1,7 @@
 import {
   cancelClientOrder,
   createClientOrder,
+  getHardwarePricing,
   listArticles,
   listClientAccounts,
   listClientOrders,
@@ -18,7 +19,8 @@ import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle, secon
 import { formatDateTime } from "../../lib/dateTime";
 import { formatMoney } from "../../lib/format";
 import { useAuth } from "../auth/useAuth";
-import { ItemsEditor, type Line } from "./ItemsEditor";
+import { DeliveryNoteButtons } from "./DeliveryNoteButtons";
+import { ItemsEditor, lineLabel, linesTotal, pricedLines, type Line, type Pricing } from "./ItemsEditor";
 import { useGrossisteAction } from "./useGrossisteAction";
 
 // Commandes des clients : prises par les commerciaux, livrées ensuite en tournée.
@@ -31,12 +33,14 @@ export function OrdersPage() {
   const [accounts, setAccounts] = useState<ClientAccount[]>([]);
   const [reps, setReps] = useState<GrossisteRep[]>([]);
   const [articles, setArticles] = useState<SellableArticle[]>([]);
+  const [pricing, setPricing] = useState<Pricing>({ packagings: [], wholesale: [] });
   const [form, setForm] = useState<{ customerId: string; repId: string; note: string; lines: Line[] } | null>(null);
   const [cancelling, setCancelling] = useState<{ id: number; reason: string } | null>(null);
 
   const refresh = useCallback(async () => {
     if (!storeId) return;
-    const [list, clients, repList, stock] = await Promise.all([listClientOrders(db, storeId), listClientAccounts(db), listReps(db, storeId), listArticles(db, storeId)]);
+    const [list, clients, repList, stock, prices] = await Promise.all([listClientOrders(db, storeId), listClientAccounts(db), listReps(db, storeId), listArticles(db, storeId), getHardwarePricing(db)]);
+    setPricing(prices);
     setOrders(list);
     setAccounts(clients);
     setReps(repList);
@@ -48,7 +52,7 @@ export function OrdersPage() {
   }, [refresh, setError]);
 
   const account = accounts.find((a) => a.customerId === Number(form?.customerId));
-  const total = form?.lines.reduce((sum, l) => sum + l.quantity * (articles.find((a) => a.variantId === l.variantId)?.price ?? 0), 0) ?? 0;
+  const total = linesTotal(pricedLines(pricing, articles, form?.lines ?? []) ?? []);
 
   return (
     <main style={pageStyle}>
@@ -112,7 +116,7 @@ export function OrdersPage() {
               ))}
             </select>
           </label>
-          <ItemsEditor articles={articles} lines={form.lines} onChange={(lines) => setForm({ ...form, lines })} label={t("grossiste.common.articles")} />
+          <ItemsEditor articles={articles} pricing={pricing} lines={form.lines} onChange={(lines) => setForm({ ...form, lines })} label={t("grossiste.common.articles")} />
           <label>
             {t("grossiste.common.note")}
             <input style={inputStyle} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
@@ -144,10 +148,11 @@ export function OrdersPage() {
             {formatDateTime(o.createdAt)}
             {o.repName ? ` · ${o.repName}` : ""}
           </span>
-          <span>{o.items.map((i) => `${i.quantity} × ${articles.find((a) => a.variantId === i.variantId)?.name ?? ""}`).join(", ")}</span>
+          <span>{o.items.map((i) => lineLabel(i, articles.find((a) => a.variantId === i.variantId)?.name ?? "", t)).join(", ")}</span>
           {o.note && <small>{o.note}</small>}
           {o.cancelReason && <small>{t("grossiste.orders.cancelledFor", { reason: o.cancelReason })}</small>}
           {o.saleId != null && <SaleReceiptButtons saleId={o.saleId} />}
+          {o.status === "pending" && <DeliveryNoteButtons order={o} articles={articles} />}
           {o.status === "pending" &&
             (cancelling?.id === o.id ? (
               <form

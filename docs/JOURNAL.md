@@ -5877,3 +5877,16 @@ initiales du commerce découpées sur les espaces.
 Vérifié : build web ; dans le navigateur à 375, 768, 812 × 375 et 1280 px : menu, Échap, appui à côté, Retour et Suivant,
 défilement. Non essayé : le bouton Retour sur un appareil Android (ni compilation Kotlin), l’application installée.
 Retour change d’écran même si une fenêtre est ouverte dessus : elle se ferme avec l’écran.
+
+## 2026-12-26 — Grossiste : cartons et gros, manquant des livreurs, bon de livraison
+
+Trois manques d'un audit métier. Le grossiste rejoint `sellsPacks` (cartons et prix de gros de la quincaillerie) ; les
+commandes, tournées et ventes en route les proposent (`priceGrossisteLines`). Une remise incomplète devient une dette du
+livreur (migration 107, manques passés repris), sortie de la trésorerie et portée à l'actif. Bon de livraison imprimable
+ou en PDF sur les commandes en attente. `packages/printer` a désormais des tests. `integrity.test.ts` accepte le trou
+89-106, réservé à des branches parallèles : à resserrer après fusion.
+
+Vérifié : tests à deux cas par correction, qui échouent quand on retire le carton/gros ou l'écriture de la dette ; dans le
+navigateur sur une base neuve : commande au carton, PDF du bon, tournée, livraison, retour avec manque, remboursement,
+375 px, anglais, carte carton à la caisse. Non essayé : imprimante réelle, application installée, la migration sur une base
+qui avait déjà des remises incomplètes.

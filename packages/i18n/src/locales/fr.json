@@ -1007,7 +1007,10 @@
       "upsert_gas_profile": "Fiche bouteille de gaz enregistrée",
       "wash_ticket_status": "Statut d'un véhicule changé",
       "wash_ticket_update": "Prestations ou laveur d'un véhicule modifiés",
-      "grossiste_tour_repayment": "Dette encaissée en tournée"
+      "grossiste_tour_repayment": "Dette encaissée en tournée",
+      "grossiste_driver_repayment": "Remboursement d’un manquant de livreur",
+      "grossiste_driver_writeoff": "Manquant de livreur passé en perte",
+      "grossiste_driver_debt_cancel": "Ligne de manquant de livreur annulée"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -3065,6 +3068,12 @@
       "deposit": "Acompte du {{date}} : {{amount}}",
       "balance": "Reste à payer : {{amount}}",
       "keep": "Reçu à présenter au retrait."
+    },
+    "deliveryNote": {
+      "title": "BON DE LIVRAISON",
+      "driver": "Livreur : {{name}}",
+      "total": "Total à payer : {{amount}}",
+      "signature": "Reçu en bon état — signature :"
     }
   },
   "roles": {
@@ -7028,7 +7037,9 @@
       "available": "{{count}} disponibles",
       "note": "Note",
       "reason": "Motif",
-      "total": "Total : {{amount}}"
+      "total": "Total : {{amount}}",
+      "pack": "{{name}} ({{factor}})",
+      "wholesale": "Prix de gros"
     },
     "methods": {
       "cash": "Espèces",
@@ -7079,7 +7090,9 @@
         "inTour": "En tournée",
         "delivered": "Livrée",
         "cancelled": "Annulée"
-      }
+      },
+      "printNote": "Imprimer le bon de livraison",
+      "pdfNote": "Bon de livraison (PDF)"
     },
     "tours": {
       "title": "Tournées de livraison",
@@ -7188,10 +7201,37 @@
       "payTooMuch": "Le montant dépasse ce qui est dû ({{due}}).",
       "payoutNotFound": "Versement introuvable ou déjà annulé.",
       "expenseLocked": "Cette dépense est un versement de commission : annulez-le depuis « Commerciaux ».",
-      "method": "Mode de paiement non accepté."
+      "method": "Mode de paiement non accepté.",
+      "pack": "Ce conditionnement n’existe plus ou la quantité n’est pas un nombre entier de cartons.",
+      "debtExceeded": "Le montant dépasse la dette du livreur ({{amount}}).",
+      "ownDebt": "Vous ne pouvez pas effacer votre propre dette.",
+      "debtMovement": "Cette ligne ne peut pas être annulée."
     },
     "inventory": {
       "onBoard": "{{quantity}} à bord d’une tournée : à ajouter à votre comptage"
+    },
+    "debts": {
+      "title": "Manquants des livreurs",
+      "empty": "Aucun manquant.",
+      "owes": "doit {{amount}}",
+      "cleared": "soldé",
+      "repay": "Encaisser un remboursement",
+      "writeoff": "Passer en perte",
+      "cancel": "Annuler cette ligne",
+      "amount": "Montant",
+      "confirm": "Confirmer",
+      "kind": {
+        "shortfall": "Manque à la remise",
+        "repayment": "Remboursement",
+        "writeoff": "Passé en perte"
+      },
+      "cancelled": "Annulé : {{reason}}",
+      "done": "Enregistré.",
+      "history": "Historique",
+      "balanceLabel": "Dettes des livreurs",
+      "lossLabel": "Manquants de livreurs passés en perte",
+      "journalLabel": "Manquant de livreur",
+      "account": "Personnel — manquants des livreurs"
     }
   },
   "materiaux": {

@@ -1,6 +1,10 @@
 import {
   closeTruckTour,
   collectDebtOnTour,
+  getHardwarePricing,
+  listDriverDebts,
+  orderLineKey,
+  type DriverDebt,
   listCollectableDebts,
   type CollectableDebt,
   getTruckTourDetail,
@@ -29,7 +33,9 @@ import { useApproval } from "../approval/ApprovalProvider";
 import { useAuth } from "../auth/useAuth";
 import { OpenCashSessionScreen } from "../sales/OpenCashSessionScreen";
 import { useCashSession } from "../sales/useCashSession";
-import { ItemsEditor, type Line } from "./ItemsEditor";
+import { DeliveryNoteButtons } from "./DeliveryNoteButtons";
+import { DriverDebts } from "./DriverDebts";
+import { ItemsEditor, lineLabel, linesTotal, pricedLines, type Line, type Pricing } from "./ItemsEditor";
 import { useGrossisteAction } from "./useGrossisteAction";
 
 const METHODS: PaymentMethod[] = ["cash", "mobile_money", "card", "credit"];
@@ -38,7 +44,8 @@ interface SaleForm {
   /** Commande livrée ; absent = vente en route. */
   order?: OrderRow;
   customerId: string;
-  quantities: Record<number, string>;
+  /** Commande : quantités livrées, par ligne (en cartons pour une ligne carton). */
+  quantities: Record<string, string>;
   lines: Line[];
   method: PaymentMethod;
   paid: string;
@@ -67,6 +74,9 @@ export function ToursPage() {
   const [debts, setDebts] = useState<CollectableDebt[]>([]);
   const [collect, setCollect] = useState<{ creditId: string; amount: string; method: "cash" | "mobile_money" | "card" } | null>(null);
   const [lastSale, setLastSale] = useState<number | null>(null);
+  const [pricing, setPricing] = useState<Pricing>({ packagings: [], wholesale: [] });
+  const [owed, setOwed] = useState<DriverDebt[]>([]);
+  const [needCash, setNeedCash] = useState(false);
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
@@ -78,6 +88,8 @@ export function ToursPage() {
       listUsers(db),
       listCollectableDebts(db, storeId),
     ]);
+    setPricing(await getHardwarePricing(db));
+    setOwed(await listDriverDebts(db, storeId));
     setDebts(open_);
     setTours(list);
     setWaiting(pending.filter((o) => o.tourId == null));
@@ -92,11 +104,11 @@ export function ToursPage() {
   }, [refresh, setError]);
 
   // Les espèces remises entrent dans le tiroir : il faut une caisse ouverte pour recevoir le retour d'un livreur qui en détient.
-  if (closing && detail && detail.cashDue > 0 && session === null) {
+  if ((needCash || (closing && detail && detail.cashDue > 0)) && session === null) {
     return (
       <>
         <div style={{ padding: "16px 16px 0" }}>
-          <button type="button" style={secondaryButtonStyle} onClick={() => setClosing(null)}>
+          <button type="button" style={secondaryButtonStyle} onClick={() => { setClosing(null); setNeedCash(false); }}>
             {t("grossiste.common.cancel")}
           </button>
         </div>
@@ -108,12 +120,17 @@ export function ToursPage() {
   const busy = new Set(tours.filter((x) => x.status === "open").map((x) => x.driverId));
   const name = (variantId: number) => articles.find((a) => a.variantId === variantId)?.name ?? "";
   const saleLines = (form: SaleForm): Line[] =>
-    form.order ? form.order.items.map((i) => ({ variantId: i.variantId, quantity: Number(form.quantities[i.variantId] ?? i.quantity) })) : form.lines;
+    form.order
+      ? form.order.items.map((i) => {
+          const typed = form.quantities[orderLineKey(i)];
+          return { variantId: i.variantId, packagingId: i.packagingId, quantity: typed === undefined ? i.quantity : Number(typed) * (i.pack?.factor ?? 1) };
+        })
+      : form.lines;
+  // Commande : prix convenus. Vente en route : prix du jour (cartons et gros compris).
   const saleTotal = (form: SaleForm) =>
-    saleLines(form).reduce(
-      (sum, l) => sum + l.quantity * (form.order?.items.find((i) => i.variantId === l.variantId)?.unitPrice ?? articles.find((a) => a.variantId === l.variantId)?.price ?? 0),
-      0,
-    );
+    form.order
+      ? linesTotal(saleLines(form).map((l) => ({ quantity: l.quantity, unitPrice: form.order!.items.find((i) => orderLineKey(i) === orderLineKey(l))!.unitPrice })))
+      : linesTotal(pricedLines(pricing, onTruck, form.lines) ?? []);
   // Vente en route : seul ce qui est à bord et libre se vend.
   const onTruck: SellableArticle[] = (detail?.lines ?? []).filter((l) => l.free > 0).map((l) => ({ variantId: l.variantId, name: l.name, price: l.price, taxRate: 0, available: l.free }));
 
@@ -191,12 +208,12 @@ export function ToursPage() {
                 onChange={(e) => setStart({ ...start, orderIds: e.target.checked ? [...start.orderIds, o.id] : start.orderIds.filter((id) => id !== o.id) })}
               />
               <span>
-                {o.customerName} — {o.items.map((i) => `${i.quantity} × ${name(i.variantId)}`).join(", ")}
+                {o.customerName} — {o.items.map((i) => lineLabel(i, name(i.variantId), t)).join(", ")}
                 {o.customerAddress ? ` (${o.customerAddress})` : ""}
               </span>
             </label>
           ))}
-          <ItemsEditor articles={articles} lines={start.extra} onChange={(extra) => setStart({ ...start, extra })} label={t("grossiste.tours.extra")} />
+          <ItemsEditor articles={articles} pricing={pricing} lines={start.extra} onChange={(extra) => setStart({ ...start, extra })} label={t("grossiste.tours.extra")} />
           <div style={{ display: "flex", gap: 8 }}>
             <button type="submit" style={primaryButtonStyle} disabled={saving || (start.orderIds.length === 0 && start.extra.length === 0)}>
               {t("grossiste.tours.start")}
@@ -264,8 +281,9 @@ export function ToursPage() {
                 <strong>{o.customerName}</strong>
                 {o.customerAddress ? ` — ${o.customerAddress}` : ""} · {formatMoney(o.total)}
               </span>
-              <span>{o.items.map((i) => `${i.quantity} × ${name(i.variantId)}`).join(", ")}</span>
+              <span>{o.items.map((i) => lineLabel(i, name(i.variantId), t)).join(", ")}</span>
               {o.saleId != null && <SaleReceiptButtons saleId={o.saleId} />}
+              {o.status === "pending" && <DeliveryNoteButtons order={o} articles={articles} driverName={detail.driverName} />}
               {o.status === "pending" && detail.tour.status === "open" && (
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button type="button" style={primaryButtonStyle} onClick={() => setSale({ order: o, customerId: String(o.customerId), quantities: {}, lines: [], method: "cash", paid: "" })}>
@@ -367,19 +385,24 @@ export function ToursPage() {
             >
               <strong>{sale.order ? t("grossiste.tours.deliverTo", { name: sale.order.customerName }) : t("grossiste.tours.roadSale")}</strong>
               {sale.order ? (
-                sale.order.items.map((i) => (
-                  <label key={i.variantId}>
-                    {name(i.variantId)} — {t("grossiste.tours.ordered", { count: i.quantity })}
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      style={inputStyle}
-                      value={sale.quantities[i.variantId] ?? String(i.quantity)}
-                      onChange={(e) => setSale({ ...sale, quantities: { ...sale.quantities, [i.variantId]: e.target.value } })}
-                    />
-                  </label>
-                ))
+                sale.order.items.map((i) => {
+                  const key = orderLineKey(i);
+                  const count = i.quantity / (i.pack?.factor ?? 1);
+                  return (
+                    <label key={key}>
+                      {name(i.variantId)}
+                      {i.pack ? ` — ${t("grossiste.common.pack", { ...i.pack })}` : ""} — {t("grossiste.tours.ordered", { count })}
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        style={inputStyle}
+                        value={sale.quantities[key] ?? String(count)}
+                        onChange={(e) => setSale({ ...sale, quantities: { ...sale.quantities, [key]: e.target.value } })}
+                      />
+                    </label>
+                  );
+                })
               ) : (
                 <>
                   <label>
@@ -393,7 +416,7 @@ export function ToursPage() {
                       ))}
                     </select>
                   </label>
-                  <ItemsEditor articles={onTruck} lines={sale.lines} onChange={(lines) => setSale({ ...sale, lines })} label={t("grossiste.common.articles")} />
+                  <ItemsEditor articles={onTruck} pricing={pricing} lines={sale.lines} onChange={(lines) => setSale({ ...sale, lines })} label={t("grossiste.common.articles")} />
                 </>
               )}
               <strong>{t("grossiste.common.total", { amount: formatMoney(saleTotal(sale)) })}</strong>
@@ -481,12 +504,14 @@ export function ToursPage() {
         </div>
       )}
 
+      {user && storeId !== undefined && <DriverDebts debts={owed} storeId={storeId} userId={user.id} permissions={permissions} saving={saving} act={act} cashReady={() => (session ? true : (setNeedCash(true), false))} />}
+
       {tours.length === 0 && <p style={{ color: "var(--color-text-muted)" }}>{t("grossiste.tours.empty")}</p>}
       {tours.map((tour) => (
         <button
           key={tour.id}
           type="button"
-          style={{ ...secondaryButtonStyle, display: "flex", justifyContent: "space-between", gap: 8, textAlign: "left" }}
+          style={{ ...secondaryButtonStyle, display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, textAlign: "left" }}
           onClick={() => {
             setSelected(tour.id);
             setSale(null);
