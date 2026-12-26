@@ -14,7 +14,7 @@ import {
   registerSaleHook,
 } from "../../services/saleExtensions";
 import { consumeStockFefo, ensureLocationsForStore } from "../../services/StockService";
-import { getSalonServiceVariantIds, SALON_MODULE_ID } from "./SalonService";
+import { getSalonServiceVariantIds, getServiceBase, SALON_MODULE_ID } from "./SalonService";
 
 // Produits consommés par une prestation (shampoing, teinture, savon de lavage…) : une fiche par prestation, quantités PAR
 // prestation réalisée, dans l'unité du produit. Toute vente de la prestation les sort du stock (réserve puis surface de
@@ -103,9 +103,19 @@ async function consumeServiceProducts(
   if (isRelayDevice()) return;
   const sold = new Map<number, number>();
   for (const i of sale.items) sold.set(i.variantId, (sold.get(i.variantId) ?? 0) + i.quantity);
-  const lines = await inChunks([...sold.keys()], (ids) =>
-    db.select().from(schema.salonServiceProducts).where(inArray(schema.salonServiceProducts.serviceVariantId, ids)),
-  );
+  const sheetsOf = (ids: number[]) =>
+    inChunks(ids, (chunk) => db.select().from(schema.salonServiceProducts).where(inArray(schema.salonServiceProducts.serviceVariantId, chunk)));
+  const own = await sheetsOf([...sold.keys()]);
+  // Un tarif par gabarit sans fiche à lui suit celle de sa prestation ; les mouvements restent au nom de ce qui est vendu.
+  const lines: typeof own = [];
+  for (const variantId of sold.keys()) {
+    let sheet = own.filter((l) => l.serviceVariantId === variantId);
+    if (sheet.length === 0) {
+      const base = await getServiceBase(db, variantId);
+      if (base != null) sheet = await sheetsOf([base]);
+    }
+    lines.push(...sheet.map((l) => ({ ...l, serviceVariantId: variantId })));
+  }
   if (lines.length === 0) return;
   const locations = await ensureLocationsForStore(db, sale.storeId);
   for (const line of lines) {

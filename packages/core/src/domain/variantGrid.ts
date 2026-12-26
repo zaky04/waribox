@@ -29,6 +29,16 @@ interface VariantLike {
   parentVariantId?: number | null;
 }
 
+/** Gabarit d'une variante de tarif (lavage auto), ou "". */
+export function sizeLabel(attributes: string | null | undefined): string {
+  try {
+    const { gabarit } = JSON.parse(attributes ?? "{}") as { gabarit?: unknown };
+    return typeof gabarit === "string" ? gabarit : "";
+  } catch {
+    return "";
+  }
+}
+
 export function variantPresentation(variant: VariantLike): string {
   try {
     return (JSON.parse(variant.attributes ?? "{}") as { presentation?: string }).presentation ?? "";
@@ -43,7 +53,7 @@ export function variantFullName(variant: VariantLike, productName: string): stri
     return presentation ? `${productName} (${presentation})` : productName;
   }
   // Taille / couleur : « Chemise (M / Rouge) » ; les autres attributs gardent leur forme historique.
-  const grid = gridLabel(variant.attributes);
+  const grid = gridLabel(variant.attributes) || sizeLabel(variant.attributes);
   if (grid) return `${productName} (${grid})`;
   const attrs = variant.attributes && variant.attributes !== "{}" ? ` (${variant.attributes})` : "";
   return `${productName}${attrs}`;
@@ -51,7 +61,7 @@ export function variantFullName(variant: VariantLike, productName: string): stri
 
 // Nom porté sur la vente, son ticket et la facture certifiée : la case taille/couleur ou la présentation sont précisées.
 export function variantDisplayName(variant: VariantLike, productName: string): string {
-  return variant.parentVariantId == null && !gridLabel(variant.attributes) ? productName : variantFullName(variant, productName);
+  return variant.parentVariantId == null && !gridLabel(variant.attributes) && !sizeLabel(variant.attributes) ? productName : variantFullName(variant, productName);
 }
 
 const LETTER_SIZES = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "4XL", "5XL"];

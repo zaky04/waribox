@@ -1009,7 +1009,11 @@
       "wash_ticket_update": "Prestations ou laveur d'un véhicule modifiés",
       "grossiste_tour_repayment": "Dette encaissée en tournée",
       "set_salon_service_products": "Produits d'une prestation modifiés",
-      "remind_salon_appointment": "Rappel de rendez-vous préparé"
+      "remind_salon_appointment": "Rappel de rendez-vous préparé",
+      "save_wash_size": "Gabarit de véhicule ajouté",
+      "remove_wash_size": "Gabarit de véhicule retiré",
+      "set_wash_size_price": "Tarif par gabarit modifié",
+      "set_wash_loyalty": "Lavage offert réglé"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -7808,7 +7812,12 @@
       "prepaidRefund": "Ce véhicule est payé : remboursez d'abord toute la vente, puis annulez.",
       "alreadyPaid": "Ce véhicule est déjà encaissé.",
       "reason": "Indiquez le motif de l'annulation.",
-      "reduceNeedsManager": "Le lavage a commencé : seul un responsable peut retirer ou remplacer une prestation."
+      "reduceNeedsManager": "Le lavage a commencé : seul un responsable peut retirer ou remplacer une prestation.",
+      "washerTwice": "Ce laveur est déjà sur le véhicule.",
+      "shares": "Indiquez la part de chaque laveur, pour un total de 100 %, ou aucune (parts égales).",
+      "sizeExists": "Ce gabarit existe déjà.",
+      "sizeNotFound": "Gabarit introuvable.",
+      "freeEvery": "Indiquez un nombre entier de 2 à 100, ou 0 pour arrêter."
     },
     "queue": {
       "title": "File des véhicules",
@@ -7843,10 +7852,22 @@
       "cancelReason": "Motif de l'annulation",
       "confirmCancel": "Confirmer l'annulation",
       "back": "Retour",
-      "cancelNeedsManager": "Lavage commencé : seul un responsable peut l'annuler."
+      "cancelNeedsManager": "Lavage commencé : seul un responsable peut l'annuler.",
+      "washers": "Laveurs",
+      "addWasher": "Ajouter un laveur…",
+      "share": "Part (%)",
+      "shareOf": "Part de {{name}} en %",
+      "sharesHint": "Parts vides : la commission se partage à égalité.",
+      "removeWasher": "Retirer {{name}}",
+      "size": "Gabarit",
+      "noSize": "— Non précisé —",
+      "freeNow": "Ce lavage est offert (fidélité)",
+      "loyalty": "Fidélité : {{paid}} lavage(s) payé(s), offert au {{every}}ᵉ",
+      "freeBadge": "Offert : {{amount}}"
     },
     "receipt": {
-      "vehicle": "Véhicule : {{vehicle}}"
+      "vehicle": "Véhicule : {{vehicle}}",
+      "free": "Lavage offert (fidélité)"
     },
     "report": {
       "title": "Bilan du jour",
@@ -7860,6 +7881,24 @@
       "afterStart": "après le début du lavage",
       "byWasher": "Par laveur",
       "washerLine": "{{name}} : {{count}} lavé(s), {{amount}} encaissé(s)"
+    },
+    "sizes": {
+      "title": "Tarifs par gabarit",
+      "hint": "Ajoutez vos gabarits (moto, berline, 4×4…), puis donnez leur prix sur chaque prestation. Sans prix, le prix de la prestation s'applique.",
+      "name": "Nouveau gabarit",
+      "add": "Ajouter",
+      "remove": "Retirer le gabarit {{name}}",
+      "confirmRemove": "Retirer le gabarit « {{name}} » et ses tarifs ?",
+      "editPrices": "Tarifs par gabarit",
+      "pricesOf": "Tarifs de « {{name}} »",
+      "priceFor": "Prix pour {{name}}",
+      "samePrice": "Prix de la prestation"
+    },
+    "loyalty": {
+      "title": "Lavage offert",
+      "hint": "Tous les N lavages payés d'un même véhicule (immatriculation, sinon client), le Nᵉ est offert : une unité de la prestation la plus chère. Le compte commence à l'activation ; le laveur garde sa commission.",
+      "every": "Offrir le Nᵉ lavage (0 = non)",
+      "saved": "Programme enregistré."
     }
   },
   "volaille": {

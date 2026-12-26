@@ -1,4 +1,4 @@
-import { getAuthorizedUnitPrices, getSalePrepayment, getStockExemptVariants, runSaleExtensions, runSaleHooks } from "./saleExtensions";
+import { getAuthorizedUnitPrices, getGrantedDiscounts, getSalePrepayment, getStockExemptVariants, runSaleExtensions, runSaleHooks } from "./saleExtensions";
 import { creditDueDate } from "./creditRules";
 import { roundMoney } from "../domain/money";
 import { computeTaxAmount, saleTaxTotal } from "../domain/tax";
@@ -138,6 +138,11 @@ export async function computeUnauthorizedDiscountForItems(
     invoiceDiscount,
     invoicePromoPercent,
   });
+}
+
+async function withoutGrantedDiscounts(db: Database, input: CreateSaleInput) {
+  const granted = await getGrantedDiscounts(db, input.extensions, input.items);
+  return input.items.map((item, i) => (granted[i] ? { ...item, discount: Math.max(0, (item.discount ?? 0) - granted[i]!) } : item));
 }
 
 export async function createSale(db: Database, input: CreateSaleInput, actingPermissions: PermissionSet) {
@@ -287,7 +292,13 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
     // (ou de l'échange de points de fidélité) sans l'approbation d'un
     // responsable : on compare le prix vendu au catalogue et la remise aux
     // promotions réellement en cours, côté serveur (jamais sur la foi de l'écran).
-    const unauthorizedDiscount = await computeUnauthorizedDiscountForItems(db, settings, input.items, input.discount ?? 0, customerId);
+    const unauthorizedDiscount = await computeUnauthorizedDiscountForItems(
+      db,
+      settings,
+      await withoutGrantedDiscounts(db, input),
+      input.discount ?? 0,
+      customerId,
+    );
     let discountApprovedBy: number | null = null;
     if (unauthorizedDiscount > 0) {
       discountApprovedBy = await checkApproval(db, {

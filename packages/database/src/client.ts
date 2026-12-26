@@ -2212,6 +2212,49 @@ export const MIGRATIONS: Migration[] = [
     id: 135,
     statements: ["ALTER TABLE salon_appointments ADD COLUMN reminded_at TEXT"],
   },
+  {
+    // Lavage : plusieurs laveurs par véhicule. `share` en pourcentage, NULL = parts égales.
+    id: 137,
+    statements: [
+      `CREATE TABLE wash_ticket_washers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ticket_id INTEGER NOT NULL REFERENCES wash_tickets(id),
+        staff_id INTEGER NOT NULL REFERENCES salon_staff(id),
+        share REAL,
+        UNIQUE(ticket_id, staff_id)
+      )`,
+      "INSERT INTO wash_ticket_washers (ticket_id, staff_id) SELECT id, staff_id FROM wash_tickets WHERE staff_id IS NOT NULL",
+    ],
+  },
+  {
+    // Lavage : tarifs par gabarit (une variante de la prestation par gabarit).
+    id: 138,
+    statements: [
+      `CREATE TABLE wash_sizes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        is_active INTEGER NOT NULL DEFAULT 1
+      )`,
+      `CREATE TABLE wash_size_prices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        service_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        size_id INTEGER NOT NULL REFERENCES wash_sizes(id),
+        variant_id INTEGER NOT NULL UNIQUE REFERENCES product_variants(id),
+        UNIQUE(service_variant_id, size_id)
+      )`,
+      "ALTER TABLE wash_tickets ADD COLUMN size_id INTEGER REFERENCES wash_sizes(id)",
+    ],
+  },
+  {
+    // Lavage : Nᵉ lavage offert (0 = pas de programme).
+    id: 139,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN wash_free_every INTEGER NOT NULL DEFAULT 0",
+      // Dernière vente avant l'activation : les lavages plus anciens n'ouvrent pas de droit.
+      "ALTER TABLE business_settings ADD COLUMN wash_free_after_sale_id INTEGER",
+      "ALTER TABLE wash_tickets ADD COLUMN free_amount REAL",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

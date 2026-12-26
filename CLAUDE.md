@@ -581,8 +581,20 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   ([serviceCheckout.ts](packages/core/src/modules/salon/serviceCheckout.ts), partagé avec le rendez-vous du salon) +
   extension `lavage` qui relit le ticket dans la transaction. Les produits consommés par prestation du salon valent aussi
   pour le lavage. L'immatriculation figure sur le ticket de caisse ; un véhicule
-  déjà venu préremplit le client. Maître seulement (tables hors instantané). Limites : un seul laveur par véhicule (pas de
-  partage de commission), pas de tarif par gabarit (une prestation par gabarit), pas de fidélité « Nᵉ lavage offert ».
+  déjà venu préremplit le client. Maître seulement (tables hors instantané).
+  **Plusieurs laveurs** (migration 137, `wash_ticket_washers` ; `wash_tickets.staff_id` = le premier) : parts égales, ou
+  toutes saisies et totalisant 100 %. Chaque laveur touche **son propre taux sur sa part** (une écriture de commission par
+  laveur ; le dernier absorbe l'arrondi). Le bilan du jour compte le véhicule à chacun et partage l'encaissé.
+  **Tarif par gabarit** (migration 138, `WashSizes.ts`, écran Prestations) : un tarif = une **variante** de la prestation
+  (`attributes.gabarit`, affichée « Lavage (4x4) ») ; le service choisit la variante d'après le gabarit du ticket. Taux de
+  commission et fiche de produits : ceux de la prestation de base sauf réglage propre (`registerServiceBase`). Fixer un tarif
+  exige `edit_product_prices` et l'approbation prix. Baisser le montant après le début exige `approve_actions`.
+  **Nᵉ lavage offert** (migration 139, `WashLoyalty.ts`, réglage `manage_settings`, 0 = non) : compte recalculé depuis les
+  tickets payés (immatriculation, sinon client), à partir de l'activation ; un lavage entièrement remboursé ne compte pas.
+  Offert = une unité de la prestation la plus chère, sans approbation (`registerGrantedDiscount`, neutre,
+  saleExtensions.ts : le service relit le droit, toute autre remise reste contrôlée) ; le laveur garde sa commission sur le
+  prix normal. Limites : l'écran Ventes ne vend que le prix de base, sans fidélité ; écarts d'un franc possibles sur les
+  bases de commission partagées.
   **Contrôles d'argent** (migration 84) : annuler exige un **motif**, et `approve_actions` dès que le lavage a commencé
   (`started_at`, jamais effacé, même remis en attente). Après le début, retirer ou remplacer une prestation exige le même
   droit ; toute correction de prestations ou de laveur est journalisée (`wash_ticket_update`). Un **paiement d'avance**

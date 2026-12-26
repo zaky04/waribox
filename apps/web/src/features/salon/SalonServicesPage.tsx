@@ -1,15 +1,20 @@
 import {
   createSalonService,
+  getSettings,
   getStockExemptVariants,
   hasPermission,
   listAllVariants,
   listProducts,
   listSalonServices,
   listServiceProducts,
+  listWashSizePrices,
+  listWashSizes,
   setServiceProducts,
   updateSalonService,
   type SalonServiceEntry,
   type ServiceProduct,
+  type WashSize,
+  type WashSizePrice,
 } from "@gestion-boutique/core";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +23,7 @@ import { cardStyle, inputStyle, pageStyle, primaryButtonStyle, secondaryButtonSt
 import { formatMoney } from "../../lib/format";
 import { unitLabel } from "../../lib/unitLabel";
 import { variantDisplayName } from "../../lib/variantLabel";
+import { WashLoyaltyCard, WashSizesCard, WashSizePricesForm } from "../lavage/WashTariffs";
 import { useApproval } from "../approval/ApprovalProvider";
 import { useAuth } from "../auth/useAuth";
 
@@ -47,10 +53,22 @@ export function SalonServicesPage() {
   // Prestation dont on corrige les produits consommés.
   const [sheet, setSheet] = useState<{ service: SalonServiceEntry; lines: { variantId: string; quantity: string }[] } | null>(null);
 
+  // Lavage auto seulement : tarifs par gabarit et lavage offert.
+  const [isWash, setIsWash] = useState(false);
+  const [sizes, setSizes] = useState<WashSize[]>([]);
+  const [sizePrices, setSizePrices] = useState<WashSizePrice[]>([]);
+  const [pricing, setPricing] = useState<SalonServiceEntry | null>(null);
+
   const refresh = useCallback(async () => {
     const [list, consumed, products, variants] = await Promise.all([listSalonServices(db), listServiceProducts(db), listProducts(db), listAllVariants(db)]);
     const exempt = await getStockExemptVariants(db, variants.map((v) => v.id));
-    setServices(list);
+    setServices(list.filter((s) => !s.sizeName));
+    const wash = (await getSettings(db)).sectorType === "lavage";
+    setIsWash(wash);
+    if (wash) {
+      setSizes(await listWashSizes(db));
+      setSizePrices(await listWashSizePrices(db));
+    }
     setSheets(consumed);
     setStocked(
       variants
@@ -71,6 +89,7 @@ export function SalonServicesPage() {
   const openSheet = (service: SalonServiceEntry) => {
     const lines = linesOf(service).map((l) => ({ variantId: String(l.variantId), quantity: String(l.quantity) }));
     setEditing(null);
+    setPricing(null);
     setError(null);
     setSheet({ service, lines: lines.length ? lines : [EMPTY_LINE] });
   };
@@ -97,6 +116,7 @@ export function SalonServicesPage() {
 
   const open = (service: SalonServiceEntry | null) => {
     setSheet(null);
+    setPricing(null);
     setEditing(service ? service.variantId : "new");
     setForm(service ? { name: service.name, price: String(service.price), duration: String(service.durationMinutes) } : EMPTY);
     setError(null);
@@ -124,7 +144,19 @@ export function SalonServicesPage() {
     <main style={pageStyle}>
       <h2>{t("salon.services.title")}</h2>
       <p style={{ color: "var(--color-text-muted)" }}>{t("salon.services.hint")}</p>
-      {canEdit && editing === null && sheet === null && (
+      {pricing && (
+        <WashSizePricesForm
+          service={pricing}
+          sizes={sizes}
+          prices={sizePrices}
+          onClose={() => setPricing(null)}
+          onSaved={async () => {
+            setPricing(null);
+            await refresh();
+          }}
+        />
+      )}
+      {canEdit && editing === null && sheet === null && pricing === null && (
         <button type="button" style={primaryButtonStyle} onClick={() => open(null)}>
           {t("salon.services.new")}
         </button>
@@ -224,7 +256,16 @@ export function SalonServicesPage() {
               {services.map((s) => (
                 <tr key={s.variantId}>
                   <td style={tdStyle}>{s.name}</td>
-                  <td style={tdStyle}>{formatMoney(s.price)}</td>
+                  <td style={tdStyle}>
+                    {formatMoney(s.price)}
+                    {sizePrices
+                      .filter((p) => p.serviceVariantId === s.variantId)
+                      .map((p) => (
+                        <div key={p.sizeId} style={{ color: "var(--color-text-muted)", fontSize: 13 }}>
+                          {sizes.find((z) => z.id === p.sizeId)?.name} : {formatMoney(p.price)}
+                        </div>
+                      ))}
+                  </td>
                   <td style={tdStyle}>{t("salon.services.minutes", { count: s.durationMinutes })}</td>
                   <td style={tdStyle}>
                     {linesOf(s).length === 0 ? (
@@ -247,6 +288,20 @@ export function SalonServicesPage() {
                         <button type="button" style={secondaryButtonStyle} onClick={() => openSheet(s)}>
                           {t("salon.services.editProducts")}
                         </button>
+                        {isWash && sizes.length > 0 && hasPermission(user?.permissions ?? {}, "edit_product_prices") && (
+                          <button
+                            type="button"
+                            style={secondaryButtonStyle}
+                            onClick={() => {
+                              setEditing(null);
+                              setSheet(null);
+                              setPricing(s);
+                              window.scrollTo(0, 0);
+                            }}
+                          >
+                            {t("lavage.sizes.editPrices")}
+                          </button>
+                        )}
                       </div>
                     )}
                   </td>
@@ -256,6 +311,8 @@ export function SalonServicesPage() {
           </table>
         </div>
       )}
+      {isWash && <WashSizesCard sizes={sizes} canEdit={canEdit} onChanged={refresh} />}
+      {isWash && <WashLoyaltyCard />}
     </main>
   );
 }

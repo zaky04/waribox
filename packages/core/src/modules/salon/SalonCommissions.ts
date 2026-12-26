@@ -40,51 +40,63 @@ async function lineBase(db: Database, sale: Sale, item: SaleItem): Promise<numbe
   return roundMoney(item.total * invoiceDiscountFactor(sale.discount, itemsTotal));
 }
 
-/** Écrit la commission d'une ligne de vente (à appeler dans une transaction). */
-export async function recordCommission(db: Database, input: { sale: Sale; item: SaleItem; staff: SalonStaff }): Promise<void> {
-  const { sale, item, staff } = input;
-  const base = await lineBase(db, sale, item);
-  await db.insert(schema.salonCommissionEntries).values({
-    storeId: sale.storeId!,
-    staffId: staff.id,
-    saleId: sale.id,
-    saleItemId: item.id,
-    variantId: item.variantId,
-    quantity: item.quantity,
-    baseAmount: base,
-    commission: await commissionOf(db, staff, item.variantId, base, item.quantity),
-    createdAt: sale.createdAt,
-  });
+/** Écrit les commissions d'une ligne de vente, partagées entre ceux qui l'ont faite (à appeler dans une transaction). */
+export async function recordCommission(
+  db: Database,
+  input: { sale: Sale; item: SaleItem; shares: { staff: SalonStaff; share: number }[]; extraBase?: number },
+): Promise<void> {
+  const { sale, item, shares } = input;
+  const base = roundMoney((await lineBase(db, sale, item)) + (input.extraBase ?? 0));
+  let given = 0;
+  for (const [index, { staff, share }] of shares.entries()) {
+    // Le dernier prend le reste : les bases s'additionnent exactement à la ligne.
+    const part = index === shares.length - 1 ? roundMoney(base - given) : roundMoney(base * share);
+    given = roundMoney(given + part);
+    await db.insert(schema.salonCommissionEntries).values({
+      storeId: sale.storeId!,
+      staffId: staff.id,
+      saleId: sale.id,
+      saleItemId: item.id,
+      variantId: item.variantId,
+      quantity: item.quantity * share,
+      baseAmount: part,
+      commission: await commissionOf(db, staff, item.variantId, part, item.quantity * share),
+      createdAt: sale.createdAt,
+    });
+  }
 }
 
 // Reprend la commission d'une ligne au prorata de ce qui en a été remboursé, tous remboursements confondus (le dernier
-// absorbe les arrondis). Sans commission sur la ligne : rien.
+// absorbe les arrondis), pour chacun de ceux qui l'ont faite. Sans commission sur la ligne : rien.
 async function reverseCommission(db: Database, saleItemId: number, refundId: number, createdAt?: string): Promise<void> {
-  const entries = await db.select().from(schema.salonCommissionEntries).where(eq(schema.salonCommissionEntries.saleItemId, saleItemId));
-  const earned = entries.find((e) => e.refundId == null);
-  if (!earned) return;
+  const all = await db.select().from(schema.salonCommissionEntries).where(eq(schema.salonCommissionEntries.saleItemId, saleItemId));
+  if (all.length === 0) return;
+  const item = (await db.select({ quantity: schema.saleItems.quantity }).from(schema.saleItems).where(eq(schema.saleItems.id, saleItemId)).get())!;
   const refunded = await db
     .select({ quantity: schema.refundItems.quantity })
     .from(schema.refundItems)
     .where(eq(schema.refundItems.saleItemId, saleItemId));
-  const ratio = Math.min(1, refunded.reduce((sum, r) => sum + r.quantity, 0) / earned.quantity);
-  const reversals = entries.filter((e) => e.refundId != null);
-  // Ce qui reste à reprendre = part remboursée de l'acquis, moins les reprises déjà écrites (négatives).
-  const rest = (pick: (e: (typeof entries)[number]) => number) => roundMoney(pick(earned) * ratio + reversals.reduce((sum, e) => sum + pick(e), 0));
-  const quantity = rest((e) => e.quantity);
-  if (quantity <= 0) return;
-  await db.insert(schema.salonCommissionEntries).values({
-    storeId: earned.storeId,
-    staffId: earned.staffId,
-    saleId: earned.saleId,
-    saleItemId,
-    variantId: earned.variantId,
-    refundId,
-    quantity: -quantity,
-    baseAmount: -rest((e) => e.baseAmount),
-    commission: -rest((e) => e.commission),
-    ...(createdAt ? { createdAt } : {}),
-  });
+  const ratio = Math.min(1, refunded.reduce((sum, r) => sum + r.quantity, 0) / item.quantity);
+  for (const earned of all.filter((e) => e.refundId == null)) {
+    const reversals = all.filter((e) => e.refundId != null && e.staffId === earned.staffId);
+    // Ce qui reste à reprendre = part remboursée de l'acquis, moins les reprises déjà écrites (négatives).
+    const rest = (pick: (e: (typeof all)[number]) => number) => roundMoney(pick(earned) * ratio + reversals.reduce((sum, e) => sum + pick(e), 0));
+    // La quantité d'une part (un tiers de lavage) ne s'arrondit pas au centime.
+    const quantity = earned.quantity * ratio + reversals.reduce((sum, e) => sum + e.quantity, 0);
+    if (quantity <= 1e-9) continue;
+    await db.insert(schema.salonCommissionEntries).values({
+      storeId: earned.storeId,
+      staffId: earned.staffId,
+      saleId: earned.saleId,
+      saleItemId,
+      variantId: earned.variantId,
+      refundId,
+      quantity: -quantity,
+      baseAmount: -rest((e) => e.baseAmount),
+      commission: -rest((e) => e.commission),
+      ...(createdAt ? { createdAt } : {}),
+    });
+  }
 }
 
 registerRefundExtension(SALON_MODULE_ID, async ({ db, refundId, lines }) => {
@@ -153,7 +165,7 @@ export async function assignServiceStaff(
     const existing = await db.select().from(schema.salonCommissionEntries).where(eq(schema.salonCommissionEntries.saleItemId, item.id));
     if (!sale || existing.length > 0) throw new Error(t("salon.errors.alreadyAssigned"));
     const staff = await getStaffOfStore(db, input.staffId, sale.storeId!);
-    await recordCommission(db, { sale, item, staff });
+    await recordCommission(db, { sale, item, shares: [{ staff, share: 1 }] });
     // Déjà remboursée en partie : la commission correspondante est reprise aussitôt, à la date du remboursement.
     const refunds = await db
       .select({ id: schema.refunds.id, createdAt: schema.refunds.createdAt })

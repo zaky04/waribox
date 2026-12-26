@@ -219,6 +219,10 @@ export const AUDIT_ACTIONS = [
   "upsert_gas_profile",
   "wash_ticket_status",
   "wash_ticket_update",
+  "save_wash_size",
+  "remove_wash_size",
+  "set_wash_size_price",
+  "set_wash_loyalty",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

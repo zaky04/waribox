@@ -41,6 +41,9 @@ export const businessSettings = sqliteTable("business_settings", {
   aubergePassageVariantId: integer("auberge_passage_variant_id"),
   // Indicatif pays (ex: "225") utilisé pour compléter les numéros locaux des
   // clients lors de la génération d'un lien wa.me (voir lib/whatsapp.ts).
+  // Lavage auto : tous les N lavages un offert (0 = non), à compter des ventes qui suivent `washFreeAfterSaleId`.
+  washFreeEvery: integer("wash_free_every").notNull().default(0),
+  washFreeAfterSaleId: integer("wash_free_after_sale_id"),
   whatsappCountryCode: text("whatsapp_country_code"),
   // Pays du commerce (ISO) : indicatif ajouté aux numéros enregistrés en format national.
   country: text("country"),
