@@ -339,6 +339,7 @@ export interface TaxReportData {
   to: string;
   totalTaxCollected: number;
   salesTaxTotal: number;
+  serviceTaxTotal: number;
   refundsTaxTotal: number;
   taxableRevenue: number;
   byDay: { date: string; taxCollected: number }[];
@@ -348,7 +349,8 @@ export function buildTaxReportPdf(data: TaxReportData): Blob {
   const rows = data.byDay.map((d) => [d.date, formatAmountPlain(d.taxCollected)]);
   return buildReportPdf(
     t("documents.reports.tax.title"),
-    t("documents.reports.tax.subtitle", {
+    t(data.serviceTaxTotal !== 0 ? "documents.reports.tax.subtitleWithServices" : "documents.reports.tax.subtitle", {
+      serviceTaxTotal: formatAmountPlain(data.serviceTaxTotal),
       from: data.from,
       to: data.to,
       salesTaxTotal: formatAmountPlain(data.salesTaxTotal),

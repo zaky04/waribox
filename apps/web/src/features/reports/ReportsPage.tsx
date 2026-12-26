@@ -616,6 +616,12 @@ export function ReportsPage() {
               <span style={{ color: "var(--color-text-muted)" }}>{t("reports.salesTax")}</span>
               <strong style={{ fontSize: 22 }}>{formatAmount(taxSummary.salesTaxTotal)}</strong>
             </div>
+            {taxSummary.serviceTaxTotal !== 0 && (
+              <div style={cardStyle}>
+                <span style={{ color: "var(--color-text-muted)" }}>{t("reports.serviceTax")}</span>
+                <strong style={{ fontSize: 22 }}>{formatAmount(taxSummary.serviceTaxTotal)}</strong>
+              </div>
+            )}
             <div style={cardStyle}>
               <span style={{ color: "var(--color-text-muted)" }}>{t("reports.refundedTax")}</span>
               <strong style={{ fontSize: 22 }}>{formatAmount(taxSummary.refundsTaxTotal)}</strong>

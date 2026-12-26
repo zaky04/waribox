@@ -99,6 +99,9 @@ export interface EarnPointsInput {
   customerId: number;
   amount: number;
   saleId?: number;
+  // Ticket de service : ses numéros se recouvrent avec ceux des ventes (vente n°1 et ticket n°1), la raison les
+  // sépare — sinon rembourser la vente reprenait aussi les points du ticket.
+  serviceOrderId?: number;
   ratio: number;
   // Voir le commentaire sur RedeemPointsInput.syncId.
   syncId?: string;
@@ -140,8 +143,8 @@ export async function earnPoints(db: Database, input: EarnPointsInput) {
       syncId: input.syncId ?? crypto.randomUUID(),
       customerId: input.customerId,
       pointsDelta: points,
-      reason: "purchase",
-      referenceId: input.saleId,
+      reason: input.serviceOrderId != null ? SERVICE_ORDER_EARN : "purchase",
+      referenceId: input.serviceOrderId ?? input.saleId,
     })
     .returning()
     .get();
@@ -156,6 +159,48 @@ export async function earnPoints(db: Database, input: EarnPointsInput) {
     .run();
 
   return transaction;
+}
+
+// Raisons des points d'un ticket de service (`reference_id` = id du ticket) : jamais 'purchase' / 'refund_reversal',
+// qui désignent une vente.
+export const SERVICE_ORDER_EARN = "service_order";
+export const SERVICE_ORDER_CANCEL = "service_order_cancel";
+
+/**
+ * Ticket annulé : les points qu'il a fait gagner sont repris. Même règle que le remboursement d'une vente : le solde
+ * ne devient jamais négatif (des points déjà dépensés), le cumul à vie diminue de la totalité. Pas de transaction
+ * propre. Renvoie les points repris.
+ */
+export async function reverseServiceOrderPoints(db: Database, serviceOrderId: number): Promise<number> {
+  const rows = (
+    await db.select().from(schema.loyaltyTransactions).where(eq(schema.loyaltyTransactions.referenceId, serviceOrderId))
+  ).filter((r) => r.reason === SERVICE_ORDER_EARN || r.reason === SERVICE_ORDER_CANCEL);
+  // Par client crédité : celui du ticket a pu être corrigé depuis.
+  const byCustomer = new Map<number, number>();
+  for (const r of rows) byCustomer.set(r.customerId, (byCustomer.get(r.customerId) ?? 0) + r.pointsDelta);
+  let reversed = 0;
+  for (const [customerId, points] of byCustomer) {
+    if (points <= 0.005) continue;
+    const customer = await db.select().from(schema.customers).where(eq(schema.customers.id, customerId)).get();
+    if (!customer) continue;
+    await db.insert(schema.loyaltyTransactions).values({
+      syncId: crypto.randomUUID(),
+      customerId,
+      pointsDelta: -points,
+      reason: SERVICE_ORDER_CANCEL,
+      referenceId: serviceOrderId,
+    });
+    await db
+      .update(schema.customers)
+      .set({
+        loyaltyPoints: Math.max(0, customer.loyaltyPoints - points),
+        lifetimeLoyaltyPoints: Math.max(0, customer.lifetimeLoyaltyPoints - points),
+      })
+      .where(eq(schema.customers.id, customerId))
+      .run();
+    reversed += points;
+  }
+  return reversed;
 }
 
 export interface AdjustPointsInput {

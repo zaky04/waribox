@@ -335,6 +335,17 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   ([garmentLabels.ts](packages/printer/src/garmentLabels.ts)), code-barres CODE128 du `tag_code` — ESC/POS (une étiquette
   coupée par pièce, `EscPosBuilder.barcode128`) ou planche A4 PDF 3×8 ; à l'enregistrement du ticket et en réimpression
   depuis Suivi. Les anciennes pièces sans code n'ont pas d'étiquette.
+  **Points de fidélité** : un ticket les écrit avec la raison `service_order` (`service_order_cancel` à l'annulation),
+  `reference_id` = id du ticket ; `purchase` / `refund_reversal` désignent une VENTE (les numéros se recouvrent). Migration 89
+  (reclasse les anciennes lignes, rend les points repris à tort, reprend ceux des tickets déjà annulés).
+  **TVA** : `getTaxCollected` ajoute les tickets non annulés, à leur date de dépôt (`serviceTaxTotal`, comme le bilan) ; le
+  compte de résultat ne retire des ventes que `salesTaxTotal - refundsTaxTotal` (celle des tickets est déjà hors
+  `serviceRevenue`). **Prix saisi à la main** : une ligne libre au nom d'un tarif actif (accents, casse et espaces ignorés)
+  est tenue à ce tarif (`findNamedTariffPrice`) ; les autres restent libres à la saisie. Baisser ensuite un prix, encaissé
+  ou non, demande l'approbation « remise ». **FNE : les tickets ne sont jamais certifiés** (écrit dans Paramètres → FNE) :
+  le contrat certifie une facture définitive, sans clé d'idempotence ni correction de prix (avoir par quantité seulement),
+  or un ticket se corrige et s'annule ; le moment de certification reste à décider. Limites : corriger le prix d'une ligne
+  ne recalcule pas les points ; une ligne libre sous un autre nom n'a pas de prix de référence.
 - **Boulangerie** ([BakeryService.ts](packages/core/src/modules/bakery/BakeryService.ts), onglets Commandes spéciales / Recettes /
   Production / Fin de journée) : une **recette** = un produit fini (variante) + ingrédients PAR FOURNÉE + pièces par fournée + jours de vente.
   `completeProduction` (transaction propre, non réentrante) vérifie TOUS les ingrédients en réserve avant de toucher au stock

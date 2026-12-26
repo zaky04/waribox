@@ -5877,3 +5877,25 @@ initiales du commerce découpées sur les espaces.
 Vérifié : build web ; dans le navigateur à 375, 768, 812 × 375 et 1280 px : menu, Échap, appui à côté, Retour et Suivant,
 défilement. Non essayé : le bouton Retour sur un appareil Android (ni compilation Kotlin), l’application installée.
 Retour change d’écran même si une fenêtre est ouverte dessus : elle se ferme avec l’écran.
+
+## 2026-12-26 — Pressing : points de fidélité, TVA et prix saisis à la main
+
+Audit métier. Trois défauts confirmés par test : les points d’un ticket étaient écrits comme ceux de la vente de même
+numéro (rembourser la vente n°1 retirait 510 points au lieu de 10) ; annuler un ticket ne reprenait pas ses points ;
+Rapports → TVA ignorait la TVA des tickets (0 au lieu de 7 627 pour 50 000 à 18 %), le bilan la comptait. Corrigé :
+raisons `service_order` / `service_order_cancel` ; migration 89 pour les lignes déjà écrites (ticket reconnu par le journal
+« ticket créé » de la même seconde, à défaut par le client), points repris à tort rendus, tickets déjà annulés repris ;
+`getTaxCollected` avec les tickets, compte de résultat ajusté pour ne pas retirer deux fois. Synchro : rien à changer aux
+événements (les points d’un ticket sont calculés par chaque appareil, le Maître fait foi par l’instantané des clients) ;
+la migration passe sur chaque appareil.
+
+Lecture du code : un prix saisi à la main était libre. Une ligne au nom d’un tarif actif est maintenant tenue à ce tarif, et
+baisser un prix après la saisie demande l’approbation « remise ». Les autres saisies libres restent libres.
+
+FNE : les tickets restent non certifiés (voir CLAUDE.md), signalé dans Paramètres → FNE. À décider avec le commerçant :
+certifier au dépôt, au retrait ou au paiement complet.
+
+Vérifié : `ServiceOrdersMoney.test.ts` (10 tests, chacun des correctifs retiré fait échouer), suite complète. Non vérifié :
+écrans dans le navigateur, migration sur une vraie base de commerçant, deux appareils physiques. Constaté et non corrigé :
+le rattrapage de `lifetime_loyalty_points` (`MIGRATION_SQL`, rejoué à chaque démarrage) redonne le cumul d’un client dont
+tous les achats ont été remboursés.

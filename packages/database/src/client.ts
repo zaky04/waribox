@@ -2194,6 +2194,65 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  {
+    // Points des tickets de service : enregistrés comme ceux d'une vente de même numéro (raison 'purchase'). Ils prennent
+    // la raison 'service_order' ; les points repris à tort en remboursant la vente de même numéro sont rendus.
+    id: 89,
+    statements: [
+      // Écrits dans la même transaction que le journal « ticket créé » : l'heure les désigne, même rejoués par le Maître.
+      // Une vente de même numéro faite au même moment : le montant départage (points ≈ total du ticket × taux).
+      `UPDATE loyalty_transactions SET reason = 'service_order' WHERE id IN (
+        SELECT (SELECT lt.id FROM loyalty_transactions lt
+                WHERE lt.reason = 'purchase' AND lt.reference_id = a.entity_id
+                  AND ABS(strftime('%s', lt.created_at) - strftime('%s', a.created_at)) <= 5
+                ORDER BY (lt.customer_id = o.customer_id) DESC,
+                  ABS(lt.points_delta - o.total * COALESCE((SELECT loyalty_points_ratio FROM business_settings WHERE id = 1), 0)),
+                  ABS(strftime('%s', lt.created_at) - strftime('%s', a.created_at)), lt.id LIMIT 1)
+        FROM audit_log a JOIN service_orders o ON o.id = a.entity_id WHERE a.action = 'create_service_order')`,
+      // Sans ligne de journal : un ticket de ce client porte ce numéro et aucune de ses ventes.
+      `UPDATE loyalty_transactions SET reason = 'service_order'
+        WHERE reason = 'purchase'
+          AND NOT EXISTS (SELECT 1 FROM sales s WHERE s.id = loyalty_transactions.reference_id AND s.customer_id = loyalty_transactions.customer_id)
+          AND EXISTS (SELECT 1 FROM service_orders o WHERE o.id = loyalty_transactions.reference_id AND o.customer_id = loyalty_transactions.customer_id)`,
+      // Trop repris = repris − (points de la vente × part remboursée).
+      `CREATE TABLE __loyalty_fix AS
+        SELECT lt.customer_id AS customer_id, lt.reference_id AS sale_id, ROUND(
+          -SUM(CASE WHEN lt.reason = 'refund_reversal' THEN lt.points_delta ELSE 0 END)
+          - SUM(CASE WHEN lt.reason = 'purchase' THEN lt.points_delta ELSE 0 END)
+            * MIN(1.0, (SELECT COALESCE(SUM(r.total), 0) FROM refunds r WHERE r.sale_id = lt.reference_id)
+                       / (SELECT s.total FROM sales s WHERE s.id = lt.reference_id)), 2) AS points
+        FROM loyalty_transactions lt
+        WHERE EXISTS (SELECT 1 FROM loyalty_transactions t WHERE t.reason = 'service_order' AND t.customer_id = lt.customer_id AND t.reference_id = lt.reference_id)
+          AND EXISTS (SELECT 1 FROM loyalty_transactions v WHERE v.reason = 'refund_reversal' AND v.customer_id = lt.customer_id AND v.reference_id = lt.reference_id)
+          AND EXISTS (SELECT 1 FROM sales s WHERE s.id = lt.reference_id AND s.customer_id = lt.customer_id AND s.total > 0)
+        GROUP BY lt.customer_id, lt.reference_id`,
+      "DELETE FROM __loyalty_fix WHERE points IS NULL OR points <= 0.01",
+      // Ligne positive 'refund_reversal' : le prochain remboursement de la vente repart du bon « déjà repris ».
+      `INSERT INTO loyalty_transactions (sync_id, customer_id, points_delta, reason, reference_id)
+        SELECT lower(hex(randomblob(16))), customer_id, points, 'refund_reversal', sale_id FROM __loyalty_fix`,
+      // Solde : on rend le trop repris sans dépasser ce que donne le grand livre (la reprise avait pu être bornée à 0).
+      `UPDATE customers SET
+          loyalty_points = MAX(loyalty_points, MIN(
+            loyalty_points + (SELECT SUM(points) FROM __loyalty_fix f WHERE f.customer_id = customers.id),
+            (SELECT COALESCE(SUM(points_delta), 0) FROM loyalty_transactions l WHERE l.customer_id = customers.id))),
+          lifetime_loyalty_points = lifetime_loyalty_points + (SELECT SUM(points) FROM __loyalty_fix f WHERE f.customer_id = customers.id)
+        WHERE id IN (SELECT customer_id FROM __loyalty_fix)`,
+      "DROP TABLE __loyalty_fix",
+      // Tickets déjà annulés : leurs points n'avaient pas été repris.
+      `CREATE TABLE __loyalty_cancel AS
+        SELECT lt.customer_id AS customer_id, lt.reference_id AS order_id, SUM(lt.points_delta) AS points
+        FROM loyalty_transactions lt JOIN service_orders o ON o.id = lt.reference_id
+        WHERE lt.reason = 'service_order' AND o.cancelled_at IS NOT NULL
+        GROUP BY lt.customer_id, lt.reference_id`,
+      `INSERT INTO loyalty_transactions (sync_id, customer_id, points_delta, reason, reference_id)
+        SELECT lower(hex(randomblob(16))), customer_id, -points, 'service_order_cancel', order_id FROM __loyalty_cancel`,
+      `UPDATE customers SET
+          loyalty_points = MAX(0, loyalty_points - (SELECT SUM(points) FROM __loyalty_cancel c WHERE c.customer_id = customers.id)),
+          lifetime_loyalty_points = MAX(0, lifetime_loyalty_points - (SELECT SUM(points) FROM __loyalty_cancel c WHERE c.customer_id = customers.id))
+        WHERE id IN (SELECT customer_id FROM __loyalty_cancel)`,
+      "DROP TABLE __loyalty_cancel",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

@@ -518,6 +518,7 @@
       },
       "heading": "Facturation électronique (FNE)",
       "hint": "Côte d'Ivoire — obligatoire depuis le 1er décembre 2025. Coquille activable : reste sans effet tant qu'aucune clé API DGI n'est saisie ci-dessous. Une vente se termine toujours immédiatement, même si la certification échoue ou est hors ligne.",
+      "serviceOrdersNotCertified": "Les tickets de service ne sont pas certifiés par la FNE : seules les ventes le sont. Pour une facture certifiée d'une prestation, établissez-la sur la plateforme FNE.",
       "enable": "Activer la FNE",
       "environment": "Environnement",
       "environmentTest": "Test (bac à sable DGI)",
@@ -1091,6 +1092,7 @@
     },
     "detailPair": "{{label}} : {{value}}",
     "detailKeys": {
+      "pointsReversed": "Points repris",
       "active": "Actif",
       "addedCells": "Cases ajoutées",
       "advance": "Avance",
@@ -2257,6 +2259,7 @@
     "cumulative": "Cumulé",
     "netTaxCollected": "TVA nette collectée",
     "salesTax": "TVA sur ventes",
+    "serviceTax": "TVA sur tickets de service",
     "refundedTax": "TVA remboursée",
     "taxableRevenue": "CA taxable (TTC net)",
     "taxByDay": "TVA collectée par jour",
@@ -2957,6 +2960,7 @@
       "tax": {
         "title": "Rapport TVA collectée",
         "subtitle": "Du {{from}} au {{to}} — TVA ventes : {{salesTaxTotal}} — TVA remboursée : {{refundsTaxTotal}} — TVA nette : {{totalTaxCollected}}",
+        "subtitleWithServices": "Du {{from}} au {{to}} — TVA ventes : {{salesTaxTotal}} — TVA tickets : {{serviceTaxTotal}} — TVA remboursée : {{refundsTaxTotal}} — TVA nette : {{totalTaxCollected}}",
         "columnDate": "Date",
         "columnTaxCollected": "TVA collectée",
         "excel": {
@@ -2964,6 +2968,7 @@
           "byDaySheet": "Par jour",
           "period": "Période",
           "salesTax": "TVA ventes",
+          "serviceTax": "TVA tickets de service",
           "refundsTax": "TVA remboursée",
           "netTax": "TVA nette collectée",
           "taxableRevenue": "CA taxable (TTC net)",
