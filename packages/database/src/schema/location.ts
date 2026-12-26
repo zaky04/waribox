@@ -37,6 +37,9 @@ export const locationBookings = sqliteTable("location_bookings", {
   rentalSaleId: integer("rental_sale_id"),
   chargesSaleId: integer("charges_sale_id"),
   note: text("note"),
+  deliveryFee: real("delivery_fee").notNull().default(0), // compris dans rentalTotal
+  setupFee: real("setup_fee").notNull().default(0), // installation, comprise dans rentalTotal
+  idDocument: text("id_document"), // facultative : sur le contrat seulement, jamais sur le ticket ni à l'audit
   createdBy: integer("created_by"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   departedAt: text("departed_at"),
@@ -61,7 +64,19 @@ export const locationReturns = sqliteTable("location_returns", {
   good: real("good").notNull().default(0),
   broken: real("broken").notNull().default(0),
   missing: real("missing").notNull().default(0),
+  repair: real("repair").notNull().default(0), // abîmé mais réparable : reste au stock, indisponible
+  repairFee: real("repair_fee").notNull().default(0), // réparation facturée au client à la clôture
   lateDays: integer("late_days").notNull().default(0),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+/** Sortie d'atelier d'un matériel en réparation : réparé (de nouveau disponible) ou irréparable (perte). */
+export const locationRepairOutcomes = sqliteTable("location_repair_outcomes", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  returnId: integer("return_id").notNull(),
+  repaired: real("repaired").notNull().default(0),
+  scrapped: real("scrapped").notNull().default(0),
   createdBy: integer("created_by"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });

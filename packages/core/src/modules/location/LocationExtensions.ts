@@ -51,10 +51,12 @@ export async function getServiceVariants(db: Database): Promise<number[]> {
       rental: schema.businessSettings.locationRentalVariantId,
       penalty: schema.businessSettings.locationPenaltyVariantId,
       damage: schema.businessSettings.locationDamageVariantId,
+      delivery: schema.businessSettings.locationDeliveryVariantId,
+      setup: schema.businessSettings.locationSetupVariantId,
     })
     .from(schema.businessSettings)
     .get();
-  return [row?.rental, row?.penalty, row?.damage].filter((id): id is number => id != null);
+  return [row?.rental, row?.penalty, row?.damage, row?.delivery, row?.setup].filter((id): id is number => id != null);
 }
 
 registerStockExemption(LOCATION_MODULE_ID, async (db, variantIds) => (await getServiceVariants(db)).filter((id) => variantIds.includes(id)));
@@ -78,11 +80,45 @@ export async function getOutQuantities(db: Database, storeId: number): Promise<M
   );
   const out = new Map<number, number>();
   for (const line of lines) {
-    const back = returns.filter((r) => r.lineId === line.id).reduce((n, r) => n + r.good + r.broken + r.missing, 0);
+    const back = returns.filter((r) => r.lineId === line.id).reduce((n, r) => n + r.good + r.broken + r.missing + r.repair, 0);
     const still = line.quantity - back;
     if (still > 1e-9) out.set(line.variantId, (out.get(line.variantId) ?? 0) + still);
   }
   return out;
+}
+
+/** Matériel parti en réparation et pas encore sorti d'atelier, par retour (le plus ancien d'abord). */
+export async function getOpenRepairs(db: Database, storeId: number) {
+  const returns = await db
+    .select({
+      returnId: schema.locationReturns.id,
+      variantId: schema.locationBookingLines.variantId,
+      bookingId: schema.locationBookings.id,
+      number: schema.locationBookings.number,
+      customerName: schema.locationBookings.customerName,
+      at: schema.locationReturns.createdAt,
+      sent: schema.locationReturns.repair,
+    })
+    .from(schema.locationReturns)
+    .innerJoin(schema.locationBookingLines, eq(schema.locationBookingLines.id, schema.locationReturns.lineId))
+    .innerJoin(schema.locationBookings, eq(schema.locationBookings.id, schema.locationReturns.bookingId))
+    .where(and(eq(schema.locationBookings.storeId, storeId), gt(schema.locationReturns.repair, 0)))
+    .orderBy(asc(schema.locationReturns.id));
+  const outcomes = await inChunks(
+    returns.map((r) => r.returnId),
+    (ids) => db.select().from(schema.locationRepairOutcomes).where(inArray(schema.locationRepairOutcomes.returnId, ids)),
+  );
+  return returns.flatMap((r) => {
+    const done = outcomes.filter((o) => o.returnId === r.returnId).reduce((n, o) => n + o.repaired + o.scrapped, 0);
+    const quantity = r.sent - done;
+    return quantity > 1e-9 ? [{ ...r, quantity }] : [];
+  });
+}
+
+export async function getInRepairQuantities(db: Database, storeId: number): Promise<Map<number, number>> {
+  const map = new Map<number, number>();
+  for (const r of await getOpenRepairs(db, storeId)) map.set(r.variantId, (map.get(r.variantId) ?? 0) + r.quantity);
+  return map;
 }
 
 export async function getOwnedQuantities(db: Database, storeId: number, variantIds: number[]): Promise<Map<number, number>> {
@@ -101,11 +137,12 @@ export async function getOwnedQuantities(db: Database, storeId: number, variantI
 registerSaleHook(LOCATION_MODULE_ID, async (ctx) => {
   const sold = [...new Set(ctx.items.map((i) => i.variantId))];
   const out = await getOutQuantities(ctx.db, ctx.storeId);
-  const concerned = sold.filter((id) => out.has(id));
+  const repair = await getInRepairQuantities(ctx.db, ctx.storeId);
+  const concerned = sold.filter((id) => out.has(id) || repair.has(id));
   if (concerned.length === 0) return;
   const owned = await getOwnedQuantities(ctx.db, ctx.storeId, concerned);
   for (const id of concerned) {
-    if ((owned.get(id) ?? 0) < out.get(id)! - 1e-9) throw new Error(t("location.errors.soldWhileOut"));
+    if ((owned.get(id) ?? 0) < (out.get(id) ?? 0) + (repair.get(id) ?? 0) - 1e-9) throw new Error(t("location.errors.soldWhileOut"));
   }
 });
 
@@ -215,10 +252,21 @@ registerReceiptExtras(LOCATION_MODULE_ID, async (db, saleId) => {
 registerBalanceLiability(LOCATION_MODULE_ID, async ({ db, utcTo }) => {
   const table = schema.locationBookings;
   const notYet = (column: typeof table.departedAt | typeof table.closedAt) => or(isNull(column), gt(column, utcTo));
+  // D'après les paiements datés : une avance ajoutée ou rendue en partie plus tard ne change pas un bilan passé.
   const advances = await db
-    .select({ amount: sql<number>`COALESCE(SUM(${table.advance}), 0)` })
-    .from(table)
-    .where(and(lte(table.createdAt, utcTo), notYet(table.departedAt), notYet(table.closedAt)))
+    .select({
+      amount: sql<number>`COALESCE(SUM(CASE WHEN ${schema.payments.referenceType} = ${LOCATION_ADVANCE_KIND} THEN ${schema.payments.amount} ELSE -${schema.payments.amount} END), 0)`,
+    })
+    .from(schema.payments)
+    .innerJoin(table, eq(table.id, schema.payments.referenceId))
+    .where(
+      and(
+        inArray(schema.payments.referenceType, [LOCATION_ADVANCE_KIND, LOCATION_ADVANCE_REFUND_KIND]),
+        lte(schema.payments.createdAt, utcTo),
+        notYet(table.departedAt),
+        notYet(table.closedAt),
+      ),
+    )
     .get();
   const cautions = await db
     .select({ amount: sql<number>`COALESCE(SUM(${table.caution}), 0)` })

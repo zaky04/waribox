@@ -3,6 +3,7 @@ import {
   getHeldQuantities,
   getOpenNoteQuantities,
   getOnBoard,
+  getInRepairQuantities,
   getOutQuantities,
   getOpenStockCount,
   getStockCountLines,
@@ -64,6 +65,8 @@ export function InventoryPage() {
   const [held, setHeld] = useState<Map<number, number>>(new Map());
   // Parti en location : toujours dans le stock, mais pas sur place. À ajouter au comptage.
   const [rented, setRented] = useState<Map<number, number>>(new Map());
+  // En réparation : au stock, peut-être chez le réparateur.
+  const [repairing, setRepairing] = useState<Map<number, number>>(new Map());
   // Porté sur une note de chambre (auberge) : plus en rayon, pas encore sorti du stock. À ajouter au comptage.
   const [onNotes, setOnNotes] = useState<Map<number, number>>(new Map());
   // À bord d'une tournée de grossiste : toujours dans le stock de la surface, mais pas sur place.
@@ -74,6 +77,7 @@ export function InventoryPage() {
     if (currentStoreId == null) return;
     void getHeldQuantities(db, currentStoreId).then(setHeld);
     void getOutQuantities(db, currentStoreId).then(setRented);
+    void getInRepairQuantities(db, currentStoreId).then(setRepairing);
     void getOpenNoteQuantities(db, currentStoreId).then(setOnNotes);
     void getOnBoard(db, currentStoreId).then(setOnBoard);
   }, [db, currentStoreId, openCount]);
@@ -257,6 +261,9 @@ export function InventoryPage() {
                       {label}
                       {rented.has(line.variantId) && (
                         <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("location.inventory.out", { quantity: rented.get(line.variantId) })}</div>
+                      )}
+                      {repairing.has(line.variantId) && (
+                        <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("location.inventory.repair", { quantity: repairing.get(line.variantId) })}</div>
                       )}
                       {countsSurface && (onBoard.get(line.variantId) ?? 0) > 0 && (
                         <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("grossiste.inventory.onBoard", { quantity: onBoard.get(line.variantId) })}</div>

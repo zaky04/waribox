@@ -2194,6 +2194,35 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  {
+    // Location : frais de livraison et d'installation (compris dans le total), pièce d'identité du client (facultative,
+    // imprimée sur le seul contrat) et articles internes des deux frais.
+    id: 116,
+    statements: [
+      "ALTER TABLE location_bookings ADD COLUMN delivery_fee REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE location_bookings ADD COLUMN setup_fee REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE location_bookings ADD COLUMN id_document TEXT",
+      "ALTER TABLE business_settings ADD COLUMN location_delivery_variant_id INTEGER",
+      "ALTER TABLE business_settings ADD COLUMN location_setup_variant_id INTEGER",
+    ],
+  },
+  {
+    // Location : matériel abîmé mais réparable, gardé au stock (indisponible) jusqu'à « réparé » ou « irréparable ».
+    id: 117,
+    statements: [
+      "ALTER TABLE location_returns ADD COLUMN repair REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE location_returns ADD COLUMN repair_fee REAL NOT NULL DEFAULT 0",
+      `CREATE TABLE location_repair_outcomes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        return_id INTEGER NOT NULL,
+        repaired REAL NOT NULL DEFAULT 0,
+        scrapped REAL NOT NULL DEFAULT 0,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_location_repair_outcomes_return ON location_repair_outcomes(return_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
