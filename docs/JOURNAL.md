@@ -5877,3 +5877,21 @@ initiales du commerce découpées sur les espaces.
 Vérifié : build web ; dans le navigateur à 375, 768, 812 × 375 et 1280 px : menu, Échap, appui à côté, Retour et Suivant,
 défilement. Non essayé : le bouton Retour sur un appareil Android (ni compilation Kotlin), l’application installée.
 Retour change d’écran même si une fenêtre est ouverte dessus : elle se ferme avec l’écran.
+
+## 2026-12-26 — Supermarché et boucherie : balance sur caisse reliée, offres par quantité, abattage
+
+Trois manques d'un audit métier, vérifiés dans le code avant correction.
+
+- **Caisse reliée et balance** : `supermarket_plu` et `supermarket_shelf_rules` manquaient à l'instantané. Ajoutés, et
+  **réécrits en bloc** (`REWRITTEN_TABLES`) : deux codes PLU échangés sur le Maître heurtaient l'unicité avec une mise à jour
+  ligne à ligne. Preuve : `sync/SupermarketReplication.test.ts` (les 3 tests échouent sans la correction).
+- **« 3 pour 2 » / N pour un prix** (migration 104) : il n'existait que le prix de gros. La remise est contrôlée par le
+  service (et revalidée par le Maître), les termes gardés sur la ligne vendue. Choix pour le remboursement : on rend ce qui
+  a été payé moins le prix, à l'offre, de ce qui est gardé, et non un prorata (un « 3 pour 2 » puis un retour aurait laissé
+  deux articles à 1,33 pièce). Tests : `modules/supermarche/Offers.test.ts`.
+- **Abattage** (migration 105) : la découpe exigeait la même unité et comptait l'écart de poids en perte. Le mode abattage
+  réutilise la découpe (historique, annulation). Attention : il sort la quantité d'ANIMAUX, pas le poids obtenu — la
+  première version faisait l'inverse, le test de coût l'a vu. Aucune règle sanitaire. Tests : `boucherie/Slaughter.test.ts`.
+
+Non fait : les promotions (démarques comprises) ne sont toujours **pas** dans l'instantané — une caisse reliée vend au prix
+plein pendant une démarque. Pas d'offre multi-articles.
