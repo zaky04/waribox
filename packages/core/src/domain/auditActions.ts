@@ -170,6 +170,8 @@ export const AUDIT_ACTIONS = [
   "save_mobile_money_operator",
   "save_restaurant_table",
   "save_salon_staff",
+  "set_salon_service_products",
+  "remind_salon_appointment",
   "save_tailor",
   "send_restaurant_order_to_kitchen",
   "set_bakery_recipe_active",

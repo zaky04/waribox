@@ -2,6 +2,7 @@ import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { and, asc, eq, inArray } from "drizzle-orm";
+import { todayISO } from "../../domain/expiry";
 import { inChunks } from "../../domain/periodReads";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
@@ -73,7 +74,9 @@ export async function saveAppointment(db: Database, input: SaveAppointmentInput,
     if (id) {
       const existing = await getAppointmentRow(db, id);
       if (existing.storeId !== input.storeId || !isOpen(existing.status)) throw new Error(t("salon.errors.closed"));
-      await db.update(schema.salonAppointments).set(values).where(eq(schema.salonAppointments.id, id));
+      // Déplacé : le client n'a pas été prévenu de la nouvelle heure.
+      const moved = existing.day !== input.day || existing.startTime !== input.startTime;
+      await db.update(schema.salonAppointments).set({ ...values, ...(moved ? { remindedAt: null } : {}) }).where(eq(schema.salonAppointments.id, id));
       await db.delete(schema.salonAppointmentServices).where(eq(schema.salonAppointmentServices.appointmentId, id));
     } else {
       const row = await db
@@ -114,7 +117,7 @@ export async function setAppointmentStatus(
     if (!TRANSITIONS[appointment.status as AppointmentStatus].includes(input.status)) throw new Error(t("salon.errors.closed"));
     await db
       .update(schema.salonAppointments)
-      .set({ status: input.status, closedAt: isOpen(input.status) ? null : nowSql() })
+      .set({ status: input.status, closedAt: isOpen(input.status) ? null : nowSql(), ...(isOpen(input.status) ? {} : { remindedAt: null }) })
       .where(eq(schema.salonAppointments.id, appointment.id));
     await logAction(db, {
       userId: input.userId,
@@ -185,6 +188,55 @@ export async function listAppointments(db: Database, input: { storeId: number; d
     );
   }
   return list;
+}
+
+export interface AppointmentReminder {
+  id: number;
+  day: string;
+  startTime: string;
+  clientName: string | null;
+  phone: string;
+  services: string[];
+}
+
+/**
+ * Rendez-vous à rappeler : prévus aujourd'hui (pas encore passés) ou demain, avec un numéro et sans rappel déjà préparé.
+ * `now` : l'instant présent (jour et heure locaux).
+ */
+export async function listAppointmentReminders(db: Database, input: { storeId: number; now?: Date }): Promise<AppointmentReminder[]> {
+  const now = input.now ?? new Date();
+  const today = todayISO(now);
+  const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const tomorrow = todayISO(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+  const days = await Promise.all([today, tomorrow].map((day) => listAppointments(db, { storeId: input.storeId, day })));
+  const due = days.flat().filter((a) => a.status === "booked" && !a.remindedAt && (a.day !== today || a.startTime > time));
+  const customers = await inChunks([...new Set(due.map((a) => a.customerId).filter((id): id is number => id != null))], (ids) =>
+    db.select().from(schema.customers).where(inArray(schema.customers.id, ids)),
+  );
+  return due.flatMap((a) => {
+    const customer = customers.find((c) => c.id === a.customerId);
+    const phone = customer?.phone || a.clientPhone;
+    if (!phone) return [];
+    return [{ id: a.id, day: a.day, startTime: a.startTime, clientName: customer?.fullName ?? a.clientName, phone, services: a.services.map((s) => s.name) }];
+  });
+}
+
+/** Note qu'un rappel a été préparé (le message s'ouvre dans WhatsApp : l'envoyer reste un geste de la personne). */
+export async function markAppointmentReminded(db: Database, input: { appointmentId: number; userId: number }, actingPermissions: PermissionSet): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  await withTransaction(async () => {
+    const appointment = await getAppointmentRow(db, input.appointmentId);
+    if (!isOpen(appointment.status)) throw new Error(t("salon.errors.closed"));
+    await db.update(schema.salonAppointments).set({ remindedAt: nowSql() }).where(eq(schema.salonAppointments.id, appointment.id));
+    await logAction(db, {
+      userId: input.userId,
+      action: "remind_salon_appointment",
+      entity: "salon_appointment",
+      entityId: appointment.id,
+      metadata: { day: appointment.day },
+    });
+  });
 }
 
 interface SalonSaleData {

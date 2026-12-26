@@ -1,13 +1,17 @@
 import {
   checkoutAppointment,
+  getSettings,
+  listAppointmentReminders,
   listAppointments,
   listCustomers,
   listSalonServices,
   listSalonStaff,
+  markAppointmentReminded,
   nextStatuses,
   saveAppointment,
   setAppointmentStatus,
   todayISO,
+  type AppointmentReminder,
   type AppointmentStatus,
   type SalonAppointment,
   type SalonServiceEntry,
@@ -20,6 +24,8 @@ import { useDatabase } from "../../app/DatabaseProvider";
 import { SearchableSelect } from "../../components/SearchableSelect";
 import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle, secondaryButtonStyle } from "../../components/sharedStyles";
 import { formatMoney } from "../../lib/format";
+import { formatDateTime } from "../../lib/dateTime";
+import { isWhatsAppNumberUsable, openWhatsApp } from "../../lib/whatsapp";
 import { SaleReceiptButtons } from "../../components/SaleReceiptButtons";
 import { useAuth } from "../auth/useAuth";
 import { SalonCheckoutPanel } from "./SalonCheckoutPanel";
@@ -56,7 +62,7 @@ interface FormState {
 }
 
 export function SalonAppointmentsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const db = useDatabase();
   const { user, currentStoreId: storeId } = useAuth();
   const [day, setDay] = useState(() => todayISO());
@@ -70,10 +76,21 @@ export function SalonAppointmentsPage() {
   const [lastSaleId, setLastSaleId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [reminders, setReminders] = useState<AppointmentReminder[]>([]);
+  const [settings, setSettings] = useState<Awaited<ReturnType<typeof getSettings>> | null>(null);
 
   const refresh = useCallback(async () => {
     if (!storeId) return;
-    const [a, s, p, c] = await Promise.all([listAppointments(db, { storeId, day }), listSalonStaff(db, storeId, true), listSalonServices(db), listCustomers(db)]);
+    const [a, s, p, c, r, config] = await Promise.all([
+      listAppointments(db, { storeId, day }),
+      listSalonStaff(db, storeId, true),
+      listSalonServices(db),
+      listCustomers(db),
+      listAppointmentReminders(db, { storeId }),
+      getSettings(db),
+    ]);
+    setReminders(r);
+    setSettings(config);
     setAppointments(a);
     setStaff(s);
     setServices(p);
@@ -87,6 +104,35 @@ export function SalonAppointmentsPage() {
   const staffName = (id: number) => staff.find((s) => s.id === id)?.name ?? `#${id}`;
   const clientLabel = (a: SalonAppointment) => customers.find((c) => c.id === a.customerId)?.fullName ?? a.clientName ?? t("salon.appointments.walkIn");
   const fail = (err: unknown) => setError(err instanceof Error ? err.message : t("salon.appointments.failed"));
+  const phoneOf = (a: SalonAppointment) => customers.find((c) => c.id === a.customerId)?.phone || a.clientPhone;
+  const showDay = (value: string) => {
+    const [y, m, d] = value.split("-").map(Number);
+    return new Date(y!, m! - 1, d!).toLocaleDateString(i18n.language, { weekday: "long", day: "numeric", month: "long" });
+  };
+
+  // Le message s'ouvre dans WhatsApp : rien n'est envoyé seul. Noté « préparé » seulement si le numéro est utilisable.
+  const remind = async (r: AppointmentReminder) => {
+    if (!user) return;
+    setError(null);
+    try {
+      const countryCode = settings?.whatsappCountryCode;
+      await openWhatsApp(
+        r.phone,
+        countryCode,
+        t("salon.reminders.message", {
+          name: r.clientName ? ` ${r.clientName}` : "",
+          date: showDay(r.day),
+          time: r.startTime,
+          services: r.services.join(", "),
+          business: settings?.businessName || t("whatsapp.defaultBusinessName"),
+        }),
+      );
+      if (isWhatsAppNumberUsable(r.phone, countryCode)) await markAppointmentReminded(db, { appointmentId: r.id, userId: user.id }, user.permissions);
+    } catch (err) {
+      fail(err);
+    }
+    await refresh();
+  };
 
   const openForm = (a: SalonAppointment | null) => {
     const now = new Date();
@@ -204,6 +250,23 @@ export function SalonAppointmentsPage() {
         </div>
       )}
       {error && !form && <p style={{ color: "var(--color-danger)" }}>{error}</p>}
+
+      {!form && !charging && reminders.length > 0 && (
+        <section style={{ ...cardStyle, gap: 8, padding: 16, alignItems: "stretch" }}>
+          <strong>{t("salon.reminders.title", { count: reminders.length })}</strong>
+          <small style={{ color: "var(--color-text-muted)" }}>{t("salon.reminders.hint")}</small>
+          {reminders.map((r) => (
+            <div key={r.id} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              <span style={{ flex: "1 1 200px" }}>
+                {showDay(r.day)}, {r.startTime} — {r.clientName ?? t("salon.appointments.walkIn")} ({r.services.join(", ")})
+              </span>
+              <button type="button" style={secondaryButtonStyle} onClick={() => void remind(r)}>
+                {t("salon.reminders.prepare")}
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
 
       {form && (
         <form style={cardStyle} onSubmit={submit}>
@@ -335,6 +398,9 @@ export function SalonAppointmentsPage() {
               {a.services.map((s) => (s.quantity > 1 ? `${s.quantity} × ${s.name}` : s.name)).join(", ")}
               {a.note && ` — ${a.note}`}
             </div>
+            {a.remindedAt && (
+              <small style={{ color: "var(--color-text-muted)" }}>{t("salon.reminders.prepared", { date: formatDateTime(a.remindedAt) })}</small>
+            )}
             {a.saleId != null && <SaleReceiptButtons saleId={a.saleId} />}
             {(status === "booked" || status === "arrived" || nextStatuses(status).length > 0) && (
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -352,6 +418,24 @@ export function SalonAppointmentsPage() {
                     >
                       {t("salon.appointments.checkout")}
                     </button>
+                    {status === "booked" && a.day >= todayISO() && phoneOf(a) && (
+                      <button
+                        type="button"
+                        style={secondaryButtonStyle}
+                        onClick={() =>
+                          void remind({
+                            id: a.id,
+                            day: a.day,
+                            startTime: a.startTime,
+                            clientName: customers.find((c) => c.id === a.customerId)?.fullName ?? a.clientName,
+                            phone: phoneOf(a)!,
+                            services: a.services.map((s) => s.name),
+                          })
+                        }
+                      >
+                        {t("salon.reminders.prepare")}
+                      </button>
+                    )}
                     <button type="button" style={secondaryButtonStyle} onClick={() => openForm(a)}>
                       {t("salon.common.edit")}
                     </button>

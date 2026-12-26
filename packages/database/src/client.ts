@@ -2194,6 +2194,24 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  {
+    // Salon et lavage : produits consommés par prestation.
+    id: 134,
+    statements: [
+      `CREATE TABLE salon_service_products (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        service_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        product_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        quantity REAL NOT NULL,
+        UNIQUE(service_variant_id, product_variant_id)
+      )`,
+    ],
+  },
+  {
+    // Salon : rappel de rendez-vous préparé.
+    id: 135,
+    statements: ["ALTER TABLE salon_appointments ADD COLUMN reminded_at TEXT"],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

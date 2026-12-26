@@ -60,6 +60,21 @@ export async function runSaleHooks(extensions: Record<string, unknown> | undefin
   for (const [moduleId, hook] of saleHooks) await hook({ ...base, data: extensions?.[moduleId] });
 }
 
+// Vente faite sur un appareil relié, appliquée par le Maître (dans la transaction d'application) : les crochets de vente
+// n'y sont pas rejoués (les mouvements voyagent avec la vente). Un module qui sort un stock que seul le Maître connaît
+// (produits consommés par une prestation) s'inscrit ici.
+export type RelayedSaleHook = (db: Database, sale: { saleId: number; storeId: number; userId: number; items: { variantId: number; quantity: number }[] }) => Promise<void>;
+
+const relayedSaleHooks = new Map<string, RelayedSaleHook>();
+
+export function registerRelayedSaleHook(moduleId: string, hook: RelayedSaleHook): void {
+  relayedSaleHooks.set(moduleId, hook);
+}
+
+export async function runRelayedSaleHooks(db: Database, sale: Parameters<RelayedSaleHook>[1]): Promise<void> {
+  for (const hook of relayedSaleHooks.values()) await hook(db, sale);
+}
+
 // Coût de revient sorti autrement que par l'article vendu (ex. restaurant : les ingrédients d'un plat, qui n'a pas de
 // stock). Les rapports de marge et le compte de résultat l'ajoutent au coût des sorties de stock de la vente.
 export interface SaleCost {
