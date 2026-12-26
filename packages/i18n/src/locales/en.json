@@ -1010,7 +1010,8 @@
       "wash_ticket_update": "Vehicle services or washer changed",
       "grossiste_tour_repayment": "Debt collected on tour",
       "supermarket_offer": "Quantity offer saved",
-      "supermarket_offer_removed": "Quantity offer removed"
+      "supermarket_offer_removed": "Quantity offer removed",
+      "butcher_slaughter": "Slaughter recorded"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1342,7 +1343,8 @@
       "writtenOffCost": "Cost written off",
       "yieldQuantity": "Yield",
       "zone": "Zone",
-      "payQuantity": "Paid units"
+      "payQuantity": "Paid units",
+      "liveWeight": "Live weight"
     },
     "detailValues": {
       "yes": "Yes",
@@ -6550,7 +6552,10 @@
       "reasonRequired": "Give a reason for cancelling.",
       "cuttingNotFound": "Cutting not found.",
       "alreadyCancelled": "This cutting is already cancelled.",
-      "outputUsed": "Cannot cancel: part of \"{{name}}\" has already been sold, thrown away or moved."
+      "outputUsed": "Cannot cancel: part of \"{{name}}\" has already been sold, thrown away or moved.",
+      "outputsInKg": "The carcass and offal must be products sold by the kg.",
+      "animalUnit": "An animal is counted by head or by kg.",
+      "headsWhole": "The number of head must be a whole number."
     },
     "cutting": {
       "title": "Cutting",
@@ -6625,6 +6630,22 @@
       "removed": "Unsold goods removed from stock.",
       "noRows": "Nothing to show for today.",
       "note": "Butcher unsold"
+    },
+    "slaughter": {
+      "mode": "Operation",
+      "title": "Slaughter",
+      "hint": "A purchased animal (Purchases page, by head or live weight) becomes a weighed carcass and offal, which you then cut. The whole cost of the animal goes to these products: by sale value if they all have a price, otherwise by weight. Record slaughter fees under Expenses.",
+      "animal": "Animal",
+      "pickAnimal": "Choose the animal",
+      "heads": "Number of head",
+      "liveWeight": "Live weight (kg)",
+      "liveWeightOptional": "Live weight (kg, optional)",
+      "availableHeads": "Available: {{quantity}} head",
+      "to": "Goes into",
+      "yield": "Yield: {{percent}}% of live weight",
+      "save": "Save slaughter",
+      "done": "Slaughter saved.",
+      "badge": "Slaughter"
     }
   },
   "salon": {

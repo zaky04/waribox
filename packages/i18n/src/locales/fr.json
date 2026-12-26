@@ -1010,7 +1010,8 @@
       "wash_ticket_update": "Prestations ou laveur d'un véhicule modifiés",
       "grossiste_tour_repayment": "Dette encaissée en tournée",
       "supermarket_offer": "Offre par quantité enregistrée",
-      "supermarket_offer_removed": "Offre par quantité retirée"
+      "supermarket_offer_removed": "Offre par quantité retirée",
+      "butcher_slaughter": "Abattage enregistré"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1342,7 +1343,8 @@
       "writtenOffCost": "Coût passé en perte",
       "yieldQuantity": "Rendement",
       "zone": "Zone",
-      "payQuantity": "Unités payées"
+      "payQuantity": "Unités payées",
+      "liveWeight": "Poids vif"
     },
     "detailValues": {
       "yes": "Oui",
@@ -6550,7 +6552,10 @@
       "reasonRequired": "Indiquez le motif de l'annulation.",
       "cuttingNotFound": "Découpe introuvable.",
       "alreadyCancelled": "Cette découpe est déjà annulée.",
-      "outputUsed": "Impossible d'annuler : une partie de « {{name}} » a déjà été vendue, jetée ou déplacée."
+      "outputUsed": "Impossible d'annuler : une partie de « {{name}} » a déjà été vendue, jetée ou déplacée.",
+      "outputsInKg": "La carcasse et les abats doivent être des produits vendus au kg.",
+      "animalUnit": "Un animal se compte à la tête ou au kg.",
+      "headsWhole": "Le nombre de têtes doit être entier."
     },
     "cutting": {
       "title": "Découpe",
@@ -6625,6 +6630,22 @@
       "removed": "Invendus sortis du stock.",
       "noRows": "Rien à afficher pour aujourd'hui.",
       "note": "Invendus boucherie"
+    },
+    "slaughter": {
+      "mode": "Opération",
+      "title": "Abattage",
+      "hint": "Un animal acheté (page Achats, à la tête ou au kg vif) devient une carcasse et des abats pesés, qui se découpent ensuite. Tout le coût de l'animal passe sur ces produits : au prix de vente s'ils en ont tous un, sinon au poids. Les frais d'abattage se saisissent dans les Dépenses.",
+      "animal": "Animal",
+      "pickAnimal": "Choisir l'animal",
+      "heads": "Nombre de têtes",
+      "liveWeight": "Poids vif (kg)",
+      "liveWeightOptional": "Poids vif (kg, facultatif)",
+      "availableHeads": "Disponible : {{quantity}} tête(s)",
+      "to": "Entre dans",
+      "yield": "Rendement : {{percent}} % du poids vif",
+      "save": "Enregistrer l'abattage",
+      "done": "Abattage enregistré.",
+      "badge": "Abattage"
     }
   },
   "salon": {

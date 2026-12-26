@@ -2211,6 +2211,14 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE sale_items ADD COLUMN offer_price REAL",
     ],
   },
+  {
+    // Boucherie : abattage d'un animal sur pied (mêmes tables que la découpe).
+    id: 105,
+    statements: [
+      "ALTER TABLE butcher_cuttings ADD COLUMN kind TEXT NOT NULL DEFAULT 'cutting'",
+      "ALTER TABLE butcher_cuttings ADD COLUMN live_weight REAL",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {
