@@ -18,7 +18,9 @@ describe("migrations de base de données", () => {
     expect(ids[0]).toBe(1);
     // Pas de trou : un numéro sauté est presque toujours une migration oubliée. 41 et 42 ne sont pas utilisés
     // (réservés à des chantiers qui n'ont pas eu besoin de migration).
-    const unused = [41, 42];
+    // 89 à 103 : réservés à des branches menées en parallèle ; à retirer d'ici une fois toutes fusionnées.
+    const reservedForParallelBranches = Array.from({ length: 15 }, (_, i) => 89 + i);
+    const unused = [41, 42, ...reservedForParallelBranches];
     const max = Math.max(...ids);
     const missing = Array.from({ length: max }, (_, i) => i + 1).filter((id) => !ids.includes(id) && !unused.includes(id));
     expect(missing).toEqual([]);

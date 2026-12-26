@@ -91,7 +91,7 @@ export function SupermarcheOffersPage() {
             {variants.map((v) => <option key={v.id} value={v.id}>{variantLabel(v, products)}</option>)}
           </select>
         </label>
-        <label style={field}>
+        <label style={{ ...field, flex: "2 1 200px" }}>
           {t("supermarche.offers.kind")}
           <select style={inputStyle} value={kind} onChange={(e) => { const next = e.target.value === "price" ? "price" : "pay"; setKind(next); setValue(next === "pay" ? "2" : ""); }}>
             <option value="pay">{t("supermarche.offers.kindPay")}</option>

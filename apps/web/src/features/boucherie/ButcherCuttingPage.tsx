@@ -254,7 +254,7 @@ export function ButcherCuttingPage() {
               {perKg.filter((v) => String(v.id) !== source).map((v) => <option key={v.id} value={v.id}>{variantLabel(v, products)}</option>)}
             </select>
             <input style={{ ...inputStyle, flex: "1 1 100px", marginTop: 0 }} type="number" min="0" step="any" inputMode="decimal" aria-label={t("boucherie.cutting.weight")} placeholder={expectedWeight(line.variantId) ?? t("boucherie.cutting.weight")} value={line.weight} onChange={(e) => setLine(i, { weight: e.target.value })} />
-            <input style={{ ...inputStyle, flex: "1 1 100px", marginTop: 0 }} type="number" min="0" max="365" step="1" aria-label={t("boucherie.cutting.days")} placeholder={t("boucherie.cutting.days")} value={line.days} onChange={(e) => setLine(i, { days: e.target.value })} />
+            <input style={{ ...inputStyle, flex: "1 1 130px", marginTop: 0 }} type="number" min="0" max="365" step="1" aria-label={t("boucherie.cutting.days")} placeholder={t("boucherie.cutting.days")} value={line.days} onChange={(e) => setLine(i, { days: e.target.value })} />
             {slaughter && (
               <select style={{ ...inputStyle, flex: "1 1 120px", marginTop: 0 }} aria-label={t("boucherie.slaughter.to")} value={line.to} onChange={(e) => setLine(i, { to: e.target.value === "surface_vente" ? "surface_vente" : "reserve" })}>
                 <option value="reserve">{t("boucherie.cutting.reserve")}</option>
