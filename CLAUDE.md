@@ -189,6 +189,10 @@ promotions, etc.), miroir des services de `packages/core`.
   Toute nouvelle table « du Maître » doit être ajoutée à l'instantané ([snapshot.ts](packages/core/src/sync/snapshot.ts)) ;
   toute nouvelle opération qui touche au stock doit être répliquée (événement) OU gardée par `assertMasterOnly`,
   sinon l'alignement du stock l'annulerait.
+  Les **promotions** (et les démarques du supermarché) sont dans l'instantané : la caisse reliée les applique, le Maître juge
+  la remise avec SES promotions du jour — une vente faite hors ligne pendant une promotion terminée ou suspendue avant la
+  synchro est refusée si elle exige une approbation. Une table de l'instantané qui pointe vers une autre va dans
+  `REWRITTEN_TABLES` (vidée avant d'aligner les autres), sinon une suppression sur le Maître bloque le rafraîchissement.
 - **Réécrire une lecture pour la rendre plus rapide ?** Prendre d'abord un instantané de sa sortie avec
   l'ANCIEN code sur un jeu de données varié, puis comparer (voir `MarginsReports.test.ts`,
   `ControlsReport.test.ts`, `TaxAndDailyReads.test.ts`, `AccountingReads.test.ts`), et vérifier par mutation que le test
