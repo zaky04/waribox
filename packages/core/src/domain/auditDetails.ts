@@ -23,6 +23,8 @@ const REF_KEYS: Record<string, AuditRefKind> = {
   priceApprovedBy: "user",
   customerId: "customer",
   storeId: "store",
+  fromStoreId: "store",
+  toStoreId: "store",
   supplierId: "supplier",
   roleId: "role",
   roleFrom: "role",
@@ -43,7 +45,7 @@ const MONEY_KEYS = new Set([
 
 /** Clés dont la valeur est un code : traduit s'il est connu (`journals.detailValues`), sinon affiché tel quel. */
 const CODE_KEYS = new Set([
-  "basis", "commissionKind", "content", "destination", "from", "kind", "level", "method", "mode", "outcome",
+  "basis", "commissionKind", "content", "destination", "from", "kind", "level", "method", "mode", "operator", "outcome",
   "paymentMethod", "paymentStatus", "previousStatus", "reason", "status", "to", "type",
 ]);
 

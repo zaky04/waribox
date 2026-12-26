@@ -1,4 +1,5 @@
 import { invoiceDiscountFactor, planRefundAmounts, roundMoney } from "../domain/money";
+import { recordPaymentChannel, type MobileChannel } from "./paymentChannels";
 import { apportionTax } from "../domain/tax";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
@@ -66,6 +67,8 @@ export interface CreateRefundInput {
   reason?: string;
   method: RefundMethod;
   userId: number;
+  /** Compte mobile qui rend l'argent (voir paymentChannels.ts). */
+  mobile?: MobileChannel;
   // Approbation d'un responsable quand le montant dépasse le plafond.
   approval?: ApprovalInput;
   // Données propres aux modules d'activité (ex. gaz), exécutées DANS la transaction : un refus annule tout.
@@ -483,7 +486,7 @@ async function createRefundInTransaction(
 
   const cashRefund = roundMoney(owedToClient - creditReduced);
   if (cashRefund > 0) {
-    await db.insert(schema.payments).values({
+    const paidBack = await db.insert(schema.payments).values({
       referenceType: "refund",
       referenceId: refund.id,
       method: input.method,
@@ -491,7 +494,8 @@ async function createRefundInTransaction(
       receivedBy: input.userId,
       storeId: sale.storeId,
       ...(replay ? { createdAt: replay.createdAt } : {}),
-    });
+    }).returning({ id: schema.payments.id }).get();
+    if (!replay) await recordPaymentChannel(db, input.method, { source: "payment", sourceId: paidBack.id, channel: input.mobile, userId: input.userId });
   }
 
   // Modules d'activité (consigne gaz…) : dans la même transaction, un refus annule tout le remboursement.

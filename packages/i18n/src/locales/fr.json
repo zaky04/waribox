@@ -205,7 +205,7 @@
       "alertHint": "Cet écart dépasse le seuil : il est signalé au responsable dans « Contrôles ».",
       "dismiss": "OK",
       "error": "La clôture a échoué.",
-      "summaryLine": "saisi {{counted}} · ventes {{expected}}"
+      "summaryLine": "saisi {{counted}} · reçu selon l’application {{expected}}"
     },
     "paymentMethods": {
       "cash": "Espèces",
@@ -1007,7 +1007,12 @@
       "upsert_gas_profile": "Fiche bouteille de gaz enregistrée",
       "wash_ticket_status": "Statut d'un véhicule changé",
       "wash_ticket_update": "Prestations ou laveur d'un véhicule modifiés",
-      "grossiste_tour_repayment": "Dette encaissée en tournée"
+      "grossiste_tour_repayment": "Dette encaissée en tournée",
+      "gas_mobile_assign": "Compte mobile attribué à un paiement",
+      "gas_mobile_balance": "Solde d'un compte mobile constaté",
+      "gas_mobile_transfer": "Passage entre compte mobile et caisse",
+      "gas_mobile_transfer_cancel": "Passage compte mobile / caisse annulé",
+      "gas_transfer_empties": "Vides transférées entre boutiques"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1338,7 +1343,9 @@
       "warrantyMonths": "Garantie (mois)",
       "writtenOffCost": "Coût passé en perte",
       "yieldQuantity": "Rendement",
-      "zone": "Zone"
+      "zone": "Zone",
+      "fromStoreId": "Boutique de départ",
+      "toStoreId": "Boutique d'arrivée"
     },
     "detailValues": {
       "yes": "Oui",
@@ -1425,7 +1432,12 @@
       "feed": "Aliment",
       "care": "Soins",
       "broiler": "Poulets de chair",
-      "layer": "Pondeuses"
+      "layer": "Pondeuses",
+      "wave": "Wave",
+      "orange": "Orange Money",
+      "mtn": "MTN MoMo",
+      "to_cash": "Vers la caisse",
+      "from_cash": "Depuis la caisse"
     }
   },
   "pharmacy": {
@@ -5263,11 +5275,15 @@
       "auditNoteRequired": "Ce contrôle porte des écarts : indiquez la note (perte acceptée, retenue décidée, explication).",
       "auditAlreadySigned": "Ce contrôle est déjà validé.",
       "loanNone": "Ce client ne doit plus de bouteilles de ce modèle.",
-      "dayLocked": "La journée du {{day}} est validée : ses dépenses sont verrouillées. Le propriétaire peut la rouvrir dans Audits.",
+      "dayLocked": "La journée du {{day}} est validée : plus de vente, de remboursement ni de dépense à cette date. Le propriétaire peut la rouvrir dans Audits.",
       "reopenReasonRequired": "Indiquez pourquoi vous rouvrez la journée.",
       "dayNotLocked": "Cette journée n'est pas verrouillée.",
       "mobileTotalsRequired": "Saisissez le total reçu pour chaque opérateur mobile (0 si rien).",
-      "denominationsMismatch": "Le détail des billets ne correspond pas au montant compté."
+      "denominationsMismatch": "Le détail des billets ne correspond pas au montant compté.",
+      "mobileNoteRequired": "Le solde saisi diffère du solde calculé : expliquez l'écart.",
+      "mobileAlreadyAssigned": "Ce paiement a déjà un compte mobile.",
+      "mobileTransferNotFound": "Passage introuvable ou déjà annulé.",
+      "sameStore": "Choisissez deux boutiques différentes."
     },
     "nav": {
       "stock": "Bouteilles",
@@ -5332,7 +5348,10 @@
       "trocNet": "Solde troc",
       "trocSurcharge": "Supplément de troc (quand le client rend une vide de ce modèle)",
       "trocRefused": "Refuser ses vides au troc",
-      "trocHint": "Solde troc : vides de ce modèle reçues en troc, moins les pleines de ce modèle vendues contre une autre marque."
+      "trocHint": "Solde troc : vides de ce modèle reçues en troc, moins les pleines de ce modèle vendues contre une autre marque.",
+      "transfer": "Transférer des vides",
+      "transferTitle": "Vides vers une autre boutique — {{name}}",
+      "toStore": "Boutique d'arrivée"
     },
     "deposits": {
       "title": "Consignes en circulation",
@@ -5602,7 +5621,7 @@
       "net": "Résultat net",
       "viewNote": "Lecture calculée sur la période : aucun argent ne passe d'une caisse à l'autre.",
       "mobile": "Paiements mobiles",
-      "mobileHint": "Total attendu par opérateur et références à pointer sur le téléphone marchand.",
+      "mobileHint": "Argent reçu par opérateur sur la période (ventes, consignes, dettes de clients), à pointer sur le téléphone marchand.",
       "operator": {
         "wave": "Wave",
         "orange": "Orange Money",
@@ -5842,6 +5861,39 @@
       "hint": "Retire au rôle Gérant la modification des prix, l'inventaire et la suppression de dépense. Réversible dans les rôles.",
       "apply": "Restreindre le Gérant",
       "done": "Le Gérant est restreint."
+    },
+    "accounts": {
+      "title": "Comptes mobiles",
+      "hint": "Solde calculé depuis le dernier solde constaté et les paiements mobiles enregistrés. Il paie fournisseurs, dépenses et salaires en choisissant « Mobile Money » puis le compte.",
+      "declaredAt": "Constaté le {{date}}",
+      "neverDeclared": "Jamais constaté : saisissez le solde du téléphone",
+      "action": "Opération",
+      "declare": "Solde lu sur le téléphone",
+      "toCash": "Retrait vers la caisse",
+      "fromCash": "Dépôt depuis la caisse",
+      "readBalance": "Solde sur le téléphone",
+      "unassigned": "Paiements sans compte",
+      "unassignedHint": "Ils ne sont comptés dans aucun solde : indiquez le compte.",
+      "unassignedCount_one": "{{count}} paiement mobile sans compte : à indiquer dans Trésorerie.",
+      "unassignedCount_other": "{{count}} paiements mobiles sans compte : à indiquer dans Trésorerie.",
+      "date": "Date",
+      "types": {
+        "sale": "Vente",
+        "refund": "Remboursement",
+        "purchase": "Achat",
+        "expense": "Dépense",
+        "gas_deposit": "Consigne client",
+        "gas_deposit_refund": "Consigne rendue",
+        "gas_supplier_deposit": "Consigne fournisseur",
+        "gas_supplier_deposit_refund": "Consigne récupérée",
+        "credit_repayment": "Dette client",
+        "debt_payment": "Dette fournisseur",
+        "owner_withdrawal": "Retrait du propriétaire",
+        "owner_withdrawal_cancel": "Retrait annulé",
+        "vat_payment": "Versement de TVA",
+        "vat_payment_cancel": "Versement annulé",
+        "service_order": "Ticket de service"
+      }
     }
   },
   "supermarche": {
@@ -7976,5 +8028,10 @@
     "eggHint": "Laissez 1 œuf par unité pour vendre à l'unité, puis ajoutez un plateau de 30 et son prix dans « Plateaux et gros ». Passé la date limite, la caisse ne vend plus les œufs sans un responsable.",
     "resultHint": "Ventes hors taxe des œufs et volailles de cette bande, crédit compris. Le résultat à ce jour retire tout le coût : il monte à mesure des ventes.",
     "expenseDeleted": "Dépense supprimée : elle ne compte plus."
+  },
+  "mobileAccount": {
+    "account": "Compte mobile",
+    "reference": "Référence (facultatif)",
+    "unchanged": "Compte inchangé"
   }
 }

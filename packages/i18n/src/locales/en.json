@@ -205,7 +205,7 @@
       "alertHint": "This difference exceeds the threshold: it is flagged to the manager in “Controls”.",
       "dismiss": "OK",
       "error": "Closing failed.",
-      "summaryLine": "entered {{counted}} · sales {{expected}}"
+      "summaryLine": "entered {{counted}} · received per the app {{expected}}"
     },
     "paymentMethods": {
       "cash": "Cash",
@@ -1007,7 +1007,12 @@
       "upsert_gas_profile": "Gas cylinder profile saved",
       "wash_ticket_status": "Vehicle status changed",
       "wash_ticket_update": "Vehicle services or washer changed",
-      "grossiste_tour_repayment": "Debt collected on tour"
+      "grossiste_tour_repayment": "Debt collected on tour",
+      "gas_mobile_assign": "Mobile account assigned to a payment",
+      "gas_mobile_balance": "Mobile account balance recorded",
+      "gas_mobile_transfer": "Transfer between mobile account and till",
+      "gas_mobile_transfer_cancel": "Mobile account / till transfer cancelled",
+      "gas_transfer_empties": "Empties moved between stores"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1338,7 +1343,9 @@
       "warrantyMonths": "Warranty (months)",
       "writtenOffCost": "Cost written off",
       "yieldQuantity": "Yield",
-      "zone": "Zone"
+      "zone": "Zone",
+      "fromStoreId": "From store",
+      "toStoreId": "To store"
     },
     "detailValues": {
       "yes": "Yes",
@@ -1425,7 +1432,12 @@
       "feed": "Feed",
       "care": "Care",
       "broiler": "Broilers",
-      "layer": "Layers"
+      "layer": "Layers",
+      "wave": "Wave",
+      "orange": "Orange Money",
+      "mtn": "MTN MoMo",
+      "to_cash": "To the till",
+      "from_cash": "From the till"
     }
   },
   "pharmacy": {
@@ -5263,11 +5275,15 @@
       "auditNoteRequired": "This check has discrepancies: add a note (loss accepted, deduction decided, explanation).",
       "auditAlreadySigned": "This check is already signed off.",
       "loanNone": "This customer no longer owes bottles of this model.",
-      "dayLocked": "The day {{day}} is signed off: its expenses are locked. The owner can reopen it in Audits.",
+      "dayLocked": "The day {{day}} has been signed off: no more sales, refunds or expenses on that date. The owner can reopen it in Audits.",
       "reopenReasonRequired": "Enter why you are reopening the day.",
       "dayNotLocked": "This day is not locked.",
       "mobileTotalsRequired": "Enter the total received for each mobile operator (0 if none).",
-      "denominationsMismatch": "The bills breakdown does not match the counted amount."
+      "denominationsMismatch": "The bills breakdown does not match the counted amount.",
+      "mobileNoteRequired": "The entered balance differs from the computed one: explain the difference.",
+      "mobileAlreadyAssigned": "This payment already has a mobile account.",
+      "mobileTransferNotFound": "Transfer not found or already cancelled.",
+      "sameStore": "Choose two different stores."
     },
     "nav": {
       "stock": "Bottles",
@@ -5332,7 +5348,10 @@
       "trocNet": "Swap balance",
       "trocSurcharge": "Swap surcharge (when the customer hands in an empty of this model)",
       "trocRefused": "Refuse its empties for swaps",
-      "trocHint": "Swap balance: empties of this model received in swaps, minus full ones of this model sold against another brand."
+      "trocHint": "Swap balance: empties of this model received in swaps, minus full ones of this model sold against another brand.",
+      "transfer": "Move empties",
+      "transferTitle": "Empties to another store — {{name}}",
+      "toStore": "Destination store"
     },
     "deposits": {
       "title": "Deposits in circulation",
@@ -5602,7 +5621,7 @@
       "net": "Net result",
       "viewNote": "Computed over the period: no money moves between the two boxes.",
       "mobile": "Mobile payments",
-      "mobileHint": "Expected total per operator and references to tick off on the merchant phone.",
+      "mobileHint": "Money received per operator over the period (sales, deposits, customer debts), to tick off on the merchant phone.",
       "operator": {
         "wave": "Wave",
         "orange": "Orange Money",
@@ -5842,6 +5861,39 @@
       "hint": "Removes price changes, inventory and expense deletion from the Manager role. Reversible in the roles.",
       "apply": "Restrict the Manager",
       "done": "The Manager is restricted."
+    },
+    "accounts": {
+      "title": "Mobile accounts",
+      "hint": "Balance computed from the last recorded balance and the mobile payments entered. Pay suppliers, expenses and salaries from it by choosing \"Mobile Money\" then the account.",
+      "declaredAt": "Recorded on {{date}}",
+      "neverDeclared": "Never recorded: enter the balance shown on the phone",
+      "action": "Operation",
+      "declare": "Balance read on the phone",
+      "toCash": "Withdrawal to the till",
+      "fromCash": "Deposit from the till",
+      "readBalance": "Balance on the phone",
+      "unassigned": "Payments without an account",
+      "unassignedHint": "They are in no balance: say which account.",
+      "unassignedCount_one": "{{count}} mobile payment without an account: set it in Treasury.",
+      "unassignedCount_other": "{{count}} mobile payments without an account: set them in Treasury.",
+      "date": "Date",
+      "types": {
+        "sale": "Sale",
+        "refund": "Refund",
+        "purchase": "Purchase",
+        "expense": "Expense",
+        "gas_deposit": "Customer deposit",
+        "gas_deposit_refund": "Deposit returned",
+        "gas_supplier_deposit": "Supplier deposit",
+        "gas_supplier_deposit_refund": "Deposit recovered",
+        "credit_repayment": "Customer debt",
+        "debt_payment": "Supplier debt",
+        "owner_withdrawal": "Owner withdrawal",
+        "owner_withdrawal_cancel": "Withdrawal cancelled",
+        "vat_payment": "VAT payment",
+        "vat_payment_cancel": "Payment cancelled",
+        "service_order": "Service ticket"
+      }
     }
   },
   "supermarche": {
@@ -7976,5 +8028,10 @@
     "eggHint": "Keep 1 egg per unit to sell single eggs, then add a tray of 30 and its price under “Trays and bulk”. Past the date, the till will not sell the eggs without a manager.",
     "resultHint": "Sales before tax of this flock's eggs and birds, credit included. The result to date takes off the whole cost: it rises as sales come in.",
     "expenseDeleted": "Expense deleted: it no longer counts."
+  },
+  "mobileAccount": {
+    "account": "Mobile account",
+    "reference": "Reference (optional)",
+    "unchanged": "Account unchanged"
   }
 }

@@ -33,6 +33,7 @@ import { isGridProduct, productOptions, variantDisplayName } from "../../lib/var
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SerialTextInput } from "../telephonie/SerialTextInput";
 import { useTranslation } from "react-i18next";
+import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { SearchableSelect } from "../../components/SearchableSelect";
 import {
@@ -114,6 +115,7 @@ export function PurchasesPage() {
   const [supplierId, setSupplierId] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<PurchasePaymentMethod>("cash");
+  const [mobileChannel, setMobileChannel] = useState(NO_MOBILE_CHANNEL);
   const [amountPaid, setAmountPaid] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -374,6 +376,7 @@ export function PurchasesPage() {
             expiryDate: line.expiryDate || undefined,
           })),
           paymentMethod,
+          mobile: toMobileChannel(paymentMethod, mobileChannel),
           amountPaid: paidValue,
           dueDate: dueDate || undefined,
           storeId: currentStoreId,
@@ -692,6 +695,7 @@ export function PurchasesPage() {
                 </option>
               ))}
             </select>
+            <MobileAccountField method={paymentMethod} value={mobileChannel} onChange={setMobileChannel} />
           </label>
 
           <label>

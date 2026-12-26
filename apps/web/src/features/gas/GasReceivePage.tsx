@@ -2,6 +2,7 @@ import { createPurchase, listGasStock, listSuppliers, type GasPurchaseData, type
 import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
 import { formatMoney } from "../../lib/format";
@@ -25,6 +26,8 @@ export function GasReceivePage() {
   const [consigned, setConsigned] = useState("0");
   const [unitDeposit, setUnitDeposit] = useState("");
   const [depositMethod, setDepositMethod] = useState<GasDepositMethod>("cash");
+  const [mobileChannel, setMobileChannel] = useState(NO_MOBILE_CHANNEL);
+  const [depositChannel, setDepositChannel] = useState(NO_MOBILE_CHANNEL);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -50,6 +53,7 @@ export function GasReceivePage() {
       const gas: GasPurchaseData = {
         lines: [{ variantId: row.variantId, emptiesReturned: returned, consigned: bought, unitDeposit: depositPrice }],
         depositMethod,
+        depositMobile: toMobileChannel(depositMethod, depositChannel),
       };
       await createPurchase(
         db,
@@ -58,6 +62,7 @@ export function GasReceivePage() {
           supplierId: Number(supplierId),
           items: [{ variantId: row.variantId, quantity: Number(qty), unitCost: Number(cost) }],
           paymentMethod: method,
+          mobile: toMobileChannel(method, mobileChannel),
           amountPaid: method === "credit" ? 0 : undefined,
           storeId: currentStoreId,
           extensions: { gaz: gas },
@@ -106,6 +111,7 @@ export function GasReceivePage() {
                   <option value="card">{t("gas.sale.card")}</option>
                 </select>
               </label>
+              <MobileAccountField method={depositMethod} value={depositChannel} onChange={setDepositChannel} />
               <small style={{ color: "var(--color-text-muted)" }}>{t("gas.receive.depositTotal", { amount: formatMoney(bought * depositPrice) })}</small>
             </>
           )}
@@ -116,6 +122,7 @@ export function GasReceivePage() {
             <option value="card">{t("gas.sale.card")}</option>
             <option value="credit">{t("gas.sale.credit")}</option>
           </select>
+          <MobileAccountField method={method} value={mobileChannel} onChange={setMobileChannel} />
           {error && <p role="alert" style={{ color: "var(--color-danger, #b00020)", margin: 0 }}>{error}</p>}
           {notice && <p style={{ margin: 0 }}>{notice}</p>}
           <button type="submit" style={primaryButtonStyle} disabled={!row}>{t("gas.receive.submit")}</button>

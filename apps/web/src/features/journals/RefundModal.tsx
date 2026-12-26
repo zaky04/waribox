@@ -5,6 +5,7 @@ import { schema } from "@gestion-boutique/database";
 import { getCurrency } from "@gestion-boutique/i18n";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { useAuth } from "../auth/useAuth";
 import { cardStyle, inputStyle, primaryButtonStyle } from "../../components/sharedStyles";
@@ -45,6 +46,7 @@ export function RefundModal({
   const [lines, setLines] = useState<Record<number, RefundLineState>>({});
   const [reason, setReason] = useState("");
   const [method, setMethod] = useState<RefundMethod>("cash");
+  const [mobileChannel, setMobileChannel] = useState(NO_MOBILE_CHANNEL);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -151,6 +153,7 @@ export function RefundModal({
             items: selected,
             reason: reason.trim(),
             method,
+            mobile: toMobileChannel(method, mobileChannel),
             userId: user.id,
             approval: a,
             ...(Object.keys(extensions).length > 0 ? { extensions } : {}),
@@ -300,6 +303,7 @@ export function RefundModal({
                   </option>
                 ))}
               </select>
+              <MobileAccountField method={method} value={mobileChannel} onChange={setMobileChannel} />
             </label>
 
             <p style={{ marginTop: 12, fontWeight: 600 }}>

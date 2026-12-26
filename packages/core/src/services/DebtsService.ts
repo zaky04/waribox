@@ -1,4 +1,5 @@
 import { roundMoney } from "../domain/money";
+import { recordPaymentChannel, type MobileChannel } from "./paymentChannels";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { formatAmount, t } from "@gestion-boutique/i18n";
@@ -62,6 +63,7 @@ export interface RecordDebtPaymentInput {
   method?: DebtPaymentMethod;
   userId: number;
   approval?: ApprovalInput;
+  mobile?: MobileChannel;
 }
 
 export async function recordDebtPayment(
@@ -77,6 +79,7 @@ export async function recordDebtPayment(
   // une seule transaction, sinon deux paiements simultanés dépassent la dette.
   const { updated, event } = await withTransaction(async () => {
     const done = await payDebtInTransaction(db, input, method, approvedBy);
+    await recordPaymentChannel(db, method, { source: "debt_payment", sourceId: done.payment.id, channel: input.mobile, userId: input.userId });
     const payload: DebtPaymentCreatedEventPayload = {
       payment: {
         syncId: done.payment.syncId!,

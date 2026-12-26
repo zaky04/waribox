@@ -1,4 +1,5 @@
 import type { Database } from "@gestion-boutique/database";
+import type { MobileChannel } from "../../services/paymentChannels";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -146,7 +147,7 @@ export async function returnLoanedBottles(db: Database, input: CloseLoanInput, a
 /** Bouteille perdue ou gardée : le client paie la consigne et elle devient consignée. Renvoie le montant encaissé. */
 export async function payLoanedBottles(
   db: Database,
-  input: CloseLoanInput & { method: GasDepositMethod },
+  input: CloseLoanInput & { method: GasDepositMethod; mobile?: MobileChannel },
   actingPermissions: PermissionSet,
 ): Promise<{ depositAmount: number }> {
   assertMasterOnly("operation");
@@ -162,9 +163,10 @@ export async function payLoanedBottles(
       referenceType: "loan",
       referenceId: id,
       userId: input.userId,
-      collect: { method: input.method, userId: input.userId, storeId: input.storeId },
+      collect: { method: input.method, userId: input.userId, storeId: input.storeId, mobile: input.mobile },
     });
   });
-  await logAction(db, { userId: input.userId, action: "gas_loan_paid", entity: "customer", entityId: input.customerId, metadata: { ...input, ...result } });
+  const { mobile: _channel, ...logged } = input;
+  await logAction(db, { userId: input.userId, action: "gas_loan_paid", entity: "customer", entityId: input.customerId, metadata: { ...logged, ...result } });
   return result;
 }

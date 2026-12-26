@@ -1,4 +1,5 @@
 import { roundMoney } from "../domain/money";
+import { recordPaymentChannel, type MobileChannel } from "./paymentChannels";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { formatAmount, t } from "@gestion-boutique/i18n";
@@ -70,6 +71,8 @@ export interface RecordCreditRepaymentInput {
   amount: number;
   method?: string;
   userId: number;
+  /** Compte mobile qui reçoit (voir paymentChannels.ts). */
+  mobile?: MobileChannel;
 }
 
 // Accessible depuis Créances (manage_credits) ET depuis le suivi des tickets
@@ -92,6 +95,7 @@ export async function recordCreditRepayment(
   const { updated, event } = await withTransaction(async () => {
     const done = await repayInTransaction(db, input);
     const { repayment } = done;
+    await recordPaymentChannel(db, repayment.method, { source: "credit_repayment", sourceId: repayment.id, channel: input.mobile, userId: input.userId });
     await alongside?.(repayment);
     const payload: CreditRepaymentCreatedEventPayload = {
       repayment: {

@@ -2194,6 +2194,49 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  {
+    // Gaz : comptes mobiles (Wave, Orange Money, MTN) avec un solde. Le compte de chaque paiement mobile, le solde
+    // constaté par une personne (point de départ) et les passages entre un compte mobile et le tiroir.
+    id: 98,
+    statements: [
+      `CREATE TABLE gas_mobile_channels (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source TEXT NOT NULL,
+        source_id INTEGER NOT NULL,
+        operator TEXT NOT NULL,
+        reference TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(source, source_id)
+      )`,
+      `CREATE TABLE gas_mobile_balances (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        operator TEXT NOT NULL,
+        amount REAL NOT NULL,
+        computed REAL NOT NULL,
+        after_payment_id INTEGER NOT NULL,
+        after_repayment_id INTEGER NOT NULL,
+        after_debt_payment_id INTEGER NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE gas_mobile_transfers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        operator TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        amount REAL NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancel_reason TEXT,
+        cancelled_by INTEGER
+      )`,
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

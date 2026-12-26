@@ -1,4 +1,5 @@
 import { runPurchaseExtensions } from "./saleExtensions";
+import { recordPaymentChannel, type MobileChannel } from "./paymentChannels";
 import { assertValidAmount } from "../domain/validation";
 import { nextDocumentNumber, uniqueDocumentNumber } from "./documentNumber";
 import { roundMoney } from "../domain/money";
@@ -115,6 +116,8 @@ export interface CreatePurchaseInput {
   approval?: ApprovalInput;
   // Données propres à un module d'activité (voir saleExtensions.ts).
   extensions?: Record<string, unknown>;
+  /** Compte mobile qui paie (voir paymentChannels.ts). */
+  mobile?: MobileChannel;
 }
 
 export async function createPurchase(
@@ -290,7 +293,7 @@ async function purchaseInTransaction(
     }
 
     if (amountPaid > 0) {
-      await db.insert(schema.payments).values({
+      const paid = await db.insert(schema.payments).values({
         ...at,
         ...(replay?.paymentSyncId ? { syncId: replay.paymentSyncId } : {}),
         referenceType: "purchase",
@@ -299,7 +302,8 @@ async function purchaseInTransaction(
         amount: amountPaid,
         receivedBy: input.userId,
         storeId: input.storeId,
-      });
+      }).returning({ id: schema.payments.id }).get();
+      if (!replay) await recordPaymentChannel(db, input.paymentMethod, { source: "payment", sourceId: paid.id, channel: input.mobile, userId: input.userId });
     }
 
     if (amountPaid < total) {

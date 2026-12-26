@@ -1,8 +1,11 @@
-import { schema } from "@gestion-boutique/database";
+import { schema, type Database } from "@gestion-boutique/database";
+import type { MobileChannel } from "../../services/paymentChannels";
 import { t } from "@gestion-boutique/i18n";
 import { and, eq, inArray } from "drizzle-orm";
+import { utcToLocalDay } from "../../domain/localDay";
 import { roundMoney } from "../../domain/money";
 import { assertMasterOnly, isRelayDevice } from "../../domain/relayGuard";
+import { assertDayOpen } from "../../services/dayLocks";
 import { registerPurchaseExtension, registerRefundExtension, registerSaleHook } from "../../services/saleExtensions";
 import {
   getCustomerHolding,
@@ -16,6 +19,7 @@ import {
 import { getCustomerLoan, recordLoanMovementInTx } from "./GasLoanService";
 import { recordDeliveryCommission } from "./GasDriverCommissions";
 import { recordMobilePaymentInTx } from "./GasTreasuryService";
+import "./GasMobileAccounts";
 
 export const GAS_MODULE_ID = "gaz";
 
@@ -41,7 +45,12 @@ export interface GasSaleData {
   mobile?: { operator: string; reference: string };
 }
 
+// Une journée dont le contrôle du soir est validé est close : ni vente ni remboursement de plus dans la boutique, tant
+// que le propriétaire ne l'a pas rouverte (mêmes verrous que les dépenses, voir GasAuditService).
+const assertTodayOpen = (db: Database, storeId: number) => assertDayOpen(db, utcToLocalDay(new Date().toISOString().replace("T", " ").slice(0, 19)), storeId);
+
 registerSaleHook(GAS_MODULE_ID, async (ctx) => {
+  await assertTodayOpen(ctx.db, ctx.storeId);
   const data = ctx.data as GasSaleData | undefined;
   const given = data && Array.isArray(data.lines) && data.lines.length > 0 ? data.lines : null;
   if (given) {
@@ -158,6 +167,7 @@ export interface GasPurchaseData {
   lines: { variantId: number; emptiesReturned: number; consigned?: number; unitDeposit?: number }[];
   /** Mode de paiement des consignes ; espèces par défaut. */
   depositMethod?: GasDepositMethod;
+  depositMobile?: MobileChannel;
 }
 
 registerPurchaseExtension(GAS_MODULE_ID, async (ctx) => {
@@ -192,6 +202,7 @@ registerPurchaseExtension(GAS_MODULE_ID, async (ctx) => {
         quantity: line.consigned,
         unitDeposit: line.unitDeposit,
         method: data.depositMethod ?? "cash",
+        mobile: data.depositMobile,
         userId: ctx.userId,
         referenceType: "purchase",
         referenceId: ctx.purchaseId,
@@ -217,6 +228,7 @@ export interface GasRefundData {
 }
 
 registerRefundExtension(GAS_MODULE_ID, async (ctx) => {
+  await assertTodayOpen(ctx.db, ctx.storeId);
   const issued = await ctx.db
     .select()
     .from(schema.gasDepositMovements)

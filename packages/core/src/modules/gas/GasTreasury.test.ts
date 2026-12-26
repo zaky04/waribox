@@ -16,12 +16,12 @@ import { upsertGasProfile } from "./GasService";
 import {
   cancelVaultMovement,
   getExpensePhotoThreshold,
-  getMobileTotals,
   getTwoCashView,
   getVaultBalances,
   recordVaultMovement,
   setExpensePhotoThreshold,
 } from "./GasTreasuryService";
+import { getMobileTotals } from "./GasMobileAccounts";
 
 let device: TestDevice;
 let biz: SeededBusiness;

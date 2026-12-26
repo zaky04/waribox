@@ -1,7 +1,8 @@
-import { adjustEmpties, declareDefective, listDefective, listGasPark, listProducts, listSuppliers, removeGasProfile, resolveDefective, returnEmptiesToSupplier, upsertGasProfile, type GasContent, type GasDefectiveRow, type GasParkRow, type GasDepositMethod } from "@gestion-boutique/core";
+import { adjustEmpties, declareDefective, listDefective, listGasPark, listProducts, listSuppliers, removeGasProfile, resolveDefective, returnEmptiesToSupplier, transferEmpties, listStores, upsertGasProfile, type GasContent, type GasDefectiveRow, type GasParkRow, type GasDepositMethod } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { formatDateTime } from "../../lib/dateTime";
 import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
@@ -9,7 +10,7 @@ import { fileToThumbnail } from "../../lib/imageThumb";
 import { useAuth } from "../auth/useAuth";
 
 type Product = typeof schema.products.$inferSelect;
-type Action = { kind: "adjust" | "supplier" | "defective"; row: GasParkRow } | null;
+type Action = { kind: "adjust" | "supplier" | "defective" | "transfer"; row: GasParkRow } | null;
 
 const secondaryButton = { ...primaryButtonStyle, background: "transparent", border: "1px solid var(--color-border)", color: "var(--color-text)" } as const;
 
@@ -41,13 +42,18 @@ export function GasStockPage() {
   // Vide = échange (la consigne reste chez le fournisseur) ; choisi = rendu définitif, consigne récupérée.
   const [recoverFrom, setRecoverFrom] = useState("");
   const [recoverMethod, setRecoverMethod] = useState<GasDepositMethod>("cash");
+  const [mobileChannel, setMobileChannel] = useState(NO_MOBILE_CHANNEL);
+
+  const [stores, setStores] = useState<(typeof schema.stores.$inferSelect)[]>([]);
+  const [toStore, setToStore] = useState("");
 
   const permissions = user?.permissions ?? {};
   const storeId = currentStoreId ?? undefined;
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
-    const [park, broken, allProducts, allSuppliers] = await Promise.all([listGasPark(db, storeId), listDefective(db, storeId), listProducts(db), listSuppliers(db)]);
+    const [park, broken, allProducts, allSuppliers, allStores] = await Promise.all([listGasPark(db, storeId), listDefective(db, storeId), listProducts(db), listSuppliers(db), listStores(db)]);
+    setStores(allStores.filter((s) => s.isActive && s.id !== storeId));
     setRows(park);
     setDefective(broken);
     setSuppliers(allSuppliers);
@@ -171,6 +177,7 @@ export function GasStockPage() {
                     <button type="button" style={secondaryButton} onClick={() => { setAction({ kind: "adjust", row: r }); setQty("1"); setReason(""); setSign(1); }}>{t("gas.stock.adjust")}</button>{" "}
                     <button type="button" style={secondaryButton} onClick={() => { setAction({ kind: "supplier", row: r }); setQty("1"); setReason(""); setRecoverFrom(""); }}>{t("gas.stock.toSupplier")}</button>{" "}
                     <button type="button" style={secondaryButton} onClick={() => { setAction({ kind: "defective", row: r }); setQty("1"); setReason(""); setPhoto(""); setContent("full"); }}>{t("gas.stock.declare")}</button>{" "}
+                    {stores.length > 0 && <button type="button" style={secondaryButton} onClick={() => { setAction({ kind: "transfer", row: r }); setQty("1"); setReason(""); setToStore(""); }}>{t("gas.stock.transfer")}</button>}{" "}
                     <button type="button" style={secondaryButton} onClick={() => openEdit(r)}>{t("gas.common.edit")}</button>{" "}
                     <button type="button" style={secondaryButton} onClick={() => void run(() => removeGasProfile(db, r.productId, permissions), () => undefined)}>{t("gas.common.remove")}</button>
                   </td>
@@ -216,7 +223,9 @@ export function GasStockPage() {
             const row = action.row;
             void run(
               () =>
-                action.kind === "defective"
+                action.kind === "transfer"
+                  ? transferEmpties(db, { productId: row.productId, fromStoreId: storeId, toStoreId: Number(toStore), quantity: Number(qty), note: reason || undefined, userId: user!.id }, permissions)
+                  : action.kind === "defective"
                   ? declareDefective(db, { productId: row.productId, storeId, content, quantity: Number(qty), photo, note: reason || undefined, userId: user!.id }, permissions)
                   : action.kind === "adjust"
                   ? adjustEmpties(db, { productId: row.productId, storeId, delta: sign * Number(qty), reason, userId: user?.id }, permissions)
@@ -229,6 +238,7 @@ export function GasStockPage() {
                         supplierName: suppliers.find((s) => String(s.id) === recoverFrom)?.name ?? (reason || undefined),
                         supplierId: recoverFrom ? Number(recoverFrom) : undefined,
                         method: recoverMethod,
+                        mobile: toMobileChannel(recoverMethod, mobileChannel),
                         userId: user?.id,
                       },
                       permissions,
@@ -237,7 +247,13 @@ export function GasStockPage() {
             );
           }}
         >
-          <strong>{t(action.kind === "adjust" ? "gas.stock.adjustTitle" : action.kind === "supplier" ? "gas.stock.toSupplierTitle" : "gas.stock.declareTitle", { name: action.row.name })}</strong>
+          <strong>{t(action.kind === "transfer" ? "gas.stock.transferTitle" : action.kind === "adjust" ? "gas.stock.adjustTitle" : action.kind === "supplier" ? "gas.stock.toSupplierTitle" : "gas.stock.declareTitle", { name: action.row.name })}</strong>
+          {action.kind === "transfer" && (
+            <select style={inputStyle} aria-label={t("gas.stock.toStore")} value={toStore} onChange={(e) => setToStore(e.target.value)} required>
+              <option value="">{t("gas.stock.toStore")}</option>
+              {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          )}
           {action.kind === "defective" && (
             <>
               <small style={{ color: "var(--color-text-muted)" }}>{t("gas.stock.declareHint")}</small>
@@ -287,9 +303,10 @@ export function GasStockPage() {
                   <option value="card">{t("gas.sale.card")}</option>
                 </select>
               )}
+              {recoverFrom && <MobileAccountField method={recoverMethod} value={mobileChannel} onChange={setMobileChannel} />}
             </>
           )}
-          <input style={inputStyle} placeholder={t(action.kind === "adjust" ? "gas.stock.reason" : action.kind === "supplier" ? "gas.stock.supplierName" : "gas.stock.defectiveNote")} value={reason} onChange={(e) => setReason(e.target.value)} required={action.kind === "adjust"} />
+          <input style={inputStyle} placeholder={t(action.kind === "adjust" ? "gas.stock.reason" : action.kind === "supplier" ? "gas.stock.supplierName" : action.kind === "transfer" ? "gas.treasury.note" : "gas.stock.defectiveNote")} value={reason} onChange={(e) => setReason(e.target.value)} required={action.kind === "adjust"} />
           <div style={{ display: "flex", gap: 8 }}>
             <button type="submit" style={primaryButtonStyle}>{t("gas.common.save")}</button>
             <button type="button" style={secondaryButton} onClick={() => setAction(null)}>{t("gas.common.cancel")}</button>

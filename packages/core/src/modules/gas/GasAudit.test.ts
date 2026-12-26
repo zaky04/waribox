@@ -171,6 +171,8 @@ describe("agenda et indicateurs", () => {
 
 describe("relance des bouteilles prêtées", () => {
   it("passe de « pas encore » à « à relancer » à 48 h, puis en veille quand la relance est faite", async () => {
+    // La journée a été revalidée plus haut : plus de vente sans la rouvrir.
+    await reopenGasDay(db(), { storeId: biz.storeId, day: today(), reason: "vente tardive", userId: biz.admin.id }, perms());
     await sell({ paymentMethod: "credit", amountPaid: 0 }, { mode: "loan" });
     const state = async (now: Date) => (await listLoanReminders(db(), { now }, perms()))[0]!;
     expect((await state(new Date())).state).toBe("pending");

@@ -277,6 +277,46 @@ export const gasMobilePayments = sqliteTable("gas_mobile_payments", {
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 
+// Comptes mobiles (migration 98) : compte d'un paiement « mobile money » (hors vente, déjà dans gas_mobile_payments),
+// solde constaté (point de départ, avec les derniers paiements qu'il couvre) et passages compte ↔ tiroir.
+export const gasMobileChannels = sqliteTable("gas_mobile_channels", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  source: text("source").notNull(), // 'payment' | 'credit_repayment' | 'debt_payment'
+  sourceId: integer("source_id").notNull(),
+  operator: text("operator").notNull(),
+  reference: text("reference"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const gasMobileBalances = sqliteTable("gas_mobile_balances", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  operator: text("operator").notNull(),
+  amount: real("amount").notNull(),
+  computed: real("computed").notNull(),
+  afterPaymentId: integer("after_payment_id").notNull(),
+  afterRepaymentId: integer("after_repayment_id").notNull(),
+  afterDebtPaymentId: integer("after_debt_payment_id").notNull(),
+  note: text("note"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const gasMobileTransfers = sqliteTable("gas_mobile_transfers", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  operator: text("operator").notNull(),
+  kind: text("kind").notNull(), // 'to_cash' | 'from_cash'
+  amount: real("amount").notNull(),
+  note: text("note"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: integer("cancelled_by"),
+});
+
 // Versements du tiroir vers le coffre ou la banque (et retraits). Ce n'est pas une charge. Annuler ne supprime rien.
 export const gasVaultMovements = sqliteTable("gas_vault_movements", {
   id: integer("id").primaryKey({ autoIncrement: true }),

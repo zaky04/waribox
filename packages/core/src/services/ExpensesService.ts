@@ -1,4 +1,5 @@
 import type { Database } from "@gestion-boutique/database";
+import { recordPaymentChannel, type MobileChannel } from "./paymentChannels";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { and, desc, eq, getTableColumns, gte, like, lte, or, sql } from "drizzle-orm";
 import { cleanProductImage } from "../domain/productImage";
@@ -54,6 +55,8 @@ export interface CreateExpenseInput {
   receiptImage?: string;
   // Approbation d'un responsable (dépense au-delà du plafond de l'utilisateur).
   approval?: ApprovalInput;
+  /** Compte mobile qui paie (voir paymentChannels.ts). */
+  mobile?: MobileChannel;
 }
 
 // Insère aussi une ligne dans `payments` (referenceType: "expense") pour que
@@ -144,7 +147,7 @@ export async function insertExpenseInTransaction(
 
     const paymentSyncId = syncIds?.payment ?? crypto.randomUUID();
     const paymentCreatedAt = `${input.expenseDate} 12:00:00`;
-    await db.insert(schema.payments).values({
+    const mirror = await db.insert(schema.payments).values({
       syncId: paymentSyncId,
       referenceType: "expense",
       referenceId: expense.id,
@@ -153,7 +156,8 @@ export async function insertExpenseInTransaction(
       receivedBy: input.userId,
       storeId: input.storeId,
       createdAt: paymentCreatedAt,
-    });
+    }).returning({ id: schema.payments.id }).get();
+    await recordPaymentChannel(db, input.paymentMethod, { source: "payment", sourceId: mirror.id, channel: input.mobile, userId: input.userId });
 
     await logAction(db, {
       userId: input.userId ?? null,
@@ -194,6 +198,7 @@ export interface UpdateExpenseInput {
   note?: string;
   paymentMethod?: string;
   userId?: number; // qui effectue la modification (pour l'audit, pas forcément le créateur)
+  mobile?: MobileChannel;
   // Approbation d'un responsable quand la correction augmente la dépense au-delà du plafond.
   approval?: ApprovalInput;
 }
@@ -259,6 +264,10 @@ export async function updateExpense(
           createdAt: `${updated.expenseDate} 12:00:00`,
         })
         .where(eq(schema.payments.id, mirrorPayment.id));
+      // Une correction qui ne change ni le mode ni le compte n'a rien à redemander.
+      if (input.mobile || mirrorPayment.method !== "mobile_money") {
+        await recordPaymentChannel(db, updated.paymentMethod, { source: "payment", sourceId: mirrorPayment.id, channel: input.mobile, userId: input.userId });
+      }
     }
     return updated;
   });

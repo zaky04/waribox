@@ -1,7 +1,7 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { localDayEndUtc, localDayStartUtc } from "../../domain/localDay";
 import { roundMoney } from "../../domain/money";
 import { registerPaymentKind } from "../../domain/paymentKinds";
@@ -48,37 +48,6 @@ export async function recordMobilePaymentInTx(
     .insert(schema.gasMobilePayments)
     .values({ storeId: input.storeId, saleId: input.saleId, operator: mobile.operator, reference: mobile.reference, amount: input.amount, createdBy: input.userId })
     .run();
-}
-
-export interface MobileTotals {
-  operator: MobileOperatorId;
-  total: number;
-  count: number;
-  payments: { saleId: number; reference: string; amount: number; createdAt: string }[];
-}
-
-/** Total attendu par opérateur sur une période (jours locaux), avec les références à pointer sur le téléphone marchand. */
-export async function getMobileTotals(db: Database, filter: { storeId: number; from: string; to: string }): Promise<MobileTotals[]> {
-  const rows = await db
-    .select()
-    .from(schema.gasMobilePayments)
-    .where(
-      and(
-        eq(schema.gasMobilePayments.storeId, filter.storeId),
-        gte(schema.gasMobilePayments.createdAt, localDayStartUtc(filter.from.slice(0, 10))),
-        lte(schema.gasMobilePayments.createdAt, localDayEndUtc(filter.to.slice(0, 10))),
-      ),
-    )
-    .orderBy(asc(schema.gasMobilePayments.createdAt));
-  return MOBILE_OPERATORS.map((operator) => {
-    const own = rows.filter((r) => r.operator === operator);
-    return {
-      operator,
-      total: roundMoney(own.reduce((n, r) => n + r.amount, 0)),
-      count: own.length,
-      payments: own.map((r) => ({ saleId: r.saleId, reference: r.reference, amount: r.amount, createdAt: r.createdAt })),
-    };
-  });
 }
 
 export type VaultDestination = "vault" | "bank";

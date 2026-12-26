@@ -1,4 +1,5 @@
 import { reverseExpenseInTransaction } from "../../services/ExpensesService";
+import type { MobileChannel } from "../../services/paymentChannels";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { formatMoneyPlain, t } from "@gestion-boutique/i18n";
@@ -171,6 +172,7 @@ export interface AdvanceInput {
   storeId: number;
   amount: number;
   method: DriverPayoutMethod;
+  mobile?: MobileChannel;
   note?: string;
   userId: number;
   approval?: ApprovalInput;
@@ -195,7 +197,7 @@ export async function createAdvance(db: Database, input: AdvanceInput, permissio
     if (overCap && !hasPermission(permissions, "approve_actions")) throw new Error(t("gas.errors.advanceOverCap", { percent: maxPercent }));
     const { expense, event } = await insertExpenseInTransaction(
       db,
-      { category: PAYROLL_EXPENSE_CATEGORY, amount: input.amount, expenseDate: todayISO(), note: t("gas.payroll.advanceNote"), paymentMethod: method, userId: input.userId, storeId: input.storeId },
+      { category: PAYROLL_EXPENSE_CATEGORY, amount: input.amount, expenseDate: todayISO(), note: t("gas.payroll.advanceNote"), paymentMethod: method, mobile: input.mobile, userId: input.userId, storeId: input.storeId },
       approvedBy,
     );
     const advance = await db
@@ -433,7 +435,7 @@ export async function listPayrollLedger(
 
 export async function payPayslip(
   db: Database,
-  input: { staffId: number; storeId: number; period: string; method: DriverPayoutMethod; userId: number; approval?: ApprovalInput },
+  input: { staffId: number; storeId: number; period: string; method: DriverPayoutMethod; mobile?: MobileChannel; userId: number; approval?: ApprovalInput },
   permissions: PermissionSet,
 ): Promise<PayrollSlip> {
   guard(permissions);
@@ -453,7 +455,7 @@ export async function payPayslip(
     if (p.net > 0) {
       const res = await insertExpenseInTransaction(
         db,
-        { category: PAYROLL_EXPENSE_CATEGORY, amount: p.net, expenseDate: todayISO(), note: t("gas.payroll.slipNote", { period: input.period }), paymentMethod: method, userId: input.userId, storeId: input.storeId },
+        { category: PAYROLL_EXPENSE_CATEGORY, amount: p.net, expenseDate: todayISO(), note: t("gas.payroll.slipNote", { period: input.period }), paymentMethod: method, mobile: input.mobile, userId: input.userId, storeId: input.storeId },
         approvedBy,
       );
       expenseId = res.expense.id;

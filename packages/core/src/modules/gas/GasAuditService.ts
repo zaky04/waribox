@@ -14,7 +14,8 @@ import { enqueueAlert } from "../../services/AlertService";
 import { getSettings } from "../../services/SettingsService";
 import { getCustomerLoan, listCustomerLoans } from "./GasLoanService";
 import { listGasPark, type GasParkRow } from "./GasParkService";
-import { getMobileTotals, getTwoCashView } from "./GasTreasuryService";
+import { getMobileTotals } from "./GasMobileAccounts";
+import { getTwoCashView } from "./GasTreasuryService";
 import { getProvision, monthBounds } from "./GasPayrollService";
 
 // Audits et indicateurs d'un dépôt de gaz (lot 5). Règles décidées avec le propriétaire :

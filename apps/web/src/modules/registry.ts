@@ -1,4 +1,4 @@
-import type { Permission } from "@gestion-boutique/core";
+import { MOBILE_OPERATORS, type Permission } from "@gestion-boutique/core";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import type { SalePanelProps } from "./salePanel";
 import { IconBag, IconBox, IconCoins, IconCart, IconHanger, IconLayers, IconPercent, IconPill, IconTruck, IconUsers, IconUtensils, type IconProps } from "../components/icons";
@@ -34,6 +34,10 @@ export interface ActivityModule {
   starterPack?: "generic" | "pharmacy";
   /** La fiche client propose la marque « professionnel » (prix réservés par le module). */
   professionalCustomers?: boolean;
+  /** Comptes d'argent mobile tenus par l'activité : chaque paiement mobile dit lequel (voir MobileAccountField). */
+  mobileAccounts?: { id: string; labelKey: string }[];
+  /** Bloc ajouté au tableau de bord. */
+  DashboardCard?: LazyExoticComponent<ComponentType<{ storeId?: number }>>;
   /** Saisie ajoutée à l'écran Ventes normal et à la caisse simplifiée (voir salePanel.ts). */
   SalePanel?: LazyExoticComponent<ComponentType<SalePanelProps>>;
 }
@@ -518,6 +522,8 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     id: "gaz",
     labelKey: "settings.business.sectorGaz",
     SalePanel: lazy(() => import("../features/gas/GasSalePanel").then((m) => ({ default: m.GasSalePanel }))),
+    mobileAccounts: MOBILE_OPERATORS.map((op) => ({ id: op, labelKey: `gas.treasury.operator.${op}` })),
+    DashboardCard: lazy(() => import("../features/gas/GasAccountsCard").then((m) => ({ default: m.GasAccountsCard }))),
     tabs: [
       {
         key: "module:gaz:stock",

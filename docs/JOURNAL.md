@@ -5877,3 +5877,23 @@ initiales du commerce découpées sur les espaces.
 Vérifié : build web ; dans le navigateur à 375, 768, 812 × 375 et 1280 px : menu, Échap, appui à côté, Retour et Suivant,
 défilement. Non essayé : le bouton Retour sur un appareil Android (ni compilation Kotlin), l’application installée.
 Retour change d’écran même si une fenêtre est ouverte dessus : elle se ferme avec l’écran.
+
+## 2026-12-26 — Gaz : comptes mobiles, clôture Wave juste, journée verrouillée, vides entre boutiques
+
+**Constaté** (audit contre le cahier) : une vente de 6 500 avec 10 000 de consigne payée par Wave attendait 6 500 à la
+clôture (fausse alerte) ; les dettes, consignes et remboursements mobiles n'étaient dans aucun total et sans opérateur ;
+Wave / OM / MoMo n'avaient pas de solde ; une journée validée laissait passer ventes et remboursements ; pas de transfert
+de vides entre boutiques.
+
+**Fait** : soldes calculés depuis les paiements (migration 98, voir `CLAUDE.md`), compte demandé à chaque paiement mobile,
+solde constaté, retrait / dépôt avec la caisse, tableau de bord ; total attendu = argent reçu ; vente et remboursement
+refusés après la validation du jour ; transfert de vides. Un test d'audit existant vendait après validation : il rouvre
+maintenant la journée.
+
+**Décisions** : on ne stocke que le compte de chaque paiement, jamais un solde ; un solde négatif n'est pas bloqué (tant que
+le solde du téléphone n'a pas été saisi, il part de zéro) ; le PIN livreur reste à 6 à 8 chiffres (le cahier dit 4 : choix
+de sécurité conservé).
+
+**Laissé de côté** : transfert de vides sans état « en transit » ni réception par PIN ; les anciens paiements mobiles hors
+vente apparaissent « sans compte » ; un devis payé par mobile reste refusé au dépôt de gaz (pas de saisie sur cet écran) ;
+une écriture ancienne modifiée après un solde constaté ne le change pas.

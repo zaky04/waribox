@@ -1,4 +1,5 @@
 import type { Database } from "@gestion-boutique/database";
+import { recordPaymentChannel, type MobileChannel } from "../../services/paymentChannels";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
@@ -164,7 +165,7 @@ export interface EmptyMovementInput {
   storeId: number;
   /** Positif = des vides entrent en magasin, négatif = ils en sortent. */
   delta: number;
-  movementType: "exchange" | "troc" | "exchange_return" | "customer_return" | "loan_return" | "supplier_return" | "adjustment" | "defective" | "defective_return";
+  movementType: "exchange" | "troc" | "exchange_return" | "customer_return" | "loan_return" | "supplier_return" | "adjustment" | "defective" | "defective_return" | "transfer_out" | "transfer_in";
   swapProductId?: number;
   swapFee?: number;
   referenceType?: string;
@@ -217,7 +218,7 @@ export interface DepositIssuedInput {
   referenceId?: number;
   userId?: number;
   /** Encaissement de la consigne au tiroir (méthode de paiement du client, jamais « crédit »). */
-  collect?: { method: string; userId: number; storeId: number };
+  collect?: { method: string; userId: number; storeId: number; mobile?: MobileChannel };
 }
 
 /** Vente « avec consigne » : le client repart avec la bouteille, la consigne est due pour chacune. */
@@ -241,14 +242,18 @@ export async function recordDepositIssuedInTx(db: Database, input: DepositIssued
     .get();
   // La consigne n'est PAS du chiffre d'affaires : elle a sa propre ligne de paiement (voir CashSessionService).
   if (input.collect && amount > 0) {
-    await db.insert(schema.payments).values({
+    const paid = await db.insert(schema.payments).values({
       referenceType: "gas_deposit",
       referenceId: movement.id,
       method: input.collect.method,
       amount,
       receivedBy: input.collect.userId,
       storeId: input.collect.storeId,
-    });
+    }).returning({ id: schema.payments.id }).get();
+    // La consigne d'une vente suit le compte de la vente ; les autres encaissements le disent eux-mêmes.
+    if (input.referenceType !== "sale") {
+      await recordPaymentChannel(db, input.collect.method, { source: "payment", sourceId: paid.id, channel: input.collect.mobile, userId: input.collect.userId });
+    }
   }
   return { depositAmount: amount };
 }
@@ -346,13 +351,35 @@ export async function adjustEmpties(db: Database, input: AdjustEmptiesInput, act
   await logAction(db, { userId: input.userId, action: "gas_adjust_empties", entity: "product", entityId: input.productId, metadata: { delta: input.delta, reason: input.reason } });
 }
 
+/** Des vides passent d'une boutique à une autre (un kiosque les renvoie au dépôt avant le camion). Le parc ne change pas. */
+export async function transferEmpties(
+  db: Database,
+  input: { productId: number; fromStoreId: number; toStoreId: number; quantity: number; note?: string; userId: number },
+  actingPermissions: PermissionSet,
+): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_stock");
+  assertPositiveInt(input.quantity);
+  if (input.fromStoreId === input.toStoreId) throw new Error(t("gas.errors.sameStore"));
+  await requireGasProfile(db, input.productId);
+  await withTransaction(async () => {
+    const target = await db.select({ id: schema.stores.id }).from(schema.stores).where(eq(schema.stores.id, input.toStoreId)).get();
+    if (!target) throw new Error(t("gas.errors.sameStore"));
+    const move = { productId: input.productId, userId: input.userId, note: input.note?.trim() || undefined, referenceType: "store" };
+    // La sortie vérifie qu'il y a assez de vides : un refus annule les deux lignes.
+    await recordEmptyMovementInTx(db, { ...move, storeId: input.fromStoreId, delta: -input.quantity, movementType: "transfer_out", referenceId: input.toStoreId });
+    await recordEmptyMovementInTx(db, { ...move, storeId: input.toStoreId, delta: input.quantity, movementType: "transfer_in", referenceId: input.fromStoreId });
+  });
+  await logAction(db, { userId: input.userId, action: "gas_transfer_empties", entity: "product", entityId: input.productId, metadata: { quantity: input.quantity, fromStoreId: input.fromStoreId, toStoreId: input.toStoreId } });
+}
+
 /**
  * Des vides repartent chez le fournisseur. En échange contre des pleines (enregistrées à part en achat), sa consigne
  * reste chez lui. Avec `supplierId`, les bouteilles sont rendues définitivement : on récupère la consigne versée.
  */
 export async function returnEmptiesToSupplier(
   db: Database,
-  input: { productId: number; storeId: number; quantity: number; supplierName?: string; supplierId?: number; method?: GasDepositMethod; userId?: number },
+  input: { productId: number; storeId: number; quantity: number; supplierName?: string; supplierId?: number; method?: GasDepositMethod; mobile?: MobileChannel; userId?: number },
   actingPermissions: PermissionSet,
 ): Promise<{ refundAmount: number }> {
   assertMasterOnly("operation");
@@ -368,6 +395,7 @@ export async function returnEmptiesToSupplier(
       storeId: input.storeId,
       quantity: input.quantity,
       method: input.method ?? "cash",
+      mobile: input.mobile,
       userId: input.userId,
     });
   });
@@ -394,6 +422,7 @@ interface SupplierDepositInput {
   storeId: number;
   quantity: number;
   method: GasDepositMethod;
+  mobile?: MobileChannel;
   userId: number;
   referenceType?: string;
   referenceId?: number;
@@ -416,14 +445,15 @@ async function writeSupplierDepositInTx(db: Database, input: SupplierDepositInpu
     .returning()
     .get();
   if (amount > 0) {
-    await db.insert(schema.payments).values({
+    const paid = await db.insert(schema.payments).values({
       referenceType: direction > 0 ? "gas_supplier_deposit" : "gas_supplier_deposit_refund",
       referenceId: movement.id,
       method: input.method,
       amount,
       receivedBy: input.userId,
       storeId: input.storeId,
-    });
+    }).returning({ id: schema.payments.id }).get();
+    await recordPaymentChannel(db, input.method, { source: "payment", sourceId: paid.id, channel: input.mobile, userId: input.userId });
   }
 }
 
