@@ -5921,3 +5921,6 @@ des autres branches ; `integrity.test.ts` déclare 101 à 139 réservés, à ret
 
 Vendeurs (objectifs, commissions), dettes saisies à la main, résultats, recherche, bon des vides, prix officiel.
 Migration 141. Fin des quatre lots de l'adaptation GazPro. Limites : voir CLAUDE.md.
+
+Correction : le contrôle hebdomadaire du gaz ignorait les livraisons du dernier jour de la semaine (horodatage ISO comparé à
+des bornes au format SQL), et le contrôle du jour ne relevait jamais les tournées clôturées le jour même, ce qui faisait échouer 5 tests d'audit le dimanche.

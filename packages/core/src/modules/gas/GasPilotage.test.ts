@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { todayISO } from "../../domain/expiry";
 import { seedBusiness, type SeededBusiness } from "../../test/seed";
 import { createDevice, releaseDevices, type TestDevice } from "../../test/testDb";
 import { getBalanceSheet } from "../../services/AccountingService";
@@ -19,7 +20,7 @@ import "./GasSaleExtension";
 let device: TestDevice;
 let biz: SeededBusiness;
 let productId: number;
-const period = new Date().toISOString().slice(0, 7);
+const period = todayISO().slice(0, 7);
 
 beforeAll(async () => {
   device = await createDevice("gaz-pilotage");
@@ -63,7 +64,7 @@ describe("dettes saisies à la main", () => {
   it("compte la charge une fois, garde la dette au bilan jusqu'au paiement", async () => {
     const db = device.db!;
     const results = async () => (await getGasResults(db, { storeId: biz.storeId }, biz.admin.permissions)).months.at(-1)!;
-    const gap = async () => (await getBalanceSheet(db, new Date().toISOString().slice(0, 10))).equityGap;
+    const gap = async () => (await getBalanceSheet(db, todayISO())).equityGap;
     const before = (await results()).netIncome;
     const gapBefore = await gap();
     const debt = await createManualDebt(db, { storeId: biz.storeId, party: "Bailleur", motive: "Loyer", category: "Loyer", amount: 50000, userId: biz.admin.id }, biz.admin.permissions);

@@ -13,6 +13,7 @@ import { listUnsentAlerts } from "../../services/AlertService";
 import { eventAlertFromAudit } from "../../services/AlertService";
 import { createSupplier } from "../../services/SuppliersService";
 import { transferStock } from "../../services/StockService";
+import { todayISO } from "../../domain/expiry";
 import "./GasSaleExtension";
 import {
   addDays,
@@ -41,7 +42,7 @@ let sessionId: number;
 
 const db = () => device.db!;
 const perms = () => biz.admin.permissions;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayISO(); // jour local, comme le service
 const hours = (n: number) => new Date(Date.now() + n * 3600000);
 const codes = (checks: { code: string }[]) => checks.map((c) => c.code);
 const daily = (key = today()) => getAuditPeriod(db(), { storeId: biz.storeId, level: "daily", key }, perms());
@@ -89,6 +90,11 @@ describe("contrôle quotidien", () => {
     expect(codes(checks)).not.toContain("countMissing");
   });
 
+  it("relève le manque d'une tournée clôturée le jour même", async () => {
+    await db().insert(schema.gasTours).values({ storeId: biz.storeId, driverId: biz.admin.id, status: "closed", loaded: "[]", departPinAt: new Date().toISOString(), closedAt: new Date().toISOString(), gapFull: 1, gapEmpty: 0 }).run();
+    expect((await daily()).checks.find((c) => c.code === "toursGap")).toMatchObject({ status: "danger", values: { count: 1 } });
+  });
+
   it("un contrôle qui porte des écarts se valide avec une note, une seule fois", async () => {
     const input = { storeId: biz.storeId, level: "daily" as const, key: today(), userId: biz.admin.id };
     await expect(signOffAudit(db(), input, perms())).rejects.toThrow();
@@ -113,7 +119,7 @@ describe("contrôle hebdomadaire", () => {
     await reopenGasDay(db(), { storeId: biz.storeId, day: today(), reason: "ticket oublié", userId: biz.admin.id }, perms());
     await createExpense(db(), { category: "Carburant tricycle", amount: 3000, expenseDate: today(), paymentMethod: "cash", userId: biz.admin.id, storeId: biz.storeId }, perms());
     expect(codes((await thisWeek()).checks)).toContain("fuelNoDelivery");
-    await db().insert(schema.gasDeliveries).values({ storeId: biz.storeId, customerId, status: "delivered", mode: "exchange", items: JSON.stringify([{ productId, variantId, quantity: 10 }]), deliveredAt: new Date().toISOString() }).run();
+    await db().insert(schema.gasDeliveries).values({ storeId: biz.storeId, customerId, status: "delivered", mode: "exchange", items: JSON.stringify([{ productId, variantId, quantity: 10 }]), deliveredAt: `${addDays(weekStart(today()), 6)}T12:00:00.000Z` }).run(); // dernier jour de la semaine
     expect((await thisWeek()).checks.find((c) => c.code === "fuelHigh")).toMatchObject({ status: "danger", values: { ratio: 300, max: 150, bottles: 10 } });
     await setAuditSettings(db(), { fuelMaxPerBottle: 400 }, perms());
     expect(codes((await thisWeek()).checks)).toContain("fuelOk");
