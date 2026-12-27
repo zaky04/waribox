@@ -2755,6 +2755,39 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
+    // Habillement : avoirs (bons d'achat) et leurs utilisations. 89 à 130 : réservés à d'autres branches.
+    id: 131,
+    statements: [
+      `CREATE TABLE clothing_vouchers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL,
+        customer_id INTEGER,
+        refund_id INTEGER NOT NULL,
+        sale_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        from_voucher REAL NOT NULL DEFAULT 0,
+        created_by INTEGER NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_clothing_vouchers_sale ON clothing_vouchers(sale_id)",
+      `CREATE TABLE clothing_voucher_uses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        voucher_id INTEGER NOT NULL,
+        sale_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_clothing_voucher_uses_voucher ON clothing_voucher_uses(voucher_id)",
+      "CREATE INDEX idx_clothing_voucher_uses_sale ON clothing_voucher_uses(sale_id)",
+    ],
+  },
+  {
+    // Habillement : délai d'échange / de retour en jours (0 = pas de limite).
+    id: 132,
+    statements: ["ALTER TABLE business_settings ADD COLUMN exchange_delay_days INTEGER NOT NULL DEFAULT 0"],
+  },
+  {
     // Gaz, livraisons : acompte à la commande. Numéro au-delà de ceux des branches des autres métiers.
     id: 140,
     statements: [

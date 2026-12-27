@@ -209,6 +209,8 @@ export const businessSettings = sqliteTable("business_settings", {
   butcherLossTolerancePercent: real("butcher_loss_tolerance_percent").notNull().default(10),
   // Pharmacie : âge maximal (jours) d'une ordonnance servie, fixé par le pharmacien. 0 = pas de contrôle.
   pharmacyPrescriptionValidityDays: integer("pharmacy_prescription_validity_days").notNull().default(0),
+  /** Habillement : au-delà de ce nombre de jours, un retour ou un échange exige un responsable (0 = pas de limite). */
+  exchangeDelayDays: integer("exchange_delay_days").notNull().default(0),
   // Location de matériel : pénalité de retard en % du tarif du jour, et articles internes sous lesquels la location,
   // la pénalité et la casse sont vendues.
   locationLatePercent: real("location_late_percent").notNull().default(100),

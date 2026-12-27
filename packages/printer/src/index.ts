@@ -18,3 +18,4 @@ export * from "./deliveryRoute";
 export * from "./emptiesSheet";
 export * from "./deliveryNote";
 export * from "./rentalDocuments";
+export * from "./voucherSlip";

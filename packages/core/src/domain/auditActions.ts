@@ -65,6 +65,8 @@ export const AUDIT_ACTIONS = [
   "close_cash_session",
   "close_poultry_flock",
   "clothing_exchange",
+  "clothing_voucher_issued",
+  "clothing_voucher_used",
   "complete_bakery_production",
   "container_count",
   "controls_reviewed",

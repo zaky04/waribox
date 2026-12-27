@@ -228,6 +228,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     labelKey: "settings.business.sectorHabillement",
     starterPack: "generic",
     productsTab: { icon: IconHanger, labelKey: "nav.productsHabillement" },
+    SalePanel: lazy(() => import("../features/habillement/VoucherSalePanel").then((m) => ({ default: m.VoucherSalePanel }))),
     tabs: [
       {
         key: "module:habillement:articles",

@@ -148,7 +148,7 @@ export async function runRefundExtensions(
   base: Omit<RefundExtensionContext, "data">,
 ): Promise<void> {
   for (const moduleId of Object.keys(extensions ?? {})) {
-    if (!refundHandlers.has(moduleId)) throw new Error(t("coreErrors.sales.unknownExtension", { module: moduleId }));
+    if (!refundHandlers.has(moduleId) && !refundPayers.has(moduleId)) throw new Error(t("coreErrors.sales.unknownExtension", { module: moduleId }));
   }
   for (const [moduleId, handler] of refundHandlers) {
     await handler({ ...base, data: extensions?.[moduleId] });
@@ -307,6 +307,29 @@ export async function getPrepaidAmountForSale(db: Database, saleId: number): Pro
   return amount;
 }
 
+// Délai de retour propre à une activité (habillement) : au-delà, le remboursement exige l'accord d'un responsable,
+// quel que soit son montant.
+export interface LateRefund {
+  days: number;
+  delay: number;
+}
+
+export type RefundDeadline = (db: Database, sale: { createdAt: string }) => Promise<LateRefund | null>;
+
+const refundDeadlines = new Map<string, RefundDeadline>();
+
+export function registerRefundDeadline(moduleId: string, deadline: RefundDeadline): void {
+  refundDeadlines.set(moduleId, deadline);
+}
+
+export async function getLateRefund(db: Database, sale: { createdAt: string }): Promise<LateRefund | null> {
+  for (const deadline of refundDeadlines.values()) {
+    const late = await deadline(db, sale);
+    if (late) return late;
+  }
+  return null;
+}
+
 // Tiers qui a porté une partie de la vente (assurance) : au remboursement, sa part lui revient au lieu d'être rendue au
 // client. Appelé dans la transaction du remboursement ; le module enregistre ce qu'il retire et renvoie ce montant.
 export interface RefundPayerContext {
@@ -317,6 +340,8 @@ export interface RefundPayerContext {
   total: number;
   saleTotal: number;
   everythingReturned: boolean;
+  /** Complément fourni par l'écran pour ce module (`extensions[id]`), comme pour une extension de remboursement. */
+  data?: unknown;
 }
 
 const refundPayers = new Map<string, (ctx: RefundPayerContext) => Promise<number>>();
@@ -331,9 +356,9 @@ export function registerRefundPayer(
   refundPayers.set(moduleId, payer);
 }
 
-export async function getRefundThirdPartyShare(ctx: RefundPayerContext): Promise<number> {
+export async function getRefundThirdPartyShare(ctx: RefundPayerContext, extensions?: Record<string, unknown>): Promise<number> {
   let amount = 0;
-  for (const payer of refundPayers.values()) amount += await payer(ctx);
+  for (const [moduleId, payer] of refundPayers) amount += await payer({ ...ctx, data: extensions?.[moduleId] });
   return amount;
 }
 

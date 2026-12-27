@@ -9,4 +9,6 @@ export interface SalePanelProps {
   /** Choix du client proposé dans le panneau quand l'écran n'en a pas (caisse simplifiée) ; sinon absent. */
   clientPicker?: { options: { value: string; label: string }[]; value: string; onChange: (value: string) => void };
   onChange: (data: unknown) => void;
+  /** Montant que la saisie du panneau règle déjà (ex. avoir) : l'écran ne demande que le reste. */
+  onCovered?: (amount: number) => void;
 }
