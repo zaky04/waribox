@@ -8,6 +8,7 @@ import { formatDateTime } from "../../lib/dateTime";
 import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
 import { fileToThumbnail } from "../../lib/imageThumb";
 import { useAuth } from "../auth/useAuth";
+import { gasBrandColor } from "./gasColors";
 
 type Product = typeof schema.products.$inferSelect;
 type Action = { kind: "adjust" | "supplier" | "defective" | "transfer"; row: GasParkRow } | null;
@@ -35,6 +36,8 @@ export function GasStockPage() {
   const [deposit, setDeposit] = useState("0");
   const [surcharge, setSurcharge] = useState("0");
   const [refused, setRefused] = useState(false);
+  // "" = couleur automatique.
+  const [color, setColor] = useState("");
   const [qty, setQty] = useState("1");
   const [reason, setReason] = useState("");
   const [sign, setSign] = useState<1 | -1>(1);
@@ -85,6 +88,7 @@ export function GasStockPage() {
     setDeposit(String(row.depositAmount));
     setSurcharge(String(row.trocSurcharge));
     setRefused(row.trocRefused);
+    setColor(row.color ?? "");
     setShowForm(true);
   };
 
@@ -92,7 +96,7 @@ export function GasStockPage() {
     <div style={pageStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <h2 style={{ margin: 0 }}>{t("gas.stock.title")}</h2>
-        <button type="button" style={primaryButtonStyle} onClick={() => { if (!showForm) { setProductId(""); setBrand(""); setSurcharge("0"); setRefused(false); } setShowForm((v) => !v); }}>
+        <button type="button" style={primaryButtonStyle} onClick={() => { if (!showForm) { setProductId(""); setBrand(""); setSurcharge("0"); setRefused(false); setColor(""); } setShowForm((v) => !v); }}>
           {showForm ? t("gas.common.close") : t("gas.stock.addProduct")}
         </button>
       </div>
@@ -105,7 +109,7 @@ export function GasStockPage() {
           onSubmit={(e) => {
             e.preventDefault();
             void run(
-              () => upsertGasProfile(db, { productId: Number(productId), brand, sizeKg: Number(sizeKg), depositAmount: Number(deposit), trocSurcharge: Number(surcharge), trocRefused: refused, userId: user?.id }, permissions),
+              () => upsertGasProfile(db, { productId: Number(productId), brand, sizeKg: Number(sizeKg), depositAmount: Number(deposit), trocSurcharge: Number(surcharge), trocRefused: refused, color, userId: user?.id }, permissions),
               () => { setShowForm(false); setProductId(""); setBrand(""); },
             );
           }}
@@ -116,6 +120,13 @@ export function GasStockPage() {
             {gasIds.has(Number(productId)) && <option value={productId}>{rows.find((r) => r.productId === Number(productId))?.name}</option>}
           </select>
           <input style={inputStyle} placeholder={t("gas.stock.brand")} value={brand} onChange={(e) => setBrand(e.target.value)} />
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              {t("gas.stock.color")}
+              <input type="color" value={color || gasBrandColor(brand || products.find((p) => p.id === Number(productId))?.name || "")} onChange={(e) => setColor(e.target.value)} style={{ width: 56, height: 44 }} />
+            </label>
+            {color && <button type="button" style={secondaryButton} onClick={() => setColor("")}>{t("gas.stock.colorAuto")}</button>}
+          </div>
           <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
             {t("gas.stock.sizeKg")}
             <input style={inputStyle} type="number" min="0" step="0.5" value={sizeKg} onChange={(e) => setSizeKg(e.target.value)} required />
@@ -160,6 +171,7 @@ export function GasStockPage() {
               {rows.map((r) => (
                 <tr key={r.productId}>
                   <td style={tdStyle}>
+                    <span aria-hidden="true" style={{ display: "inline-block", width: 12, height: 12, borderRadius: 3, marginRight: 6, background: gasBrandColor(r.brand || r.name, r.color) }} />
                     <strong>{r.brand || r.name}</strong> · {r.sizeKg} kg
                     <div style={{ fontSize: 12, color: "var(--color-text-muted)" }}>{r.name}</div>
                   </td>

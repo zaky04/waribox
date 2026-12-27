@@ -2237,6 +2237,11 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    // Gaz : couleur de reconnaissance d'une marque, sur les tuiles de vente.
+    id: 99,
+    statements: [`ALTER TABLE gas_profiles ADD COLUMN color TEXT`],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

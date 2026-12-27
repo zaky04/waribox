@@ -53,7 +53,8 @@
       "sales": "Sales",
       "relations": "Relations",
       "finance": "Finance",
-      "system": "System"
+      "system": "System",
+      "daily": "Daily"
     },
     "appearance": "Appearance",
     "advanced": "Advanced settings",
@@ -1345,7 +1346,8 @@
       "yieldQuantity": "Yield",
       "zone": "Zone",
       "fromStoreId": "From store",
-      "toStoreId": "To store"
+      "toStoreId": "To store",
+      "color": "Colour"
     },
     "detailValues": {
       "yes": "Yes",
@@ -5283,7 +5285,9 @@
       "mobileNoteRequired": "The entered balance differs from the computed one: explain the difference.",
       "mobileAlreadyAssigned": "This payment already has a mobile account.",
       "mobileTransferNotFound": "Transfer not found or already cancelled.",
-      "sameStore": "Choose two different stores."
+      "sameStore": "Choose two different stores.",
+      "colorInvalid": "Invalid colour.",
+      "trocAlone": "A swap is sold on its own for this model: one brand handed back, with no other line for the same model. Record two sales."
     },
     "nav": {
       "stock": "Bottles",
@@ -5351,7 +5355,9 @@
       "trocHint": "Swap balance: empties of this model received in swaps, minus full ones of this model sold against another brand.",
       "transfer": "Move empties",
       "transferTitle": "Empties to another store — {{name}}",
-      "toStore": "Destination store"
+      "toStore": "Destination store",
+      "color": "Brand colour",
+      "colorAuto": "Automatic colour"
     },
     "deposits": {
       "title": "Deposits in circulation",
@@ -5381,9 +5387,8 @@
     },
     "sale": {
       "title": "Gas sale",
-      "hint": "Exchange: the customer brings back an empty. With deposit: they keep the bottle and pay a deposit, refunded on return. Loan: they owe it without a deposit. Brand swap: they bring an empty of another brand.",
+      "hint": "Tap a cylinder to add it to the cart, then take the payment.",
       "noProducts": "No gas product. Add some in the Bottles tab.",
-      "pickBottle": "Pick the bottle",
       "inStock": "{{count}} on the shop floor",
       "modeExchange": "Exchange (empty brought back)",
       "modeDeposit": "With deposit",
@@ -5405,7 +5410,22 @@
       "trocPick": "Empty handed in by the customer",
       "noTrocModel": "No other brand of the same size is accepted for a swap.",
       "trocLine": "Including swap surcharge: {{amount}}",
-      "loanNote": "No empty and no deposit: the customer still owes the bottle."
+      "loanNote": "No empty and no deposit: the customer still owes the bottle.",
+      "cart": "Cart",
+      "cartEmpty": "Empty cart: tap a cylinder.",
+      "remove": "Remove {{name}}",
+      "less": "One fewer: {{name}}",
+      "more": "One more: {{name}}",
+      "howSold": "How {{name}} is sold",
+      "unavailable": "None on the shelf",
+      "clear": "Empty the cart",
+      "clientGives": "Customer gives",
+      "otherAmount": "Other amount",
+      "notEnough": "Not enough money.",
+      "changeToGive": "Change to give",
+      "addToCart": "Add {{name}}",
+      "change": "Change to give: {{amount}}",
+      "pickBottle": "Choose the cylinder"
     },
     "receive": {
       "title": "Gas receiving",
@@ -5421,7 +5441,9 @@
       "unitDeposit": "Deposit per bottle",
       "depositMethod": "Deposit payment",
       "depositTotal": "Deposit to pay the supplier on top: {{amount}}",
-      "purchaseMethod": "Gas payment (invoice)"
+      "purchaseMethod": "Gas payment (invoice)",
+      "toShelf": "Put straight on sale (on the shelf)",
+      "stayedInReserve": "The gas stayed in reserve: {{reason}}"
     },
     "deliveries": {
       "title": "Home deliveries",
@@ -5894,6 +5916,12 @@
         "vat_payment_cancel": "Payment cancelled",
         "service_order": "Service ticket"
       }
+    },
+    "home": {
+      "sell": "Sell",
+      "receive": "Gas received",
+      "collect": "Debt being paid",
+      "close": "Close the day"
     }
   },
   "supermarche": {

@@ -22,6 +22,7 @@ export const gasProfiles = sqliteTable("gas_profiles", {
   // Troc entre marques, quand c'est CE modèle que le client rend vide : supplément par bouteille, ou refus.
   trocSurcharge: real("troc_surcharge").notNull().default(0),
   trocRefused: integer("troc_refused", { mode: "boolean" }).notNull().default(false),
+  color: text("color"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 

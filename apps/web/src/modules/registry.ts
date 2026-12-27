@@ -1,7 +1,8 @@
+import type { NavTab } from "../app/Nav";
 import { MOBILE_OPERATORS, type Permission } from "@gestion-boutique/core";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import type { SalePanelProps } from "./salePanel";
-import { IconBag, IconBox, IconCoins, IconCart, IconHanger, IconLayers, IconPercent, IconPill, IconTruck, IconUsers, IconUtensils, type IconProps } from "../components/icons";
+import { IconBag, IconBox, IconCoins, IconCart, IconHanger, IconLayers, IconPercent, IconPill, IconTruck, IconUsers, IconUtensils, type IconProps, IconWallet } from "../components/icons";
 
 // Registre des modules d'activité côté interface. Pour ajouter un métier (pressing, supermarché…) :
 // 1. écrire ses services dans packages/core/src/modules/<id>/ et ses tables en migration (si le métier en a besoin) ;
@@ -20,6 +21,16 @@ export interface ModuleTabDef {
   /** null = visible de tous ceux qui voient le module. */
   permission: Permission | null;
   Page: LazyExoticComponent<ComponentType>;
+  /** Place dans le menu : "daily" = en tête, sous le tableau de bord ; "finance" = avec les finances. Sinon avec la vente. */
+  group?: "daily" | "finance";
+}
+
+/** Grande tuile de l'accueil : un geste du quotidien. La cible reste soumise aux droits et modules du menu. */
+export interface HomeShortcut {
+  labelKey: string;
+  icon: ComponentType<IconProps>;
+  target: NavTab;
+  permission: Permission;
 }
 
 export interface ActivityModule {
@@ -36,6 +47,8 @@ export interface ActivityModule {
   professionalCustomers?: boolean;
   /** Comptes d'argent mobile tenus par l'activité : chaque paiement mobile dit lequel (voir MobileAccountField). */
   mobileAccounts?: { id: string; labelKey: string }[];
+  /** Tuiles en tête du tableau de bord. */
+  shortcuts?: HomeShortcut[];
   /** Bloc ajouté au tableau de bord. */
   DashboardCard?: LazyExoticComponent<ComponentType<{ storeId?: number }>>;
   /** Saisie ajoutée à l'écran Ventes normal et à la caisse simplifiée (voir salePanel.ts). */
@@ -523,6 +536,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     labelKey: "settings.business.sectorGaz",
     SalePanel: lazy(() => import("../features/gas/GasSalePanel").then((m) => ({ default: m.GasSalePanel }))),
     mobileAccounts: MOBILE_OPERATORS.map((op) => ({ id: op, labelKey: `gas.treasury.operator.${op}` })),
+    shortcuts: [
+      { labelKey: "gas.home.sell", icon: IconCart, target: "module:gaz:sale", permission: "manage_sales" },
+      { labelKey: "gas.home.receive", icon: IconTruck, target: "module:gaz:receive", permission: "manage_purchases" },
+      { labelKey: "gas.home.collect", icon: IconCoins, target: "credits", permission: "manage_credits" },
+      // La fermeture de caisse est sur l'écran Ventes.
+      { labelKey: "gas.home.close", icon: IconWallet, target: "sales", permission: "manage_sales" },
+    ],
     DashboardCard: lazy(() => import("../features/gas/GasAccountsCard").then((m) => ({ default: m.GasAccountsCard }))),
     tabs: [
       {
@@ -541,6 +561,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
       },
       {
         key: "module:gaz:sale",
+        group: "daily",
         labelKey: "gas.nav.sale",
         icon: IconCart,
         permission: "manage_sales",
@@ -548,6 +569,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
       },
       {
         key: "module:gaz:deliveries",
+        group: "daily",
         labelKey: "gas.nav.deliveries",
         icon: IconTruck,
         permission: "manage_sales",
@@ -555,6 +577,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
       },
       {
         key: "module:gaz:tours",
+        group: "daily",
         labelKey: "gas.nav.tours",
         icon: IconTruck,
         permission: "manage_sales",
@@ -562,6 +585,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
       },
       {
         key: "module:gaz:treasury",
+        group: "finance",
         labelKey: "gas.nav.treasury",
         icon: IconCoins,
         permission: "approve_actions",
@@ -569,6 +593,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
       },
       {
         key: "module:gaz:audit",
+        group: "finance",
         labelKey: "gas.nav.audit",
         icon: IconLayers,
         permission: "approve_actions",
@@ -576,6 +601,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
       },
       {
         key: "module:gaz:payroll",
+        group: "finance",
         labelKey: "gas.nav.payroll",
         icon: IconCoins,
         permission: "manage_payroll",
@@ -583,6 +609,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
       },
       {
         key: "module:gaz:receive",
+        group: "daily",
         labelKey: "gas.nav.receive",
         icon: IconBag,
         permission: "manage_purchases",

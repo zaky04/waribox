@@ -63,7 +63,7 @@ export type NavTab = CoreNavTab | `module:${string}`;
 
 // Regroupement purement visuel (menu déroulant mobile, voir plus bas) — ne
 // touche à aucune logique de permission/module, seulement à la présentation.
-type NavGroup = "sales" | "relations" | "finance" | "system";
+type NavGroup = "daily" | "sales" | "relations" | "finance" | "system";
 
 // permission: null — onglet toujours visible, indépendant du rôle (comme un
 // écran d'accueil universel). moduleKey — rattache l'onglet au module d'un
@@ -196,9 +196,13 @@ export function Nav({
   if (!user) return null;
 
   // Les onglets du module d'activité choisi s'insèrent à la suite du bloc Vente (après l'inventaire).
-  const moduleTabs: TabDef[] = getModuleTabs(sectorType).map((m) => ({ key: m.key, permission: m.permission, icon: m.icon, group: "sales", labelKey: m.labelKey }));
+  // Chaque onglet de module se range à la suite de son groupe : le quotidien sous le tableau de bord, le reste après
+  // l'inventaire (vente) ou en tête des finances.
+  const moduleTabs: TabDef[] = getModuleTabs(sectorType).map((m) => ({ key: m.key, permission: m.permission, icon: m.icon, group: m.group ?? "sales", labelKey: m.labelKey }));
+  const of = (group: NavGroup) => moduleTabs.filter((tab) => tab.group === group);
   const insertAt = TABS.findIndex((tab) => tab.key === "inventory") + 1;
-  const allTabs = [...TABS.slice(0, insertAt), ...moduleTabs, ...TABS.slice(insertAt)];
+  const financeAt = TABS.findIndex((tab) => tab.group === "finance");
+  const allTabs = [...TABS.slice(0, 1), ...of("daily"), ...TABS.slice(1, insertAt), ...of("sales"), ...TABS.slice(insertAt, financeAt), ...of("finance"), ...TABS.slice(financeAt)];
 
   const visibleTabs = allTabs.filter((tab) => {
     if (tab.permission && !hasPermission(user.permissions, tab.permission)) return false;

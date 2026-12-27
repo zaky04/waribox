@@ -1,4 +1,4 @@
-import { createPurchase, listGasStock, listSuppliers, type GasPurchaseData, type GasStockRow, type GasDepositMethod } from "@gestion-boutique/core";
+import { createPurchase, ensureLocationsForStore, hasPermission, listGasStock, listSuppliers, transferStock, type GasPurchaseData, type GasStockRow, type GasDepositMethod } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -45,6 +45,10 @@ export function GasReceivePage() {
   // Proposée : la consigne demandée aux clients ; le prix du fournisseur se corrige.
   const depositPrice = unitDeposit === "" ? (row?.depositAmount ?? 0) : Number(unitDeposit);
 
+  // La vente ne prend que le rayon : par défaut le gaz reçu y passe tout de suite (sinon il reste en réserve).
+  const [toShelf, setToShelf] = useState(true);
+  const canTransfer = hasPermission(user?.permissions ?? {}, "transfer_stock");
+
   const submit = async () => {
     if (!row || row.variantId == null || !user || currentStoreId == null) return;
     setError(null);
@@ -69,7 +73,17 @@ export function GasReceivePage() {
         },
         user.permissions,
       );
-      setNotice(t("gas.receive.done", { full: qty, empty: returned }));
+      const received = t("gas.receive.done", { full: qty, empty: returned });
+      setNotice(received);
+      if (toShelf && canTransfer) {
+        // L'achat est déjà enregistré : un échec ici ne doit pas le faire ressaisir.
+        try {
+          const locations = await ensureLocationsForStore(db, currentStoreId);
+          await transferStock(db, { variantId: row.variantId, quantity: Number(qty), fromLocationId: locations.reserve, toLocationId: locations.surface_vente, userId: user.id }, user.permissions);
+        } catch (err) {
+          setNotice(`${received} ${t("gas.receive.stayedInReserve", { reason: err instanceof Error ? err.message : String(err) })}`);
+        }
+      }
       setProductId("");
       setQty("1");
       setEmpties("0");
@@ -125,6 +139,7 @@ export function GasReceivePage() {
           <MobileAccountField method={method} value={mobileChannel} onChange={setMobileChannel} />
           {error && <p role="alert" style={{ color: "var(--color-danger, #b00020)", margin: 0 }}>{error}</p>}
           {notice && <p style={{ margin: 0 }}>{notice}</p>}
+          {canTransfer && <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}><input type="checkbox" checked={toShelf} onChange={(e) => setToShelf(e.target.checked)} /> {t("gas.receive.toShelf")}</label>}
           <button type="submit" style={primaryButtonStyle} disabled={!row}>{t("gas.receive.submit")}</button>
         </form>
       )}

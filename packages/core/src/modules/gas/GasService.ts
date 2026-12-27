@@ -28,6 +28,8 @@ export interface GasProfileInput {
   trocSurcharge?: number;
   /** Troc : les vides de ce modèle ne sont pas reprises. Absent = inchangé. */
   trocRefused?: boolean;
+  /** Couleur de la marque (« #rrggbb ») sur les tuiles de vente. Absent = inchangée, "" = automatique. */
+  color?: string;
   userId?: number;
 }
 
@@ -37,6 +39,7 @@ export async function upsertGasProfile(db: Database, input: GasProfileInput, act
   if (!Number.isFinite(input.sizeKg) || input.sizeKg <= 0) throw new Error(t("gas.errors.sizeInvalid"));
   if (!Number.isFinite(input.depositAmount) || input.depositAmount < 0) throw new Error(t("gas.errors.depositInvalid"));
   if (input.trocSurcharge !== undefined && (!Number.isFinite(input.trocSurcharge) || input.trocSurcharge < 0)) throw new Error(t("gas.errors.surchargeInvalid"));
+  if (input.color && !/^#[0-9a-f]{6}$/i.test(input.color)) throw new Error(t("gas.errors.colorInvalid"));
   const product = await db.select().from(schema.products).where(eq(schema.products.id, input.productId)).get();
   if (!product) throw new Error(t("gas.errors.productNotFound"));
 
@@ -47,6 +50,7 @@ export async function upsertGasProfile(db: Database, input: GasProfileInput, act
     depositAmount: input.depositAmount,
     ...(input.trocSurcharge === undefined ? {} : { trocSurcharge: roundMoney(input.trocSurcharge) }),
     ...(input.trocRefused === undefined ? {} : { trocRefused: input.trocRefused }),
+    ...(input.color === undefined ? {} : { color: input.color.toLowerCase() || null }),
   };
   const profile = await db
     .insert(schema.gasProfiles)
@@ -96,6 +100,10 @@ export interface GasStockRow {
   surface: number;
   empty: number;
   lowStockThreshold: number;
+  /** Couleur choisie pour la marque ; null = automatique. */
+  color: string | null;
+  /** Photo du produit (vignette), si elle existe. */
+  imageDataUrl: string | null;
 }
 
 /** Bouteilles pleines (stock WariBox) et vides (grand livre gaz) de chaque produit gaz d'une boutique. */
@@ -139,6 +147,8 @@ export async function listGasStock(db: Database, storeId: number): Promise<GasSt
         depositAmount: profile.depositAmount,
         trocSurcharge: profile.trocSurcharge,
         trocRefused: profile.trocRefused,
+        color: profile.color,
+        imageDataUrl: product?.imageDataUrl ?? null,
         variantId: variants.filter((v) => v.productId === profile.productId).sort((a, b) => a.id - b.id)[0]?.id ?? null,
         salePrice: variants.filter((v) => v.productId === profile.productId).sort((a, b) => a.id - b.id)[0]?.priceOverride ?? product?.salePrice ?? 0,
         full: fullByProduct.get(profile.productId) ?? 0,

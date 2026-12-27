@@ -302,6 +302,7 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (tab: NavTab) => vo
 
   const recentSales = todaySales.slice(0, 6);
   const SectorCard = getActivityModule(sectorType)?.DashboardCard;
+  const shortcuts = (getActivityModule(sectorType)?.shortcuts ?? []).filter((s) => hasPermission(user?.permissions ?? {}, s.permission));
 
   return (
     <main style={pageStyle}>
@@ -332,6 +333,22 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (tab: NavTab) => vo
           </label>
         )}
       </div>
+
+      {shortcuts.length > 0 && onNavigate && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, marginTop: 14 }}>
+          {shortcuts.map(({ labelKey, icon: Icon, target }, i) => (
+            <button
+              key={labelKey}
+              type="button"
+              onClick={() => onNavigate(target)}
+              style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 116, padding: 12, border: "2px solid var(--color-text)", borderRadius: "var(--radius-lg)", background: `var(--tint-${(i % 5) + 1})`, color: "var(--color-text)", fontSize: 19, fontWeight: 700, lineHeight: 1.2, cursor: "pointer" }}
+            >
+              <Icon size={44} />
+              {t(labelKey)}
+            </button>
+          ))}
+        </div>
+      )}
 
       <AssistantCard />
 

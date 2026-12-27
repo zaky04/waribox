@@ -53,7 +53,8 @@
       "sales": "Vente",
       "relations": "Relations",
       "finance": "Finances",
-      "system": "Système"
+      "system": "Système",
+      "daily": "Au quotidien"
     },
     "appearance": "Apparence",
     "advanced": "Configuration avancée",
@@ -1345,7 +1346,8 @@
       "yieldQuantity": "Rendement",
       "zone": "Zone",
       "fromStoreId": "Boutique de départ",
-      "toStoreId": "Boutique d'arrivée"
+      "toStoreId": "Boutique d'arrivée",
+      "color": "Couleur"
     },
     "detailValues": {
       "yes": "Oui",
@@ -5283,7 +5285,9 @@
       "mobileNoteRequired": "Le solde saisi diffère du solde calculé : expliquez l'écart.",
       "mobileAlreadyAssigned": "Ce paiement a déjà un compte mobile.",
       "mobileTransferNotFound": "Passage introuvable ou déjà annulé.",
-      "sameStore": "Choisissez deux boutiques différentes."
+      "sameStore": "Choisissez deux boutiques différentes.",
+      "colorInvalid": "Couleur invalide.",
+      "trocAlone": "Un troc se vend seul pour ce modèle : une seule marque rendue, sans autre ligne du même modèle. Faites deux ventes."
     },
     "nav": {
       "stock": "Bouteilles",
@@ -5351,7 +5355,9 @@
       "trocHint": "Solde troc : vides de ce modèle reçues en troc, moins les pleines de ce modèle vendues contre une autre marque.",
       "transfer": "Transférer des vides",
       "transferTitle": "Vides vers une autre boutique — {{name}}",
-      "toStore": "Boutique d'arrivée"
+      "toStore": "Boutique d'arrivée",
+      "color": "Couleur de la marque",
+      "colorAuto": "Couleur automatique"
     },
     "deposits": {
       "title": "Consignes en circulation",
@@ -5381,9 +5387,8 @@
     },
     "sale": {
       "title": "Vente de gaz",
-      "hint": "Échange : le client rapporte une vide. Avec consigne : il garde la bouteille et verse une consigne, rendue au retour. Prêt : il la doit sans consigne. Troc : il rapporte une vide d'une autre marque.",
+      "hint": "Touchez une bouteille pour l'ajouter au panier, puis encaissez.",
       "noProducts": "Aucun produit gaz. Ajoutez-en dans l'onglet Bouteilles.",
-      "pickBottle": "Choisir la bouteille",
       "inStock": "{{count}} en rayon",
       "modeExchange": "Échange (vide rapportée)",
       "modeDeposit": "Avec consigne",
@@ -5405,7 +5410,22 @@
       "trocPick": "Vide rendue par le client",
       "noTrocModel": "Aucune autre marque de même contenance n'est acceptée au troc.",
       "trocLine": "Dont supplément de troc : {{amount}}",
-      "loanNote": "Ni vide ni consigne : la bouteille reste due par le client."
+      "loanNote": "Ni vide ni consigne : la bouteille reste due par le client.",
+      "cart": "Panier",
+      "cartEmpty": "Panier vide : touchez une bouteille.",
+      "remove": "Retirer {{name}}",
+      "less": "Une de moins : {{name}}",
+      "more": "Une de plus : {{name}}",
+      "howSold": "Façon de vendre {{name}}",
+      "unavailable": "Rien en rayon",
+      "clear": "Vider le panier",
+      "clientGives": "Le client donne",
+      "otherAmount": "Autre montant",
+      "notEnough": "Montant insuffisant.",
+      "changeToGive": "À rendre",
+      "addToCart": "Ajouter {{name}}",
+      "change": "Monnaie à rendre : {{amount}}",
+      "pickBottle": "Choisir la bouteille"
     },
     "receive": {
       "title": "Réception de gaz",
@@ -5421,7 +5441,9 @@
       "unitDeposit": "Consigne par bouteille",
       "depositMethod": "Paiement de la consigne",
       "depositTotal": "Consigne à payer en plus au fournisseur : {{amount}}",
-      "purchaseMethod": "Paiement du gaz (facture)"
+      "purchaseMethod": "Paiement du gaz (facture)",
+      "toShelf": "Mettre directement en vente (au rayon)",
+      "stayedInReserve": "Le gaz est resté en réserve : {{reason}}"
     },
     "deliveries": {
       "title": "Livraisons à domicile",
@@ -5894,6 +5916,12 @@
         "vat_payment_cancel": "Versement annulé",
         "service_order": "Ticket de service"
       }
+    },
+    "home": {
+      "sell": "Vendre",
+      "receive": "J'ai reçu du gaz",
+      "collect": "On me paie une dette",
+      "close": "Fermer la journée"
     }
   },
   "supermarche": {

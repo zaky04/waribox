@@ -5897,3 +5897,11 @@ de sécurité conservé).
 **Laissé de côté** : transfert de vides sans état « en transit » ni réception par PIN ; les anciens paiements mobiles hors
 vente apparaissent « sans compte » ; un devis payé par mobile reste refusé au dépôt de gaz (pas de saisie sur cet écran) ;
 une écriture ancienne modifiée après un solde constaté ne le change pas.
+
+## 2026-12-27 — Gaz : prise en main inspirée de GazPro (lot 1)
+
+- Demande : adapter l'activité gaz à GazPro, l'application de l'utilisateur, « tout, lot par lot ».
+- Vente gaz en tuiles de marques + panier + monnaie à rendre ; accueil à quatre tuiles ; menu « Au quotidien » ; couleur de marque (migration 99) ; réception mise directement au rayon.
+- Essayé au navigateur (bureau et 375 px) : vente à deux modèles avec consigne, monnaie, réception, couleur, tuile « Fermer la journée » (mène à Ventes, où est « Fermer la caisse »). Non essayés à l'écran : troc, prêt, crédit et mobile money depuis le nouveau panier.
+- Cinq tests de `GasAudit.test.ts` échouent le dimanche 2026-12-27, avec ou sans ce lot : ils dépendent de la date du jour (à corriger).
+- Reste : lots 2 (clients), 3 (livraisons), 4 (pilotage).

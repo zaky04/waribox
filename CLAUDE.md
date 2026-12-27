@@ -865,6 +865,16 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   des 30 jours sans retrancher les remboursements, rapprochement des références mobiles = pointage humain avant validation, pas
   de rattachement des dépenses à un véhicule (carburant = tout le dépôt), pas d'envoi automatique au client ni aux gérants.
 
+  **Prise en main (lot 1 inspiré de l'application GazPro de l'utilisateur, migration 99)** : l'écran Vente gaz est en
+  **tuiles** (couleur de marque `gas_profiles.color`, réglable page Bouteilles, sinon tirée du nom) avec un **panier**
+  à plusieurs modèles et la monnaie à rendre dessinée ([ChangeIcons](apps/web/src/components/ChangeIcons.tsx)).
+  `buildGasCart` ([GasCart.ts](packages/core/src/modules/gas/GasCart.ts), pur) fait du panier les articles et la saisie
+  `extensions.gaz` (une entrée par variante ; un troc se vend seul sur son modèle). La réception met par défaut le gaz
+  **au rayon** (`transferStock` après l'achat). Le registre web déclare les **tuiles d'accueil** (`shortcuts`) et le groupe de
+  menu d'un onglet (`group` : « Au quotidien », finances). GazPro est à `D:\myApps\Gestion de magasin de gaz` (lecture seule) ;
+  lots suivants prévus : prix négocié et gros, relances suivies ; acompte, feuille de route, quartiers ; objectifs des
+  vendeurs, résultats comparés, dettes saisies à la main, recherche, bon des vides, prix officiel.
+
 ## Environnement de dev (spécifique à cette machine)
 
 - Le projet a été renommé depuis `C:\Users\djaka\APPLI GESTION BOUT` vers
