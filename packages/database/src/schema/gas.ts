@@ -25,6 +25,7 @@ export const gasProfiles = sqliteTable("gas_profiles", {
   color: text("color"),
   wholesalePrice: real("wholesale_price").notNull().default(0),
   wholesaleMinQty: integer("wholesale_min_qty").notNull().default(0),
+  officialPrice: real("official_price").notNull().default(0),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 
@@ -493,4 +494,53 @@ export const gasCustomerReminders = sqliteTable("gas_customer_reminders", {
   note: text("note"),
   createdBy: integer("created_by"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Objectif mensuel et taux de commission d'un vendeur.
+export const gasSellerTargets = sqliteTable("gas_seller_targets", {
+  userId: integer("user_id").primaryKey(),
+  monthlyTarget: real("monthly_target").notNull().default(0),
+  rate: real("rate").notNull().default(0),
+});
+
+export const gasSellerPayouts = sqliteTable("gas_seller_payouts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  userId: integer("user_id").notNull(),
+  period: text("period").notNull(),
+  amount: real("amount").notNull(),
+  method: text("method").notNull(),
+  expenseId: integer("expense_id").notNull(),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: integer("cancelled_by"),
+});
+
+// Dettes saisies à la main : charge comptée à la saisie, soldée par des dépenses.
+export const gasManualDebts = sqliteTable("gas_manual_debts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  party: text("party").notNull(),
+  motive: text("motive").notNull(),
+  category: text("category").notNull(),
+  amount: real("amount").notNull(),
+  dueDate: text("due_date"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelReason: text("cancel_reason"),
+});
+
+export const gasManualDebtPayments = sqliteTable("gas_manual_debt_payments", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  debtId: integer("debt_id").notNull(),
+  amount: real("amount").notNull(),
+  method: text("method").notNull(),
+  expenseId: integer("expense_id").notNull(),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelReason: text("cancel_reason"),
 });

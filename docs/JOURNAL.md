@@ -5916,3 +5916,8 @@ branches). Limites : voir CLAUDE.md, section Gaz.
 
 Acompte à la commande, commandes regroupées par quartier, feuille de route imprimable. Migration 140 (au-delà des numéros
 des autres branches ; `integrity.test.ts` déclare 101 à 139 réservés, à retirer après fusion). Limites : voir CLAUDE.md.
+
+## 2026-12-27 — Gaz : pilotage (lot 4 inspiré de GazPro)
+
+Vendeurs (objectifs, commissions), dettes saisies à la main, résultats, recherche, bon des vides, prix officiel.
+Migration 141. Fin des quatre lots de l'adaptation GazPro. Limites : voir CLAUDE.md.

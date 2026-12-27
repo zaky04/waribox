@@ -2276,6 +2276,29 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE gas_deliveries ADD COLUMN advance_method TEXT`,
     ],
   },
+  {
+    // Gaz, pilotage : prix officiel, objectifs et commissions des vendeurs, dettes saisies à la main.
+    id: 141,
+    statements: [
+      `ALTER TABLE gas_profiles ADD COLUMN official_price REAL NOT NULL DEFAULT 0`,
+      `CREATE TABLE gas_seller_targets (user_id INTEGER PRIMARY KEY, monthly_target REAL NOT NULL DEFAULT 0, rate REAL NOT NULL DEFAULT 0)`,
+      `CREATE TABLE gas_seller_payouts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, store_id INTEGER NOT NULL, user_id INTEGER NOT NULL, period TEXT NOT NULL,
+        amount REAL NOT NULL, method TEXT NOT NULL, expense_id INTEGER NOT NULL, created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, cancelled_at TEXT, cancel_reason TEXT, cancelled_by INTEGER
+      )`,
+      `CREATE TABLE gas_manual_debts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, store_id INTEGER NOT NULL, party TEXT NOT NULL, motive TEXT NOT NULL,
+        category TEXT NOT NULL, amount REAL NOT NULL, due_date TEXT, created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, cancelled_at TEXT, cancel_reason TEXT
+      )`,
+      `CREATE TABLE gas_manual_debt_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, debt_id INTEGER NOT NULL, amount REAL NOT NULL, method TEXT NOT NULL,
+        expense_id INTEGER NOT NULL, created_by INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT, cancel_reason TEXT
+      )`,
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

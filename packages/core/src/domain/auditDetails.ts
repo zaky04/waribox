@@ -36,7 +36,7 @@ const MONEY_KEYS = new Set([
   "advance", "amount", "cashDue", "cashRefund", "caution", "cautionPerUnit", "closingAmount", "compensation",
   "convertedToCredit", "cost", "cratePrice", "creditLimit", "creditReduced", "dailyRate", "damages", "deliveryFee",
   "deposit", "depositAmount", "discount", "expectedAmount", "expectedCash", "expressSurcharge", "fee", "ingredientCost",
-  "inputCost", "lossCost", "wholesalePrice", "lowBalanceThreshold", "missingValue", "nightPrice", "openBalance", "openingAmount",
+  "inputCost", "lossCost", "wholesalePrice", "officialPrice", "lowBalanceThreshold", "missingValue", "nightPrice", "openBalance", "openingAmount",
   "orderTotal", "passagePrice", "penalty", "perBottle", "previousUnitCost", "price", "priceBefore", "purchasePrice",
   "quote", "quoteBefore", "refundAmount", "refunded", "remainingBalance", "rentalTotal", "replacementPrice",
   "salePrice", "shortfallValue", "surplusValue", "total", "trocSurcharge", "unauthorizedDiscount", "unitCost",

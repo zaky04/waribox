@@ -203,6 +203,9 @@ export function GasSalePage() {
                     <button type="button" style={squareButton} aria-label={t("gas.sale.more", { name })} disabled={inCart(line.productId) >= model.surface} onClick={() => change(index, { quantity: line.quantity + 1 })}>+</button>
                     <button type="button" style={squareButton} aria-label={t("gas.sale.remove", { name })} onClick={() => removeLine(index)}>×</button>
                   </div>
+                  {model.officialPrice > 0 && (own.tier === "retail" ? model.salePrice : own.price) > model.officialPrice && (
+                    <small role="alert" style={{ color: "var(--color-danger, #b00020)", fontWeight: 700 }}>{t("gas.sale.aboveOfficial", { amount: formatMoney(model.officialPrice) })}</small>
+                  )}
                   {own.tier !== "retail" && <small style={{ fontWeight: 600 }}>{t(own.tier === "custom" ? "gas.sale.customPrice" : "gas.sale.wholesalePrice", { amount: formatMoney(own.price) })}</small>}
                   <select style={{ ...inputStyle, marginTop: 0 }} aria-label={t("gas.sale.howSold", { name })} value={line.mode} onChange={(e) => change(index, { mode: e.target.value as GasCartMode, trocProductId: undefined })}>
                     {MODES.map((m) => <option key={m} value={m}>{t(MODE_KEY[m])}</option>)}

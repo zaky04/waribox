@@ -893,6 +893,16 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (`getDeliveryAmounts`, aux prix du jour). Limites : acompte non modifiable (annuler et ressaisir), pas d'acompte conservé ; la
   demande d'approbation d'un remboursement n'a pas de saisie de PIN sur cet écran (refus).
 
+  **Pilotage (lot 4 GazPro, migration 141)** : page **Vendeurs** (`manage_payroll`, `GasSellers.ts`) : objectif mensuel et
+  commission en % des ventes du mois du vendeur (remboursements déduits, livraisons exclues), calculée à la lecture, charge au
+  versement seulement (dépense « Salaires » verrouillée, annulable). **Dettes diverses** (`manage_expenses`, `GasManualDebts.ts`) :
+  charge comptée à la saisie (`registerAccruedCharges`, compte 408 **non validé par un comptable**), dette au bilan, chaque
+  paiement = dépense qui la solde ; rien n'est supprimé. **Résultats** (`view_reports`, `GasResults.ts`, lecture : six mois, seuil
+  d'équilibre = charges fixes, et salaires avec `manage_payroll`, ÷ taux de marge des 3 derniers mois). **Recherche** (`GasSearch.ts`,
+  chaque famille sous le droit de son écran). **Bon des vides** (page Bouteilles, PDF sans mouvement). **Prix officiel**
+  (`gas_profiles.official_price`) : l'écran Vente gaz avertit au-dessus, rien n'est bloqué. Limites : Maître seulement, pas de
+  prêts ni d'argent emprunté dans les dettes, l'alerte de prix officiel ne vaut que sur l'écran Vente gaz.
+
 ## Environnement de dev (spécifique à cette machine)
 
 - Le projet a été renommé depuis `C:\Users\djaka\APPLI GESTION BOUT` vers

@@ -33,6 +33,8 @@ export interface GasProfileInput {
   /** Prix de gros (0 = aucun) et nombre de bouteilles à partir duquel il vaut (0 = clients professionnels seuls). Absent = inchangé. */
   wholesalePrice?: number;
   wholesaleMinQty?: number;
+  /** Prix officiel (réglementé) : au-dessus, la vente le signale. 0 = aucun. Absent = inchangé. */
+  officialPrice?: number;
   userId?: number;
 }
 
@@ -50,6 +52,8 @@ export async function upsertGasProfile(db: Database, input: GasProfileInput, act
   const wholesalePrice = input.wholesalePrice === undefined ? undefined : roundMoney(input.wholesalePrice);
   if (wholesalePrice !== undefined && (!Number.isFinite(wholesalePrice) || wholesalePrice < 0)) throw new Error(t("gas.errors.priceInvalid"));
   if (input.wholesaleMinQty !== undefined && (!Number.isInteger(input.wholesaleMinQty) || input.wholesaleMinQty < 0)) throw new Error(t("gas.errors.quantityPositive"));
+  const officialPrice = input.officialPrice === undefined ? undefined : roundMoney(input.officialPrice);
+  if (officialPrice !== undefined && (!Number.isFinite(officialPrice) || officialPrice < 0)) throw new Error(t("gas.errors.priceInvalid"));
   // Un prix de gros baisse des prix : mêmes droits que sur le catalogue, seulement quand il change.
   const pricingChanged =
     (wholesalePrice !== undefined && wholesalePrice !== (current?.wholesalePrice ?? 0)) ||
@@ -64,6 +68,7 @@ export async function upsertGasProfile(db: Database, input: GasProfileInput, act
     ...(input.trocRefused === undefined ? {} : { trocRefused: input.trocRefused }),
     ...(input.color === undefined ? {} : { color: input.color.toLowerCase() || null }),
     ...(wholesalePrice === undefined ? {} : { wholesalePrice }),
+    ...(officialPrice === undefined ? {} : { officialPrice }),
     ...(input.wholesaleMinQty === undefined ? {} : { wholesaleMinQty: input.wholesaleMinQty }),
   };
   const profile = await db
@@ -117,6 +122,7 @@ export interface GasStockRow {
   lowStockThreshold: number;
   wholesalePrice: number;
   wholesaleMinQty: number;
+  officialPrice: number;
   /** Couleur choisie pour la marque ; null = automatique. */
   color: string | null;
   /** Photo du produit (vignette), si elle existe. */
@@ -166,6 +172,7 @@ export async function listGasStock(db: Database, storeId: number): Promise<GasSt
         trocRefused: profile.trocRefused,
         wholesalePrice: profile.wholesalePrice,
         wholesaleMinQty: profile.wholesaleMinQty,
+        officialPrice: profile.officialPrice,
         color: profile.color,
         imageDataUrl: product?.imageDataUrl ?? null,
         variantId: variants.filter((v) => v.productId === profile.productId).sort((a, b) => a.id - b.id)[0]?.id ?? null,

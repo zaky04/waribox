@@ -3,6 +3,7 @@ import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
+import { EmptiesSheetForm } from "./EmptiesSheetForm";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { formatDateTime } from "../../lib/dateTime";
 import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
@@ -40,6 +41,8 @@ export function GasStockPage() {
   const [color, setColor] = useState("");
   const [wholesale, setWholesale] = useState("0");
   const [wholesaleQty, setWholesaleQty] = useState("0");
+  const [official, setOfficial] = useState("0");
+  const [emptiesSheet, setEmptiesSheet] = useState(false);
   const [qty, setQty] = useState("1");
   const [reason, setReason] = useState("");
   const [sign, setSign] = useState<1 | -1>(1);
@@ -93,6 +96,7 @@ export function GasStockPage() {
     setColor(row.color ?? "");
     setWholesale(String(row.wholesalePrice));
     setWholesaleQty(String(row.wholesaleMinQty));
+    setOfficial(String(row.officialPrice));
     setShowForm(true);
   };
 
@@ -100,11 +104,16 @@ export function GasStockPage() {
     <div style={pageStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <h2 style={{ margin: 0 }}>{t("gas.stock.title")}</h2>
-        <button type="button" style={primaryButtonStyle} onClick={() => { if (!showForm) { setProductId(""); setBrand(""); setSurcharge("0"); setRefused(false); setColor(""); setWholesale("0"); setWholesaleQty("0"); } setShowForm((v) => !v); }}>
+        <button type="button" style={primaryButtonStyle} onClick={() => { if (!showForm) { setProductId(""); setBrand(""); setSurcharge("0"); setRefused(false); setColor(""); setWholesale("0"); setWholesaleQty("0"); setOfficial("0"); } setShowForm((v) => !v); }}>
           {showForm ? t("gas.common.close") : t("gas.stock.addProduct")}
         </button>
       </div>
       <p style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("gas.stock.hint")}</p>
+      {emptiesSheet ? (
+        <EmptiesSheetForm rows={rows} onClose={() => setEmptiesSheet(false)} />
+      ) : (
+        rows.length > 0 && <button type="button" style={{ ...primaryButtonStyle, background: "transparent", border: "1px solid var(--color-border)", color: "var(--color-text)", marginBottom: 12 }} onClick={() => setEmptiesSheet(true)}>{t("gas.stock.emptiesSheet")}</button>
+      )}
       {error && <p role="alert" style={{ color: "var(--color-danger, #b00020)" }}>{error}</p>}
 
       {showForm && (
@@ -113,7 +122,7 @@ export function GasStockPage() {
           onSubmit={(e) => {
             e.preventDefault();
             void run(
-              () => upsertGasProfile(db, { productId: Number(productId), brand, sizeKg: Number(sizeKg), depositAmount: Number(deposit), trocSurcharge: Number(surcharge), trocRefused: refused, color, wholesalePrice: Number(wholesale), wholesaleMinQty: Number(wholesaleQty), userId: user?.id }, permissions),
+              () => upsertGasProfile(db, { productId: Number(productId), brand, sizeKg: Number(sizeKg), depositAmount: Number(deposit), trocSurcharge: Number(surcharge), trocRefused: refused, color, wholesalePrice: Number(wholesale), wholesaleMinQty: Number(wholesaleQty), officialPrice: Number(official), userId: user?.id }, permissions),
               () => { setShowForm(false); setProductId(""); setBrand(""); },
             );
           }}
@@ -146,6 +155,10 @@ export function GasStockPage() {
           <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
             {t("gas.stock.wholesaleMinQty")}
             <input style={inputStyle} type="number" min="0" step="1" value={wholesaleQty} onChange={(e) => setWholesaleQty(e.target.value)} required />
+          </label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+            {t("gas.stock.officialPrice")}
+            <input style={inputStyle} type="number" min="0" step="1" value={official} onChange={(e) => setOfficial(e.target.value)} required />
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
             {t("gas.stock.trocSurcharge")}
