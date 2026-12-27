@@ -21,9 +21,11 @@ import {
   registerFailedAttempt,
   remainingLockSeconds,
 } from "./lockout";
+import { assertCanChangeLimits, type Limits } from "./limitRules";
 import { assertValidPin, isRemotePinHash } from "./pin";
 import { getRemotePinVerifier } from "./remotePin";
 import { assertMasterOnly } from "../domain/relayGuard";
+import { getSettings } from "../services/SettingsService";
 
 export interface AuthenticatedUser {
   id: number;
@@ -132,6 +134,7 @@ export async function createUser(
     const role = await db.select().from(schema.roles).where(eq(schema.roles.id, input.roleId)).get();
     const rolePerms = role ? (JSON.parse(role.permissions) as PermissionSet) : {};
     assertCanChangePermissions(actingPermissions, {}, applyOverrides(rolePerms, input.permissionOverrides ?? {}));
+    await assertLimitsAllowed(db, actingPermissions, input.createdBy, undefined, input);
   }
 
   // Normalisé (espaces + casse) pour que "Admin" et "admin" désignent le même
@@ -396,6 +399,27 @@ export async function changeOwnPassword(
   await db.update(schema.users).set({ passwordHash }).where(eq(schema.users.id, userId)).run();
 }
 
+// Refuse un plafond plus large que celui de la personne qui le donne (voir limitRules.ts).
+async function assertLimitsAllowed(
+  db: Database,
+  actingPermissions: PermissionSet,
+  actingUserId: number | undefined,
+  targetUserId: number | undefined,
+  after: Limits,
+): Promise<void> {
+  const acting = actingUserId !== undefined ? await getUserById(db, actingUserId) : null;
+  const target = targetUserId !== undefined ? await getUserById(db, targetUserId) : null;
+  assertCanChangeLimits({
+    actingPermissions,
+    actingUserId,
+    actingLimits: acting ?? {},
+    targetUserId,
+    before: target ?? {},
+    after,
+    globals: (await getSettings(db)) as unknown as Record<string, number | null | undefined>,
+  });
+}
+
 const LIMIT_KEYS = ["limitRefund", "limitStock", "limitCredit", "limitDiscount", "limitExpense", "limitPoints", "limitTicket", "limitApprove"] as const;
 
 export interface UpdateUserInput {
@@ -444,6 +468,8 @@ export async function updateUser(
   if (input.newPassword || input.pin || input.approvalPin || renamed) {
     await assertCanManageAccount(db, actingPermissions, userId);
   }
+
+  await assertLimitsAllowed(db, actingPermissions, updatedBy, userId, input);
 
   const updates: Partial<typeof schema.users.$inferInsert> = {};
   if (input.fullName !== undefined) updates.fullName = input.fullName;

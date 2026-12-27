@@ -30,8 +30,11 @@ export const businessSettings = sqliteTable("business_settings", {
   email: text("email"),
   // Article interne (sans stock) sous lequel les commandes spéciales de la boulangerie sont vendues.
   bakeryOrderVariantId: integer("bakery_order_variant_id"),
+  materiauxDeliveryVariantId: integer("materiaux_delivery_variant_id"),
+  materiauxDepositVariantId: integer("materiaux_deposit_variant_id"),
   // Article interne (sans stock) sous lequel les réparations de l'atelier téléphonie sont vendues.
   telephonieRepairVariantId: integer("telephonie_repair_variant_id"),
+  telephonieBuybackSupplierId: integer("telephonie_buyback_supplier_id"),
   // Article interne (sans stock) sous lequel le garage facture la main-d'œuvre.
   garageLaborVariantId: integer("garage_labor_variant_id"),
   // Article interne (sans stock) sous lequel l'atelier de couture vend la confection.
@@ -39,8 +42,18 @@ export const businessSettings = sqliteTable("business_settings", {
   // Auberge : articles internes sans stock sous lesquels nuitées et passages sont vendus.
   aubergeNightVariantId: integer("auberge_night_variant_id"),
   aubergePassageVariantId: integer("auberge_passage_variant_id"),
+  // Départ (heure locale « HH:MM », NULL = pas d'heure), supplément de départ tardif et taxe de séjour par personne et
+  // par nuit (0 = aucun) ; articles internes sous lesquels le supplément et la taxe sont facturés.
+  aubergeCheckoutTime: text("auberge_checkout_time"),
+  aubergeLateFee: real("auberge_late_fee").notNull().default(0),
+  aubergeTouristTax: real("auberge_tourist_tax").notNull().default(0),
+  aubergeLateVariantId: integer("auberge_late_variant_id"),
+  aubergeTaxVariantId: integer("auberge_tax_variant_id"),
   // Indicatif pays (ex: "225") utilisé pour compléter les numéros locaux des
   // clients lors de la génération d'un lien wa.me (voir lib/whatsapp.ts).
+  // Lavage auto : tous les N lavages un offert (0 = non), à compter des ventes qui suivent `washFreeAfterSaleId`.
+  washFreeEvery: integer("wash_free_every").notNull().default(0),
+  washFreeAfterSaleId: integer("wash_free_after_sale_id"),
   whatsappCountryCode: text("whatsapp_country_code"),
   // Pays du commerce (ISO) : indicatif ajouté aux numéros enregistrés en format national.
   country: text("country"),
@@ -59,6 +72,8 @@ export const businessSettings = sqliteTable("business_settings", {
   enableControls: integer("enable_controls", { mode: "boolean" }).notNull().default(true),
   // Module Mobile Money (dépôts et retraits) : facultatif, coupé par défaut.
   enableMobileMoney: integer("enable_mobile_money", { mode: "boolean" }).notNull().default(false),
+  mobileMoneyRequireIdentity: integer("mobile_money_require_identity", { mode: "boolean" }).notNull().default(false),
+  mobileMoneyLowCashThreshold: real("mobile_money_low_cash_threshold").notNull().default(0), // 0 = pas d'alerte
   printPromisedDateOnTicket: integer("print_promised_date_on_ticket", { mode: "boolean" })
     .notNull()
     .default(true),
@@ -204,12 +219,18 @@ export const businessSettings = sqliteTable("business_settings", {
   serviceReminderDays: integer("service_reminder_days").notNull().default(3),
   // Boucherie : part d’une pièce (en %) qu’une découpe peut perdre (os, parures) sans l’approbation d’un responsable.
   butcherLossTolerancePercent: real("butcher_loss_tolerance_percent").notNull().default(10),
+  // Pharmacie : âge maximal (jours) d'une ordonnance servie, fixé par le pharmacien. 0 = pas de contrôle.
+  pharmacyPrescriptionValidityDays: integer("pharmacy_prescription_validity_days").notNull().default(0),
+  /** Habillement : au-delà de ce nombre de jours, un retour ou un échange exige un responsable (0 = pas de limite). */
+  exchangeDelayDays: integer("exchange_delay_days").notNull().default(0),
   // Location de matériel : pénalité de retard en % du tarif du jour, et articles internes sous lesquels la location,
   // la pénalité et la casse sont vendues.
   locationLatePercent: real("location_late_percent").notNull().default(100),
   locationRentalVariantId: integer("location_rental_variant_id"),
   locationPenaltyVariantId: integer("location_penalty_variant_id"),
   locationDamageVariantId: integer("location_damage_variant_id"),
+  locationDeliveryVariantId: integer("location_delivery_variant_id"),
+  locationSetupVariantId: integer("location_setup_variant_id"),
   // Seuils de signalement du tableau de bord Contrôles (en %).
   alertRefundPercent: real("alert_refund_percent").notNull().default(5),
   alertLossPercent: real("alert_loss_percent").notNull().default(2),

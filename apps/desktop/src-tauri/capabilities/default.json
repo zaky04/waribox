@@ -9,17 +9,17 @@
     "core:default",
     "core:window:allow-set-fullscreen",
     "core:window:allow-is-fullscreen",
-    "opener:default",
+    "opener:allow-default-urls",
     {
       "identifier": "opener:allow-open-path",
       "allow": [
-        {
-          "path": "**"
-        }
+        { "path": "**/*WariBox*.exe" },
+        { "path": "**/*WariBox*.msi" },
+        { "path": "**/*waribox*.exe" },
+        { "path": "**/*waribox*.msi" }
       ]
     },
     "opener:allow-open-url",
-    "process:default",
     "process:allow-exit",
     "dialog:default",
     "dialog:allow-open",
@@ -28,7 +28,7 @@
       "identifier": "http:default",
       "allow": [
         {
-          "url": "http://**"
+          "url": "http://54.247.95.108"
         },
         {
           "url": "https://**"

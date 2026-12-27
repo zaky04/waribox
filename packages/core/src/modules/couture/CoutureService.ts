@@ -5,18 +5,19 @@ import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { utcToLocalDay } from "../../domain/localDay";
 import { roundMoney } from "../../domain/money";
 import { inChunks } from "../../domain/periodReads";
-import { requirePermission, type PermissionSet } from "../../domain/permissions";
+import { hasPermission, requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { assertValidAmount, assertValidLines } from "../../domain/validation";
 import { gridLabel } from "../../domain/variantGrid";
-import { checkApproval, verifyApprovalInput, type ApprovalInput } from "../../services/ApprovalService";
+import { checkApproval, requireApproval, verifyApprovalInput, type ApprovalInput } from "../../services/ApprovalService";
 import { logAction } from "../../services/AuditService";
 import { findOrCreateCustomerByNameAndPhone } from "../../services/CustomersService";
 import { nextDocumentNumber } from "../../services/documentNumber";
 import { cleanProductImage } from "../../domain/productImage";
 import { createSale, getSalePayment } from "../../services/SalesService";
 import { getSettings } from "../../services/SettingsService";
-import { ensureLocationsForStore } from "../../services/StockService";
+import { ensureLocationsForStore, lossValueAtLotCost } from "../../services/StockService";
+import { cutFabricLoss, cutFabricSources, planDelivery, remainingQuantity, remainingValue, type CoutureDeliveryLine } from "./coutureDelivery";
 import { COUTURE_DEPOSIT_KIND, COUTURE_DEPOSIT_REFUND_KIND, COUTURE_MODULE_ID, type CoutureSaleData } from "./CoutureExtensions";
 import { syncItemWage, wageOfItem } from "./CoutureWages";
 
@@ -25,7 +26,8 @@ import { syncItemWage, wageOfItem } from "./CoutureWages";
 
 export type CoutureOrder = typeof schema.coutureOrders.$inferSelect;
 export type CoutureItem = typeof schema.coutureOrderItems.$inferSelect;
-export type CoutureOrderWithItems = CoutureOrder & { items: CoutureItem[]; total: number };
+export type CoutureDelivery = typeof schema.coutureDeliveries.$inferSelect;
+export type CoutureOrderWithItems = CoutureOrder & { items: CoutureItem[]; total: number; deliveries: CoutureDelivery[] };
 export type GarmentStage = "to_cut" | "sewing" | "fitting" | "alterations" | "ready";
 export const GARMENT_STAGES: GarmentStage[] = ["to_cut", "sewing", "fitting", "alterations", "ready"];
 export type CouturePaymentMethod = "cash" | "card" | "mobile_money";
@@ -37,6 +39,16 @@ export const DUE_SOON_DAYS = 3;
 
 export function coutureTotal(items: { quantity: number; unitPrice: number }[]): number {
   return roundMoney(items.reduce((sum, i) => sum + roundMoney(i.quantity * i.unitPrice), 0));
+}
+
+/** Ce que le client doit encore : la valeur non livrée moins l'acompte non encore imputé. */
+export function coutureBalance(order: CoutureOrderWithItems): number {
+  return roundMoney(remainingValue(order.items) - (order.deposit - order.depositApplied));
+}
+
+/** Au moins un vêtement non livré est prêt : on peut livrer une partie de la commande. */
+export function hasDeliverableGarment(items: CoutureItem[]): boolean {
+  return items.some((i) => i.kind === "garment" && i.stage === "ready" && remainingQuantity(i) > 0);
 }
 
 /** Toutes les pièces sont prêtes (une commande sans vêtement ne l'est jamais). */
@@ -178,9 +190,14 @@ async function withItems(db: Database, orders: CoutureOrder[]): Promise<CoutureO
     (ids) => db.select().from(schema.coutureOrderItems).where(inArray(schema.coutureOrderItems.orderId, ids)),
   );
   items.sort((a, b) => a.id - b.id);
+  const deliveries = await inChunks(
+    orders.map((o) => o.id),
+    (ids) => db.select().from(schema.coutureDeliveries).where(inArray(schema.coutureDeliveries.orderId, ids)),
+  );
+  deliveries.sort((a, b) => a.id - b.id);
   return orders.map((o) => {
     const own = items.filter((i) => i.orderId === o.id);
-    return { ...o, items: own, total: coutureTotal(own) };
+    return { ...o, items: own, total: coutureTotal(own), deliveries: deliveries.filter((d) => d.orderId === o.id) };
   });
 }
 
@@ -213,7 +230,7 @@ async function getOpenOrder(db: Database, orderId: number): Promise<CoutureOrder
 
 // Écrit les lignes d'une commande (dans la transaction de l'appelant). Une ligne gardée conserve son identifiant, donc
 // son étape et sa paie. Le total ne descend jamais sous l'acompte encaissé.
-async function writeItems(db: Database, order: CoutureOrderWithItems, inputs: CoutureItemInput[], userId: number): Promise<number> {
+async function writeItems(db: Database, order: CoutureOrderWithItems, inputs: CoutureItemInput[], userId: number, permissions: PermissionSet): Promise<number> {
   assertValidLines(inputs);
   if (!inputs.some((i) => i.kind === "garment")) throw new Error(t("couture.errors.garmentRequired"));
   const settings = await getSettings(db);
@@ -222,6 +239,14 @@ async function writeItems(db: Database, order: CoutureOrderWithItems, inputs: Co
     const existing = input.id ? order.items.find((i) => i.id === input.id && i.kind === input.kind) : undefined;
     if (input.id && !existing) throw new Error(t("couture.errors.itemMissing"));
     const base = { orderId: order.id, quantity: input.quantity, unitPrice: roundMoney(input.unitPrice) };
+    // Une ligne déjà livrée en partie est facturée : seule sa quantité peut encore augmenter.
+    if (existing && existing.deliveredQuantity > 0) {
+      const changed =
+        base.unitPrice !== existing.unitPrice ||
+        input.quantity < existing.deliveredQuantity ||
+        (input.kind === "fabric" ? input.variantId !== existing.variantId : input.label?.trim() !== existing.label);
+      if (changed) throw new Error(t("couture.errors.alreadyDelivered", { label: existing.label }));
+    }
 
     if (input.kind === "fabric") {
       const part = input.variantId
@@ -280,10 +305,28 @@ async function writeItems(db: Database, order: CoutureOrderWithItems, inputs: Co
     });
   }
   const total = coutureTotal(rows.map((r) => r.values));
-  if (total < order.deposit) throw new Error(t("couture.errors.totalBelowDeposit"));
+  const undelivered = rows.map((r) => ({
+    quantity: r.values.quantity,
+    unitPrice: r.values.unitPrice,
+    deliveredQuantity: order.items.find((i) => i.id === r.id)?.deliveredQuantity ?? 0,
+  }));
+  const left = roundMoney(undelivered.reduce((sum, r) => sum + roundMoney(remainingQuantity(r) * r.unitPrice), 0));
+  if (left < roundMoney(order.deposit - order.depositApplied)) throw new Error(t("couture.errors.totalBelowDeposit"));
+  if (order.deliveries.length > 0 && undelivered.every((r) => remainingQuantity(r) <= 0)) throw new Error(t("couture.errors.nothingLeft"));
+  // Une fois la coupe commencée, réduire le tissu de la commande demande un responsable : il ne serait plus sorti du stock.
+  if (order.items.some((i) => i.cutAt) && !hasPermission(permissions, "approve_actions")) {
+    const fabric = (list: { kind: string; variantId?: number | null; quantity: number }[], variantId: number) =>
+      list.filter((i) => i.kind === "fabric" && i.variantId === variantId).reduce((sum, i) => sum + i.quantity, 0);
+    for (const item of order.items) {
+      if (item.kind === "fabric" && fabric(rows.map((r) => r.values), item.variantId!) < fabric(order.items, item.variantId!) - 1e-9) {
+        throw new Error(t("couture.errors.fabricCut", { label: item.label }));
+      }
+    }
+  }
 
   const kept = new Set(rows.map((r) => r.id));
   for (const item of order.items.filter((i) => !kept.has(i.id))) {
+    if (item.deliveredQuantity > 0) throw new Error(t("couture.errors.alreadyDelivered", { label: item.label }));
     if ((await wageOfItem(db, item.id)) !== 0) throw new Error(t("couture.errors.wageEarned", { label: item.label }));
     await db.delete(schema.coutureOrderItems).where(eq(schema.coutureOrderItems.id, item.id)).run();
   }
@@ -361,9 +404,9 @@ export async function saveCoutureOrder(db: Database, input: SaveCoutureOrderInpu
         })
         .returning()
         .get();
-      order = { ...created, items: [], total: 0 };
+      order = { ...created, items: [], total: 0, deliveries: [] };
     }
-    const total = await writeItems(db, order, input.items, input.userId);
+    const total = await writeItems(db, order, input.items, input.userId, actingPermissions);
     await logAction(db, {
       userId: input.userId,
       action: input.orderId ? "update_couture_order" : "create_couture_order",
@@ -389,7 +432,15 @@ export async function setGarmentStage(
     const item = await db.select().from(schema.coutureOrderItems).where(eq(schema.coutureOrderItems.id, input.itemId)).get();
     if (!item || item.kind !== "garment") throw new Error(t("couture.errors.itemMissing"));
     const order = await getOpenOrder(db, item.orderId);
-    await db.update(schema.coutureOrderItems).set({ stage: input.stage }).where(eq(schema.coutureOrderItems.id, item.id)).run();
+    // Une pièce (en partie) livrée ne repart pas en fabrication : sa paie reste acquise.
+    if (item.deliveredQuantity > 0 && (remainingQuantity(item) <= 0 || !["ready", "alterations"].includes(input.stage))) {
+      throw new Error(t("couture.errors.alreadyDelivered", { label: item.label }));
+    }
+    await db
+      .update(schema.coutureOrderItems)
+      .set({ stage: input.stage, ...(input.stage !== "to_cut" && !item.cutAt ? { cutAt: sql`CURRENT_TIMESTAMP` } : {}) })
+      .where(eq(schema.coutureOrderItems.id, item.id))
+      .run();
     await syncItemWage(db, order, item, input.stage);
     await syncReady(db, order.id);
     await logAction(db, {
@@ -415,7 +466,7 @@ export async function addCoutureDeposit(
   await withTransaction(async () => {
     const order = await getOpenOrder(db, input.orderId);
     const deposit = roundMoney(order.deposit + amount);
-    if (deposit > order.total) throw new Error(t("couture.errors.depositTooHigh"));
+    if (amount > coutureBalance(order)) throw new Error(t("couture.errors.depositTooHigh"));
     await db.update(schema.coutureOrders).set({ deposit }).where(eq(schema.coutureOrders.id, order.id)).run();
     await db.insert(schema.payments).values({
       referenceType: COUTURE_DEPOSIT_KIND,
@@ -478,29 +529,31 @@ async function taxRates(db: Database, variantIds: number[]): Promise<Map<number,
 
 export interface DeliverCoutureInput {
   orderId: number;
+  /** Ce qui part maintenant ; absent = tout ce qui reste. */
+  lines?: CoutureDeliveryLine[];
   /** « credit » : rien n'est encaissé maintenant, le reste devient une créance du client. */
   paymentMethod: CouturePaymentMethod | "credit";
   userId: number;
-  /** Remise (montant TTC) : soumise aux mêmes approbations qu'à la caisse. */
+  /** Remise (montant TTC) sur cette livraison : soumise aux mêmes approbations qu'à la caisse. */
   discount?: number;
   approval?: ApprovalInput;
 }
 
-/** Livraison : la vente de la confection et du tissu de l'atelier (sorti du stock maintenant), acompte déduit. */
+/** Livraison, entière ou partielle : la vente de ce qui part (tissu sorti du stock maintenant), sa part d'acompte déduite. */
 export async function deliverCoutureOrder(db: Database, input: DeliverCoutureInput, actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   if (input.paymentMethod !== "credit") assertMethod(input.paymentMethod);
   const order = await getOpenOrder(db, input.orderId);
-  if (!isOrderReady(order.items)) throw new Error(t("couture.errors.notReady"));
+  const lines = input.lines ?? order.items.filter((i) => remainingQuantity(i) > 0).map((i) => ({ itemId: i.id, quantity: remainingQuantity(i) }));
   const discount = roundMoney(input.discount ?? 0);
   if (!Number.isFinite(discount) || discount < 0) throw new Error(t("couture.errors.discountInvalid"));
-  if (roundMoney(order.total - discount) < order.deposit) throw new Error(t("couture.errors.discountBelowDeposit"));
+  const plan = planDelivery(order, order.items, lines, discount);
   const laborId = await ensureLaborVariant(db);
   const locations = await ensureLocationsForStore(db, order.storeId);
-  const items = order.items.map((i) => ({ variantId: i.variantId ?? laborId, quantity: i.quantity, unitPrice: i.unitPrice }));
+  const items = plan.lines.map((l) => ({ variantId: l.item.variantId ?? laborId, quantity: l.quantity, unitPrice: l.item.unitPrice }));
   const rates = await taxRates(db, items.map((i) => i.variantId));
-  // `createSale` ouvre sa propre transaction ; l'extension « couture » y relit la commande, vérifie la vente et la clôt.
+  // `createSale` ouvre sa propre transaction ; l'extension « couture » y relit la commande, vérifie la vente et l'enregistre.
   return createSale(
     db,
     {
@@ -514,40 +567,80 @@ export async function deliverCoutureOrder(db: Database, input: DeliverCoutureInp
       storeId: order.storeId,
       discount: discount || undefined,
       approval: input.approval,
-      extensions: { [COUTURE_MODULE_ID]: { orderId: order.id, outcome: "delivered", discount } satisfies CoutureSaleData },
+      extensions: { [COUTURE_MODULE_ID]: { orderId: order.id, outcome: "delivered", discount, lines } satisfies CoutureSaleData },
     },
     actingPermissions,
   );
 }
 
-/** La vente d'une commande livrée, pour (ré)imprimer son ticket : `amountPaid` compte l'acompte. */
-export async function getCoutureInvoice(db: Database, orderId: number) {
+/** La vente d'une livraison (la dernière par défaut), pour (ré)imprimer son ticket : `amountPaid` compte l'acompte imputé. */
+export async function getCoutureInvoice(db: Database, orderId: number, saleId?: number) {
   const order = await getCoutureOrder(db, orderId);
-  if (!order || order.status !== "delivered" || order.saleId == null) return null;
-  const sale = await db.select().from(schema.sales).where(eq(schema.sales.id, order.saleId)).get();
+  const delivery = saleId == null ? order?.deliveries.at(-1) : order?.deliveries.find((d) => d.saleId === saleId);
+  // L'acompte conservé après annulation n'est pas une livraison.
+  if (!order || !delivery || (order.depositOutcome === "kept" && delivery.saleId === order.saleId)) return null;
+  const sale = await db.select().from(schema.sales).where(eq(schema.sales.id, delivery.saleId)).get();
   if (!sale) return null;
+  const rows = await db.select().from(schema.coutureDeliveryItems).where(eq(schema.coutureDeliveryItems.deliveryId, delivery.id)).orderBy(asc(schema.coutureDeliveryItems.id));
+  const lines = rows.map((r) => {
+    const item = order.items.find((i) => i.id === r.itemId)!;
+    return { label: item.label, quantity: r.quantity, unitPrice: item.unitPrice, total: roundMoney(r.quantity * item.unitPrice) };
+  });
   const payment = await getSalePayment(db, sale.id);
   return {
     order,
     sale,
+    lines,
     paymentMethod: payment?.method ?? (sale.paymentStatus === "paid" ? "cash" : "credit"),
-    amountPaid: roundMoney(order.deposit + (payment?.amount ?? 0)),
+    amountPaid: roundMoney(delivery.depositApplied + (payment?.amount ?? 0)),
   };
+}
+
+/** Un vêtement a été coupé et il reste du tissu de l'atelier sur la commande : l'annulation doit dire ce qui est perdu. */
+export function needsCutDeclaration(order: CoutureOrderWithItems): boolean {
+  return order.items.some((i) => i.cutAt) && order.items.some((i) => i.kind === "fabric" && remainingQuantity(i) > 0);
 }
 
 export async function cancelCoutureOrder(
   db: Database,
-  input: { orderId: number; deposit?: "refund" | "keep"; refundMethod?: CouturePaymentMethod; userId: number; approval?: ApprovalInput },
+  input: {
+    orderId: number;
+    deposit?: "refund" | "keep";
+    refundMethod?: CouturePaymentMethod;
+    /** Tissu déjà coupé : obligatoire (0 permis) dès qu'un vêtement a été coupé. */
+    cutFabric?: CoutureDeliveryLine[];
+    userId: number;
+    approval?: ApprovalInput;
+  },
   actingPermissions: PermissionSet,
 ): Promise<void> {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   const order = await getOpenOrder(db, input.orderId);
-  if (order.deposit > 0 && input.deposit !== "refund" && input.deposit !== "keep") {
+  const held = roundMoney(order.deposit - order.depositApplied);
+  if (held > 0 && input.deposit !== "refund" && input.deposit !== "keep") {
     throw new Error(t("couture.errors.depositChoiceRequired"));
   }
+  if (needsCutDeclaration(order) && input.cutFabric === undefined) throw new Error(t("couture.errors.cutFabricRequired"));
+  const cutFabric = (input.cutFabric ?? []).filter((l) => l.quantity !== 0);
+  let cutValue = 0;
+  for (const line of cutFabric) {
+    const item = order.items.find((i) => i.id === line.itemId && i.kind === "fabric");
+    if (!item) throw new Error(t("couture.errors.itemMissing"));
+    if (!Number.isFinite(line.quantity) || line.quantity < 0 || line.quantity > remainingQuantity(item) + 1e-9) {
+      throw new Error(t("couture.errors.quantityTooHigh"));
+    }
+    for (const source of await cutFabricSources(db, order.storeId, item.variantId!, line.quantity)) {
+      cutValue = roundMoney(cutValue + (await lossValueAtLotCost(db, item.variantId!, source.locationId, source.quantity)));
+    }
+  }
+  // Le tissu perdu est une perte de stock : mêmes droit et seuil qu'une perte déclarée. Vérifié hors transaction.
+  if (cutFabric.length > 0) {
+    requirePermission(actingPermissions, "record_stock_losses");
+    await requireApproval(db, { kind: "stock", amount: cutValue, userId: input.userId, actingPermissions, approval: input.approval });
+  }
 
-  if (order.deposit > 0 && input.deposit === "keep") {
+  if (held > 0 && input.deposit === "keep") {
     // L'acompte conservé est une indemnité : vendu sans TVA et sans client (pas de points de fidélité).
     const laborId = await ensureLaborVariant(db);
     const locations = await ensureLocationsForStore(db, order.storeId);
@@ -557,16 +650,16 @@ export async function cancelCoutureOrder(
         userId: input.userId,
         customerId: null,
         saleMode: "form",
-        items: [{ variantId: laborId, quantity: 1, unitPrice: order.deposit, taxRate: 0 }],
+        items: [{ variantId: laborId, quantity: 1, unitPrice: held, taxRate: 0 }],
         paymentMethod: "cash",
         surfaceLocationId: locations.surface_vente,
         storeId: order.storeId,
-        extensions: { [COUTURE_MODULE_ID]: { orderId: order.id, outcome: "kept" } satisfies CoutureSaleData },
+        extensions: { [COUTURE_MODULE_ID]: { orderId: order.id, outcome: "kept", cutFabric } satisfies CoutureSaleData },
       },
       actingPermissions,
     );
   } else {
-    const refund = order.deposit > 0;
+    const refund = held > 0;
     const method = input.refundMethod ?? "cash";
     if (refund) {
       requirePermission(actingPermissions, "manage_refunds");
@@ -576,15 +669,18 @@ export async function cancelCoutureOrder(
     const verifiedApproverId = refund ? await verifyApprovalInput(db, input.userId, input.approval) : null;
     await withTransaction(async () => {
       const current = await getOpenOrder(db, order.id);
-      if (current.deposit > 0) {
+      if (needsCutDeclaration(current) && input.cutFabric === undefined) throw new Error(t("couture.errors.cutFabricRequired"));
+      await cutFabricLoss(db, current, cutFabric, input.userId);
+      const amount = roundMoney(current.deposit - current.depositApplied);
+      if (amount > 0) {
         // Un acompte ajouté entre-temps : le choix se refait en connaissant le montant.
         if (!refund) throw new Error(t("couture.errors.depositChoiceRequired"));
-        await checkApproval(db, { kind: "refund", amount: current.deposit, userId: input.userId, actingPermissions, verifiedApproverId });
+        await checkApproval(db, { kind: "refund", amount, userId: input.userId, actingPermissions, verifiedApproverId });
         await db.insert(schema.payments).values({
           referenceType: COUTURE_DEPOSIT_REFUND_KIND,
           referenceId: current.id,
           method,
-          amount: current.deposit,
+          amount,
           receivedBy: input.userId,
           storeId: current.storeId,
         });
@@ -601,6 +697,6 @@ export async function cancelCoutureOrder(
     action: "cancel_couture_order",
     entity: "couture_order",
     entityId: order.id,
-    metadata: { number: order.number, deposit: order.deposit, outcome: order.deposit > 0 ? input.deposit : null },
+    metadata: { number: order.number, deposit: held, outcome: held > 0 ? input.deposit : null, value: cutValue },
   });
 }

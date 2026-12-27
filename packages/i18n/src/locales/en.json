@@ -53,7 +53,8 @@
       "sales": "Sales",
       "relations": "Relations",
       "finance": "Finance",
-      "system": "System"
+      "system": "System",
+      "daily": "Daily"
     },
     "appearance": "Appearance",
     "advanced": "Advanced settings",
@@ -205,7 +206,7 @@
       "alertHint": "This difference exceeds the threshold: it is flagged to the manager in “Controls”.",
       "dismiss": "OK",
       "error": "Closing failed.",
-      "summaryLine": "entered {{counted}} · sales {{expected}}"
+      "summaryLine": "entered {{counted}} · received per the app {{expected}}"
     },
     "paymentMethods": {
       "cash": "Cash",
@@ -218,7 +219,8 @@
     "removeOne": "Remove one",
     "addOne": "Add one",
     "quantityLabel": "Quantity of {{product}}",
-    "modeSimple": "Simple"
+    "modeSimple": "Simple",
+    "offerApplied": "Offer: {{quantity}} for {{price}}"
   },
   "salesHistory": {
     "creditNoteCertified": "FNE credit note {{reference}}",
@@ -448,7 +450,8 @@
       "androidAutoLocation": "Saved automatically to the device's Downloads folder.",
       "errors": {
         "noFolderChosen": "No backup folder chosen.",
-        "writePermissionDenied": "Write permission denied for the backup folder."
+        "writePermissionDenied": "Write permission denied for the backup folder.",
+        "drivePassphraseRequired": "Choose a backup password first: nothing is sent to Google Drive unencrypted."
       },
       "encryption": {
         "heading": "Backup encryption",
@@ -456,7 +459,7 @@
         "passphrase": "Encryption password (8 characters minimum)",
         "enable": "Turn on encryption",
         "disable": "Turn off encryption",
-        "disableConfirm": "Future backups will no longer be encrypted. Continue?",
+        "disableConfirm": "Future backups will no longer be encrypted. Continue? Uploads to Google Drive will stop.",
         "active": "Encryption is on: backups are protected by your password.",
         "warning": "Write this password down somewhere safe: without it an encrypted backup is permanently unreadable (nobody can recover it).",
         "tooShort": "The password must be at least 8 characters.",
@@ -473,7 +476,8 @@
         "decrypt": "cannot be decrypted",
         "reread": "the written file is not identical",
         "probe": "cannot be reopened"
-      }
+      },
+      "driveNeedsPassphrase": "Uploads to Google Drive are paused until a backup password is chosen (above, under encryption)."
     },
     "maintenance": {
       "heading": "Maintenance",
@@ -518,6 +522,7 @@
       },
       "heading": "Electronic invoicing (FNE)",
       "hint": "Côte d'Ivoire — mandatory since December 1, 2025. Activatable shell: has no effect until a real DGI API key is entered below. A sale always completes immediately, even if certification fails or is offline.",
+      "serviceOrdersNotCertified": "Service tickets are not certified by the FNE: only sales are. For a certified invoice of a service, issue it on the FNE platform.",
       "enable": "Enable FNE",
       "environment": "Environment",
       "environmentTest": "Test (DGI sandbox)",
@@ -578,7 +583,8 @@
       "updateWrongCode": "Incorrect maintenance code.",
       "updateFailed": "Update failed.",
       "backupSkippedUnknown": "unknown error",
-      "fneMissingBaseUrl": "Enter the production URL provided by the DGI."
+      "fneMissingBaseUrl": "Enter the production URL provided by the DGI.",
+      "updateNotInstaller": "This file is not a WariBox installer: its name must contain “WariBox” and end in .exe or .msi."
     },
     "updateStep": {
       "backingUp": "Local backup in progress...",
@@ -789,7 +795,11 @@
       "other": "Other",
       "inventory": "Stock count gap",
       "cutting": "Cutting loss",
-      "rental_damage": "Rental: broken or not returned"
+      "rental_damage": "Rental: broken or not returned",
+      "restaurant_cancel": "Cancelled prepared dish",
+      "repair_abandoned": "Parts fitted on a cancelled repair",
+      "repair_cancelled": "Fitted parts (cancelled repair)",
+      "couture_cut": "Tailoring: cut fabric lost"
     },
     "actionLabels": {
       "create_sale": "Sale recorded",
@@ -1007,7 +1017,81 @@
       "upsert_gas_profile": "Gas cylinder profile saved",
       "wash_ticket_status": "Vehicle status changed",
       "wash_ticket_update": "Vehicle services or washer changed",
-      "grossiste_tour_repayment": "Debt collected on tour"
+      "grossiste_tour_repayment": "Debt collected on tour",
+      "gas_mobile_assign": "Mobile account assigned to a payment",
+      "gas_mobile_balance": "Mobile account balance recorded",
+      "gas_mobile_transfer": "Transfer between mobile account and till",
+      "gas_mobile_transfer_cancel": "Mobile account / till transfer cancelled",
+      "gas_transfer_empties": "Empties moved between stores",
+      "gas_customer_price": "Customer price agreed",
+      "gas_customer_price_remove": "Customer price removed",
+      "gas_customer_reminder": "Customer followed up",
+      "gas_debt_cancel": "Debt cancelled",
+      "gas_debt_create": "Debt recorded",
+      "gas_debt_pay": "Debt paid",
+      "gas_debt_pay_cancel": "Debt payment cancelled",
+      "gas_seller_pay": "Seller commission paid",
+      "gas_seller_pay_cancel": "Seller commission cancelled",
+      "gas_seller_target": "Seller target set",
+      "assign_restaurant_server": "Server assigned to a table",
+      "correct_restaurant_order_line": "Kitchen line corrected",
+      "restaurant_dish_available": "Dish available again",
+      "restaurant_dish_unavailable": "Dish marked unavailable",
+      "restaurant_expired_ingredient": "Expired ingredient used",
+      "set_restaurant_dish_options": "Sides of a dish saved",
+      "add_bakery_order_deposit": "Deposit added to an order",
+      "cancel_done_bakery_production": "Completed batch cancelled",
+      "save_bakery_reseller": "Reseller saved",
+      "set_bakery_reseller_active": "Reseller enabled / disabled",
+      "supermarket_offer": "Quantity offer saved",
+      "supermarket_offer_removed": "Quantity offer removed",
+      "butcher_slaughter": "Slaughter recorded",
+      "grossiste_driver_repayment": "Driver shortfall repaid",
+      "grossiste_driver_writeoff": "Driver shortfall written off",
+      "grossiste_driver_debt_cancel": "Driver shortfall entry cancelled",
+      "reduce_repair_order": "Line removed from a started repair order",
+      "set_service_reminder": "Service reminder",
+      "cancel_repair_commission": "Technician commission payment cancelled",
+      "create_buyback": "Used device bought back",
+      "pay_out_trade_in": "Trade-in paid to the seller",
+      "pay_repair_commission": "Technician commission paid",
+      "remind_repair": "Reminder for an uncollected device",
+      "save_repair_technician": "Technician record saved",
+      "location_update": "Rental booking changed",
+      "location_advance": "Rental advance added",
+      "location_repair": "Equipment back from repair",
+      "save_mobile_money_settings": "Mobile Money settings changed",
+      "consignment_receive": "Consignment received",
+      "consignment_return": "Unsold goods returned to consignor",
+      "consignment_payment": "Consignor payment",
+      "consignment_payment_cancel": "Consignor payment cancelled",
+      "plan_poultry_care": "Poultry care scheduled",
+      "complete_poultry_care": "Poultry care done",
+      "reopen_poultry_care": "Poultry care reopened",
+      "cancel_poultry_care": "Poultry care removed",
+      "record_poultry_weighing": "Flock weighing",
+      "set_poultry_egg_products": "Egg sizes changed",
+      "set_poultry_feed_weight": "Feed weight added",
+      "boisson_tab_cancel": "Bill closed without payment (drinks)",
+      "boisson_tab_line_cancel": "Served drink cancelled",
+      "clothing_voucher_issued": "Store credit issued (clothing)",
+      "clothing_voucher_used": "Store credit used (clothing)",
+      "set_salon_service_products": "Service products changed",
+      "remind_salon_appointment": "Appointment reminder prepared",
+      "save_wash_size": "Vehicle size added",
+      "remove_wash_size": "Vehicle size removed",
+      "set_wash_size_price": "Price by size changed",
+      "set_wash_loyalty": "Free wash configured",
+      "pay_tailor_advance": "Advance to a tailor",
+      "auberge_book": "Room booked",
+      "auberge_update_booking": "Booking edited",
+      "auberge_cancel_booking": "Booking cancelled",
+      "auberge_convert_stay": "Day-use turned into a night",
+      "auberge_settings": "Guest house settings changed",
+      "auberge_export_register": "Guest register exported",
+      "materiaux_order_create": "Pre-order recorded",
+      "materiaux_order_serve": "Order served",
+      "materiaux_order_cancel": "Order cancelled"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1338,7 +1422,41 @@
       "warrantyMonths": "Warranty (months)",
       "writtenOffCost": "Cost written off",
       "yieldQuantity": "Yield",
-      "zone": "Zone"
+      "zone": "Zone",
+      "fromStoreId": "From store",
+      "toStoreId": "To store",
+      "color": "Colour",
+      "channel": "Channel",
+      "wholesalePrice": "Wholesale price",
+      "wholesaleMinQty": "Wholesale from",
+      "target": "Target",
+      "officialPrice": "Official price",
+      "pointsReversed": "Points taken back",
+      "dishVariantId": "Dish",
+      "serverId": "Server",
+      "table": "Table",
+      "expiredIngredients": "Expired ingredients used",
+      "discountPercent": "Commission (%)",
+      "payQuantity": "Paid units",
+      "liveWeight": "Live weight",
+      "totalBefore": "Total before",
+      "totalAfter": "Total after",
+      "technician": "Technician",
+      "warrantyOf": "Warranty of",
+      "setupFee": "Set-up fee",
+      "repair": "To repair",
+      "repairFee": "Repair charged",
+      "repaired": "Repaired",
+      "scrapped": "Beyond repair",
+      "requireIdentity": "ID required on withdrawals",
+      "lowCashThreshold": "Low cash threshold",
+      "weight": "Weight (kg)",
+      "dueDay": "Due date",
+      "eggProducts": "Egg sizes",
+      "coldPrice": "Cold price",
+      "checkoutTime": "Check-out time",
+      "lateFee": "Late check-out fee",
+      "touristTax": "Tourist tax"
     },
     "detailValues": {
       "yes": "Yes",
@@ -1425,7 +1543,13 @@
       "feed": "Feed",
       "care": "Care",
       "broiler": "Broilers",
-      "layer": "Layers"
+      "layer": "Layers",
+      "wave": "Wave",
+      "orange": "Orange Money",
+      "mtn": "MTN MoMo",
+      "to_cash": "To the till",
+      "from_cash": "From the till",
+      "trade_in": "Trade-in"
     }
   },
   "pharmacy": {
@@ -1651,6 +1775,62 @@
       "receipt": {
         "share": "Covered by {{insurer}} ({{rate}}%): {{amount}}",
         "patient": "Patient share: {{amount}}"
+      }
+    },
+    "restockHint": "Medicine: \"Restock\" is unticked. Tick it only if the pharmacist judges the box fit to be sold again.",
+    "prescribedQuantity": "Total prescribed quantity, refills included — {{name}} (optional)",
+    "alreadyServed": "Prescription already dispensed: {{delivered}} supplied, last on {{date}}.",
+    "prescribedRecorded": "Recorded prescribed quantity: {{prescribed}}.",
+    "isControlled": "Listed in the controlled-drugs register (pharmacist's decision)",
+    "notMedicine": "Not a medicine (toiletries, hygiene…)",
+    "validityTitle": "Prescription validity",
+    "validityHint": "Number of days after its date beyond which a prescription is no longer dispensed. The app suggests no duration: enter the one the pharmacist applies. 0 = no check.",
+    "validityDays": "Days",
+    "validitySave": "Save",
+    "validitySaved": "Saved.",
+    "validityFailed": "Saving failed.",
+    "controlled": {
+      "tab": "Controlled drugs",
+      "title": "Controlled-drugs register",
+      "hint": "Receipts, issues and balance of the products the pharmacist has listed on their sheet. The app provides no list and does not guarantee this register meets legal obligations.",
+      "from": "From",
+      "to": "To",
+      "none": "No product is listed. Tick the box on the product sheet.",
+      "noMovement": "No movement in this period.",
+      "opening": "Opening balance: {{quantity}}",
+      "closing": "Closing balance: {{quantity}}",
+      "removed": "(since removed from the register)",
+      "export": "Export (CSV)",
+      "failed": "The register could not be read.",
+      "product": "Product",
+      "date": "Date",
+      "kind": "Operation",
+      "in": "In",
+      "out": "Out",
+      "balance": "Balance",
+      "document": "Document",
+      "party": "Supplier or patient",
+      "prescription": "Prescription",
+      "lot": "Batch",
+      "location": "Location",
+      "by": "By",
+      "note": "Note",
+      "kinds": {
+        "purchase": "Purchase",
+        "sale": "Sale",
+        "refund": "Customer return",
+        "manual": "Manual entry",
+        "inventory": "Stock count",
+        "breakdown": "Box breakdown",
+        "expiry": "Expired write-off",
+        "damage": "Loss",
+        "unsold": "Unsold",
+        "approval_rejected": "Reversal (rejected)",
+        "snapshot": "Network alignment",
+        "transfer": "Transfer",
+        "loss": "Loss",
+        "adjustment": "Adjustment",
+        "return": "Return"
       }
     }
   },
@@ -2257,6 +2437,7 @@
     "cumulative": "Cumulative",
     "netTaxCollected": "Net VAT collected",
     "salesTax": "VAT on sales",
+    "serviceTax": "VAT on service tickets",
     "refundedTax": "Refunded VAT",
     "taxableRevenue": "Taxable revenue (net incl. tax)",
     "taxByDay": "VAT collected by day",
@@ -2542,7 +2723,8 @@
       "userNotFound": "User not found.",
       "accountDisabled": "This account is disabled.",
       "permissionDenied": "Action not authorized for this role.",
-      "pinsMustDiffer": "The unlock PIN and the approval PIN must be different."
+      "pinsMustDiffer": "The unlock PIN and the approval PIN must be different.",
+      "limitDenied": "You cannot change your own limits or grant limits wider than yours."
     },
     "backup": {
       "fileTooSmall": "This file is too small to be a valid backup.",
@@ -2684,7 +2866,14 @@
         "alreadyCancelled": "This payment cannot be found or is already cancelled.",
         "modeInvalid": "Choose who bears the rejection.",
         "claimNotFound": "Claim not found."
-      }
+      },
+      "expiredSaleForbidden": "Sale refused: {{available}} sellable unit(s) and {{expired}} expired. Expired products cannot be sold in a pharmacy.",
+      "prescriptionExpired": "Prescription too old: it is only dispensed for {{days}} day(s) after its date.",
+      "prescriptionAlreadyServed": "Prescription already dispensed for \"{{product}}\" ({{delivered}} supplied). Enter the total prescribed quantity to continue.",
+      "prescriptionQuantityExceeded": "\"{{product}}\": {{delivered}} already supplied of {{prescribed}} prescribed. This sale exceeds the prescription.",
+      "prescribedQuantityConflict": "\"{{product}}\": the prescribed quantity already recorded for this prescription is {{prescribed}}.",
+      "prescribedQuantityInvalid": "\"{{product}}\": the prescribed quantity must be above zero.",
+      "validityDaysInvalid": "Enter a whole number of days, zero or more."
     },
     "cashSession": {
       "notFound": "Cash session not found.",
@@ -2957,6 +3146,7 @@
       "tax": {
         "title": "VAT collected report",
         "subtitle": "From {{from}} to {{to}} — Sales VAT: {{salesTaxTotal}} — Refunded VAT: {{refundsTaxTotal}} — Net VAT: {{totalTaxCollected}}",
+        "subtitleWithServices": "From {{from}} to {{to}} — Sales VAT: {{salesTaxTotal}} — Ticket VAT: {{serviceTaxTotal}} — Refunded VAT: {{refundsTaxTotal}} — Net VAT: {{totalTaxCollected}}",
         "columnDate": "Date",
         "columnTaxCollected": "VAT collected",
         "excel": {
@@ -2964,6 +3154,7 @@
           "byDaySheet": "By day",
           "period": "Period",
           "salesTax": "Sales VAT",
+          "serviceTax": "Service ticket VAT",
           "refundsTax": "Refunded VAT",
           "netTax": "Net VAT collected",
           "taxableRevenue": "Taxable revenue (net incl. tax)",
@@ -3051,7 +3242,8 @@
       }
     },
     "kitchenTicket": {
-      "table": "Table {{table}}"
+      "table": "Table {{table}}",
+      "server": "Server: {{name}}"
     },
     "fne": {
       "deliveryFee": "Delivery fee"
@@ -3064,7 +3256,66 @@
       "total": "Total: {{amount}}",
       "deposit": "Deposit on {{date}}: {{amount}}",
       "balance": "Balance due: {{amount}}",
-      "keep": "Please bring this slip on collection."
+      "keep": "Please bring this slip on collection.",
+      "delivered": "  already delivered: {{count}}",
+      "paidAtDelivery": "Paid at delivery: {{amount}}"
+    },
+    "route": {
+      "title": "Route sheet, {{date}}",
+      "driver": "Driver: {{name}}",
+      "total": "{{count}} stop(s), {{amount}} to collect",
+      "noArea": "No neighbourhood",
+      "collect": "To collect: {{amount}}",
+      "advance": "advance already paid: {{amount}}"
+    },
+    "empties": {
+      "title": "Empty cylinders slip, {{date}}",
+      "supplier": "Supplier: {{name}}",
+      "model": "Cylinder",
+      "quantity": "Quantity",
+      "total": "Total",
+      "given": "Handed over by:",
+      "received": "Received by:"
+    },
+    "deliveryNote": {
+      "title": "DELIVERY NOTE",
+      "driver": "Driver: {{name}}",
+      "total": "Total due: {{amount}}",
+      "signature": "Received in good order — signature:"
+    },
+    "rentalSlip": {
+      "title": "RELEASE SLIP",
+      "period": "From {{start}} to {{end}}",
+      "signStore": "Handed over by:",
+      "signCustomer": "Received by:"
+    },
+    "rentalContract": {
+      "title": "Rental contract {{number}}",
+      "idDocument": "ID document: {{value}}",
+      "period": "Period: from {{start}} to {{end}} ({{days}} day(s) billed)",
+      "equipment": "Rented equipment",
+      "line": "{{quantity}} x {{name}} — {{rate}} per day per unit; {{replacement}} if lost or beyond repair",
+      "amounts": "Amounts",
+      "delivery": "Delivery: {{amount}}",
+      "setup": "Set-up: {{amount}}",
+      "total": "Rental total: {{amount}}",
+      "advance": "Advance paid: {{amount}} — left to pay: {{balance}}",
+      "caution": "Deposit required at departure: {{amount}}",
+      "terms": "Terms",
+      "termReturn": "Equipment must be returned by {{end}} at the latest, complete and in good condition.",
+      "termLate": "Each day late is charged {{percent}}% of the daily rate per unit.",
+      "termDamage": "Lost or unrepairable equipment is charged at the price above; repairs are charged to the customer.",
+      "termCaution": "The deposit is returned after deducting any amount due.",
+      "note": "Note: {{note}}",
+      "signatures": "Signatures (read and approved)",
+      "signStore": "The lessor",
+      "signCustomer": "The customer"
+    },
+    "voucherSlip": {
+      "title": "STORE CREDIT",
+      "amount": "Amount: {{amount}}",
+      "balance": "Left to use: {{amount}}",
+      "keep": "Keep this slip and show its number."
     }
   },
   "roles": {
@@ -3827,10 +4078,17 @@
       "dayReopened": "Day {{day}} reopened ({{reason}}) — {{who}}.",
       "mobileGap": "Mobile payments: gap of {{difference}} at till closing — {{who}}.",
       "expenseCancelled": "Expense cancelled: {{amount}} ({{category}}) by {{who}}. Reason: {{reason}}",
-      "gasLowStock": "Low stock: {{product}}, {{count}} full for a threshold of {{threshold}} ({{store}})."
+      "gasLowStock": "Low stock: {{product}}, {{count}} full for a threshold of {{threshold}} ({{store}}).",
+      "restaurantCancelled": "Table {{table}}: order in the kitchen cancelled ({{amount}}) by {{who}}. Reason: {{reason}}",
+      "restaurantCorrected": "Table {{table}}: {{product}} changed from {{before}} to {{after}} after it went to the kitchen, by {{who}}. Reason: {{reason}}",
+      "expiredIngredient": "Expired ingredient used: {{product}} ({{quantity}}) — sale cashed by {{who}}.",
+      "mobileMoneyLowFloat": "Low balance: {{operator}} at {{balance}} (threshold {{threshold}}), {{store}}.",
+      "mobileMoneyLowCash": "Low cash: {{cash}} in the drawer (threshold {{threshold}}), {{who}}'s drawer, {{store}}.",
+      "poultryCare": "Poultry, {{flock}}: “{{name}}” due {{date}}, not yet marked as done."
     },
     "test": "WariBox alert test: if you read this message, automatic sending works.",
-    "backupNotRestorable": "WARNING: backup {{file}} was written but the restore test failed ({{reason}}). Do not rely on it; run another backup."
+    "backupNotRestorable": "WARNING: backup {{file}} was written but the restore test failed ({{reason}}). Do not rely on it; run another backup.",
+    "driveNeedsPassphrase": "Google Drive backup paused: choose a backup password in Settings."
   },
   "alertsSettings": {
     "title": "Owner alerts",
@@ -4980,7 +5238,8 @@
       "recipes": "Recipes",
       "production": "Production",
       "endOfDay": "End of day",
-      "orders": "Special orders"
+      "orders": "Special orders",
+      "resellers": "Resellers"
     },
     "common": {
       "save": "Save",
@@ -5008,7 +5267,12 @@
       "cycle": "Recipe loop: a product cannot depend on itself, even through a sub-recipe.",
       "duplicateSize": "Each size must be a different product from the main one.",
       "sizeIntermediate": "An intermediate product has no sizes.",
-      "sizeNotFound": "This size does not belong to the recipe."
+      "sizeNotFound": "This size does not belong to the recipe.",
+      "reasonRequired": "Enter the reason for the cancellation.",
+      "expired": "Not enough fresh ingredients. Expired stock needed: {{lines}}.",
+      "expiredLine": "{{name}}: {{quantity}}",
+      "productionNotDone": "This batch is not marked as done.",
+      "outputUsed": "Cannot cancel: part of this product has already been sold, thrown away, moved or used."
     },
     "recipes": {
       "title": "Recipes",
@@ -5081,7 +5345,14 @@
       "size": "Size to make",
       "useSeasons": "Take holidays into account",
       "suggestUnsold": "Usual unsold: {{quantity}} per day.",
-      "suggestUnsoldDown": "Usual unsold: {{quantity}} per day. Rounded down to the half batch below."
+      "suggestUnsoldDown": "Usual unsold: {{quantity}} per day. Rounded down to the half batch below.",
+      "useExpired": "Use expired stock (manager approval)",
+      "fixDone": "Correct",
+      "cancelDone": "Cancel this batch",
+      "fixHint": "The batch is cancelled and planned again: confirm it again with the right quantity.",
+      "cancelDoneHint": "Ingredients return to the storeroom and the finished product leaves stock. Not possible if it was already sold or thrown away.",
+      "cancelReason": "Reason (required)",
+      "confirmCancel": "Confirm cancellation"
     },
     "endOfDay": {
       "title": "End of day",
@@ -5179,6 +5450,67 @@
         "customerRequired": "Enter the customer.",
         "priceBelowDeposit": "The price cannot go below the deposit already paid.",
         "depositChoiceRequired": "Choose: give the deposit back or keep it."
+      },
+      "ingredients": "Ingredients used",
+      "ingredientsHint": "Taken out of stock at handover; their cost counts in the margin.",
+      "fromRecipe": "Copy ingredients from a recipe…",
+      "noIngredients": "No ingredients entered: the cost of this order is unknown.",
+      "priceHint": "Lowering the price needs a manager's approval.",
+      "addDeposit": "Add a deposit",
+      "depositAmount": "Amount",
+      "addDepositConfirm": "Take the deposit",
+      "reason": "Cancellation reason (required)"
+    },
+    "resellers": {
+      "title": "Resellers and drop-off points",
+      "hint": "Deliver on credit at the reseller price, take unsold items back (the debt goes down), collect when they pay.",
+      "relay": "Resellers are managed on the main device.",
+      "add": "New reseller",
+      "edit": "Edit",
+      "empty": "No resellers yet.",
+      "customer": "Customer",
+      "newCustomer": "New customer…",
+      "name": "Name",
+      "phone": "Phone",
+      "discount": "Commission (% off the public price)",
+      "discountShort": "commission {{percent}}%",
+      "prices": "Agreed prices (empty = public price minus commission)",
+      "priceLine": "{{name}} (public {{price}})",
+      "noProducts": "No active recipe: first create the products to deliver in Recipes.",
+      "due": "Owes {{amount}}",
+      "nothingDue": "Nothing owed",
+      "deliver": "Deliver",
+      "deliverLine": "{{name}} at {{price}}",
+      "total": "Delivery total: {{amount}}",
+      "paidNow": "Paid now (empty = all on credit)",
+      "method": "Payment method",
+      "deliverConfirm": "Save delivery",
+      "delivered": "Delivery {{number}} saved.",
+      "collect": "Collect payment",
+      "amount": "Amount received",
+      "collectConfirm": "Save payment",
+      "history": "Deliveries and unsold",
+      "noDelivery": "No deliveries.",
+      "lineSummary": "{{name}}: {{quantity}} at {{price}} · returned {{returned}}",
+      "returnQty": "Unsold returned",
+      "returnConfirm": "Take back unsold",
+      "returned": "Unsold items taken back. They return to stock: remove them in End of day if they can no longer be sold.",
+      "returnHint": "The debt goes down first. Money is only given back if the delivery was already paid.",
+      "returnReason": "Unsold items taken back from reseller",
+      "owes": "still owed {{amount}}",
+      "disable": "Disable",
+      "enable": "Enable",
+      "inactive": "disabled",
+      "save": "Save",
+      "errors": {
+        "notFound": "Reseller not found.",
+        "discountInvalid": "The commission must be between 0 and 99%.",
+        "customerRequired": "Enter the customer.",
+        "exists": "This customer is already a reseller.",
+        "inactive": "This reseller is disabled.",
+        "linesRequired": "Enter at least one quantity.",
+        "deliveryNotFound": "Delivery not found.",
+        "tooMuch": "The amount is more than what is owed."
       }
     }
   },
@@ -5237,7 +5569,7 @@
       "vaultNotFound": "Transfer not found or already cancelled.",
       "thresholdInvalid": "The threshold must be zero or a positive amount.",
       "receiptRequired": "A photo of the receipt is required above {{amount}}.",
-      "periodInvalid": "Invalid period (format YYYY-MM).",
+      "periodInvalid": "Invalid month.",
       "periodFuture": "A month that has not started cannot be paid.",
       "periodPaid": "This employee's slip for that month is already paid: cancel it first to change advances, bonuses or deductions.",
       "payrollMethod": "Choose the payment method (cash, mobile money or card).",
@@ -5246,7 +5578,7 @@
       "staffName": "Enter the employee's name.",
       "salaryInvalid": "The base salary must be zero or more.",
       "percentInvalid": "The percentage must be between 0 and 100.",
-      "advanceTooHigh": "Advance not possible: it would exceed the month's salary and bonuses (possible: {{left}}).",
+      "advanceTooHigh": "The advance is more than the gas and fee of this order.",
       "advanceOverCap": "This advance is above {{percent}}% of the base salary: a manager must enter or approve it.",
       "advanceNotFound": "Advance not found.",
       "bonusNotFound": "Bonus not found.",
@@ -5263,11 +5595,23 @@
       "auditNoteRequired": "This check has discrepancies: add a note (loss accepted, deduction decided, explanation).",
       "auditAlreadySigned": "This check is already signed off.",
       "loanNone": "This customer no longer owes bottles of this model.",
-      "dayLocked": "The day {{day}} is signed off: its expenses are locked. The owner can reopen it in Audits.",
+      "dayLocked": "The day {{day}} has been signed off: no more sales, refunds or expenses on that date. The owner can reopen it in Audits.",
       "reopenReasonRequired": "Enter why you are reopening the day.",
       "dayNotLocked": "This day is not locked.",
       "mobileTotalsRequired": "Enter the total received for each mobile operator (0 if none).",
-      "denominationsMismatch": "The bills breakdown does not match the counted amount."
+      "denominationsMismatch": "The bills breakdown does not match the counted amount.",
+      "mobileNoteRequired": "The entered balance differs from the computed one: explain the difference.",
+      "mobileAlreadyAssigned": "This payment already has a mobile account.",
+      "mobileTransferNotFound": "Transfer not found or already cancelled.",
+      "sameStore": "Choose two different stores.",
+      "colorInvalid": "Invalid colour.",
+      "trocAlone": "A swap is sold on its own for this model: one brand handed back, with no other line for the same model. Record two sales.",
+      "priceInvalid": "Invalid price.",
+      "channelInvalid": "Unknown follow-up channel.",
+      "promisePast": "The promised date is already past.",
+      "debtIncomplete": "Give the person and the reason.",
+      "debtNotFound": "Debt not found.",
+      "debtHasPayments": "Cancel its payments first."
     },
     "nav": {
       "stock": "Bottles",
@@ -5279,7 +5623,12 @@
       "tours": "Tours",
       "treasury": "Treasury",
       "payroll": "Payroll",
-      "audit": "Audits"
+      "audit": "Audits",
+      "clients": "Follow-ups and prices",
+      "search": "Search",
+      "sellers": "Sellers",
+      "results": "Results",
+      "debts": "Other debts"
     },
     "common": {
       "close": "Close",
@@ -5332,7 +5681,16 @@
       "trocNet": "Swap balance",
       "trocSurcharge": "Swap surcharge (when the customer hands in an empty of this model)",
       "trocRefused": "Refuse its empties for swaps",
-      "trocHint": "Swap balance: empties of this model received in swaps, minus full ones of this model sold against another brand."
+      "trocHint": "Swap balance: empties of this model received in swaps, minus full ones of this model sold against another brand.",
+      "transfer": "Move empties",
+      "transferTitle": "Empties to another store — {{name}}",
+      "toStore": "Destination store",
+      "color": "Brand colour",
+      "colorAuto": "Automatic colour",
+      "wholesalePrice": "Wholesale price (0 = none)",
+      "wholesaleMinQty": "Wholesale from (cylinders; 0 = trade customers only)",
+      "officialPrice": "Official price (0 = none)",
+      "emptiesSheet": "Empties return slip"
     },
     "deposits": {
       "title": "Deposits in circulation",
@@ -5362,9 +5720,8 @@
     },
     "sale": {
       "title": "Gas sale",
-      "hint": "Exchange: the customer brings back an empty. With deposit: they keep the bottle and pay a deposit, refunded on return. Loan: they owe it without a deposit. Brand swap: they bring an empty of another brand.",
+      "hint": "Tap a cylinder to add it to the cart, then take the payment.",
       "noProducts": "No gas product. Add some in the Bottles tab.",
-      "pickBottle": "Pick the bottle",
       "inStock": "{{count}} on the shop floor",
       "modeExchange": "Exchange (empty brought back)",
       "modeDeposit": "With deposit",
@@ -5386,7 +5743,25 @@
       "trocPick": "Empty handed in by the customer",
       "noTrocModel": "No other brand of the same size is accepted for a swap.",
       "trocLine": "Including swap surcharge: {{amount}}",
-      "loanNote": "No empty and no deposit: the customer still owes the bottle."
+      "loanNote": "No empty and no deposit: the customer still owes the bottle.",
+      "cart": "Cart",
+      "cartEmpty": "Empty cart: tap a cylinder.",
+      "remove": "Remove {{name}}",
+      "less": "One fewer: {{name}}",
+      "more": "One more: {{name}}",
+      "howSold": "How {{name}} is sold",
+      "unavailable": "None on the shelf",
+      "clear": "Empty the cart",
+      "clientGives": "Customer gives",
+      "otherAmount": "Other amount",
+      "notEnough": "Not enough money.",
+      "changeToGive": "Change to give",
+      "addToCart": "Add {{name}}",
+      "change": "Change to give: {{amount}}",
+      "pickBottle": "Choose the cylinder",
+      "customPrice": "Price agreed with this customer: {{amount}}",
+      "wholesalePrice": "Wholesale price: {{amount}}",
+      "aboveOfficial": "Above the official price ({{amount}})"
     },
     "receive": {
       "title": "Gas receiving",
@@ -5402,7 +5777,9 @@
       "unitDeposit": "Deposit per bottle",
       "depositMethod": "Deposit payment",
       "depositTotal": "Deposit to pay the supplier on top: {{amount}}",
-      "purchaseMethod": "Gas payment (invoice)"
+      "purchaseMethod": "Gas payment (invoice)",
+      "toShelf": "Put straight on sale (on the shelf)",
+      "stayedInReserve": "The gas stayed in reserve: {{reason}}"
     },
     "deliveries": {
       "title": "Home deliveries",
@@ -5451,7 +5828,18 @@
       "tourOf": "Tour {{id}}",
       "lineTrocFrom": "swap against {{model}}",
       "pickTroc": "Empty returned by the customer",
-      "noTrocModel": "No other brand of the same size is accepted for swaps."
+      "noTrocModel": "No other brand of the same size is accepted for swaps.",
+      "area": "Neighbourhood",
+      "advance": "Advance received with the order (optional)",
+      "advanceMethod": "Advance payment method",
+      "advancePaid": "Advance paid: {{amount}}",
+      "advanceBack": "Return the {{amount}} advance to the customer and close the order?",
+      "toCollect": "To collect: {{amount}}",
+      "noArea": "No neighbourhood",
+      "routeSheet": "Route sheet (PDF)",
+      "routeDriver": "Driver for the route sheet",
+      "routeAll": "All orders",
+      "routeEmpty": "No pending order for this driver."
     },
     "accountant": {
       "sheet": "Deposits",
@@ -5602,7 +5990,7 @@
       "net": "Net result",
       "viewNote": "Computed over the period: no money moves between the two boxes.",
       "mobile": "Mobile payments",
-      "mobileHint": "Expected total per operator and references to tick off on the merchant phone.",
+      "mobileHint": "Money received per operator over the period (sales, deposits, customer debts), to tick off on the merchant phone.",
       "operator": {
         "wave": "Wave",
         "orange": "Orange Money",
@@ -5842,6 +6230,164 @@
       "hint": "Removes price changes, inventory and expense deletion from the Manager role. Reversible in the roles.",
       "apply": "Restrict the Manager",
       "done": "The Manager is restricted."
+    },
+    "accounts": {
+      "title": "Mobile accounts",
+      "hint": "Balance computed from the last recorded balance and the mobile payments entered. Pay suppliers, expenses and salaries from it by choosing \"Mobile Money\" then the account.",
+      "declaredAt": "Recorded on {{date}}",
+      "neverDeclared": "Never recorded: enter the balance shown on the phone",
+      "action": "Operation",
+      "declare": "Balance read on the phone",
+      "toCash": "Withdrawal to the till",
+      "fromCash": "Deposit from the till",
+      "readBalance": "Balance on the phone",
+      "unassigned": "Payments without an account",
+      "unassignedHint": "They are in no balance: say which account.",
+      "unassignedCount_one": "{{count}} mobile payment without an account: set it in Treasury.",
+      "unassignedCount_other": "{{count}} mobile payments without an account: set them in Treasury.",
+      "date": "Date",
+      "types": {
+        "sale": "Sale",
+        "refund": "Refund",
+        "purchase": "Purchase",
+        "expense": "Expense",
+        "gas_deposit": "Customer deposit",
+        "gas_deposit_refund": "Deposit returned",
+        "gas_supplier_deposit": "Supplier deposit",
+        "gas_supplier_deposit_refund": "Deposit recovered",
+        "credit_repayment": "Customer debt",
+        "debt_payment": "Supplier debt",
+        "owner_withdrawal": "Owner withdrawal",
+        "owner_withdrawal_cancel": "Withdrawal cancelled",
+        "vat_payment": "VAT payment",
+        "vat_payment_cancel": "Payment cancelled",
+        "service_order": "Service ticket"
+      }
+    },
+    "home": {
+      "sell": "Sell",
+      "receive": "Gas received",
+      "collect": "Debt being paid",
+      "close": "Close the day"
+    },
+    "clients": {
+      "title": "Customers: follow-ups and prices",
+      "followUp": "To follow up",
+      "followUpHint": "Open debts and cylinders held on deposit for more than {{days}} days. Debts are collected under Receivables.",
+      "nobody": "Nobody to follow up.",
+      "promiseBroken": "Promise not kept",
+      "overdue": "Overdue by {{count}} d",
+      "debtAge": "Debt {{count}} d old",
+      "oldBottles": "{{count}} cylinder(s) kept for {{days}} d",
+      "lastReminder": "Last follow-up {{day}} ({{channel}})",
+      "promised": "promised for {{day}}",
+      "whatsapp": "WhatsApp message",
+      "note": "Note the follow-up",
+      "how": "How",
+      "promiseDate": "Payment or return promised on (optional)",
+      "noteText": "What the customer said",
+      "channel": {
+        "whatsapp": "WhatsApp",
+        "sms": "SMS",
+        "call": "Call",
+        "visit": "Visit"
+      },
+      "msgHello": "Hello {{name}}, this is {{business}}.",
+      "msgDebt": "{{amount}} is still due.",
+      "msgBottles": "You still hold {{count}} cylinder(s) on deposit: please bring them back or tell us.",
+      "prices": "Agreed prices",
+      "pricesHint": "An agreed price comes before the wholesale and list prices, for gas sales and deliveries. Wholesale with no minimum is set on the customer record (trade customer).",
+      "customer": "Customer",
+      "model": "Cylinder",
+      "price": "Agreed price",
+      "noPrice": "No agreed price."
+    },
+    "advance": {
+      "balanceLiability": "Gas delivery deposits (advance payments)",
+      "journalReceived": "Delivery advance: {{customer}}",
+      "journalRefund": "Advance returned: {{customer}}",
+      "totalReceived": "Delivery advances received",
+      "totalRefunded": "Delivery advances returned",
+      "sheet": "Delivery advances",
+      "received": "Received",
+      "refunded": "Returned"
+    },
+    "sellers": {
+      "expenseNote": "{{name}}'s commission ({{period}})",
+      "title": "Sellers: targets and commissions",
+      "hint": "Counter sales of the month, refunds deducted, deliveries excluded (drivers have their own commission). A commission becomes an expense when paid.",
+      "month": "Month",
+      "progress": "{{percent}} % of {{target}}",
+      "commission": "Commission {{rate}} %: {{amount}} · paid {{paid}} · due {{due}}",
+      "setTarget": "Target and rate",
+      "target": "Monthly target",
+      "rate": "Commission (%)",
+      "pay": "Pay",
+      "amount": "Amount",
+      "paidLine": "Paid {{amount}} on {{day}}",
+      "cancelPayout": "Cancel this payment",
+      "cancelReason": "Reason for cancelling"
+    },
+    "debts": {
+      "payableAccount": "Accrued charges",
+      "balance": "Other debts (entered by hand)",
+      "title": "Other debts",
+      "hint": "Rent, wages or a bill to pay later. The expense counts when recorded; paying settles it. Supplier debts from purchases stay on the Payables page.",
+      "new": "New debt",
+      "party": "Owed to",
+      "motive": "For what",
+      "category": "Category",
+      "amount": "Amount",
+      "dueDate": "Due by (optional)",
+      "showSettled": "Show settled and cancelled debts",
+      "total": "Left to pay: {{amount}}",
+      "none": "No open debt.",
+      "detail": "{{category}} · {{amount}}, paid {{paid}}",
+      "dueOn": "due {{day}}",
+      "cancelled": "cancelled: {{reason}}",
+      "overdue": "Overdue",
+      "pay": "Pay",
+      "cancelDebt": "Cancel the debt",
+      "paidLine": "Paid {{amount}} on {{day}}",
+      "cancelPayment": "Cancel this payment",
+      "cancelReason": "Reason for cancelling"
+    },
+    "results": {
+      "title": "Results",
+      "hint": "This month against the previous one. Amounts cover all points of sale.",
+      "revenue": "Sales",
+      "margin": "Gross margin",
+      "expenses": "Expenses",
+      "losses": "Losses",
+      "net": "Result",
+      "month": "Month",
+      "previous": "(previous month: {{amount}})",
+      "breakEven": "Break-even for the month",
+      "breakEvenUnknown": "Enter your fixed charges (Payroll page) and make sales to compute it.",
+      "reached": "Reached: {{sold}} sold for {{needed}} needed.",
+      "toReach": "{{needed}} to sell this month; {{sold}} sold.",
+      "fixedWithSalaries": "Fixed charges and salaries: {{amount}} a month",
+      "fixedOnly": "Fixed charges: {{amount}} a month (without salaries)",
+      "marginRate": "margin {{percent}} % of sales"
+    },
+    "search": {
+      "title": "Search",
+      "placeholder": "Customer, phone, sale number, neighbourhood, brand…",
+      "nothing": "Nothing found.",
+      "open": "Open screen",
+      "kind": {
+        "customer": "Customer",
+        "sale": "Sale",
+        "delivery": "Delivery",
+        "expense": "Expense",
+        "bottle": "Cylinder"
+      }
+    },
+    "empties": {
+      "title": "Empties return slip",
+      "hint": "A document to be signed: stock does not change (empties leave at reception).",
+      "supplier": "Supplier (optional)",
+      "print": "Create the slip (PDF)"
     }
   },
   "supermarche": {
@@ -5849,7 +6395,8 @@
       "scale": "Scale",
       "shelf": "Restock",
       "markdown": "Markdown",
-      "labels": "Shelf labels"
+      "labels": "Shelf labels",
+      "offers": "Quantity offers"
     },
     "errors": {
       "pluRange": "The scale code (PLU) must be a whole number from 1 to 99999.",
@@ -5860,7 +6407,11 @@
       "notExpiring": "This product has no near expiry to mark down.",
       "alreadyMarkedDown": "A discount is already running on this product.",
       "freshStockMixed": "This product also has fresh lots: the discount would apply to the whole product. Sell or remove the expiring lots first.",
-      "percentRange": "The discount must be between 0 and 90%."
+      "percentRange": "The discount must be between 0 and 90%.",
+      "offerQuantity": "A lot has at least 2 units (whole number).",
+      "offerKind": "Choose either “pay for fewer units” or “one price for the lot”.",
+      "offerPay": "Paid units: a whole number, smaller than the lot.",
+      "offerPrice": "The lot price must be lower than the unit price times the quantity."
     },
     "scale": {
       "title": "Scale and sale by weight",
@@ -5943,6 +6494,29 @@
       "generated": "Sheet generated: {{count}} label(s).",
       "nothingSelected": "Tick at least one product.",
       "close": "Close"
+    },
+    "offers": {
+      "title": "Quantity offers",
+      "hint": "“3 for 2” or “3 for 1,000”: the till applies it on its own, never on top of a promotion or a wholesale price (the cheaper one wins). On a refund, the customer gets back what they paid minus the price of what they keep.",
+      "product": "Product",
+      "kind": "Offer type",
+      "kindPay": "N for the price of M",
+      "kindPrice": "N for one price",
+      "quantity": "Lot quantity (N)",
+      "payQuantity": "Paid units (M)",
+      "groupPrice": "Lot price",
+      "startDate": "Start (optional)",
+      "endDate": "End (optional)",
+      "save": "Save offer",
+      "saved": "Offer saved.",
+      "removed": "Offer removed.",
+      "remove": "Remove",
+      "empty": "No offer.",
+      "offer": "Offer",
+      "period": "Period",
+      "always": "No limit",
+      "payDescription": "{{quantity}} for the price of {{pay}}",
+      "priceDescription": "{{quantity}} for {{price}}"
     }
   },
   "restaurant": {
@@ -5979,7 +6553,13 @@
       "preparationIngredients": "Ingredients (for the quantity obtained)",
       "preparationBadge": "Preparation: {{quantity}} {{unit}}",
       "subSheet": "sub-sheet",
-      "costUnit": "Cost per {{unit}}"
+      "costUnit": "Cost per {{unit}}",
+      "menu": "This is a set menu (fixed price)",
+      "menuHint": "A set menu can hold dishes and drinks: when sold, their ingredients and the bottles leave stock.",
+      "menuIngredients": "Contents (for one menu)",
+      "menuBadge": "Set menu",
+      "options": "Sides offered",
+      "optionsHint": "Catalogue items, sold at their own price (price 0 = free)."
     },
     "orders": {
       "title": "Table orders",
@@ -6007,7 +6587,28 @@
       "kitchenTitle": "Kitchen ticket — table {{table}}",
       "print": "Print",
       "printerRequired": "Connect a printer to print.",
-      "paying": "Processing…"
+      "paying": "Processing…",
+      "withDish": "with {{dish}}",
+      "server": "Server",
+      "accompaniments": "Sides",
+      "free": "free",
+      "unavailableTag": "unavailable",
+      "shortTag": "not enough stock",
+      "availability": "Unavailable dishes",
+      "availabilityHint": "Tick what can no longer be served: it can no longer be added to an order.",
+      "correct": "Correct",
+      "correctTitle": "Correct “{{name}}” (already in the kitchen)",
+      "newQuantity": "Quantity to keep (0 = remove)",
+      "cancelTitle": "Cancel the order of table {{table}}",
+      "reason": "Reason",
+      "lossHint": "Dishes sent to the kitchen count as prepared: their ingredients are written off as a loss.",
+      "approver": "Manager",
+      "pin": "Manager code",
+      "noApprover": "No manager has a code: ask one to do it from their own account.",
+      "confirmCancel": "Confirm cancellation",
+      "confirmCorrect": "Confirm correction",
+      "warnExpired": "{{name}}: {{quantity}} {{unit}} of expired stock would be used — check before serving.",
+      "warnMissing": "{{name}}: {{quantity}} {{unit}} missing from stock."
     },
     "errors": {
       "restockUnavailable": "Ingredients cannot be restocked for this sale (collected with an older version). Untick “Restock”.",
@@ -6037,7 +6638,17 @@
       "sharesInvalid": "Invalid number of shares.",
       "yieldInvalid": "The quantity obtained must be greater than zero.",
       "cycle": "Loop: this preparation would end up among its own ingredients.",
-      "preparationUsed": "This preparation is used in other sheets: remove it from those sheets first."
+      "preparationUsed": "This preparation is used in other sheets: remove it from those sheets first.",
+      "menuNotPreparation": "A set menu cannot be a preparation.",
+      "ingredientIsMenu": "A set menu cannot be part of another sheet.",
+      "dishInMenu": "This dish is part of a set menu: remove it from the menu first.",
+      "optionNotOffered": "This side is not offered with this dish.",
+      "unavailable": "{{name}} is marked unavailable.",
+      "serverNotFound": "Server not found.",
+      "reasonRequired": "Enter the reason.",
+      "managerRequired": "A manager must approve: what went to the kitchen cannot be cancelled alone.",
+      "lineNotSent": "This line has not gone to the kitchen yet: just remove it.",
+      "correctionInvalid": "The quantity kept must be lower than the current quantity."
     },
     "floor": {
       "title": "Floor plan",
@@ -6133,7 +6744,9 @@
       "paidMore": "Difference paid by the customer: {{amount}}",
       "debtReduced": "Debt cleared: {{amount}}",
       "returnValue": "Returned items: {{amount}}",
-      "exchangeOf": "Exchange of receipt no. {{number}}"
+      "exchangeOf": "Exchange of receipt no. {{number}}",
+      "voucherUsed": "Store credit {{number}} used: {{amount}} ({{balance}} left)",
+      "voucherIssued": "Store credit {{number}}: {{amount}} ({{balance}} left)"
     },
     "nav": {
       "articles": "Sizes and colours",
@@ -6208,7 +6821,46 @@
       "returnRequired": "Say what the customer brings back.",
       "newItemRequired": "Say what the customer leaves with.",
       "otherStore": "This receipt is from another store.",
-      "incomplete": "The return is recorded but the new sale failed ({{reason}}). Already given back to the customer: {{amount}}. Redo the sale from the Sales page."
+      "incomplete": "The return is recorded but the new sale failed ({{reason}}). Already given back to the customer: {{amount}}. Redo the sale from the Sales page.",
+      "voucherNotFound": "Store credit {{number}} not found.",
+      "voucherEmpty": "Store credit {{number}} is fully used.",
+      "voucherOverpaid": "The amount paid is more than what is left after the store credit.",
+      "exchangeDelay": "The exchange period is a number of days between 0 and 365.",
+      "incompleteVoucher": "Store credit {{number}} of {{amount}} was created."
+    },
+    "balance": {
+      "vouchers": "Store credit owed to customers"
+    },
+    "journal": {
+      "account": "Customers, store credit"
+    },
+    "export": {
+      "sheet": "Store credit",
+      "issued": "Issued",
+      "used": "Used",
+      "totalIssued": "Store credit issued",
+      "totalUsed": "Store credit used"
+    },
+    "late": "Sold {{days}} days ago, past the {{delay}}-day period: a manager's approval is needed.",
+    "delay": {
+      "label": "Exchange and return period (days)",
+      "hint": "0 = no limit. After it, a manager must approve the exchange or refund."
+    },
+    "vouchers": {
+      "open": "Store credit to be used",
+      "none": "No store credit",
+      "search": "Number or customer name",
+      "payTitle": "Pay with store credit",
+      "applied": "Store credit: {{amount}}. Left to pay: {{due}}",
+      "refundAsVoucher": "Give store credit instead of money",
+      "exchangeAsVoucher": "If money is owed to the customer, keep it as store credit",
+      "share": "Given as store credit: {{amount}}",
+      "used": "Paid with store credit",
+      "remaining": "Left as store credit",
+      "left": "Store credit {{number}}: {{amount}} to be used.",
+      "created": "Store credit {{number}} created: {{amount}}. Give this number to the customer.",
+      "slipPdf": "Store credit slip (PDF)",
+      "slipPrint": "Print the slip"
     }
   },
   "boissons": {
@@ -6232,7 +6884,8 @@
       "sale": "Drinks sale",
       "receive": "Drinks delivery",
       "containers": "Containers",
-      "deposits": "Deposits"
+      "deposits": "Deposits",
+      "tabs": "Tables and tabs"
     },
     "errors": {
       "depositMethod": "That payment method is not accepted for the deposit.",
@@ -6253,7 +6906,22 @@
       "tooManyCrates": "More crates than the sale contains.",
       "returnedExceedsSold": "More containers returned than sold.",
       "customerRequired": "Pick a customer: the deposit must be in their name.",
-      "noEmptyToGiveBack": "{{needed}} empty(ies) must be given back to the customer but the shop only has {{available}}. Adjust the empties and try again."
+      "noEmptyToGiveBack": "{{needed}} empty(ies) must be given back to the customer but the shop only has {{available}}. Adjust the empties and try again.",
+      "coldBelowUnit": "The cold price cannot be lower than the room-temperature price.",
+      "mixedDifferent": "A mixed crate can only combine drinks with the same crate type and capacity.",
+      "mixedIncomplete": "A mixed crate must be full: {{capacity}} bottles per crate.",
+      "tableRequired": "Enter the table name.",
+      "tabCustomerRequired": "Choose the customer for the tab.",
+      "tabBusy": "A bill is already open for \"{{label}}\".",
+      "tabNotFound": "Bill not found.",
+      "tabClosed": "This bill is already closed.",
+      "tabChanged": "The bill changed in the meantime: reopen it and try again.",
+      "tabEmpty": "This bill is empty.",
+      "tabStock": "\"{{name}}\": {{available}} bottle(s) available on the sales floor.",
+      "servedOnTabs": "\"{{name}}\": {{count}} bottle(s) are served on open bills. Settle them before selling this stock.",
+      "cancelReason": "Enter the reason for the cancellation.",
+      "cancelQuantity": "Invalid quantity to cancel.",
+      "takenExceedsServed": "More bottles taken away than served."
     },
     "common": {
       "save": "Save",
@@ -6294,7 +6962,9 @@
       "crateContainer": "Deposit crate",
       "perCrate": "Bottles per crate (0 = no crate)",
       "cratePrice": "Price of a crate of drinks (0 = bottle price × count)",
-      "noDrinks": "No drink set up yet."
+      "noDrinks": "No drink set up yet.",
+      "coldPrice": "Price of a cold bottle (0 = no cold price)",
+      "coldColumn": "Cold: {{amount}}"
     },
     "sale": {
       "title": "Drinks sale",
@@ -6317,7 +6987,18 @@
       "submit": "Take payment",
       "done": "Sale recorded: drinks {{drinks}}, deposit {{deposit}}.",
       "crateSummary": "{{count}} crate(s)",
-      "bottleSummary": "{{count}} bottle(s)"
+      "bottleSummary": "{{count}} bottle(s)",
+      "cold": "Served cold ({{amount}} per bottle)",
+      "coldMark": "cold",
+      "mixedTitle": "Mixed crate",
+      "mixedHint": "Build a crate from several drinks that share the same crate type: {{capacity}} bottles per crate.",
+      "mixedType": "Crate type",
+      "mixedCrates": "Number of crates",
+      "mixedBottles": "Bottles",
+      "mixedReturned": "of which returned",
+      "mixedCount": "{{count}} / {{total}} bottles",
+      "mixedAdd": "Add the mixed crate",
+      "mixedSummary": "Mixed crate × {{count}}: {{detail}}"
     },
     "receive": {
       "depositTotal": "Deposit to pay: {{amount}}",
@@ -6369,6 +7050,45 @@
     "balance": {
       "supplierDeposits": "Deposits paid to suppliers",
       "deposits": "Container deposits to give back"
+    },
+    "cold": "Cold",
+    "mixedCrate": "Mixed crate",
+    "tabs": {
+      "title": "Tables and tabs",
+      "hint": "Serve a table or a customer's tab, then settle it. Stock leaves at payment; what has been served can no longer be sold elsewhere.",
+      "table": "Table",
+      "ardoise": "Customer tab",
+      "tableName": "Table name or number",
+      "customer": "Tab customer",
+      "pickCustomer": "Choose a customer",
+      "open": "Open",
+      "none": "No open bill.",
+      "add": "Serve",
+      "quantity": "Quantity",
+      "coldOption": "Cold",
+      "empty": "Nothing served yet.",
+      "total": "Total: {{amount}}",
+      "cancelLine": "Cancel",
+      "cancelTab": "Close without payment",
+      "cancelTitle": "Cancel {{name}}",
+      "cancelTabTitle": "Close the bill \"{{label}}\" without payment",
+      "cancelQuantity": "Quantity to cancel",
+      "reason": "Reason (required)",
+      "confirmCancel": "Confirm cancellation",
+      "cancelHint": "Manager only; the cancellation is logged. Stock has not moved: a drink consumed and never paid must be recorded as a loss.",
+      "pay": "Take payment",
+      "taken": "Bottles taken away — {{name}}",
+      "takenHint": "Bottles left on site go to empties; those taken away carry a deposit.",
+      "tableCustomer": "Customer (required: deposit or credit)",
+      "optionalCustomer": "Customer (optional)",
+      "paid": "Bill settled: {{amount}}.",
+      "back": "Back to bills",
+      "deposit": "Deposit: {{amount}}",
+      "toCollect": "To collect: {{amount}}"
+    },
+    "coldCrate": "Cold crate",
+    "inventory": {
+      "onTabs": "{{quantity}} served on open bills: add them to the count."
     }
   },
   "garage": {
@@ -6396,7 +7116,16 @@
       "statusInvalid": "Status not supported.",
       "depositTooHigh": "The deposit cannot exceed the order total: add the lines first.",
       "noLines": "Add at least one part or labour line before invoicing.",
-      "depositChoiceRequired": "A deposit was paid: say whether it is returned or kept."
+      "depositChoiceRequired": "A deposit was paid: say whether it is returned or kept.",
+      "reduceNeedsManager": "Work has started: removing or lowering a line needs a manager.",
+      "reasonRequired": "Give the reason.",
+      "cancelNeedsManager": "Work has started or parts are fitted: only a manager can cancel.",
+      "usedPartsRequired": "For each part, give the quantity already fitted (0 if none).",
+      "usedPartsInvalid": "Invalid fitted quantity: between 0 and the line quantity.",
+      "usedPartMissing": "Not enough stock to take out “{{name}}”: {{available}} available.",
+      "partsReserved": "{{quantity}} “{{name}}” held for repair order {{orders}}: they cannot be sold elsewhere.",
+      "warrantyInvalid": "Invalid warranty: 0 to 60 months, kilometres as a positive whole number.",
+      "serviceDateInvalid": "Invalid service date."
     },
     "laborProductName": "Workshop service",
     "balanceLiability": "Deposits received (repairs in progress)",
@@ -6442,7 +7171,18 @@
       "edit": "Edit",
       "history": "History",
       "noHistory": "No work recorded.",
-      "km": "{{km}} km"
+      "km": "{{km}} km",
+      "reminders": "Service reminders",
+      "nextService": "Next service",
+      "nextServiceNote": "Planned service",
+      "due": "Due on {{date}}",
+      "overdue": "Overdue since {{date}}",
+      "reminded": "Message prepared on {{date}}",
+      "message": "Message to customer",
+      "done": "Done",
+      "reminder": "Reminder",
+      "whatsapp": "Hello {{name}}, the service of your vehicle {{plate}} ({{note}}) is due on {{date}}. Come and see us. {{business}}",
+      "defaultNote": "service"
     },
     "orders": {
       "sourceReserve": "Store room",
@@ -6450,7 +7190,7 @@
       "source": "Take from",
       "discount": "Invoice discount",
       "title": "Repairs",
-      "hint": "Estimate first; parts leave the sales floor stock only when invoiced.",
+      "hint": "Quote first. Once accepted, parts are held (not sold elsewhere); they leave stock at invoicing.",
       "relay": "Paired device: read-only, repairs are managed on the main device.",
       "new": "New estimate",
       "noVehicle": "Register the vehicle first in the Vehicles tab.",
@@ -6496,7 +7236,29 @@
       "ticketPdf": "Receipt PDF",
       "refunded": "Deposit returned",
       "kept": "Deposit kept",
-      "stockReserve": "In the store room: {{count}}"
+      "stockReserve": "In the store room: {{count}}",
+      "mechanic": "Mechanic",
+      "noMechanic": "— None —",
+      "mechanicHint": "Their commission is on labour. Add mechanics in the Commissions tab.",
+      "startedHint": "Work has started: removing or lowering a line needs a manager and a reason.",
+      "reason": "Reason",
+      "usedTitle": "Parts already fitted (they leave stock as a loss)",
+      "usedHint": "Leave 0 for a part still on the shelf.",
+      "warrantyMonths": "Warranty (months)",
+      "warrantyKm": "Km limit (optional)",
+      "nextService": "Next service (reminder)",
+      "nextServiceNote": "Planned service",
+      "underWarranty": "Vehicle under warranty: {{number}} until {{date}} — {{description}}",
+      "warrantyUntil": "Warranty until {{date}}",
+      "cancelledReason": "Reason: {{reason}}",
+      "reserved": "held elsewhere: {{count}}"
+    },
+    "receipt": {
+      "warranty": "Repair warranty until {{date}} (order {{number}}).",
+      "warrantyKm": "Repair warranty until {{date}} or {{km}} km (order {{number}})."
+    },
+    "inventory": {
+      "held": "Including {{quantity}} held for repairs: add to the count those already fitted."
     }
   },
   "boucherie": {
@@ -6518,7 +7280,10 @@
       "reasonRequired": "Give a reason for cancelling.",
       "cuttingNotFound": "Cutting not found.",
       "alreadyCancelled": "This cutting is already cancelled.",
-      "outputUsed": "Cannot cancel: part of \"{{name}}\" has already been sold, thrown away or moved."
+      "outputUsed": "Cannot cancel: part of \"{{name}}\" has already been sold, thrown away or moved.",
+      "outputsInKg": "The carcass and offal must be products sold by the kg.",
+      "animalUnit": "An animal is counted by head or by kg.",
+      "headsWhole": "The number of head must be a whole number."
     },
     "cutting": {
       "title": "Cutting",
@@ -6593,6 +7358,22 @@
       "removed": "Unsold goods removed from stock.",
       "noRows": "Nothing to show for today.",
       "note": "Butcher unsold"
+    },
+    "slaughter": {
+      "mode": "Operation",
+      "title": "Slaughter",
+      "hint": "A purchased animal (Purchases page, by head or live weight) becomes a weighed carcass and offal, which you then cut. The whole cost of the animal goes to these products: by sale value if they all have a price, otherwise by weight. Record slaughter fees under Expenses.",
+      "animal": "Animal",
+      "pickAnimal": "Choose the animal",
+      "heads": "Number of head",
+      "liveWeight": "Live weight (kg)",
+      "liveWeightOptional": "Live weight (kg, optional)",
+      "availableHeads": "Available: {{quantity}} head",
+      "to": "Goes into",
+      "yield": "Yield: {{percent}}% of live weight",
+      "save": "Save slaughter",
+      "done": "Slaughter saved.",
+      "badge": "Slaughter"
     }
   },
   "salon": {
@@ -6619,7 +7400,10 @@
       "payTooMuch": "The payment exceeds the amount due ({{due}}).",
       "reason": "Enter the reason for cancelling.",
       "payoutNotFound": "Payment not found or already cancelled.",
-      "expenseLocked": "This expense is a commission payment: cancel it from the Commissions tab."
+      "expenseLocked": "This expense is a commission payment: cancel it from the Commissions tab.",
+      "consumedQuantity": "Enter a positive quantity for each product.",
+      "consumedDuplicate": "A product can only be listed once.",
+      "consumedNotStocked": "Choose a product that has stock (not a service)."
     },
     "common": {
       "cancel": "Cancel",
@@ -6636,7 +7420,16 @@
       "duration": "Duration (minutes)",
       "minutes": "{{count}} min",
       "empty": "No services yet.",
-      "failed": "The service could not be saved."
+      "failed": "The service could not be saved.",
+      "products": "Products used",
+      "editProducts": "Products used",
+      "productsOf": "Products used — {{name}}",
+      "productsHint": "Quantities for ONE service, in the product's unit (0.1 = a tenth of a bottle). Each sale takes them out of stock (storeroom, then shelf) and their cost counts in margins.",
+      "pickProduct": "Choose a product…",
+      "quantity": "Quantity",
+      "addProduct": "Add a product",
+      "removeProduct": "Remove",
+      "estimatedCost": "Estimated cost: {{amount}}"
     },
     "appointments": {
       "title": "Appointments",
@@ -6743,13 +7536,23 @@
     "accounting": {
       "payableAccount": "Staff, wages payable",
       "balance": "Commissions owed to staff"
+    },
+    "reminders": {
+      "title_one": "{{count}} reminder to prepare",
+      "title_other": "{{count}} reminders to prepare",
+      "hint": "Today's and tomorrow's appointments. The message opens in WhatsApp: nothing is sent on its own.",
+      "prepare": "Prepare reminder",
+      "prepared": "Reminder prepared on {{date}}",
+      "message": "Hello{{name}}, a reminder of your appointment on {{date}} at {{time}} ({{services}}) at {{business}}. Let us know if you can't make it. Thank you!"
     }
   },
   "telephonie": {
     "nav": {
       "repairs": "Repair shop",
       "warranty": "Warranty",
-      "serials": "IMEI and serials"
+      "serials": "IMEI and serials",
+      "buybacks": "Buy-backs",
+      "technicians": "Technicians"
     },
     "common": {
       "save": "Save",
@@ -6792,7 +7595,23 @@
       "repairClosed": "This repair has already been delivered or cancelled.",
       "repairNotReady": "The device must be “ready” before delivery.",
       "repairSaleMismatch": "The repair changed meanwhile: reload and try again.",
-      "depositChoiceRequired": "Say what happens to the deposit: refund it or keep it."
+      "depositChoiceRequired": "Say what happens to the deposit: refund it or keep it.",
+      "quoteCannotBeErased": "A quote already given cannot be erased: enter its new amount.",
+      "cancelReasonRequired": "Enter the reason for cancelling.",
+      "mountedPartsRequired": "Say which parts stayed fitted on the device (0 if none).",
+      "mountedPartsInvalid": "Fitted parts: the quantity exceeds what was planned.",
+      "repairWarrantyInvalid": "The warranty is a whole number of days, from 0 to 3650.",
+      "notUnderWarranty": "This repair is not (or no longer) under warranty.",
+      "sellerNameRequired": "Enter the seller's name.",
+      "sellerIdRequired": "Enter the seller's ID document number.",
+      "tradeInClosed": "This trade-in is no longer available.",
+      "tradeInTooHigh": "The trade-in exceeds the amount due: the customer only pays the difference.",
+      "technicianNotFound": "Technician not found or inactive.",
+      "technicianName": "Enter the technician's name.",
+      "commissionPercent": "The commission is a percentage from 0 to 100.",
+      "payTooMuch": "The amount exceeds what is owed ({{due}}).",
+      "payoutNotFound": "Payment not found or already cancelled.",
+      "expenseLocked": "Technician commission: cancel it from the Technicians tab."
     },
     "picker": {
       "title": "IMEI / serial numbers sold",
@@ -6852,7 +7671,9 @@
       "covered": "Under warranty until {{date}}",
       "expired": "Warranty ended on {{date}}",
       "noWarranty": "No warranty",
-      "refunded": "Sale refunded"
+      "refunded": "Sale refunded",
+      "boughtBack": "Bought back by the shop",
+      "repairWarranty": "repair warranty until {{date}}"
     },
     "repairs": {
       "inStock": "{{count}} in stock",
@@ -6917,7 +7738,93 @@
         "kept": "Deposit kept",
         "totalReceived": "Repair deposits received",
         "totalRefunded": "Repair deposits refunded"
+      },
+      "cancelReason": "Reason for cancelling",
+      "mountedParts": "Parts left fitted on the device (they leave stock as a loss)",
+      "mountedOf": "{{part}}: fitted (of {{quantity}})",
+      "warrantyDays": "Repair warranty (days, 0 = none)",
+      "technician": "Technician",
+      "noTechnician": "Nobody",
+      "technicianShort": "Technician: {{name}}",
+      "readySince": "Ready since {{date}}",
+      "uncollected": "Not collected",
+      "uncollectedTitle": "{{count}} device(s) not collected for {{days}} days or more",
+      "remind": "Message the customer",
+      "reminded": "Message prepared on {{date}}",
+      "whatsapp": "Hello {{name}}, your device ({{device}}, ticket {{number}}) is ready for collection. {{business}}",
+      "warrantyUntil": "Under warranty until {{date}}",
+      "warrantyEnded": "Warranty ended on {{date}}",
+      "warrantyReturn": "Warranty return",
+      "warrantyReturnTitle": "Warranty return for {{number}}",
+      "warrantyOf": "Warranty return for {{number}}",
+      "cancelledBecause": "Cancelled: {{reason}}",
+      "reductionHint": "Lowering a quote already given needs a manager's approval.",
+      "receiptWarranty": "Repair {{number}} - warranty until {{date}}"
+    },
+    "buybacks": {
+      "title": "Used-device buy-backs and trade-ins",
+      "new": "New buy-back",
+      "hint": "The device enters the back stock under an IMEI-tracked item (for instance a \"Used\" item created in Products). The buy-back price is its cost.",
+      "noTracked": "No IMEI-tracked item: turn tracking on for an item in \"IMEI and serials\".",
+      "product": "Item",
+      "chooseProduct": "Choose an item",
+      "serial": "IMEI / serial number (dual SIM: IMEI1 + IMEI2)",
+      "sellerName": "Seller's name",
+      "sellerPhone": "Seller's phone",
+      "sellerIdType": "ID document type",
+      "sellerIdNumber": "ID document number",
+      "condition": "Condition and accessories",
+      "price": "Buy-back price",
+      "method": "Settlement",
+      "tradeIn": "Trade-in: to deduct from a purchase",
+      "save": "Record the buy-back",
+      "saved": "Buy-back {{number}} recorded.",
+      "savedTradeIn": "Trade-in {{number}} recorded: pick it at the till, under \"Trade-in to deduct\".",
+      "list": "Latest buy-backs",
+      "empty": "No buy-back yet.",
+      "pending": "To deduct",
+      "used": "Deducted from a sale",
+      "paidOut": "Paid to the seller",
+      "payOut": "Pay the seller",
+      "sellerLine": "Seller: {{name}} · {{idType}} {{idNumber}}",
+      "saleLabel": "Trade-in to deduct",
+      "saleNone": "None",
+      "saleOption": "{{number}} — {{seller}} ({{amount}})",
+      "saleDue": "Trade-in deducted: {{amount}} · left to pay: {{due}}",
+      "supplierName": "Used-device buy-backs",
+      "balanceLiability": "Trade-ins to deduct",
+      "receiptNote": "Trade-in {{number}} deducted: {{amount}}",
+      "journal": {
+        "tradeIn": "Device trade-in {{number}}",
+        "payout": "Trade-in paid out {{number}}"
       }
+    },
+    "technicians": {
+      "title": "Technicians and commissions",
+      "new": "New technician",
+      "name": "Name",
+      "phone": "Phone",
+      "percent": "Commission (%)",
+      "percentHint": "Percentage of the repair price, parts deducted, earned when the device is handed back.",
+      "active": "Active",
+      "inactive": "Inactive",
+      "edit": "Edit",
+      "empty": "No technician.",
+      "from": "From",
+      "to": "To",
+      "earned": "Earned over the period: {{amount}}",
+      "due": "Still owed: {{amount}}",
+      "detail": "Details",
+      "line": "{{number}} · {{device}}: {{commission}} (on {{base}})",
+      "pay": "Pay",
+      "amount": "Amount",
+      "payouts": "Payments",
+      "cancelPayout": "Cancel this payment",
+      "reason": "Reason",
+      "cancelled": "cancelled: {{reason}}",
+      "expenseNote": "Technician commission {{name}}",
+      "payableAccount": "Staff, pay owed",
+      "balance": "Commissions owed to technicians"
     }
   },
   "mobileMoney": {
@@ -6968,7 +7875,8 @@
       "cashout": "Sell-back",
       "commission": "Commission received",
       "opening": "Opening balance",
-      "count": "Balance check"
+      "count": "Balance check",
+      "airtime_sale": "Airtime / bundle sale"
     },
     "errors": {
       "nameRequired": "Enter the operator name.",
@@ -6982,18 +7890,24 @@
       "noteRequired": "There is a difference: say why.",
       "reasonRequired": "Enter the reason for cancelling.",
       "alreadyCancelled": "Transaction not found or already cancelled.",
-      "cancelInsufficientFloat": "Cannot cancel: the electronic balance would become negative."
+      "cancelInsufficientFloat": "Cannot cancel: the electronic balance would become negative.",
+      "identityRequired": "Enter the customer's name and ID document.",
+      "wrongAccount": "This operation does not apply to the {{operator}} account.",
+      "airtimeAlreadyUsed": "Cannot cancel: this airtime has been sold or checked since. Cancel those operations first."
     },
     "income": {
       "fees": "Mobile Money fees",
       "commissions": "Mobile Money commissions",
-      "differences": "Mobile Money balance differences"
+      "differences": "Mobile Money balance differences",
+      "airtimeMargin": "Airtime margin"
     },
     "accounts": {
       "commissions": "Mobile Money commissions",
       "shortfall": "Balance differences (loss)",
       "surplus": "Balance differences (gain)",
-      "opening": "Opening electronic balance (to reclassify)"
+      "opening": "Opening electronic balance (to reclassify)",
+      "airtime": "Airtime held for resale",
+      "airtimeMargin": "Airtime margin"
     },
     "journal": {
       "cancelled": "Cancellation: {{label}}"
@@ -7002,8 +7916,26 @@
       "sheet": "Mobile Money",
       "deposits": "Mobile Money deposits",
       "withdrawals": "Mobile Money withdrawals",
-      "fee": "Fee"
-    }
+      "fee": "Fee",
+      "airtimeSales": "Airtime and bundle sales"
+    },
+    "customerName": "Customer name",
+    "idDocument": "ID document (type and number)",
+    "requiredHint": "Name and ID document are required for a withdrawal.",
+    "accountKind": "Account type",
+    "kindMoney": "Electronic money",
+    "kindAirtime": "Airtime and bundles",
+    "pricePaid": "Price paid by the customer (cash)",
+    "units": "Airtime taken from the account (if different from the price)",
+    "bundle": "Bundle (optional)",
+    "costPaid": "Amount paid for this airtime",
+    "saleMargin": "Margin: {{amount}}",
+    "todayAirtime": "Airtime and bundles today: {{sales}} sold, {{margin}} margin.",
+    "settings": "Settings",
+    "requireIdentity": "Require the customer's name and ID document on withdrawals",
+    "lowCashThreshold": "Alert when cash in the drawer falls to (0 = never)",
+    "lowCash": "Low cash: {{amount}} in the drawer",
+    "airtimeAsset": "Airtime stock (at cost)"
   },
   "grossiste": {
     "nav": {
@@ -7028,7 +7960,9 @@
       "available": "{{count}} available",
       "note": "Note",
       "reason": "Reason",
-      "total": "Total: {{amount}}"
+      "total": "Total: {{amount}}",
+      "pack": "{{name}} ({{factor}})",
+      "wholesale": "Wholesale price"
     },
     "methods": {
       "cash": "Cash",
@@ -7079,7 +8013,9 @@
         "inTour": "Out for delivery",
         "delivered": "Delivered",
         "cancelled": "Cancelled"
-      }
+      },
+      "printNote": "Print delivery note",
+      "pdfNote": "Delivery note (PDF)"
     },
     "tours": {
       "title": "Delivery rounds",
@@ -7188,15 +8124,43 @@
       "payTooMuch": "The amount exceeds what is due ({{due}}).",
       "payoutNotFound": "Payout not found or already cancelled.",
       "expenseLocked": "This expense is a commission payout: cancel it from \"Sales reps\".",
-      "method": "Payment method not accepted."
+      "method": "Payment method not accepted.",
+      "pack": "This packaging no longer exists, or the quantity is not a whole number of packs.",
+      "debtExceeded": "The amount exceeds what the driver owes ({{amount}}).",
+      "ownDebt": "You cannot write off your own debt.",
+      "debtMovement": "This entry cannot be cancelled."
     },
     "inventory": {
       "onBoard": "{{quantity}} on board a delivery round: add them to your count"
+    },
+    "debts": {
+      "title": "Driver shortfalls",
+      "empty": "No shortfall.",
+      "owes": "owes {{amount}}",
+      "cleared": "settled",
+      "repay": "Record a repayment",
+      "writeoff": "Write off",
+      "cancel": "Cancel this entry",
+      "amount": "Amount",
+      "confirm": "Confirm",
+      "kind": {
+        "shortfall": "Short at handover",
+        "repayment": "Repayment",
+        "writeoff": "Written off"
+      },
+      "cancelled": "Cancelled: {{reason}}",
+      "done": "Saved.",
+      "history": "History",
+      "balanceLabel": "Driver debts",
+      "lossLabel": "Driver shortfalls written off",
+      "journalLabel": "Driver shortfall",
+      "account": "Staff — driver shortfalls"
     }
   },
   "materiaux": {
     "nav": {
-      "pickups": "Pick-ups"
+      "pickups": "Pick-ups",
+      "orders": "Orders"
     },
     "title": "Left to deliver",
     "intro": "What customers have bought but not yet collected. Stock already left at the sale: these quantities are still in your yard and cannot be sold again.",
@@ -7258,7 +8222,8 @@
       "signature": "Signature:",
       "duplicate": "DUPLICATE of {{date}}",
       "takenThen": "Collected on that visit",
-      "remainingOn": "Left to collect as of {{date}}"
+      "remainingOn": "Left to collect as of {{date}}",
+      "fee": "Truck fee paid: {{amount}}"
     },
     "errors": {
       "customerRequired": "Choose a customer: what is left to collect must be in their name.",
@@ -7269,7 +8234,109 @@
       "alreadyCancelled": "This pick-up is already cancelled.",
       "pickupReturned": "Not possible: these goods have since been returned and refunded.",
       "returnedTooMuch": "The customer does not hold that much: part of it was never collected.",
-      "mustRestock": "Uncollected goods are still in the yard: tick \"Restock\"."
+      "mustRestock": "Uncollected goods are still in the yard: tick \"Restock\".",
+      "refundDeliveryFirst": "A truck fee was collected: refund that sale first (Sales history), then cancel."
+    },
+    "delivery": {
+      "productName": "Truck delivery",
+      "fee": "Truck fee (optional)",
+      "method": "Fee payment",
+      "hint": "A fee entered here is collected right away, as a separate sale.",
+      "line": "Truck fee: {{amount}}",
+      "needSession": "Open the till first (Sales page) to collect a cash fee."
+    },
+    "orders": {
+      "title": "Pre-orders",
+      "hint": "An order and its deposit do not touch stock. Once the goods are received (Purchases page), serve the order: the sale is created, deposit deducted. Stock is not reserved: a counter sale can take it.",
+      "relay": "Orders are managed on the main device.",
+      "new": "New order",
+      "customer": "Customer",
+      "newCustomer": "New customer…",
+      "customerName": "Customer name",
+      "phone": "Phone",
+      "article": "Item",
+      "chooseArticle": "Choose an item",
+      "quantity": "Quantity",
+      "unitPrice": "Unit price",
+      "addLine": "Add an item",
+      "removeLine": "Remove",
+      "expectedDate": "Expected arrival",
+      "note": "Note",
+      "deposit": "Deposit",
+      "method": "Payment method",
+      "total": "Total: {{amount}}",
+      "save": "Save order",
+      "cancel": "Cancel",
+      "back": "Back",
+      "close": "Close",
+      "saved": "Order {{number}} saved.",
+      "empty": "No pending orders.",
+      "summary": "Total {{total}} · deposit {{deposit}} · balance {{balance}}",
+      "lineStock": "{{name}} × {{quantity}}: {{available}} available",
+      "ready": "Goods arrived",
+      "waiting": "Awaiting arrival",
+      "expected": "Expected on {{date}}",
+      "serve": "Serve",
+      "serveTitle": "Balance to collect: {{balance}}",
+      "later": "Customer collects later (stays in the yard)",
+      "serveConfirm": "Create the sale",
+      "served": "Order served: sale {{number}}.",
+      "cancelOrder": "Cancel order",
+      "cancelTitle": "Cancel order {{number}}",
+      "cancelChoose": "What happens to the {{amount}} deposit?",
+      "cancelRefund": "Give it back to the customer",
+      "cancelNoRefundRight": "You are not allowed to refund.",
+      "cancelKeep": "Keep it",
+      "cancelNoDeposit": "No deposit was paid.",
+      "cancelConfirm": "Confirm cancellation",
+      "history": "Closed orders",
+      "status": {
+        "served": "Served",
+        "cancelled": "Cancelled"
+      },
+      "outcome": {
+        "refunded": "deposit refunded",
+        "kept": "deposit kept"
+      },
+      "slipPrint": "Print receipt",
+      "slipPdf": "PDF receipt",
+      "slip": {
+        "title": "ORDER SLIP",
+        "number": "Order {{number}}",
+        "line": "{{name}}: {{quantity}} × {{price}}",
+        "total": "Total: {{amount}}",
+        "deposit": "Deposit paid: {{amount}}",
+        "balance": "Balance due: {{amount}}",
+        "expected": "Expected arrival: {{date}}"
+      },
+      "keptProductName": "Kept order deposit",
+      "balanceLiability": "Deposits on building material orders",
+      "journal": {
+        "deposit": "Order deposit — {{customer}}",
+        "refund": "Deposit refunded — {{customer}}"
+      },
+      "export": {
+        "sheet": "Order deposits",
+        "received": "Deposit received",
+        "refunded": "Deposit refunded",
+        "applied": "Deposit applied to the sale",
+        "kept": "Deposit kept",
+        "totalReceived": "Order deposits received",
+        "totalRefunded": "Order deposits refunded"
+      },
+      "errors": {
+        "notPending": "This order is no longer pending.",
+        "saleMismatch": "The sale does not match the order.",
+        "method": "Invalid payment method.",
+        "linesRequired": "Add at least one item.",
+        "duplicateLine": "An item appears only once per order.",
+        "depositTooHigh": "The deposit cannot exceed the total.",
+        "date": "Invalid or past arrival date.",
+        "customerRequired": "Enter the customer for this order.",
+        "noStockArticle": "This item has no stock: it cannot be ordered here.",
+        "notArrived": "The goods are not all here yet: record the delivery from the supplier first.",
+        "depositChoiceRequired": "Choose what happens to the deposit."
+      }
     }
   },
   "location": {
@@ -7292,17 +8359,21 @@
       "method": "Invalid payment method.",
       "notHere": "{{name}}: only {{available}} in store today (the rest is not back yet).",
       "saleMismatch": "The sale does not match the booking.",
-      "nothingToReturn": "Enter at least one returned, broken or missing quantity.",
+      "nothingToReturn": "Enter at least one returned, to repair, broken or missing quantity.",
       "tooMuch": "More than what is still out.",
       "stockMissing": "The stock no longer holds these items: check the stock before recording the return.",
-      "stillOut": "Some equipment is still out: record it as returned, broken or missing.",
-      "soldWhileOut": "This quantity is out on rental: it cannot be sold.",
-      "latePercent": "The late penalty must be between 0 and 1000%."
+      "stillOut": "Some equipment is still out: record it as returned, to repair, broken or missing.",
+      "soldWhileOut": "This quantity is out on rental or under repair: it cannot be sold.",
+      "latePercent": "The late penalty must be between 0 and 1000%.",
+      "advanceSurplus": "The advance exceeds the new total by {{amount}}: choose how to give it back.",
+      "tooMuchRepair": "More than what is under repair."
     },
     "products": {
       "rental": "Equipment rental",
       "penalty": "Late return penalty",
-      "damage": "Broken and missing items"
+      "damage": "Broken and missing items",
+      "delivery": "Equipment delivery",
+      "setup": "Equipment set-up"
     },
     "journal": {
       "location_advance": "Rental advance — {{customer}}",
@@ -7370,7 +8441,7 @@
     "returnAction": "Record a return",
     "returnTitle": "Return: what came back today",
     "good": "Returned in good state",
-    "broken": "Broken",
+    "broken": "Broken beyond repair",
     "missing": "Missing",
     "stillOut": "Still out",
     "allGood": "Everything came back in good state",
@@ -7378,7 +8449,7 @@
     "close": "Close",
     "closeTitle": "Closing {{number}}",
     "penalty": "Late penalty",
-    "damages": "Broken and missing",
+    "damages": "Broken, missing and repairs",
     "fromCaution": "Taken from the deposit: {{amount}}",
     "refundCaution": "Deposit to give back: {{amount}}",
     "collect": "Left to collect: {{amount}}",
@@ -7398,7 +8469,7 @@
       "cancelled": "Cancelled"
     },
     "lineSummary": "{{name}} × {{quantity}}",
-    "backSummary": "returned {{good}} · broken {{broken}} · missing {{missing}}",
+    "backSummary": "returned {{good}} · to repair {{repair}} · broken {{broken}} · missing {{missing}}",
     "receiptTitle": "Rental receipt",
     "items": {
       "title": "Rental equipment",
@@ -7417,11 +8488,36 @@
       "latePercent": "Late penalty (% of the daily rate per unit)",
       "noProducts": "No product. Add them in Products first.",
       "edit": "Edit",
-      "create": "Create sheet"
+      "create": "Create sheet",
+      "inRepair": "Under repair: {{count}}"
     },
     "inventory": {
-      "out": "{{quantity}} out on rental: add them to your count, once (they are still yours)."
-    }
+      "out": "{{quantity}} out on rental: add them to your count, once (they are still yours).",
+      "repair": "{{quantity}} under repair: add them to your count if they are not on site."
+    },
+    "deliveryFee": "Delivery fee",
+    "setupFee": "Set-up fee",
+    "idDocument": "ID document (optional)",
+    "idHint": "Printed on the contract only.",
+    "fees": "Delivery {{delivery}} · set-up {{setup}}",
+    "edit": "Edit",
+    "editTitle": "Edit {{number}}",
+    "addAdvance": "Add an advance",
+    "addAdvanceTitle": "Advance on {{number}}: {{rest}} remaining",
+    "amount": "Amount",
+    "advanceConfirm": "Save the advance",
+    "surplus": "Overpayment to give back to the customer: {{amount}}",
+    "contract": "Contract",
+    "slip": "Release slip",
+    "slipPrint": "Print release slip",
+    "repair": "To repair",
+    "repairFee": "Repair charged",
+    "repairs": "Under repair",
+    "repairLine": "{{name}} × {{quantity}} — {{number}} · {{customer}}",
+    "repaired": "Repaired",
+    "scrap": "Beyond repair",
+    "repairQuantity": "Quantity",
+    "repairHint": "Not available to rent or sell until marked as repaired."
   },
   "couture": {
     "laborProductName": "Tailoring",
@@ -7464,7 +8560,14 @@
       "reason": "Give a reason.",
       "payoutNotFound": "Payment not found or already cancelled.",
       "expenseLocked": "This expense is a tailor payment: cancel it under Tailors.",
-      "fittingDateInvalid": "The fitting date must not be after the promised date."
+      "fittingDateInvalid": "The fitting date must not be after the promised date.",
+      "nothingToDeliver": "Choose what leaves with this delivery.",
+      "quantityTooHigh": "Quantity is higher than what is left to deliver.",
+      "fabricLeft": "The last garment takes all the remaining fabric: add it, or remove it from the order first.",
+      "alreadyDelivered": "“{{label}}” is already partly delivered: what was delivered can no longer change.",
+      "nothingLeft": "Nothing would be left to deliver: cancel the order instead.",
+      "fabricCut": "Cutting has started: reducing “{{label}}” needs a manager.",
+      "cutFabricRequired": "Enter how much fabric has already been cut (0 if none)."
     },
     "journal": {
       "deposit": "Tailoring deposit {{customer}}",
@@ -7481,7 +8584,8 @@
     },
     "accounting": {
       "payableAccount": "Staff, wages payable",
-      "balance": "Piece wages owed to tailors"
+      "balance": "Piece wages owed to tailors",
+      "advances": "Advances to tailors"
     },
     "stage": {
       "to_cut": "To cut",
@@ -7496,7 +8600,7 @@
     },
     "orders": {
       "title": "Tailoring orders",
-      "hint": "Shop fabric leaves stock on delivery, not when the order is taken.",
+      "hint": "Workshop fabric leaves stock on delivery, not when ordered; on cancellation, what is already cut leaves stock as a loss.",
       "relay": "Tailoring orders are managed on the main device.",
       "new": "New order",
       "empty": "No open orders.",
@@ -7579,7 +8683,18 @@
       "typeMeasures": "Enter measurements",
       "editMeasures": "Edit measurements",
       "dropMeasures": "Discard entry",
-      "measuresSaved": "This person's sheet will be saved with the order."
+      "measuresSaved": "This person's sheet will be saved with the order.",
+      "deliverWhat": "What leaves now",
+      "deliverLine": "{{label}} ({{count}} left)",
+      "notReadyLine": "not ready",
+      "depositUsed": "Deposit applied to this delivery: {{amount}}",
+      "deliveredQuantity": "Delivered: {{count}}",
+      "deliveredPart": "Delivery of {{date}}",
+      "partSummary": "Total {{total}} · already delivered {{delivered}} · deposit left {{deposit}} · balance {{balance}}",
+      "cutTitle": "Fabric already cut: it leaves stock as a loss",
+      "cutQuantity": "{{label}} cut (out of {{count}})",
+      "cutNoRight": "Recording a fabric loss needs a manager.",
+      "partDelivered": "Delivery recorded on {{number}}: some pieces are still to be delivered."
     },
     "measures": {
       "title": "Customer measurements",
@@ -7617,17 +8732,26 @@
       "reason": "Reason",
       "confirmCancel": "Confirm cancellation",
       "cancelled": "Cancelled: {{reason}}",
-      "expenseNote": "Piece wages — {{name}}"
+      "expenseNote": "Piece wages — {{name}}",
+      "advance": "Advance",
+      "advanceConfirm": "Pay the advance",
+      "advanceDue": "Advance to deduct: {{amount}}",
+      "advanceHint": "It will be deducted from their next pieces.",
+      "advanceNote": "Advance — {{name}}",
+      "advanceTag": "Advance"
     }
   },
   "auberge": {
     "nav": {
       "rooms": "Rooms",
-      "register": "Register"
+      "register": "Register",
+      "bookings": "Bookings"
     },
     "lodgingProduct": {
       "night": "Night",
-      "passage": "Day-use"
+      "passage": "Day-use",
+      "late": "Late check-out",
+      "tax": "Tourist tax"
     },
     "balanceLiability": "Deposits received for current stays",
     "journal": {
@@ -7641,7 +8765,8 @@
       "applied": "Deposit applied",
       "kept": "Deposit kept",
       "totalReceived": "Stay deposits received",
-      "totalRefunded": "Stay deposits returned"
+      "totalRefunded": "Stay deposits returned",
+      "touristTax": "Tourist tax billed (to be paid over)"
     },
     "receipt": {
       "room": "Room {{room}}",
@@ -7673,13 +8798,23 @@
       "reasonRequired": "Give the reason for cancelling.",
       "cancelWithItems": "The bill has items: collect it, or have a manager remove them.",
       "depositChoiceRequired": "Choose what happens to the deposit: returned or kept.",
-      "heldOnNotes": "{{name}}: {{quantity}} on open room bills. Sell less, or settle the bill first."
+      "heldOnNotes": "{{name}}: {{quantity}} on open room bills. Sell less, or settle the bill first.",
+      "booked": "The room is booked from {{from}} to {{to}} ({{number}}).",
+      "stayUntil": "The room is occupied until {{to}}.",
+      "bookingClosed": "This booking was not found, or is already used or cancelled.",
+      "arrivalDay": "Enter the arrival date.",
+      "arrivalPast": "The arrival date is in the past.",
+      "arrivalEarly": "Arrival is planned for a later date: change the booking first.",
+      "arrivalOver": "The dates of this booking have passed: cancel it or change its dates.",
+      "notPassage": "Only a day-use stay can become an overnight stay.",
+      "checkoutTime": "Invalid check-out time (example: 12:00)."
     },
     "common": {
       "save": "Save",
       "cancel": "Cancel",
       "close": "Close",
-      "back": "Back"
+      "back": "Back",
+      "edit": "Edit"
     },
     "rooms": {
       "title": "Rooms",
@@ -7748,7 +8883,22 @@
       "cancelChoose": "A deposit of {{amount}} was received:",
       "cancelRefund": "Return it to the guest",
       "cancelKeep": "Keep it",
-      "cancelConfirm": "Confirm cancellation"
+      "cancelConfirm": "Confirm cancellation",
+      "reservedToday": "Booked today: {{name}} ({{number}})",
+      "reservedFrom": "Booked from {{date}}: {{name}}",
+      "settings": "Guest house settings",
+      "checkoutTime": "Check-out time (empty = none)",
+      "lateFee": "Late check-out fee (0 = none)",
+      "touristTax": "Tourist tax per person per night (0 = none)",
+      "taxHint": "The tax is added to overnight stays opened or booked after saving, without VAT. It counts in sales: record its payment to the authority as an expense. Amount and rules to be confirmed with the town hall and your accountant.",
+      "convert": "Make it overnight",
+      "convertHint": "The night replaces the day-use, at the night price: {{price}}.",
+      "convertConfirm": "Make it overnight",
+      "departureBy": "Due to leave {{date}} before {{time}}",
+      "departureOn": "Due to leave {{date}}",
+      "lateDeparture": "Late check-out",
+      "chargeLate": "Bill the late check-out fee ({{price}})",
+      "taxLine": "Tourist tax: {{amount}}"
     },
     "register": {
       "title": "Guest register",
@@ -7765,10 +8915,52 @@
       "total": "Total",
       "open": "Current",
       "done": "Paid",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "exportTitle": "Export the register",
+      "from": "From",
+      "to": "To",
+      "export": "Export (Excel)",
+      "exportHint": "Guests present during the period, with what the application records. This is not an official police form: check which details are required.",
+      "exportEmpty": "No guest in this period."
     },
     "inventory": {
       "onNotes": "{{quantity}} on open room bills: no longer on the shelf, add them to your count."
+    },
+    "bookings": {
+      "title": "Bookings",
+      "hint": "Promise a room for coming nights, with or without a deposit. On the day, \"Arrival\" opens the stay.",
+      "add": "New booking",
+      "edit": "Edit booking",
+      "arrivalDay": "Arrival date",
+      "departure": "Leaves {{date}}",
+      "deposit": "Deposit (optional)",
+      "addDeposit": "Collect a deposit",
+      "total": "Planned total: {{total}} · Deposit: {{deposit}}",
+      "arrive": "Arrival",
+      "arrived": "Used",
+      "cancelled": "Cancelled",
+      "booked": "Waiting",
+      "late": "Arrival expected",
+      "over": "Dates passed",
+      "empty": "No booking waiting.",
+      "history": "Latest closed bookings",
+      "confirm": "Book",
+      "cancel": "Cancel booking",
+      "noRoom": "First add a room offered per night (Rooms tab).",
+      "relay": "Linked device: bookings are managed on the main device."
+    },
+    "registerExport": {
+      "sheet": "Register",
+      "number": "No.",
+      "room": "Room",
+      "name": "Guest name",
+      "phone": "Phone",
+      "identity": "ID document",
+      "guests": "People",
+      "kind": "Option",
+      "arrival": "Arrival",
+      "departure": "Departure",
+      "status": "Status"
     }
   },
   "lavage": {
@@ -7786,7 +8978,12 @@
       "prepaidRefund": "This vehicle is paid: refund the whole sale first, then cancel.",
       "alreadyPaid": "This vehicle is already paid.",
       "reason": "Enter the reason for cancelling.",
-      "reduceNeedsManager": "Washing has started: only a manager can remove or replace a service."
+      "reduceNeedsManager": "Washing has started: only a manager can remove or replace a service.",
+      "washerTwice": "This washer is already on the vehicle.",
+      "shares": "Enter each washer's share, totalling 100%, or none at all (equal shares).",
+      "sizeExists": "This vehicle size already exists.",
+      "sizeNotFound": "Vehicle size not found.",
+      "freeEvery": "Enter a whole number from 2 to 100, or 0 to stop."
     },
     "queue": {
       "title": "Vehicle queue",
@@ -7821,10 +9018,22 @@
       "cancelReason": "Reason for cancelling",
       "confirmCancel": "Confirm cancellation",
       "back": "Back",
-      "cancelNeedsManager": "Washing started: only a manager can cancel it."
+      "cancelNeedsManager": "Washing started: only a manager can cancel it.",
+      "washers": "Washers",
+      "addWasher": "Add a washer…",
+      "share": "Share (%)",
+      "shareOf": "Share of {{name}} in %",
+      "sharesHint": "Empty shares: the commission is split equally.",
+      "removeWasher": "Remove {{name}}",
+      "size": "Vehicle size",
+      "noSize": "— Not specified —",
+      "freeNow": "This wash is free (loyalty)",
+      "loyalty": "Loyalty: {{paid}} paid wash(es), number {{every}} is free",
+      "freeBadge": "Free: {{amount}}"
     },
     "receipt": {
-      "vehicle": "Vehicle: {{vehicle}}"
+      "vehicle": "Vehicle: {{vehicle}}",
+      "free": "Free wash (loyalty)"
     },
     "report": {
       "title": "Day summary",
@@ -7838,6 +9047,24 @@
       "afterStart": "after washing started",
       "byWasher": "By washer",
       "washerLine": "{{name}}: {{count}} washed, {{amount}} paid"
+    },
+    "sizes": {
+      "title": "Prices by vehicle size",
+      "hint": "Add your sizes (motorbike, saloon, 4×4…), then set their price on each service. Without a price, the service price applies.",
+      "name": "New size",
+      "add": "Add",
+      "remove": "Remove size {{name}}",
+      "confirmRemove": "Remove size \"{{name}}\" and its prices?",
+      "editPrices": "Prices by size",
+      "pricesOf": "Prices of \"{{name}}\"",
+      "priceFor": "Price for {{name}}",
+      "samePrice": "Service price"
+    },
+    "loyalty": {
+      "title": "Free wash",
+      "hint": "Every N paid washes of a vehicle (plate, else customer), the Nth is free: one unit of the most expensive service. Counting starts when you turn it on; the washer keeps their commission.",
+      "every": "Give the Nth wash free (0 = no)",
+      "saved": "Programme saved."
     }
   },
   "volaille": {
@@ -7890,7 +9117,10 @@
       "revenue": "Flock sales",
       "soldMargin": "Margin on what is sold",
       "unsold": "Unsold stock (at cost)",
-      "result": "Result to date"
+      "result": "Result to date",
+      "averageWeight": "Average weight (last weighing)",
+      "conversion": "Feed conversion ratio",
+      "feedPerEgg": "Feed per good egg"
     },
     "actions": {
       "chicks": "Chicks",
@@ -7899,7 +9129,8 @@
       "mortality": "Deaths",
       "eggs": "Eggs",
       "birds": "Send to sale",
-      "expense": "Expense"
+      "expense": "Expense",
+      "weighing": "Weighing"
     },
     "hints": {
       "feed": "Feed leaves stock and its cost is added to the flock.",
@@ -7907,7 +9138,8 @@
       "mortality": "The flock cost is spread over the remaining birds.",
       "eggs": "Good eggs go into stock. They carry the feed and care used since laying started.",
       "birds": "Birds leave the flock and enter stock with their share of the cost. Then sell them on the Sales screen.",
-      "expense": "Link an expense already recorded (power, labour). It counts in the total cost, not in the value of eggs or birds."
+      "expense": "Link an expense already recorded (power, labour). It counts in the total cost, not in the value of eggs or birds.",
+      "weighing": "Weigh a sample of birds: average weight and feed conversion follow from it. Stock and cost are unchanged."
     },
     "product": "Product",
     "quantity": "Quantity",
@@ -7933,7 +9165,8 @@
     "lines": {
       "mortality": "{{heads}} dead",
       "eggs": "{{eggs}} eggs, {{broken}} broken",
-      "birds": "{{heads}} bird(s) → {{quantity}} {{product}}"
+      "birds": "{{heads}} bird(s) → {{quantity}} {{product}}",
+      "weighing": "{{heads}} bird(s) weighed: {{total}} kg, {{average}} kg on average"
     },
     "cancelEntry": "Cancel entry",
     "reason": "Reason",
@@ -7970,11 +9203,134 @@
       "outputUsed": "Cannot cancel: part of what entered stock has already been sold or moved.",
       "stillAlive": "{{headcount}} bird(s) remain: send them to sale or record deaths before closing.",
       "shelfInvalid": "The shelf life must be a whole number of days.",
-      "expenseOtherStore": "This expense belongs to another store."
+      "expenseOtherStore": "This expense belongs to another store.",
+      "eggProductsInvalid": "Choose at least one egg product, each only once.",
+      "eggProductUnknown": "This size does not belong to the flock.",
+      "weightInvalid": "Weight must be greater than 0.",
+      "careNameRequired": "Enter the vaccine or care name.",
+      "careDayInvalid": "The due date is invalid.",
+      "careNotFound": "Scheduled item not found.",
+      "careAlreadyDone": "This item is already marked as done."
     },
     "eggShelfDays": "Eggs keep for (days, empty = no date)",
     "eggHint": "Keep 1 egg per unit to sell single eggs, then add a tray of 30 and its price under “Trays and bulk”. Past the date, the till will not sell the eggs without a manager.",
     "resultHint": "Sales before tax of this flock's eggs and birds, credit included. The result to date takes off the whole cost: it rises as sales come in.",
-    "expenseDeleted": "Expense deleted: it no longer counts."
+    "expenseDeleted": "Expense deleted: it no longer counts.",
+    "sample": "Birds weighed",
+    "sampleWeight": "Total sample weight (kg)",
+    "feedWeight": "Weight of this feed (kg)",
+    "liveWeight": "Total live weight (kg, optional)",
+    "addWeight": "Enter the weight",
+    "goodEggsOf": "Good eggs: {{name}}",
+    "brokenExtra": "Broken eggs (additional)",
+    "conversionHint": "Feed conversion = kg of feed per kg of live weight, at the last weighing (or over the whole flock once every bird has left with its weight). Chick weight is only subtracted if they were weighed on arrival day.",
+    "feedPerEggHint": "Feed per egg = feed given since the first laying day ÷ good eggs.",
+    "weightMissing": "Some feed has no weight: enter it in the logbook.",
+    "grades": {
+      "title": "Egg sizes",
+      "hint": "One product per size (small, medium, large…). The cost of a collection is shared by sales value; by number of eggs if a size has no unit price.",
+      "add": "Another size",
+      "addButton": "Add a size",
+      "remove": "Remove",
+      "other": "Size {{number}}"
+    },
+    "care": {
+      "title": "Scheduled vaccinations and care",
+      "hint": "Enter your own schedule, with your vet. The app suggests no protocol: it reminds you the day before and flags late items.",
+      "empty": "Nothing scheduled.",
+      "name": "Vaccine or care",
+      "age": "At age (days)",
+      "date": "Due date",
+      "add": "Add to schedule",
+      "added": "Item added.",
+      "due": "Due {{date}} (day {{age}})",
+      "doneOn": "Done on {{date}}",
+      "status": {
+        "late": "Late",
+        "today": "Due today",
+        "tomorrow": "Due tomorrow",
+        "planned": "Scheduled"
+      },
+      "markDone": "Done today",
+      "done": "Marked as done.",
+      "reopen": "Mark not done",
+      "remove": "Remove",
+      "confirmRemove": "Confirm removal"
+    },
+    "cancelGroupHint": "Every size of this collection will be cancelled."
+  },
+  "mobileAccount": {
+    "account": "Mobile account",
+    "reference": "Reference (optional)",
+    "unchanged": "Account unchanged"
+  },
+  "consignment": {
+    "title": "Consignment stock",
+    "nav": "Consignment",
+    "intro": "Goods entrusted by a supplier: nothing is owed on receipt, each item sold (or lost) is owed at the agreed price, and unsold items are returned. If you also own stock of the same item, the oldest stock leaves first.",
+    "newDeposit": "New deposit",
+    "none": "No consignment goods.",
+    "supplier": "Consignor (supplier)",
+    "noSupplier": "Add the consignor on the Suppliers page first.",
+    "location": "Location",
+    "article": "Item",
+    "quantity": "Quantity",
+    "unitCost": "Price to pay per unit",
+    "expiry": "Expiry date",
+    "removeLine": "Remove",
+    "addLine": "Add an item",
+    "note": "Note",
+    "save": "Record receipt",
+    "return": "Return",
+    "returnQuantity": "Quantity returned: {{article}}",
+    "confirmReturn": "Return to consignor",
+    "pay": "Pay the consignor",
+    "amountPaid": "Amount paid",
+    "confirmPayment": "Record payment",
+    "cancelPayment": "Cancel this payment",
+    "confirmCancel": "Confirm cancellation",
+    "reason": "Reason",
+    "cancelled": "Cancelled: {{reason}}",
+    "totals": {
+      "due": "Sold (to pay)",
+      "paid": "Already paid",
+      "balance": "Left to pay",
+      "overpaid": "Overpaid",
+      "stock": "Still in the shop"
+    },
+    "columns": {
+      "date": "Received on",
+      "article": "Item",
+      "received": "Received",
+      "returned": "Returned",
+      "inStock": "In shop",
+      "sold": "Gone",
+      "unitCost": "Price",
+      "amount": "Owed"
+    },
+    "errors": {
+      "sector": "Consignment is only for the shop activity.",
+      "lineRequired": "Add at least one item.",
+      "location": "Choose a location of this store.",
+      "supplierRequired": "Choose a consignor.",
+      "article": "This item has no stock: it cannot be taken on consignment.",
+      "notFound": "Consignment line not found.",
+      "reasonRequired": "Give the reason for cancelling.",
+      "alreadyCancelled": "This payment is already cancelled."
+    },
+    "balance": {
+      "payable": "Consignment: owed to consignors",
+      "overpaid": "Consignment: overpaid to consignors"
+    },
+    "journal": {
+      "payment": "Consignment, payment to {{supplier}}",
+      "paymentCancel": "Consignment, payment to {{supplier}} cancelled",
+      "consumed": "Consignment, goods gone ({{lot}})"
+    },
+    "export": {
+      "paid": "Paid to consignors (consignment)",
+      "sheet": "Consignment"
+    },
+    "debtsNotice": "Consignment: {{amount}} to pay to consignors (Consignment page)."
   }
 }

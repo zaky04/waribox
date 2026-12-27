@@ -1,9 +1,10 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { todayISO } from "../../domain/expiry";
 import { roundMoney } from "../../domain/money";
+import { inChunks } from "../../domain/periodReads";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { assertValidAmount } from "../../domain/validation";
@@ -67,6 +68,34 @@ async function ensureOrderVariant(db: Database): Promise<number> {
   return variant.id;
 }
 
+export interface BakeryOrderIngredient {
+  variantId: number;
+  quantity: number;
+}
+
+// Remplace la liste des ingrédients d'une commande en attente. SANS transaction.
+async function writeIngredients(db: Database, orderId: number, items: BakeryOrderIngredient[]) {
+  const seen = new Set<number>();
+  const orderVariant = (await getSettings(db)).bakeryOrderVariantId;
+  for (const item of items) {
+    if (!(Number.isFinite(item.quantity) && item.quantity > 0)) throw new Error(t("bakery.errors.quantityInvalid"));
+    if (seen.has(item.variantId)) throw new Error(t("bakery.errors.duplicateIngredient"));
+    seen.add(item.variantId);
+    const variant = await db.select({ id: schema.productVariants.id }).from(schema.productVariants).where(eq(schema.productVariants.id, item.variantId)).get();
+    if (!variant || item.variantId === orderVariant) throw new Error(t("bakery.errors.productNotFound"));
+  }
+  await db.delete(schema.bakeryOrderItems).where(eq(schema.bakeryOrderItems.orderId, orderId));
+  for (const item of items) await db.insert(schema.bakeryOrderItems).values({ orderId, variantId: item.variantId, quantity: item.quantity });
+}
+
+/** Ingrédients saisis, par commande. */
+export async function listBakeryOrderIngredients(db: Database, orderIds: number[]): Promise<Map<number, BakeryOrderIngredient[]>> {
+  const rows = await inChunks(orderIds, (ids) => db.select().from(schema.bakeryOrderItems).where(inArray(schema.bakeryOrderItems.orderId, ids)).orderBy(asc(schema.bakeryOrderItems.id)));
+  const byOrder = new Map<number, BakeryOrderIngredient[]>();
+  for (const row of rows) byOrder.set(row.orderId, [...(byOrder.get(row.orderId) ?? []), { variantId: row.variantId, quantity: row.quantity }]);
+  return byOrder;
+}
+
 export interface CreateBakeryOrderInput {
   storeId: number;
   customerId?: number;
@@ -79,6 +108,8 @@ export interface CreateBakeryOrderInput {
   price: number;
   deposit: number;
   depositMethod?: BakeryPaymentMethod;
+  /** Ingrédients consommés, sortis du stock à la remise. */
+  ingredients?: BakeryOrderIngredient[];
   userId: number;
 }
 
@@ -125,6 +156,7 @@ export async function createBakeryOrder(db: Database, input: CreateBakeryOrderIn
       })
       .returning()
       .get();
+    await writeIngredients(db, order.id, input.ingredients ?? []);
     if (deposit > 0) {
       await db.insert(schema.payments).values({
         referenceType: BAKERY_DEPOSIT_KIND,
@@ -146,10 +178,13 @@ export interface UpdateBakeryOrderInput {
   pickupDate: string;
   pickupTime: string;
   price: number;
+  /** Absent = ingrédients inchangés. */
+  ingredients?: BakeryOrderIngredient[];
   userId: number;
+  approval?: ApprovalInput;
 }
 
-/** Corrige une commande en attente. L'acompte déjà encaissé ne change pas. */
+/** Corrige une commande en attente. L'acompte déjà encaissé ne change pas ; baisser le prix demande un responsable. */
 export async function updateBakeryOrder(db: Database, input: UpdateBakeryOrderInput, actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
@@ -158,11 +193,17 @@ export async function updateBakeryOrder(db: Database, input: UpdateBakeryOrderIn
   assertPickup(input.pickupDate, input.pickupTime);
   assertValidAmount(input.price);
   const price = roundMoney(input.price);
+  const verifiedApproverId = await verifyApprovalInput(db, input.userId, input.approval);
   await withTransaction(async () => {
     const order = await getPendingOrder(db, input.orderId);
     // Une commande en retard garde sa date ; on ne la déplace pas vers un autre jour passé.
     if (input.pickupDate !== order.pickupDate && input.pickupDate < todayISO()) throw new Error(t("bakery.orders.errors.datePast"));
     if (price < order.deposit) throw new Error(t("bakery.orders.errors.priceBelowDeposit"));
+    // Toute baisse du prix convenu, quel que soit le réglage des approbations.
+    const approvedBy = price < order.price
+      ? await checkApproval(db, { kind: "price", amount: roundMoney(order.price - price), userId: input.userId, actingPermissions, verifiedApproverId, thresholdOverride: 0 })
+      : null;
+    if (input.ingredients) await writeIngredients(db, order.id, input.ingredients);
     await db
       .update(schema.bakeryOrders)
       .set({ description, pickupDate: input.pickupDate, pickupTime: input.pickupTime, price })
@@ -173,8 +214,29 @@ export async function updateBakeryOrder(db: Database, input: UpdateBakeryOrderIn
       action: "update_bakery_order",
       entity: "bakery_order",
       entityId: order.id,
-      metadata: { number: order.number, priceBefore: order.price, price, pickupDate: input.pickupDate },
+      metadata: { number: order.number, priceBefore: order.price, price, pickupDate: input.pickupDate, ...(approvedBy != null ? { approvedBy } : {}) },
     });
+  });
+}
+
+/** Acompte supplémentaire sur une commande en attente (jamais au-delà du prix). */
+export async function addBakeryOrderDeposit(
+  db: Database,
+  input: { orderId: number; amount: number; method: BakeryPaymentMethod; userId: number },
+  actingPermissions: PermissionSet,
+) {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  assertValidAmount(input.amount);
+  assertMethod(input.method);
+  const amount = roundMoney(input.amount);
+  await withTransaction(async () => {
+    const order = await getPendingOrder(db, input.orderId);
+    const deposit = roundMoney(order.deposit + amount);
+    if (deposit > order.price) throw new Error(t("bakery.orders.errors.depositTooHigh"));
+    await db.insert(schema.payments).values({ referenceType: BAKERY_DEPOSIT_KIND, referenceId: order.id, method: input.method, amount, receivedBy: input.userId, storeId: order.storeId });
+    await db.update(schema.bakeryOrders).set({ deposit, depositMethod: input.method }).where(eq(schema.bakeryOrders.id, order.id)).run();
+    await logAction(db, { userId: input.userId, action: "add_bakery_order_deposit", entity: "bakery_order", entityId: order.id, metadata: { number: order.number, amount, deposit } });
   });
 }
 
@@ -187,6 +249,7 @@ async function sellOrder(
   paymentMethod: BakeryPaymentMethod,
   userId: number,
   actingPermissions: PermissionSet,
+  reason?: string,
 ) {
   const settings = await getSettings(db);
   const variantId = settings.bakeryOrderVariantId!;
@@ -210,7 +273,7 @@ async function sellOrder(
       paymentMethod,
       surfaceLocationId: locations.surface_vente,
       storeId: order.storeId,
-      extensions: { [BAKERY_MODULE_ID]: { orderId: order.id, outcome } satisfies BakeryOrderSaleData },
+      extensions: { [BAKERY_MODULE_ID]: { orderId: order.id, outcome, reason } satisfies BakeryOrderSaleData },
     },
     actingPermissions,
   );
@@ -231,6 +294,8 @@ export async function completeBakeryOrder(
 
 export interface CancelBakeryOrderInput {
   orderId: number;
+  /** Motif, toujours obligatoire. */
+  reason: string;
   /** Obligatoire si un acompte a été versé. */
   deposit?: "refund" | "keep";
   refundMethod?: BakeryPaymentMethod;
@@ -241,13 +306,15 @@ export interface CancelBakeryOrderInput {
 export async function cancelBakeryOrder(db: Database, input: CancelBakeryOrderInput, actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
+  const reason = input.reason?.trim();
+  if (!reason) throw new Error(t("bakery.errors.reasonRequired"));
   const order = await getPendingOrder(db, input.orderId);
   if (order.deposit > 0 && input.deposit !== "refund" && input.deposit !== "keep") {
     throw new Error(t("bakery.orders.errors.depositChoiceRequired"));
   }
 
   if (order.deposit > 0 && input.deposit === "keep") {
-    await sellOrder(db, order, "kept", (order.depositMethod as BakeryPaymentMethod | null) ?? "cash", input.userId, actingPermissions);
+    await sellOrder(db, order, "kept", (order.depositMethod as BakeryPaymentMethod | null) ?? "cash", input.userId, actingPermissions, reason);
   } else {
     const refund = order.deposit > 0;
     const method = input.refundMethod ?? "cash";
@@ -272,7 +339,7 @@ export async function cancelBakeryOrder(db: Database, input: CancelBakeryOrderIn
       }
       await db
         .update(schema.bakeryOrders)
-        .set({ status: "cancelled", depositOutcome: refund ? "refunded" : null, closedBy: input.userId, closedAt: sql`CURRENT_TIMESTAMP` })
+        .set({ status: "cancelled", depositOutcome: refund ? "refunded" : null, cancelReason: reason, closedBy: input.userId, closedAt: sql`CURRENT_TIMESTAMP` })
         .where(eq(schema.bakeryOrders.id, current.id))
         .run();
     });
@@ -282,7 +349,7 @@ export async function cancelBakeryOrder(db: Database, input: CancelBakeryOrderIn
     action: "cancel_bakery_order",
     entity: "bakery_order",
     entityId: order.id,
-    metadata: { number: order.number, deposit: order.deposit, outcome: order.deposit > 0 ? input.deposit : null },
+    metadata: { number: order.number, deposit: order.deposit, outcome: order.deposit > 0 ? input.deposit : null, reason },
   });
 }
 

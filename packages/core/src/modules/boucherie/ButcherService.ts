@@ -33,6 +33,9 @@ import { getSettings } from "../../services/SettingsService";
 //   pertes existantes (LossesService) la passent en charge, à son coût de lot.
 // - La vente au poids utilise la balance du supermarché ; les invendus, `recordUnsold` (boulangerie) ; les périmés,
 //   `writeOffExpiredBatches`.
+// - Un ABATTAGE (`slaughter`) est la même opération appliquée à un animal sur pied, acheté comme n'importe quel produit
+//   (en têtes ou au kg vif) : la carcasse et les abats entrent au kg, au coût entier de l'animal. L'écart avec le poids
+//   vif n'est pas une perte. Aucune règle sanitaire n'est appliquée.
 // - Une découpe s'ANNULE (motif obligatoire) tant que ses morceaux sont intacts : mouvements inverses, rien n'est effacé.
 // - Chaque pièce peut avoir sa perte habituelle (`butcher_piece_yields`), qui remplace la tolérance générale.
 // - Ces écritures ne sont pas répliquées vers un appareil relié : réservées au Maître.
@@ -44,6 +47,8 @@ export interface CutOutputInput {
   weight: number;
   /** Jours de vente du morceau (null/absent = date de la pièce d'origine ; 0 = le jour même). */
   shelfLifeDays?: number | null;
+  /** Abattage seulement : où entre ce produit (défaut : réserve, à découper). Une découpe entre toujours en surface. */
+  to?: CutLocation;
 }
 
 export interface CutPieceInput {
@@ -56,6 +61,8 @@ export interface CutPieceInput {
   note?: string;
   userId?: number;
   approval?: ApprovalInput;
+  /** Abattage : `inputWeight` est alors la quantité d'animaux (têtes ou kg vif) ; poids vif facultatif, en kg. */
+  slaughter?: { liveWeight?: number | null };
 }
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -100,10 +107,12 @@ export async function cutPiece(db: Database, input: CutPieceInput, actingPermiss
     const days = o.shelfLifeDays;
     if (days != null && !(Number.isInteger(days) && days >= 0 && days <= 365)) throw new Error(t("boucherie.errors.shelfLifeInvalid"));
   }
+  const slaughter = input.slaughter;
   const inputWeight = round3(input.inputWeight);
   const outputWeight = round3(input.outputs.reduce((n, o) => n + o.weight, 0));
-  if (outputWeight > inputWeight + 1e-9) throw new Error(t("boucherie.errors.tooHeavy", { outputs: outputWeight, input: inputWeight }));
-  const lossWeight = round3(inputWeight - outputWeight);
+  if (!slaughter && outputWeight > inputWeight + 1e-9) throw new Error(t("boucherie.errors.tooHeavy", { outputs: outputWeight, input: inputWeight }));
+  // Abattage : on ne compare pas des têtes à des kilos, et le poids vif non retrouvé n'est pas une perte de stock.
+  const lossWeight = slaughter ? 0 : round3(inputWeight - outputWeight);
 
   const rows = await db
     .select({
@@ -121,9 +130,23 @@ export async function cutPiece(db: Database, input: CutPieceInput, actingPermiss
   if (byVariant.size !== seen.size + 1) throw new Error(t("boucherie.errors.productNotFound"));
   const source = byVariant.get(input.sourceVariantId)!;
   // La perte se calcule en soustrayant des poids : morceaux et pièce se comptent dans la même unité.
-  if (rows.some((r) => r.unit !== source.unit)) throw new Error(t("boucherie.errors.unitMismatch", { unit: source.unit }));
+  let liveWeight: number | null = null;
+  if (slaughter) {
+    if (rows.some((r) => r.variantId !== input.sourceVariantId && r.unit !== "kg")) throw new Error(t("boucherie.errors.outputsInKg"));
+    if (source.unit !== "kg" && source.unit !== "unite") throw new Error(t("boucherie.errors.animalUnit"));
+    if (source.unit === "unite" && !Number.isInteger(inputWeight)) throw new Error(t("boucherie.errors.headsWhole"));
+    liveWeight = source.unit === "kg" ? inputWeight : (slaughter.liveWeight ?? null);
+    if (liveWeight !== null) {
+      if (!positive(liveWeight)) throw new Error(t("boucherie.errors.weightInvalid"));
+      if (outputWeight > liveWeight + 1e-9) throw new Error(t("boucherie.errors.tooHeavy", { outputs: outputWeight, input: liveWeight }));
+    }
+  } else if (rows.some((r) => r.unit !== source.unit)) {
+    throw new Error(t("boucherie.errors.unitMismatch", { unit: source.unit }));
+  }
 
-  const { [input.from ?? "reserve"]: sourceLocation, surface_vente: outputLocation } = await ensureLocationsForStore(db, input.storeId);
+  const locations = await ensureLocationsForStore(db, input.storeId);
+  const sourceLocation = locations[input.from ?? "reserve"];
+  const locationOf = (output: CutOutputInput) => locations[slaughter ? (output.to ?? "reserve") : "surface_vente"];
 
   // Une grosse perte peut cacher de la viande sortie : au-delà de la part tolérée (os, parures) ET du seuil « stock », un
   // responsable l'approuve. La
@@ -154,7 +177,7 @@ export async function cutPiece(db: Database, input: CutPieceInput, actingPermiss
 
     const cutting = await db
       .insert(schema.butcherCuttings)
-      .values({ storeId: input.storeId, sourceVariantId: input.sourceVariantId, inputWeight, lossWeight, inputCost: 0, note: input.note?.trim() || null, createdBy: input.userId })
+      .values({ kind: slaughter ? "slaughter" : "cutting", liveWeight, storeId: input.storeId, sourceVariantId: input.sourceVariantId, inputWeight, lossWeight, inputCost: 0, note: input.note?.trim() || null, createdBy: input.userId })
       .returning()
       .get();
 
@@ -172,7 +195,9 @@ export async function cutPiece(db: Database, input: CutPieceInput, actingPermiss
         includeExpired: false,
       });
 
-    const used = outputWeight > 0 ? await consume(outputWeight, "adjustment", "butcher_cutting") : [];
+    // Découpe : la pièce sort du poids retrouvé (le reste part en perte) ; abattage : de la quantité d'animaux.
+    const taken = slaughter ? inputWeight : outputWeight;
+    const used = taken > 0 ? await consume(taken, "adjustment", "butcher_cutting") : [];
     const product = await costOfMovements(db, input.sourceVariantId, used);
     const lost = lossWeight > 0 ? await consume(lossWeight, "loss", "cutting") : [];
     const loss = await costOfMovements(db, input.sourceVariantId, lost);
@@ -186,12 +211,16 @@ export async function cutPiece(db: Database, input: CutPieceInput, actingPermiss
       const v = byVariant.get(o.variantId)!;
       return v.priceOverride ?? v.salePrice;
     });
-    const unitCosts = allocateCuttingCost(input.outputs.map((o, i) => ({ weight: o.weight, salePrice: salePrices[i]! })), product.cost);
+    // Abattage : la carcasse se découpe et n'a souvent aucun prix de vente — répartir à la valeur ne lui laisserait aucun
+    // coût. Sans un prix sur CHAQUE produit, le coût se répartit au poids.
+    const byWeight = !!slaughter && salePrices.some((price) => !(price > 0));
+    const unitCosts = allocateCuttingCost(input.outputs.map((o, i) => ({ weight: o.weight, salePrice: byWeight ? 0 : salePrices[i]! })), product.cost);
 
     for (const [i, output] of input.outputs.entries()) {
       const own = output.shelfLifeDays != null ? addDaysISO(todayISO(), output.shelfLifeDays) : undefined;
       // Un morceau ne se garde pas plus longtemps que la pièce dont il sort.
       const expiryDate = [own, sourceExpiry].filter((d): d is string => !!d).sort()[0];
+      const outputLocation = locationOf(output);
       const batch = await createBatch(db, {
         variantId: output.variantId,
         locationId: outputLocation,
@@ -231,10 +260,12 @@ export async function cutPiece(db: Database, input: CutPieceInput, actingPermiss
       .get();
     await logAction(db, {
       userId: input.userId,
-      action: "butcher_cutting",
+      action: slaughter ? "butcher_slaughter" : "butcher_cutting",
       entity: "butcher_cutting",
       entityId: cutting.id,
-      metadata: { product: source.name, inputWeight, lossWeight, inputCost: done.inputCost, lossCost: done.lossCost, outputs: input.outputs.length, approvedBy },
+      metadata: slaughter
+        ? { product: source.name, quantity: inputWeight, liveWeight, inputCost: done.inputCost, outputs: input.outputs.length }
+        : { product: source.name, inputWeight, lossWeight, inputCost: done.inputCost, lossCost: done.lossCost, outputs: input.outputs.length, approvedBy },
     });
     return done;
   });
@@ -276,7 +307,7 @@ export async function getPieceYield(db: Database, variantId: number): Promise<Pi
   const cuttings = await db
     .select()
     .from(schema.butcherCuttings)
-    .where(and(eq(schema.butcherCuttings.sourceVariantId, variantId), isNull(schema.butcherCuttings.cancelledAt)));
+    .where(and(eq(schema.butcherCuttings.sourceVariantId, variantId), eq(schema.butcherCuttings.kind, "cutting"), isNull(schema.butcherCuttings.cancelledAt)));
   const input = cuttings.reduce((n, c) => n + c.inputWeight, 0);
   const outputs = cuttings.length
     ? await db.select().from(schema.butcherCuttingOutputs).where(inArray(schema.butcherCuttingOutputs.cuttingId, cuttings.map((c) => c.id))).orderBy(schema.butcherCuttingOutputs.id)
@@ -384,6 +415,9 @@ export interface CuttingView {
   cancelledAt: string | null;
   cancelReason: string | null;
   id: number;
+  kind: "cutting" | "slaughter";
+  liveWeight: number | null;
+  sourceUnit: string;
   createdAt: string;
   sourceVariantId: number;
   sourceName: string;
@@ -415,10 +449,16 @@ export async function listCuttings(db: Database, storeId: number, options: { lim
   const outputs = await db.select().from(schema.butcherCuttingOutputs).where(inArray(schema.butcherCuttingOutputs.cuttingId, cuttings.map((c) => c.id))).orderBy(schema.butcherCuttingOutputs.id);
   const names = await variantNames(db);
   const name = (id: number) => names.get(id) ?? `#${id}`;
+  const units = new Map(
+    (await db.select({ id: schema.productVariants.id, unit: schema.products.unit }).from(schema.productVariants).innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))).map((r) => [r.id, r.unit] as const),
+  );
   return cuttings.map((c) => ({
     cancelledAt: c.cancelledAt,
     cancelReason: c.cancelReason,
     id: c.id,
+    kind: c.kind as CuttingView["kind"],
+    liveWeight: c.liveWeight,
+    sourceUnit: units.get(c.sourceVariantId) ?? "kg",
     createdAt: c.createdAt,
     sourceVariantId: c.sourceVariantId,
     sourceName: name(c.sourceVariantId),

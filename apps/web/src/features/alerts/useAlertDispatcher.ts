@@ -3,6 +3,8 @@ import {
   collectEventAlerts,
   collectGasLowStockAlerts,
   collectLoanReminderAlerts,
+  collectMobileMoneyAlerts,
+  collectPoultryCareAlerts,
   getSettings,
   isAlertSeverity,
   isRelayDevice,
@@ -56,6 +58,9 @@ export function useAlertDispatcher(db: Database): void {
             await collectLoanReminderAlerts(db, options);
             await collectGasLowStockAlerts(db, options);
           }
+          if (settings.enableMobileMoney) await collectMobileMoneyAlerts(db, options);
+          // Élevage : un rappel par vaccin ou soin prévu, la veille ou en retard.
+          if (settings.sectorType === "volaille") await collectPoultryCareAlerts(db, options);
           await queueDailySummaryIfDue(db, { time: settings.dailySummaryTime, businessName: settings.businessName });
           await queueReminderDigest(db, new Date(), settings.businessName);
         }

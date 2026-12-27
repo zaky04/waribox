@@ -1,7 +1,8 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, asc, eq, gt, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { todayISO } from "../../domain/expiry";
 import { roundMoney } from "../../domain/money";
 import { registerPaymentKind } from "../../domain/paymentKinds";
 import { inChunks } from "../../domain/periodReads";
@@ -9,7 +10,10 @@ import { localDateTime } from "../../services/AccountantExportService";
 import { registerAccountantSection } from "../../services/accountantExtensions";
 import { registerBalanceLiability } from "../../services/balanceExtensions";
 import { registerTreasuryEntries } from "../../services/journalExtensions";
-import { registerIngredientSource, registerSaleExtension, registerSalePrepayment, registerStockExemption } from "../../services/saleExtensions";
+import { registerReceiptExtras } from "../../services/receiptExtensions";
+import { registerIngredientSource, registerSaleExtension, registerSaleHook, registerSalePrepayment, registerStockExemption } from "../../services/saleExtensions";
+import { consumeStockFefo, ensureLocationsForStore, getStockLevels } from "../../services/StockService";
+import { getStaffOfStore, recordCommission } from "../salon/SalonCommissions";
 
 // Tout ce que le garage déclare au cœur (voir GarageService).
 
@@ -22,6 +26,97 @@ export interface GarageSaleData {
   outcome: "invoiced" | "kept";
   /** Remise accordée à la facturation. */
   discount?: number;
+  mechanicId?: number | null;
+  warrantyMonths?: number;
+  warrantyKm?: number | null;
+  /** Annulation avec acompte conservé. */
+  cancellation?: CancellationData;
+}
+
+export interface UsedPart {
+  lineId: number;
+  quantity: number;
+}
+
+export interface CancellationData {
+  reason: string;
+  /** Pièces déjà posées : elles sortent du stock en perte. */
+  usedParts: UsedPart[];
+}
+
+/** Motif de perte des pièces posées sur un ordre annulé. */
+export const GARAGE_LOSS_REASON = "repair_abandoned";
+
+/** Le travail a commencé, ou le devis est accepté : ses pièces sont retenues. */
+const holdsParts = or(inArray(schema.garageOrders.status, ["accepted", "in_progress", "done"]), and(eq(schema.garageOrders.status, "quote"), isNotNull(schema.garageOrders.startedAt)));
+
+/** Pièces retenues par les ordres ouverts d'une boutique, et les ordres concernés (voir le crochet de vente). */
+export async function getReservedParts(db: Database, storeId: number) {
+  return db
+    .select({
+      orderId: schema.garageOrders.id,
+      number: schema.garageOrders.number,
+      startedAt: schema.garageOrders.startedAt,
+      variantId: schema.garageOrderLines.variantId,
+      quantity: schema.garageOrderLines.quantity,
+      fromReserve: schema.garageOrderLines.fromReserve,
+    })
+    .from(schema.garageOrders)
+    .innerJoin(schema.garageOrderLines, eq(schema.garageOrderLines.orderId, schema.garageOrders.id))
+    .where(and(eq(schema.garageOrders.storeId, storeId), isNotNull(schema.garageOrderLines.variantId), holdsParts));
+}
+
+/** Quantités retenues par article à un emplacement (surface de vente ou réserve), pour le comptage et la saisie. */
+export async function getReservedPartQuantities(db: Database, storeId: number, fromReserve: boolean, exceptOrderId?: number): Promise<Map<number, number>> {
+  const map = new Map<number, number>();
+  for (const row of await getReservedParts(db, storeId)) {
+    if (row.fromReserve !== fromReserve || row.orderId === exceptOrderId) continue;
+    map.set(row.variantId!, (map.get(row.variantId!) ?? 0) + row.quantity);
+  }
+  return map;
+}
+
+async function partName(db: Database, variantId: number): Promise<string> {
+  const row = await db
+    .select({ name: schema.products.name })
+    .from(schema.productVariants)
+    .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+    .where(eq(schema.productVariants.id, variantId))
+    .get();
+  return row?.name ?? "";
+}
+
+/** Sort en perte les pièces déjà posées d'un ordre qu'on annule. Dans la transaction de l'appelant, tout ou rien. */
+export async function writeOffUsedParts(db: Database, order: { id: number; storeId: number; number: string }, usedParts: UsedPart[], userId: number) {
+  const locations = await ensureLocationsForStore(db, order.storeId);
+  const lines = await db.select().from(schema.garageOrderLines).where(eq(schema.garageOrderLines.orderId, order.id));
+  const written: [number, number][] = [];
+  const seen = new Set<number>();
+  for (const used of usedParts) {
+    const line = lines.find((l) => l.id === used.lineId);
+    if (!line || line.variantId == null || seen.has(used.lineId) || !(used.quantity >= 0) || used.quantity > line.quantity + 1e-9) {
+      throw new Error(t("garage.errors.usedPartsInvalid"));
+    }
+    seen.add(used.lineId);
+    if (used.quantity === 0) continue;
+    const locationId = line.fromReserve ? locations.reserve : locations.surface_vente;
+    const available = (await getStockLevels(db, order.storeId))
+      .filter((l) => l.variantId === line.variantId && l.locationId === locationId)
+      .reduce((sum, l) => sum + l.quantity, 0);
+    if (available < used.quantity - 1e-9) throw new Error(t("garage.errors.usedPartMissing", { name: line.label, available }));
+    await consumeStockFefo(db, {
+      variantId: line.variantId,
+      locationId,
+      quantity: used.quantity,
+      movementType: "loss",
+      referenceType: GARAGE_LOSS_REASON,
+      note: order.number,
+      userId,
+      includeExpired: true,
+    });
+    written.push([line.variantId, used.quantity]);
+  }
+  return written;
 }
 
 // L'acompte entre en caisse sans être du chiffre d'affaires ; le rendre le fait sortir.
@@ -50,6 +145,55 @@ async function openOrder(db: Database, orderId: number) {
   if (!order || !isOpen(order.status)) throw new Error(t("garage.errors.orderClosed"));
   return order;
 }
+
+// Les pièces d'un ordre accepté ou commencé ne se vendent pas ailleurs. Pour la facture d'un ordre, seuls les ordres
+// commencés avant lui comptent (sinon deux ordres qui visent la même pièce se bloqueraient l'un l'autre).
+registerSaleHook(GARAGE_MODULE_ID, async (ctx) => {
+  const data = ctx.data as GarageSaleData | undefined;
+  if (data?.outcome === "kept") return;
+  let held = await getReservedParts(ctx.db, ctx.storeId);
+  if (data) {
+    const own = await ctx.db.select().from(schema.garageOrders).where(eq(schema.garageOrders.id, data.orderId)).get();
+    const rank = (startedAt: string | null | undefined, id: number) => `${startedAt ?? "9999"}|${String(id).padStart(10, "0")}`;
+    held = held.filter((r) => r.orderId !== data.orderId && rank(r.startedAt, r.orderId) < rank(own?.startedAt, data.orderId));
+  }
+  if (held.length === 0) return;
+  const locations = await ensureLocationsForStore(ctx.db, ctx.storeId);
+  const levels = await getStockLevels(ctx.db, ctx.storeId);
+  for (const item of ctx.items) {
+    const fromReserve = item.locationId === locations.reserve;
+    const same = held.filter((r) => r.variantId === item.variantId && r.fromReserve === fromReserve);
+    if (same.length === 0) continue;
+    const locationId = fromReserve ? locations.reserve : locations.surface_vente;
+    const left = levels.filter((l) => l.variantId === item.variantId && l.locationId === locationId).reduce((sum, l) => sum + l.quantity, 0);
+    const reserved = same.reduce((sum, r) => sum + r.quantity, 0);
+    if (left < reserved - 1e-9) {
+      const orders = [...new Set(same.map((r) => r.number))].join(", ");
+      throw new Error(t("garage.errors.partsReserved", { name: await partName(ctx.db, item.variantId), quantity: reserved, orders }));
+    }
+  }
+});
+
+/** Jour local `day` + `months` mois, ramené à la fin du mois s'il n'existe pas (31 janvier + 1 = 28 février). */
+export function addMonths(day: string, months: number): string {
+  const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
+}
+
+/** Mention de garantie d'un ordre facturé, pour son ticket. */
+export function warrantyNote(order: { warrantyUntil: string | null; warrantyKm: number | null; mileage: number | null; number: string }): string | null {
+  if (!order.warrantyUntil) return null;
+  const date = order.warrantyUntil.split("-").reverse().join("/");
+  const km = order.warrantyKm != null && order.mileage != null ? order.mileage + order.warrantyKm : null;
+  return km == null ? t("garage.receipt.warranty", { date, number: order.number }) : t("garage.receipt.warrantyKm", { date, km, number: order.number });
+}
+
+registerReceiptExtras(GARAGE_MODULE_ID, async (db, saleId) => {
+  const order = await db.select().from(schema.garageOrders).where(eq(schema.garageOrders.saleId, saleId)).get();
+  const note = order && order.status === "invoiced" ? warrantyNote(order) : null;
+  return note ? { notes: [note] } : {};
+});
 
 registerSalePrepayment(GARAGE_MODULE_ID, {
   collect: async (db, data) => (await openOrder(db, (data as GarageSaleData).orderId)).deposit,
@@ -94,9 +238,25 @@ registerSaleExtension(GARAGE_MODULE_ID, async (ctx) => {
     quantities(ctx.items) === quantities(expectedItems) &&
     Math.abs((sale?.total ?? NaN) - expectedTotal) < 0.005;
   if (!matches) throw new Error(t("garage.errors.saleMismatch"));
+  const invoiced = data.outcome === "invoiced";
+  const mechanicId = invoiced ? (data.mechanicId === undefined ? order.mechanicId : data.mechanicId) : order.mechanicId;
+  const months = invoiced ? (data.warrantyMonths ?? 0) : 0;
+  if (invoiced && mechanicId != null) {
+    // Commission sur la main-d'œuvre seulement (les pièces n'en donnent pas).
+    const staff = await getStaffOfStore(ctx.db, mechanicId, ctx.storeId);
+    const sold = (await ctx.db.select().from(schema.sales).where(eq(schema.sales.id, ctx.saleId)).get())!;
+    const saleLines = await ctx.db.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, ctx.saleId)).orderBy(asc(schema.saleItems.id));
+    for (const item of saleLines.filter((l) => l.variantId === labor)) await recordCommission(ctx.db, { sale: sold, item, shares: [{ staff, share: 1 }] });
+  }
+  if (!invoiced && data.cancellation) await writeOffUsedParts(ctx.db, order, data.cancellation.usedParts, ctx.userId);
   await ctx.db
     .update(schema.garageOrders)
     .set({
+      mechanicId,
+      cancelReason: data.cancellation?.reason ?? null,
+      warrantyMonths: months,
+      warrantyKm: months > 0 ? (data.warrantyKm ?? null) : null,
+      warrantyUntil: months > 0 ? addMonths(todayISO(), months) : null,
       status: data.outcome === "kept" ? "cancelled" : "invoiced",
       depositOutcome: data.outcome === "kept" ? "kept" : null,
       saleId: ctx.saleId,

@@ -1,6 +1,7 @@
 import {
   addCoutureDeposit,
   cancelCoutureOrder,
+  coutureBalance,
   coutureTotal,
   daysSinceReady,
   deliverCoutureOrder,
@@ -12,6 +13,7 @@ import {
   getCoutureOrder,
   getSettings,
   getStockLevels,
+  hasDeliverableGarment,
   hasPermission,
   isOrderReady,
   isRelayDevice,
@@ -23,6 +25,9 @@ import {
   listProducts,
   listTailors,
   markCoutureReminded,
+  needsCutDeclaration,
+  planDelivery,
+  remainingQuantity,
   saveCoutureOrder,
   setGarmentStage,
   todayISO,
@@ -118,6 +123,8 @@ export function CoutureOrdersPage() {
   const [method, setMethod] = useState<DeliveryMethod>("cash");
   // Aucun choix d'acompte n'est coché d'avance : l'annulation doit dire explicitement ce que devient l'argent.
   const [outcome, setOutcome] = useState<"refund" | "keep" | "">("");
+  // Quantités saisies par ligne : ce qui part (livraison) ou le tissu déjà coupé (annulation).
+  const [quantities, setQuantities] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -162,6 +169,20 @@ export function CoutureOrdersPage() {
     setOutcome("");
     setMethod("cash");
     setAmount("");
+    if (next?.kind === "deliver" || next?.kind === "cancel") {
+      const o = next.order;
+      const left = o.items.filter((i) => remainingQuantity(i) > 0);
+      // Livraison : les vêtements prêts, et le tissu si tous les vêtements restants partent. Annulation : tout le tissu.
+      const all = left.every((i) => i.kind !== "garment" || i.stage === "ready");
+      setQuantities(
+        Object.fromEntries(
+          left.map((i) => {
+            const take = i.kind === "garment" ? next.kind === "deliver" && i.stage === "ready" : next.kind === "cancel" || all;
+            return [i.id, take ? String(remainingQuantity(i)) : "0"];
+          }),
+        ),
+      );
+    }
     if (next?.kind === "edit") {
       const o = next.order;
       setCustomerId(o ? String(o.customerId) : "");
@@ -207,8 +228,8 @@ export function CoutureOrdersPage() {
     }
   };
 
-  const receipt = async (o: CoutureOrderWithItems): Promise<ReceiptData | null> => {
-    const invoice = await getCoutureInvoice(db, o.id);
+  const receipt = async (o: CoutureOrderWithItems, saleId?: number): Promise<ReceiptData | null> => {
+    const invoice = await getCoutureInvoice(db, o.id, saleId);
     if (!invoice) return null;
     return {
       businessName: settings?.businessName ?? undefined,
@@ -221,7 +242,7 @@ export function CoutureOrdersPage() {
       date: formatDateTime(invoice.sale.createdAt),
       cashierName: user?.fullName ?? "",
       customerName: invoice.order.customerName,
-      lines: invoice.order.items.map((i) => ({ label: i.label, quantity: i.quantity, unitPrice: i.unitPrice, total: coutureTotal([i]) })),
+      lines: invoice.lines,
       subtotal: invoice.sale.subtotal,
       discount: invoice.sale.discount,
       tax: invoice.sale.taxTotal,
@@ -250,10 +271,12 @@ export function CoutureOrdersPage() {
         label: i.label,
         quantity: i.quantity,
         total: coutureTotal([i]),
+        delivered: i.deliveredQuantity || undefined,
         person: i.person ?? undefined,
         customerFabric: i.customerFabric ?? undefined,
       })),
       total: order.total,
+      balance: order.deliveries.length > 0 ? coutureBalance(order) : undefined,
       deposits: deposits.map((d) => ({ date: formatDateTime(d.createdAt), amount: d.amount })),
     };
   };
@@ -271,14 +294,14 @@ export function CoutureOrdersPage() {
     </>
   );
 
-  const ticketButtons = (o: CoutureOrderWithItems) => (
+  const ticketButtons = (o: CoutureOrderWithItems, saleId?: number) => (
     <>
       {printer.connected && (
-        <button type="button" style={secondaryButton} onClick={() => void receipt(o).then(async (data) => data && printer.print(await buildReceipt(data))).catch(fail)}>
+        <button type="button" style={secondaryButton} onClick={() => void receipt(o, saleId).then(async (data) => data && printer.print(await buildReceipt(data))).catch(fail)}>
           {t("couture.orders.ticketPrint")}
         </button>
       )}
-      <button type="button" style={secondaryButton} onClick={() => void receipt(o).then((data) => data && saveGeneratedFile(buildReceiptPdf(data), `couture-${o.number}.pdf`)).catch(fail)}>
+      <button type="button" style={secondaryButton} onClick={() => void receipt(o, saleId).then((data) => data && saveGeneratedFile(buildReceiptPdf(data), `couture-${o.number}.pdf`)).catch(fail)}>
         {t("couture.orders.ticketPdf")}
       </button>
     </>
@@ -511,8 +534,25 @@ export function CoutureOrdersPage() {
     </form>
   );
 
+  const quantityField = (itemId: number, label: string, max: number, disabled = false) => (
+    <label key={itemId} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+      <span style={{ flex: "1 1 160px", minWidth: 0 }}>{label}</span>
+      <input
+        style={{ ...control, width: 100 }}
+        type="number"
+        min="0"
+        max={max}
+        step="any"
+        disabled={disabled}
+        value={quantities[itemId] ?? "0"}
+        onChange={(e) => setQuantities((all) => ({ ...all, [itemId]: e.target.value }))}
+      />
+    </label>
+  );
+  const chosen = () => Object.entries(quantities).map(([itemId, q]) => ({ itemId: Number(itemId), quantity: Number(q || 0) }));
+
   const actionPanel = (o: CoutureOrderWithItems) => {
-    const balance = o.total - o.deposit;
+    const held = o.deposit - o.depositApplied;
     const box = { display: "flex", flexDirection: "column", gap: 8, borderTop: "1px solid var(--color-border)", paddingTop: 8 } as const;
     const back = <button type="button" style={secondaryButton} onClick={() => open(null)}>{t("couture.common.back")}</button>;
     if (panel?.kind === "deposit") {
@@ -539,22 +579,43 @@ export function CoutureOrdersPage() {
       );
     }
     if (panel?.kind === "deliver") {
-      const left = balance - Number(amount || 0);
+      // Le même calcul qu'à la validation : ce qu'il affiche est ce qui sera encaissé.
+      let plan: ReturnType<typeof planDelivery> | null = null;
+      let problem: string | null = null;
+      try {
+        plan = planDelivery(o, o.items, chosen(), Number(amount || 0));
+      } catch (err) {
+        problem = err instanceof Error ? err.message : String(err);
+      }
+      const left = plan ? plan.value - plan.discount - plan.depositApplied : 0;
       return (
         <div style={box}>
-          <strong>{t("couture.orders.deliverTitle", { balance: formatMoney(Math.max(0, left)) })}</strong>
+          <strong>{t("couture.orders.deliverWhat")}</strong>
+          {o.items.filter((i) => remainingQuantity(i) > 0).map((i) => {
+            const waiting = i.kind === "garment" && i.stage !== "ready";
+            const label = t("couture.orders.deliverLine", { label: i.person ? `${i.label} (${i.person})` : i.label, count: remainingQuantity(i) });
+            return quantityField(i.id, waiting ? `${label} · ${t("couture.orders.notReadyLine")}` : label, remainingQuantity(i), waiting);
+          })}
           <label style={{ ...fieldStyle, flex: "0 1 220px" }}>
             {t("couture.orders.discount")}
-            <input style={control} type="number" min="0" max={balance} step="any" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <input style={control} type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
+          {plan ? (
+            <>
+              {plan.depositApplied > 0 && <span style={muted}>{t("couture.orders.depositUsed", { amount: formatMoney(plan.depositApplied) })}</span>}
+              <strong>{t("couture.orders.deliverTitle", { balance: formatMoney(Math.max(0, left)) })}</strong>
+            </>
+          ) : (
+            <span style={muted}>{problem}</span>
+          )}
           <div style={rowStyle}>
             {left > 0 && methodSelect(method, setMethod, hasPermission(permissions, "sell_on_credit") ? [...METHODS, "credit"] : METHODS)}
             <button
               type="button"
               style={primaryButtonStyle}
-              disabled={busy}
+              disabled={busy || !plan}
               onClick={() => user && void run(async () => {
-                await approval.run((granted) => deliverCoutureOrder(db, { orderId: o.id, paymentMethod: method, userId: user.id, discount: Number(amount || 0), approval: granted }, permissions));
+                await approval.run((granted) => deliverCoutureOrder(db, { orderId: o.id, lines: chosen(), paymentMethod: method, userId: user.id, discount: Number(amount || 0), approval: granted }, permissions));
                 return { kind: "delivered", order: o };
               })}
             >
@@ -566,12 +627,15 @@ export function CoutureOrdersPage() {
         </div>
       );
     }
+    const cut = needsCutDeclaration(o);
+    const cutSomething = cut && chosen().some((l) => l.quantity > 0);
+    const canLose = hasPermission(permissions, "record_stock_losses");
     return (
       <div style={box}>
         <strong>{t("couture.orders.cancelTitle", { number: o.number })}</strong>
-        {o.deposit > 0 ? (
+        {held > 0 ? (
           <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-            <legend>{t("couture.orders.cancelChoose", { amount: formatMoney(o.deposit) })}</legend>
+            <legend>{t("couture.orders.cancelChoose", { amount: formatMoney(held) })}</legend>
             <label><input type="radio" name="deposit" disabled={!canRefund} checked={outcome === "refund"} onChange={() => setOutcome("refund")} /> {t("couture.orders.cancelRefund")}</label>
             {!canRefund && <small style={muted}>{t("couture.orders.cancelNoRefundRight")}</small>}
             <label><input type="radio" name="deposit" checked={outcome === "keep"} onChange={() => setOutcome("keep")} /> {t("couture.orders.cancelKeep")}</label>
@@ -580,15 +644,24 @@ export function CoutureOrdersPage() {
         ) : (
           <span>{t("couture.orders.cancelNoDeposit")}</span>
         )}
+        {cut && (
+          <fieldset style={{ minWidth: 0, border: "1px solid var(--color-border)", borderRadius: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+            <legend>{t("couture.orders.cutTitle")}</legend>
+            {o.items.filter((i) => i.kind === "fabric" && remainingQuantity(i) > 0).map((i) =>
+              quantityField(i.id, t("couture.orders.cutQuantity", { label: i.label, count: remainingQuantity(i) }), remainingQuantity(i)),
+            )}
+            {cutSomething && !canLose && <small style={muted}>{t("couture.orders.cutNoRight")}</small>}
+          </fieldset>
+        )}
         {errorLine}
         <div style={rowStyle}>
           <button
             type="button"
             style={primaryButtonStyle}
-            disabled={busy || (o.deposit > 0 && !outcome)}
+            disabled={busy || (held > 0 && !outcome) || (cutSomething && !canLose)}
             onClick={() => user && void run(async () => {
               await approval.run((granted) =>
-                cancelCoutureOrder(db, { orderId: o.id, deposit: outcome || undefined, refundMethod: method as CouturePaymentMethod, userId: user.id, approval: granted }, permissions),
+                cancelCoutureOrder(db, { orderId: o.id, deposit: outcome || undefined, refundMethod: method as CouturePaymentMethod, cutFabric: cut ? chosen() : undefined, userId: user.id, approval: granted }, permissions),
               );
             })}
           >
@@ -607,6 +680,7 @@ export function CoutureOrdersPage() {
           {i.modelImage && <img src={i.modelImage} alt={t("couture.orders.photo")} style={photoStyle} />}
           <div style={{ flex: "1 1 200px" }}>
             <div>{i.quantity} × {i.label}{i.person ? ` (${i.person})` : ""} — {formatMoney(coutureTotal([i]))}</div>
+            {i.deliveredQuantity > 0 && <div style={muted}>{t("couture.orders.deliveredQuantity", { count: i.deliveredQuantity })}</div>}
             {i.kind === "garment" && (
               <div style={muted}>
                 {[tailors.find((x) => x.id === i.tailorId)?.name, i.customerFabric, i.measurements].filter(Boolean).join(" · ")}
@@ -618,7 +692,7 @@ export function CoutureOrdersPage() {
               style={{ ...control, width: "auto" }}
               aria-label={t("couture.orders.stageLabel", { label: i.label })}
               value={i.stage ?? "to_cut"}
-              disabled={busy || relay}
+              disabled={busy || relay || remainingQuantity(i) <= 0}
               onChange={(e) => user && void run(() => setGarmentStage(db, { itemId: i.id, stage: e.target.value as GarmentStage, userId: user.id }, permissions))}
             >
               {GARMENT_STAGES.map((s) => <option key={s} value={s}>{t(`couture.stage.${s}`)}</option>)}
@@ -652,7 +726,22 @@ export function CoutureOrdersPage() {
         </div>
         {o.notes && <div style={{ whiteSpace: "pre-wrap" }}>{o.notes}</div>}
         {itemList(o)}
-        <small>{t("couture.orders.summary", { total: formatMoney(o.total), deposit: formatMoney(o.deposit), balance: formatMoney(o.total - o.deposit) })}</small>
+        <small>
+          {o.deliveries.length > 0
+            ? t("couture.orders.partSummary", {
+                total: formatMoney(o.total),
+                delivered: formatMoney(coutureTotal(o.items.map((i) => ({ quantity: i.deliveredQuantity, unitPrice: i.unitPrice })))),
+                deposit: formatMoney(o.deposit - o.depositApplied),
+                balance: formatMoney(coutureBalance(o)),
+              })
+            : t("couture.orders.summary", { total: formatMoney(o.total), deposit: formatMoney(o.deposit), balance: formatMoney(o.total - o.deposit) })}
+        </small>
+        {o.deliveries.map((d) => (
+          <div key={d.id} style={rowStyle}>
+            <span style={muted}>{t("couture.orders.deliveredPart", { date: formatDateTime(d.createdAt) })}</span>
+            {ticketButtons(o, d.saleId)}
+          </div>
+        ))}
         {panel?.kind === "depositSaved" && panel.order.id === o.id ? (
           <div style={rowStyle}>
             <strong>{t("couture.orders.depositSaved", { number: o.number })}</strong>
@@ -689,7 +778,7 @@ export function CoutureOrdersPage() {
               </button>
             )}
             {slipButtons(o)}
-            {!relay && ready && <button type="button" style={primaryButtonStyle} onClick={() => open({ kind: "deliver", order: o })}>{t("couture.orders.deliver")}</button>}
+            {!relay && hasDeliverableGarment(o.items) && <button type="button" style={primaryButtonStyle} onClick={() => open({ kind: "deliver", order: o })}>{t("couture.orders.deliver")}</button>}
             {!relay && <button type="button" style={secondaryButton} onClick={() => open({ kind: "edit", order: o })}>{t("couture.orders.edit")}</button>}
             {!relay && <button type="button" style={secondaryButton} onClick={() => open({ kind: "deposit", order: o })}>{t("couture.orders.deposit")}</button>}
             {!relay && <button type="button" style={secondaryButton} onClick={() => open({ kind: "cancel", order: o })}>{t("couture.orders.cancelOrder")}</button>}
@@ -712,7 +801,7 @@ export function CoutureOrdersPage() {
       {panel?.kind === "edit" && panel.order === null && orderForm(null)}
       {panel?.kind === "delivered" && (
         <div style={{ ...cardStyle, alignItems: "stretch", gap: 8 }}>
-          <strong>{t("couture.orders.delivered", { number: panel.order.number })}</strong>
+          <strong>{t(list.open.some((o) => o.id === panel.order.id) ? "couture.orders.partDelivered" : "couture.orders.delivered", { number: panel.order.number })}</strong>
           {errorLine}
           <div style={rowStyle}>
             {ticketButtons(panel.order)}
@@ -753,9 +842,12 @@ export function CoutureOrdersPage() {
               <span style={rowStyle}>
                 <span style={muted}>
                   {formatMoney(o.total)}
-                  {o.depositOutcome ? ` · ${t(`couture.orders.${o.depositOutcome}`)} (${formatMoney(o.deposit)})` : ""}
+                  {o.depositOutcome ? ` · ${t(`couture.orders.${o.depositOutcome}`)} (${formatMoney(o.depositOutcome === "kept" ? (o.deliveries.at(-1)?.depositApplied ?? o.deposit) : o.deposit - o.depositApplied)})` : ""}
                 </span>
-                {o.status === "delivered" && ticketButtons(o)}
+                {/* Une commande annulée après une livraison partielle garde les tickets de ce qui est parti. */}
+                {o.deliveries
+                  .filter((d) => !(o.depositOutcome === "kept" && d.saleId === o.saleId))
+                  .map((d) => <span key={d.id} style={rowStyle}>{ticketButtons(o, d.saleId)}</span>)}
               </span>
             </div>
           ))}

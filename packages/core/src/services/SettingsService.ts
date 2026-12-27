@@ -71,6 +71,8 @@ export interface UpdateSettingsInput {
   expressSurchargePercent?: number;
   serviceReminderDays?: number;
   butcherLossTolerancePercent?: number;
+  pharmacyPrescriptionValidityDays?: number;
+  exchangeDelayDays?: number;
   locationLatePercent?: number;
   autoLockMinutes?: number;
   enableSales?: boolean;
@@ -166,7 +168,7 @@ export const ADVANCED_SETTING_KEYS = [
 
 // Colonnes qu'aucun appel public ne doit pouvoir écrire (elles ont leur
 // propre chemin : setMaintenanceCode / checkMaintenanceCode).
-const NEVER_WRITABLE_KEYS = ["id", "maintenanceCodeHash", "maintenanceCodeFailedAttempts", "maintenanceCodeLockedUntil", "focusCodeHash", "focusCodeFailedAttempts", "focusCodeLockedUntil", "controlsReviewedAt", "controlsReviewedBy"];
+const NEVER_WRITABLE_KEYS = ["id", "maintenanceCodeHash", "maintenanceCodeFailedAttempts", "maintenanceCodeLockedUntil", "focusCodeHash", "focusCodeFailedAttempts", "focusCodeLockedUntil", "controlsReviewedAt", "controlsReviewedBy", "washFreeEvery", "washFreeAfterSaleId"];
 
 // Champs avancés que `input` change réellement par rapport à `current`
 // (une valeur identique n'est pas un changement — la page renvoie tous ses
@@ -229,8 +231,14 @@ export async function updateSettings(db: Database, input: UpdateSettingsInput, a
   if (values.locationLatePercent !== undefined && !(values.locationLatePercent >= 0 && values.locationLatePercent <= 1000)) {
     throw new Error(t("location.errors.latePercent"));
   }
+  if (values.pharmacyPrescriptionValidityDays !== undefined && !(Number.isInteger(values.pharmacyPrescriptionValidityDays) && values.pharmacyPrescriptionValidityDays >= 0)) {
+    throw new Error(t("coreErrors.pharmacy.validityDaysInvalid"));
+  }
   if (values.butcherLossTolerancePercent !== undefined && !(values.butcherLossTolerancePercent >= 0 && values.butcherLossTolerancePercent <= 100)) {
     throw new Error(t("coreErrors.settings.lossTolerance"));
+  }
+  if (values.exchangeDelayDays !== undefined && !(Number.isInteger(values.exchangeDelayDays) && values.exchangeDelayDays >= 0 && values.exchangeDelayDays <= 365)) {
+    throw new Error(t("habillement.errors.exchangeDelay"));
   }
   if (values.serviceReminderDays !== undefined && !(Number.isInteger(values.serviceReminderDays) && values.serviceReminderDays >= 0 && values.serviceReminderDays <= 90)) {
     throw new Error(t("coreErrors.settings.reminderDays"));

@@ -13,7 +13,7 @@ const METHODS: WagePayoutMethod[] = ["cash", "mobile_money", "card"];
 
 type Panel =
   | { kind: "tailor"; tailorId?: number }
-  | { kind: "pay"; tailorId: number }
+  | { kind: "pay" | "advance"; tailorId: number }
   | { kind: "cancel"; tailorId: number; payoutId: number }
   | null;
 
@@ -107,10 +107,11 @@ export function CoutureTailorsPage() {
           <div key={tailor.id} style={{ ...cardStyle, alignItems: "stretch", gap: 8 }}>
             <div style={{ ...rowStyle, justifyContent: "space-between" }}>
               <strong>{tailor.name}{tailor.isActive ? "" : ` (${t("couture.tailors.inactive")})`}</strong>
-              <span>{t("couture.tailors.due", { amount: formatMoney(due) })}</span>
+              <span>{due < 0 ? t("couture.tailors.advanceDue", { amount: formatMoney(-due) }) : t("couture.tailors.due", { amount: formatMoney(due) })}</span>
             </div>
-            {!relay && mine && panel?.kind === "pay" ? (
+            {!relay && mine && (panel?.kind === "pay" || panel?.kind === "advance") ? (
               <div style={rowStyle}>
+                {panel.kind === "advance" && <small style={{ ...muted, flexBasis: "100%" }}>{t("couture.tailors.advanceHint")}</small>}
                 <input style={{ ...control, width: 140 }} type="number" min="0" step="any" aria-label={t("couture.tailors.amount")} value={amount} onChange={(e) => setAmount(e.target.value)} />
                 <select style={{ ...control, width: "auto" }} aria-label={t("couture.orders.method")} value={method} onChange={(e) => setMethod(e.target.value as WagePayoutMethod)}>
                   {METHODS.map((m) => <option key={m} value={m}>{t(`sales.paymentMethods.${m}`)}</option>)}
@@ -119,9 +120,9 @@ export function CoutureTailorsPage() {
                   type="button"
                   style={primaryButtonStyle}
                   disabled={busy || !(Number(amount) > 0)}
-                  onClick={() => user && void run(() => approval.run((granted) => payTailor(db, { tailorId: tailor.id, amount: Number(amount), method, userId: user.id, approval: granted }, permissions)))}
+                  onClick={() => user && void run(() => approval.run((granted) => payTailor(db, { tailorId: tailor.id, kind: panel.kind === "advance" ? "advance" : "wage", amount: Number(amount), method, userId: user.id, approval: granted }, permissions)))}
                 >
-                  {t("couture.tailors.payConfirm")}
+                  {t(panel.kind === "advance" ? "couture.tailors.advanceConfirm" : "couture.tailors.payConfirm")}
                 </button>
                 {cancelButton}
               </div>
@@ -129,6 +130,7 @@ export function CoutureTailorsPage() {
               !relay && (
                 <div style={rowStyle}>
                   {due > 0 && <button type="button" style={primaryButtonStyle} onClick={() => open({ kind: "pay", tailorId: tailor.id })}>{t("couture.tailors.pay")}</button>}
+                  {tailor.isActive && <button type="button" style={secondaryButton} onClick={() => open({ kind: "advance", tailorId: tailor.id })}>{t("couture.tailors.advance")}</button>}
                   <button type="button" style={secondaryButton} onClick={() => open({ kind: "tailor", tailorId: tailor.id })}>{t("couture.tailors.edit")}</button>
                 </div>
               )
@@ -146,7 +148,7 @@ export function CoutureTailorsPage() {
                 {payouts.map((p) => (
                   <div key={p.id} style={{ ...rowStyle, padding: "4px 0" }}>
                     <span style={muted}>
-                      {formatDateTime(p.createdAt)} · {formatMoney(p.amount)} · {t(`sales.paymentMethods.${p.method}`)}
+                      {formatDateTime(p.createdAt)} · {p.kind === "advance" ? `${t("couture.tailors.advanceTag")} · ` : ""}{formatMoney(p.amount)} · {t(`sales.paymentMethods.${p.method}`)}
                       {p.cancelledAt ? ` · ${t("couture.tailors.cancelled", { reason: p.cancelReason })}` : ""}
                     </span>
                     {!relay && !p.cancelledAt && (panel?.kind === "cancel" && panel.payoutId === p.id ? (

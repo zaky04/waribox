@@ -1,4 +1,5 @@
 import { AssistantCard } from "../ai/AssistantCard";
+import { getActivityModule } from "../../modules/registry";
 import { formatAmount, formatMoney } from "../../lib/format";
 import {
   canApproveAnything,
@@ -25,7 +26,7 @@ import {
   type LowStockEntry,
 } from "@gestion-boutique/core";
 import { schema, type Database } from "@gestion-boutique/database";
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { Suspense, useCallback, useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import type { NavTab } from "../../app/Nav";
@@ -131,6 +132,7 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (tab: NavTab) => vo
 
   const [stores, setStores] = useState<Awaited<ReturnType<typeof listStores>>>([]);
   const [multiStoreEnabled, setMultiStoreEnabled] = useState(false);
+  const [sectorType, setSectorType] = useState<string | null>(null);
   // Vide = "Toutes les boutiques" (agrégé) — voir ReportsPage, même logique.
   const [dashboardStoreFilter, setDashboardStoreFilter] = useState("");
 
@@ -139,6 +141,7 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (tab: NavTab) => vo
       const [storeRows, settings] = await Promise.all([listStores(db), getSettings(db)]);
       setStores(storeRows);
       setMultiStoreEnabled(settings.multiStoreEnabled);
+      setSectorType(settings.sectorType);
     })();
   }, [db]);
 
@@ -298,6 +301,8 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (tab: NavTab) => vo
   }).format(new Date());
 
   const recentSales = todaySales.slice(0, 6);
+  const SectorCard = getActivityModule(sectorType)?.DashboardCard;
+  const shortcuts = (getActivityModule(sectorType)?.shortcuts ?? []).filter((s) => hasPermission(user?.permissions ?? {}, s.permission));
 
   return (
     <main style={pageStyle}>
@@ -329,7 +334,29 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (tab: NavTab) => vo
         )}
       </div>
 
+      {shortcuts.length > 0 && onNavigate && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, marginTop: 14 }}>
+          {shortcuts.map(({ labelKey, icon: Icon, target }, i) => (
+            <button
+              key={labelKey}
+              type="button"
+              onClick={() => onNavigate(target)}
+              style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 116, padding: 12, border: "2px solid var(--color-text)", borderRadius: "var(--radius-lg)", background: `var(--tint-${(i % 5) + 1})`, color: "var(--color-text)", fontSize: 19, fontWeight: 700, lineHeight: 1.2, cursor: "pointer" }}
+            >
+              <Icon size={44} />
+              {t(labelKey)}
+            </button>
+          ))}
+        </div>
+      )}
+
       <AssistantCard />
+
+      {SectorCard && (
+        <Suspense fallback={null}>
+          <SectorCard storeId={effectiveStoreId} />
+        </Suspense>
+      )}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, marginTop: 22, alignItems: "flex-start" }}>
         <div style={{ flex: "1 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 22 }}>

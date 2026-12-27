@@ -29,6 +29,7 @@ export const boissonProfiles = sqliteTable("boisson_profiles", {
   crateContainerId: integer("crate_container_id").references(() => boissonContainers.id),
   bottlesPerCrate: integer("bottles_per_crate").notNull().default(0), // 0 = pas de vente au casier
   cratePrice: real("crate_price").notNull().default(0), // prix TTC du casier de boisson, 0 = prix unitaire × contenance
+  coldPrice: real("cold_price").notNull().default(0), // prix TTC d'une bouteille fraîche, 0 = pas de prix frais
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 
@@ -87,4 +88,38 @@ export const boissonSupplierDeposits = sqliteTable("boisson_supplier_deposit_mov
   referenceId: integer("reference_id"),
   createdBy: integer("created_by").references(() => users.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Addition d'une buvette : une table, ou l'ardoise d'un client. Rien ne sort du stock avant l'encaissement (une vente
+// ordinaire) ; une ligne n'est jamais supprimée, elle est annulée avec motif.
+export const boissonTabs = sqliteTable("boisson_tabs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id")
+    .notNull()
+    .references(() => stores.id),
+  kind: text("kind").notNull(), // 'table' | 'ardoise'
+  label: text("label").notNull(),
+  customerId: integer("customer_id").references(() => customers.id),
+  status: text("status").notNull().default("open"), // 'open' | 'paid' | 'cancelled'
+  saleId: integer("sale_id"),
+  cancelReason: text("cancel_reason"),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  closedBy: integer("closed_by").references(() => users.id),
+  closedAt: text("closed_at"),
+});
+
+export const boissonTabLines = sqliteTable("boisson_tab_lines", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  tabId: integer("tab_id")
+    .notNull()
+    .references(() => boissonTabs.id),
+  variantId: integer("variant_id").notNull(),
+  quantity: integer("quantity").notNull(),
+  cold: integer("cold", { mode: "boolean" }).notNull().default(false),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelledBy: integer("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
 });

@@ -1,6 +1,7 @@
 import { formatAmount } from "../../lib/format";
 import {
   DEBT_PAYMENT_METHODS,
+  getConsignmentTotals,
   getDebtPaymentHistory,
   listAllVariants,
   listProducts,
@@ -13,6 +14,7 @@ import {
 import { schema } from "@gestion-boutique/database";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
 import { useDatabase } from "../../app/DatabaseProvider";
 import {
   badgeStyle,
@@ -55,11 +57,14 @@ export function DebtsPage() {
   const [variants, setVariants] = useState<Variant[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [showSettled, setShowSettled] = useState(false);
+  // Ce qui est dû aux déposants (dépôt-vente) se règle sur sa propre page : signalé ici pour ne pas l'oublier.
+  const [consignmentDue, setConsignmentDue] = useState(0);
 
   const [payingId, setPayingId] = useState<number | null>(null);
   const [historyId, setHistoryId] = useState<number | null>(null);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<DebtPaymentMethod>("cash");
+  const [mobileChannel, setMobileChannel] = useState(NO_MOBILE_CHANNEL);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -73,6 +78,7 @@ export function DebtsPage() {
         listAllVariants(db),
         listProducts(db),
       ]);
+    setConsignmentDue((await getConsignmentTotals(db, currentStoreId ?? undefined)).payable);
     setDebts(debtRows);
     setSuppliers(supplierRows);
     setPurchases(purchaseRows);
@@ -127,7 +133,7 @@ export function DebtsPage() {
 
     setSaving(true);
     try {
-      await approval.run((a) => recordDebtPayment(db, { debtId: debt.id, amount: value, method, userId: user.id, approval: a }, user.permissions));
+      await approval.run((a) => recordDebtPayment(db, { debtId: debt.id, amount: value, method, mobile: toMobileChannel(method, mobileChannel), userId: user.id, approval: a }, user.permissions));
       setPayingId(null);
       setAmount("");
       await refresh();
@@ -154,6 +160,8 @@ export function DebtsPage() {
           {showSettled ? t("debts.hideSettled") : t("debts.showSettled")}
         </button>
       </div>
+
+      {consignmentDue > 0 && <p>{t("consignment.debtsNotice", { amount: formatAmount(consignmentDue) })}</p>}
 
       <div className="table-scroll">
         <table style={tableStyle}>
@@ -224,6 +232,7 @@ export function DebtsPage() {
                             </option>
                           ))}
                         </select>
+                        <MobileAccountField method={method} value={mobileChannel} onChange={setMobileChannel} />
                         <button
                           style={{ ...primaryButtonStyle, padding: "6px 12px", fontSize: 14 }}
                           onClick={() => handleSubmit(debt)}

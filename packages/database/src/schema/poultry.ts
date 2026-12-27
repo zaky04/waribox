@@ -31,10 +31,10 @@ export const poultryFlocks = sqliteTable("poultry_flocks", {
 export const poultryOperations = sqliteTable("poultry_operations", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   flockId: integer("flock_id").notNull(),
-  // 'chicks' | 'feed' | 'care' | 'mortality' | 'eggs' | 'birds' | 'expense'.
+  // 'chicks' | 'feed' | 'care' | 'mortality' | 'eggs' | 'birds' | 'expense' | 'weighing'.
   type: text("type").notNull(),
   day: text("day").notNull(),
-  // Sujets morts ou sortis.
+  // Sujets morts, sortis ou pesés.
   heads: integer("heads").notNull().default(0),
   eggs: integer("eggs").notNull().default(0),
   broken: integer("broken").notNull().default(0),
@@ -44,6 +44,10 @@ export const poultryOperations = sqliteTable("poultry_operations", {
   // Intrants : coût apporté à la bande. Œufs et volailles : coût emporté vers le stock. Dépense : montant rattaché.
   cost: real("cost").notNull().default(0),
   stockBatchId: integer("stock_batch_id"),
+  // Saisies d'un même ramassage à plusieurs calibres (identifiant de la première).
+  groupId: integer("group_id"),
+  // Aliment : kg distribués ; pesée : poids total de l'échantillon ; sortie : poids vif total (null = non saisi).
+  weightKg: real("weight_kg"),
   expenseId: integer("expense_id"),
   note: text("note"),
   createdBy: integer("created_by"),
@@ -51,4 +55,25 @@ export const poultryOperations = sqliteTable("poultry_operations", {
   cancelledAt: text("cancelled_at"),
   cancelReason: text("cancel_reason"),
   cancelledBy: integer("cancelled_by"),
+});
+
+// Calibres d'œufs d'une bande (aucune ligne = le seul produit `egg_variant_id`).
+export const poultryEggProducts = sqliteTable("poultry_egg_products", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  flockId: integer("flock_id").notNull(),
+  variantId: integer("variant_id").notNull(),
+});
+
+// Calendrier de vaccination et de soins, saisi par l'éleveur.
+export const poultrySchedule = sqliteTable("poultry_schedule", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  flockId: integer("flock_id").notNull(),
+  name: text("name").notNull(),
+  dueDay: text("due_day").notNull(),
+  note: text("note"),
+  doneDay: text("done_day"),
+  doneBy: integer("done_by"),
+  cancelledAt: text("cancelled_at"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });

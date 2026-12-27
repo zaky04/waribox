@@ -3,6 +3,7 @@ import { schema, withTransaction } from "@gestion-boutique/database";
 import { getCurrency, t } from "@gestion-boutique/i18n";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { inChunks } from "../../domain/periodReads";
+import { sizeLabel, variantDisplayName } from "../../domain/variantGrid";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertValidAmount } from "../../domain/validation";
@@ -32,10 +33,27 @@ export interface SalonServiceEntry {
   price: number;
   taxRate: number | null;
   durationMinutes: number;
+  /** Tarif d'un gabarit de véhicule (lavage) : « Berline »… ; absent = la prestation elle-même. */
+  sizeName?: string;
+  /** Faux = tarif retiré, encore porté par d'anciens tickets. */
+  isActive: boolean;
+}
+
+// Variante qui n'est qu'un autre tarif d'une prestation (gabarit) : elle en suit la fiche de produits et les taux.
+export type ServiceBaseResolver = (db: Database, variantId: number) => Promise<number | null>;
+
+let serviceBase: ServiceBaseResolver = async () => null;
+
+export function registerServiceBase(resolver: ServiceBaseResolver): void {
+  serviceBase = resolver;
+}
+
+export function getServiceBase(db: Database, variantId: number): Promise<number | null> {
+  return serviceBase(db, variantId);
 }
 
 /** Catalogue des prestations, par nom. */
-export async function listSalonServices(db: Database): Promise<SalonServiceEntry[]> {
+export async function listSalonServices(db: Database, options: { includeRetired?: boolean } = {}): Promise<SalonServiceEntry[]> {
   const rows = await db
     .select({
       variantId: schema.salonServices.variantId,
@@ -45,6 +63,8 @@ export async function listSalonServices(db: Database): Promise<SalonServiceEntry
       priceOverride: schema.productVariants.priceOverride,
       taxRate: schema.products.taxRate,
       isActive: schema.products.isActive,
+      variantActive: schema.productVariants.isActive,
+      attributes: schema.productVariants.attributes,
       durationMinutes: schema.salonServices.durationMinutes,
     })
     .from(schema.salonServices)
@@ -52,11 +72,13 @@ export async function listSalonServices(db: Database): Promise<SalonServiceEntry
     .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
     .orderBy(asc(schema.products.name), asc(schema.salonServices.id));
   return rows
-    .filter((r) => r.isActive)
+    .filter((r) => r.isActive && (r.variantActive || options.includeRetired))
     .map((r) => ({
       variantId: r.variantId,
       productId: r.productId,
-      name: r.name,
+      name: variantDisplayName({ attributes: r.attributes }, r.name),
+      sizeName: sizeLabel(r.attributes) || undefined,
+      isActive: r.variantActive,
       price: r.priceOverride ?? r.salePrice,
       taxRate: r.taxRate,
       durationMinutes: r.durationMinutes,
@@ -106,15 +128,20 @@ export async function updateSalonService(db: Database, input: UpdateSalonService
   if (!name) throw new Error(t("salon.errors.name"));
   assertDuration(input.durationMinutes);
   const service = await db
-    .select({ productId: schema.productVariants.productId })
+    .select({ productId: schema.productVariants.productId, attributes: schema.productVariants.attributes })
     .from(schema.salonServices)
     .innerJoin(schema.productVariants, eq(schema.productVariants.id, schema.salonServices.variantId))
     .where(eq(schema.salonServices.variantId, input.variantId))
     .get();
-  if (!service) throw new Error(t("salon.errors.notAService"));
+  // Un tarif par gabarit se corrige avec les gabarits : ici on changerait le prix de la prestation entière.
+  if (!service || sizeLabel(service.attributes)) throw new Error(t("salon.errors.notAService"));
   // Le produit d'abord : un changement de prix refusé ne doit rien modifier.
   await updateProduct(db, service.productId, { name, salePrice: input.price, updatedBy: input.userId, approval: input.approval }, actingPermissions);
-  await db.update(schema.salonServices).set({ durationMinutes: input.durationMinutes }).where(eq(schema.salonServices.variantId, input.variantId));
+  const variants = await db.select({ id: schema.productVariants.id }).from(schema.productVariants).where(eq(schema.productVariants.productId, service.productId));
+  await db
+    .update(schema.salonServices)
+    .set({ durationMinutes: input.durationMinutes })
+    .where(inArray(schema.salonServices.variantId, variants.map((v) => v.id)));
 }
 
 // ——— Employés et taux de commission (droit `manage_expenses` : ce sont des sommes à verser) ———
@@ -197,11 +224,17 @@ export async function setCommissionRule(db: Database, input: SetCommissionRuleIn
 
 /** Commission d'un employé pour une prestation : son exception, sinon sa commission par défaut. */
 export async function commissionOf(db: Database, staff: SalonStaff, variantId: number, base: number, quantity: number): Promise<number> {
-  const rule = await db
-    .select()
-    .from(schema.salonCommissionRules)
-    .where(and(eq(schema.salonCommissionRules.staffId, staff.id), eq(schema.salonCommissionRules.variantId, variantId)))
-    .get();
+  const ruleFor = (id: number) =>
+    db
+      .select()
+      .from(schema.salonCommissionRules)
+      .where(and(eq(schema.salonCommissionRules.staffId, staff.id), eq(schema.salonCommissionRules.variantId, id)))
+      .get();
+  let rule = await ruleFor(variantId);
+  if (!rule) {
+    const base = await getServiceBase(db, variantId);
+    if (base != null) rule = await ruleFor(base);
+  }
   const rate = rule ?? { kind: staff.commissionKind, value: staff.commissionValue };
   return commissionFor({ kind: rate.kind as CommissionKind, value: rate.value }, base, quantity, getCurrency().decimals);
 }

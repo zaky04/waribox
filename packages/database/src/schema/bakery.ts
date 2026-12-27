@@ -78,6 +78,10 @@ export const bakeryProductions = sqliteTable("bakery_productions", {
   // Fournée d'un intermédiaire déclenchée automatiquement par la fournée parente (NULL = fournée demandée).
   parentProductionId: integer("parent_production_id"),
   note: text("note"),
+  // Fournée FAITE annulée (erreur de saisie) : stock repris, ligne gardée avec son motif.
+  cancelledAt: text("cancelled_at"),
+  cancelledBy: integer("cancelled_by"),
+  cancelReason: text("cancel_reason"),
   createdBy: integer("created_by").references(() => users.id),
   doneBy: integer("done_by").references(() => users.id),
   doneAt: text("done_at"),
@@ -111,5 +115,39 @@ export const bakeryOrders = sqliteTable("bakery_orders", {
   createdBy: integer("created_by").references(() => users.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   closedBy: integer("closed_by").references(() => users.id),
+  // Motif obligatoire d'une annulation (NULL : commande en attente, remise, ou annulée avant la migration 95).
+  cancelReason: text("cancel_reason"),
   closedAt: text("closed_at"),
+});
+
+// Ce qu'une commande spéciale consomme : sorti du stock à la remise (son coût entre dans les marges).
+export const bakeryOrderItems = sqliteTable("bakery_order_items", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  orderId: integer("order_id").notNull(),
+  variantId: integer("variant_id")
+    .notNull()
+    .references(() => productVariants.id),
+  quantity: real("quantity").notNull(),
+});
+
+// Revendeur / dépôt de pain : un client du cœur avec sa commission (remise sur le prix public) et, au besoin, un prix
+// convenu par produit. Ses livraisons sont des ventes ordinaires (à crédit), ses invendus des remboursements.
+export const bakeryResellers = sqliteTable("bakery_resellers", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  customerId: integer("customer_id")
+    .notNull()
+    .unique()
+    .references(() => customers.id),
+  discountPercent: real("discount_percent").notNull().default(0),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const bakeryResellerPrices = sqliteTable("bakery_reseller_prices", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  resellerId: integer("reseller_id").notNull(),
+  variantId: integer("variant_id")
+    .notNull()
+    .references(() => productVariants.id),
+  price: real("price").notNull(),
 });

@@ -33,6 +33,12 @@ export const products = sqliteTable("products", {
   laboratory: text("laboratory"),
   // Délivrance sur ordonnance : la vente exige alors une référence d'ordonnance.
   requiresPrescription: integer("requires_prescription", { mode: "boolean" }).notNull().default(false),
+  // Pharmacie : en pharmacie tout produit est traité comme un médicament, sauf coché « pas un médicament ».
+  notMedicine: integer("not_medicine", { mode: "boolean" }).notNull().default(false),
+  // Inscrit au registre des stupéfiants : choix du pharmacien, aucune liste fournie. `controlledSince` n'est jamais
+  // effacé, pour que décocher ne fasse pas disparaître l'historique du registre.
+  isControlled: integer("is_controlled", { mode: "boolean" }).notNull().default(false),
+  controlledSince: text("controlled_since"),
   // Vignette du produit (URL de données data:image/…, réduite par l'interface) : montrée sur les tuiles de la
   // caisse simplifiée. NULL = pas de photo (la tuile garde son monogramme coloré).
   imageDataUrl: text("image_data_url"),

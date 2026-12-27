@@ -14,7 +14,8 @@ import { enqueueAlert } from "../../services/AlertService";
 import { getSettings } from "../../services/SettingsService";
 import { getCustomerLoan, listCustomerLoans } from "./GasLoanService";
 import { listGasPark, type GasParkRow } from "./GasParkService";
-import { getMobileTotals, getTwoCashView } from "./GasTreasuryService";
+import { getMobileTotals } from "./GasMobileAccounts";
+import { getTwoCashView } from "./GasTreasuryService";
 import { getProvision, monthBounds } from "./GasPayrollService";
 
 // Audits et indicateurs d'un dépôt de gaz (lot 5). Règles décidées avec le propriétaire :
@@ -194,7 +195,8 @@ async function dailyChecks(db: Database, storeId: number, day: string, today: st
 
   // Tournées (lot 2) : toutes doivent être clôturées ; les écarts de clôture du jour sont relevés
   const openTours = await db.select({ id: schema.gasTours.id }).from(schema.gasTours).where(and(eq(schema.gasTours.storeId, storeId), eq(schema.gasTours.status, "open"), lte(schema.gasTours.createdAt, to)));
-  const closedTours = await db.select().from(schema.gasTours).where(and(eq(schema.gasTours.storeId, storeId), gte(schema.gasTours.closedAt, from), lte(schema.gasTours.closedAt, to)));
+  const closedAt = sql<string>`datetime(${schema.gasTours.closedAt})`; // écrit en ISO, comme les livraisons
+  const closedTours = await db.select().from(schema.gasTours).where(and(eq(schema.gasTours.storeId, storeId), gte(closedAt, from), lte(closedAt, to)));
   if (openTours.length > 0) checks.push({ code: "toursOpen", status: past ? "danger" : "warning", values: { count: openTours.length } });
   const gaps = closedTours.reduce((n, tour) => n + tour.gapFull + tour.gapEmpty, 0);
   if (gaps > 0) checks.push({ code: "toursGap", status: "danger", values: { count: gaps, tours: closedTours.length } });
@@ -238,10 +240,12 @@ async function weeklyChecks(db: Database, storeId: number, fromDay: string, toDa
     .from(schema.expenses)
     .where(and(eq(schema.expenses.storeId, storeId), gte(schema.expenses.expenseDate, fromDay), lte(schema.expenses.expenseDate, toDay)));
   const fuel = roundMoney(expenses.filter((e) => FUEL_CATEGORY.test(e.category)).reduce((n, e) => n + e.amount, 0));
+  // `delivered_at` est en ISO (« 2026-01-04T… »), les bornes au format SQL : sans `datetime`, le dernier jour serait exclu.
+  const deliveredAt = sql<string>`datetime(${schema.gasDeliveries.deliveredAt})`;
   const deliveries = await db
     .select({ items: schema.gasDeliveries.items })
     .from(schema.gasDeliveries)
-    .where(and(eq(schema.gasDeliveries.storeId, storeId), eq(schema.gasDeliveries.status, "delivered"), gte(schema.gasDeliveries.deliveredAt, from), lte(schema.gasDeliveries.deliveredAt, to)));
+    .where(and(eq(schema.gasDeliveries.storeId, storeId), eq(schema.gasDeliveries.status, "delivered"), gte(deliveredAt, from), lte(deliveredAt, to)));
   const delivered = deliveries.reduce((n, d) => n + (JSON.parse(d.items) as { quantity: number }[]).reduce((q, i) => q + Number(i.quantity || 0), 0), 0);
   if (fuel > 0 && delivered === 0) checks.push({ code: "fuelNoDelivery", status: "warning", values: { amount: fuel } });
   else if (fuel > 0) {

@@ -7,7 +7,8 @@ import { registerPaymentKind } from "../../domain/paymentKinds";
 import { registerAccountantSection } from "../../services/accountantExtensions";
 import { registerBalanceLiability } from "../../services/balanceExtensions";
 import { registerTreasuryEntries } from "../../services/journalExtensions";
-import { registerIngredientSource, registerSaleExtension, registerSalePrepayment, registerStockExemption } from "../../services/saleExtensions";
+import { registerIngredientSource, registerSaleCostSource, registerSaleExtension, registerSalePrepayment, registerStockExemption } from "../../services/saleExtensions";
+import { consumeStockFefo, ensureLocationsForStore, getSellableQuantity } from "../../services/StockService";
 import { inChunks } from "../../domain/periodReads";
 import { localDateTime } from "../../services/AccountantExportService";
 
@@ -20,7 +21,12 @@ export const BAKERY_DEPOSIT_REFUND_KIND = "bakery_order_refund";
 export interface BakeryOrderSaleData {
   orderId: number;
   outcome: "delivered" | "kept";
+  /** Motif de l'annulation (acompte conservé). */
+  reason?: string;
 }
+
+/** Mouvements de stock des ingrédients d'une commande remise (`reference_id` = la vente). */
+export const BAKERY_ORDER_PARTS = "bakery_order_parts";
 
 // L'acompte entre en caisse sans être du chiffre d'affaires ; le rendre le fait sortir.
 registerPaymentKind({ referenceType: BAKERY_DEPOSIT_KIND, drawer: 1, cashFlow: "in" });
@@ -52,6 +58,51 @@ registerSalePrepayment(BAKERY_MODULE_ID, {
   },
 });
 
+// Sort les ingrédients d'une commande remise : réserve puis surface, lots frais seulement. Jamais bloquant (un gâteau
+// prêt se remet même si le stock saisi est faux) : le manque passe en solde négatif de la réserve, sans lot.
+async function consumeOrderIngredients(db: Database, order: { id: number; storeId: number; number: string }, saleId: number, userId: number) {
+  const items = await db.select().from(schema.bakeryOrderItems).where(eq(schema.bakeryOrderItems.orderId, order.id)).orderBy(asc(schema.bakeryOrderItems.id));
+  if (items.length === 0) return;
+  const locations = await ensureLocationsForStore(db, order.storeId);
+  const out = { movementType: "adjustment" as const, referenceType: BAKERY_ORDER_PARTS, referenceId: saleId, userId, note: order.number, includeExpired: false };
+  for (const item of items) {
+    let remaining = item.quantity;
+    for (const locationId of [locations.reserve, locations.surface_vente]) {
+      const take = Math.min(remaining, (await getSellableQuantity(db, item.variantId, locationId)).sellable);
+      if (take <= 0) continue;
+      await consumeStockFefo(db, { ...out, variantId: item.variantId, locationId, quantity: take });
+      remaining = Math.round((remaining - take) * 1000) / 1000;
+    }
+    if (remaining > 0) await consumeStockFefo(db, { ...out, variantId: item.variantId, locationId: locations.reserve, quantity: remaining });
+  }
+}
+
+// Coût des ingrédients, rattaché à la vente de la commande (marges et compte de résultat).
+registerSaleCostSource(BAKERY_MODULE_ID, async (db, saleIds) => {
+  const movements = await inChunks(saleIds, (ids) =>
+    db.select().from(schema.stockMovements).where(and(eq(schema.stockMovements.referenceType, BAKERY_ORDER_PARTS), inArray(schema.stockMovements.referenceId, ids))),
+  );
+  if (movements.length === 0) return [];
+  const sold = (await db.select({ variantId: schema.businessSettings.bakeryOrderVariantId }).from(schema.businessSettings).get())!.variantId!;
+  const batches = await inChunks([...new Set(movements.map((m) => m.batchId).filter((id): id is number => id != null))], (ids) =>
+    db.select().from(schema.stockBatches).where(inArray(schema.stockBatches.id, ids)),
+  );
+  const batchCost = new Map(batches.map((b) => [b.id, b.unitCost] as const));
+  const prices = await inChunks([...new Set(movements.map((m) => m.variantId))], (ids) =>
+    db
+      .select({ variantId: schema.productVariants.id, price: schema.products.purchasePrice })
+      .from(schema.productVariants)
+      .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+      .where(inArray(schema.productVariants.id, ids)),
+  );
+  const priceOf = new Map(prices.map((p) => [p.variantId, p.price] as const));
+  return movements.map((m) => ({
+    saleId: m.referenceId!,
+    variantId: sold,
+    cost: -m.quantityDelta * ((m.batchId != null ? batchCost.get(m.batchId) : undefined) ?? priceOf.get(m.variantId) ?? 0),
+  }));
+});
+
 // Dans la transaction de la vente : la commande est relue, la vente doit lui correspondre exactement, puis elle est close.
 registerSaleExtension(BAKERY_MODULE_ID, async (ctx) => {
   const data = ctx.data as BakeryOrderSaleData;
@@ -66,11 +117,13 @@ registerSaleExtension(BAKERY_MODULE_ID, async (ctx) => {
     ctx.items[0]!.quantity === 1 &&
     Math.abs((sale?.total ?? NaN) - expected) < 0.005;
   if (!matches) throw new Error(t("bakery.orders.errors.saleMismatch"));
+  if (data.outcome === "delivered") await consumeOrderIngredients(ctx.db, order, ctx.saleId, ctx.userId);
   await ctx.db
     .update(schema.bakeryOrders)
     .set({
       status: data.outcome === "delivered" ? "delivered" : "cancelled",
       depositOutcome: data.outcome === "kept" ? "kept" : null,
+      cancelReason: data.outcome === "kept" ? (data.reason ?? null) : null,
       saleId: ctx.saleId,
       closedBy: ctx.userId,
       closedAt: sql`CURRENT_TIMESTAMP`,
@@ -79,12 +132,20 @@ registerSaleExtension(BAKERY_MODULE_ID, async (ctx) => {
     .run();
 });
 
-// Au bilan, l'acompte d'une commande pas encore remise (ni annulée) à la date est dû au client.
+// Au bilan, l'acompte d'une commande pas encore remise (ni annulée) à la date est dû au client. Lu dans les paiements :
+// un acompte ajouté après la date ne compte pas à cette date.
 registerBalanceLiability(BAKERY_MODULE_ID, async ({ db, utcTo }) => {
   const row = await db
-    .select({ amount: sql<number>`COALESCE(SUM(${schema.bakeryOrders.deposit}), 0)` })
-    .from(schema.bakeryOrders)
-    .where(and(lte(schema.bakeryOrders.createdAt, utcTo), or(isNull(schema.bakeryOrders.closedAt), gt(schema.bakeryOrders.closedAt, utcTo))))
+    .select({ amount: sql<number>`COALESCE(SUM(${schema.payments.amount}), 0)` })
+    .from(schema.payments)
+    .innerJoin(schema.bakeryOrders, eq(schema.bakeryOrders.id, schema.payments.referenceId))
+    .where(
+      and(
+        eq(schema.payments.referenceType, BAKERY_DEPOSIT_KIND),
+        lte(schema.payments.createdAt, utcTo),
+        or(isNull(schema.bakeryOrders.closedAt), gt(schema.bakeryOrders.closedAt, utcTo)),
+      ),
+    )
     .get();
   const amount = roundMoney(Number(row?.amount ?? 0));
   return amount === 0 ? null : { label: t("bakery.orders.balanceLiability"), amount };

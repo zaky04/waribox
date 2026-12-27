@@ -10,7 +10,7 @@ import { logAction } from "./AuditService";
 import { checkApproval, checkCreditApproval, verifyApprovalInput, type ApprovalInput } from "./ApprovalService";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { findOrCreateCustomerByNameAndPhone } from "./CustomersService";
-import { earnPoints } from "./LoyaltyService";
+import { earnPoints, reverseServiceOrderPoints } from "./LoyaltyService";
 import { getSettings } from "./SettingsService";
 import { byId, inChunks } from "../domain/periodReads";
 import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../domain/localDay";
@@ -92,9 +92,20 @@ function computeTaxAmount(grossTtc: number, taxRate: number): number {
   return grossTtc * (taxRate / (100 + taxRate));
 }
 
+const serviceName = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").trim().replace(/\s+/g, " ").toLowerCase();
+
+// Prix de référence d'une ligne saisie à la main qui porte le nom d'un tarif actif : sinon il suffisait de taper
+// « Chemise » au lieu de choisir le tarif pour fixer son prix sans approbation. Plusieurs tarifs du même nom : le
+// moins cher. Aucun tarif de ce nom = saisie libre.
+export function findNamedTariffPrice(description: string, tariffs: { name: string; price: number; isActive: boolean }[]): number | null {
+  const wanted = serviceName(description);
+  const prices = tariffs.filter((r) => r.isActive && serviceName(r.name) === wanted).map((r) => r.price);
+  return prices.length > 0 ? Math.min(...prices) : null;
+}
+
 // Part de réduction d'un ticket qui exige l'approbation du propriétaire : pour une
-// ligne issue d'un tarif, la baisse sous le tarif ; pour toute ligne, la remise
-// saisie. Une ligne manuelle (sans tarif) n'a pas de prix de référence, seule sa
+// ligne issue d'un tarif (ou qui en porte le nom), la baisse sous le tarif ; pour toute ligne, la remise
+// saisie. Une autre ligne manuelle n'a pas de prix de référence, seule sa
 // remise compte.
 export function computeTicketUnauthorizedDiscount(
   items: { quantity: number; unitPrice: number; discount?: number; tariffPrice?: number | null }[],
@@ -327,7 +338,7 @@ async function createTicketInTransaction(
   const tariffRows = await db.select().from(schema.serviceTariffs);
   const tariffById = new Map(tariffRows.map((r) => [r.id, r] as const));
   const tariffPriceOf = (item: ServiceOrderItemInput): number | null => {
-    if (item.tariffId == null) return null;
+    if (item.tariffId == null) return findNamedTariffPrice(item.description, tariffRows);
     const tariff = tariffById.get(item.tariffId);
     if (!tariff) throw new Error(t("coreErrors.serviceTariffs.notFound"));
     return tariff.price;
@@ -443,7 +454,7 @@ async function createTicketInTransaction(
 
   if (customerId) {
     const ratio = (await getSettings(db)).loyaltyPointsRatio;
-    await earnPoints(db, { customerId, amount: total, saleId: order.id, ratio });
+    await earnPoints(db, { customerId, amount: total, serviceOrderId: order.id, ratio });
   }
 
   await logAction(db, {
@@ -892,6 +903,16 @@ async function updateItemInTransaction(
   const totalAfter = roundMoney(allBefore.reduce((sum, i) => sum + (i.id === itemId ? total : i.total), 0));
   const decrease = roundMoney(totalBefore - totalAfter);
   let approvedBy: number | null = null;
+  // Un prix baissé après la saisie est une remise, encaissé ou non : sous le tarif (ligne tarifée ou du même nom),
+  // ou sous le prix déjà inscrit (ligne libre) ; une remise ajoutée compte aussi.
+  const reference = current.tariffPrice ?? findNamedTariffPrice(merged.description, await db.select().from(schema.serviceTariffs));
+  const reductionOf = (line: { quantity: number; unitPrice: number; discount?: number }) =>
+    computeTicketUnauthorizedDiscount([{ quantity: line.quantity, unitPrice: line.unitPrice, discount: line.discount, tariffPrice: reference }]);
+  let reduction = roundMoney(reductionOf(merged) - reductionOf(current));
+  if (reference == null && merged.unitPrice < current.unitPrice) reduction = roundMoney(reduction + merged.quantity * (current.unitPrice - merged.unitPrice));
+  if (reduction > 0.01) {
+    approvedBy = await checkApproval(db, { kind: "discount", amount: reduction, userId, actingPermissions, verifiedApproverId });
+  }
   if (decrease > 0.01) {
     const hasMoney = (await getPaidTotal(db, current.serviceOrderId)) > 0 || (await getServiceOrderOpenBalance(db, current.serviceOrderId)) > 0;
     if (hasMoney) {
@@ -1018,6 +1039,7 @@ async function cancelTicketInTransaction(
     .update(schema.customerCredits)
     .set({ remainingBalance: 0, status: "settled" })
     .where(eq(schema.customerCredits.serviceOrderId, order.id));
+  const pointsReversed = await reverseServiceOrderPoints(db, order.id);
   await db
     .update(schema.serviceOrders)
     .set({ cancelledAt, cancelReason: reason, cancelledBy: userId })
@@ -1027,7 +1049,7 @@ async function cancelTicketInTransaction(
     action: "cancel_service_order",
     entity: "service_order",
     entityId: order.id,
-    metadata: { number: order.number, total: order.total, refunded: paid, reason, approvedBy: approver },
+    metadata: { number: order.number, total: order.total, refunded: paid, reason, approvedBy: approver, ...(pointsReversed > 0 ? { pointsReversed } : {}) },
   });
   return { orderSyncId: order.syncId!, cancelledAt, refundSyncId };
 }

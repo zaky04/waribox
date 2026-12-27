@@ -12,6 +12,7 @@ import { getTaxCollected } from "./ReportsService";
 // getTaxCollected et le résumé du jour ont été réécrits pour filtrer en SQL au lieu de relire des tables entières.
 // Ce test compare leur sortie, sur un jeu de données varié, à un instantané pris avec l'ANCIENNE implémentation :
 //   CAPTURE_READS=1 pnpm --filter @gestion-boutique/core exec vitest run src/services/TaxAndDailyReads.test.ts
+// Recapturé le 2026-12-26 : la TVA et le chiffre taxable comptent désormais les tickets de service.
 const SNAPSHOT = join(__dirname, "TaxAndDailyReads.snapshot.json");
 const d = (day: string, time = "10:00:00") => `${day} ${time}`;
 

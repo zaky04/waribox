@@ -6,6 +6,7 @@ import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { DEFAULT_LOCATIONS, type DefaultLocationKey } from "../domain/stock";
 import { computeSellableQuantity, deductUntrackedExits, isExpired, selectBatchesForConsumption, todayISO } from "../domain/expiry";
 import { breakdownUnitCost } from "../domain/pharmacy";
+import { getModuleExpiryRequiredVariants } from "./saleExtensions";
 import { requirePermission, type PermissionSet } from "../domain/permissions";
 import { buildApprovalRequestCreatedEvent, createApprovalRequest, describeVariant, requireApproval, requireApprovalDeferrable, type ApprovalInput } from "./ApprovalService";
 import { logAction } from "./AuditService";
@@ -111,7 +112,7 @@ export async function recordMovement(db: Database, input: RecordMovementInput) {
 }
 
 // Solde d'une variante à un emplacement (somme du grand livre).
-async function getLocationBalance(db: Database, variantId: number, locationId: number): Promise<number> {
+export async function getLocationBalance(db: Database, variantId: number, locationId: number): Promise<number> {
   const row = await db
     .select({ total: sql<number>`COALESCE(SUM(${schema.stockMovements.quantityDelta}), 0)` })
     .from(schema.stockMovements)
@@ -134,7 +135,7 @@ export async function valueAtCost(db: Database, variantId: number, quantity: num
 
 // Valeur de ce qu’une perte va sortir : les lots dans l’ordre où elle les consomme (périmés compris), chacun à son coût ;
 // à défaut de coût sur le lot, et pour le reliquat sans lot, le prix d’achat de la fiche.
-async function lossValueAtLotCost(db: Database, variantId: number, locationId: number, quantity: number): Promise<number> {
+export async function lossValueAtLotCost(db: Database, variantId: number, locationId: number, quantity: number): Promise<number> {
   const unit = await valueAtCost(db, variantId, 1);
   const batches = await db
     .select()
@@ -484,6 +485,23 @@ export interface CreateBatchInput {
   syncId?: string;
 }
 
+/** Variantes qui n'entrent pas en stock sans date de péremption (produit suivi, ou règle d'un module) → nom. */
+export async function getExpiryRequiredVariants(db: Database, variantIds: number[]): Promise<Map<number, string>> {
+  const ids = [...new Set(variantIds)];
+  const fromModules = await getModuleExpiryRequiredVariants(db, ids);
+  const required = new Map<number, string>();
+  for (const variantId of ids) {
+    const row = await db
+      .select({ name: schema.products.name, trackExpiry: schema.products.trackExpiry })
+      .from(schema.productVariants)
+      .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+      .where(eq(schema.productVariants.id, variantId))
+      .get();
+    if (row && (row.trackExpiry || fromModules.has(variantId))) required.set(variantId, row.name);
+  }
+  return required;
+}
+
 export async function createBatch(db: Database, input: CreateBatchInput) {
   return db
     .insert(schema.stockBatches)
@@ -519,6 +537,10 @@ export async function addManualStockEntry(
   requirePermission(actingPermissions, "manage_stock");
   if (input.quantity <= 0) throw new Error(t("coreErrors.stock.quantityPositive"));
   if (!input.note.trim()) throw new Error(t("coreErrors.stock.noteRequired"));
+  // Règle d'un module (médicament en pharmacie) : pas d'entrée en stock sans date de péremption.
+  if (!input.expiryDate && (await getModuleExpiryRequiredVariants(db, [input.variantId])).size > 0) {
+    throw new Error(t("coreErrors.pharmacy.expiryRequired", { product: await describeVariant(db, input.variantId) }));
+  }
   const value = await valueAtCost(db, input.variantId, input.quantity);
   // Entrée sous le mode « à valider ensuite » : appliquée tout de suite, la demande
   // sert au propriétaire à la valider (ou la contester) après coup.

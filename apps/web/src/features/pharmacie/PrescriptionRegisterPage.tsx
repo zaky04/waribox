@@ -5,6 +5,7 @@ import { useDatabase } from "../../app/DatabaseProvider";
 import { cardStyle, inputStyle, pageStyle, tdStyle, thStyle } from "../../components/sharedStyles";
 import { formatDateTime } from "../../lib/dateTime";
 import { useAuth } from "../auth/useAuth";
+import { PrescriptionValidityCard } from "./PrescriptionValidityCard";
 
 /** « AAAA-MM-JJ » affiché dans la langue choisie, sans passer par un fuseau. */
 function formatDay(day: string | null, language: string): string {
@@ -43,6 +44,7 @@ export function PrescriptionRegisterPage() {
   return (
     <div style={pageStyle}>
       <h2>{t("pharmacy.register.title")}</h2>
+      <PrescriptionValidityCard />
       <div style={{ ...cardStyle, display: "flex", flexWrap: "wrap", gap: 12 }}>
         <label>
           {t("pharmacy.register.from")}

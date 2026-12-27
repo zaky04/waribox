@@ -12,7 +12,7 @@ import { requireApproval, type ApprovalInput } from "../../services/ApprovalServ
 import { insertExpenseInTransaction } from "../../services/ExpensesService";
 import { registerExpenseLock } from "../../services/expenseLocks";
 import { registerAccruedCharges } from "../../services/accruedChargeExtensions";
-import { registerBalanceLiability } from "../../services/balanceExtensions";
+import { registerBalanceAsset, registerBalanceLiability } from "../../services/balanceExtensions";
 import { emitSyncEvent } from "../../sync/syncEvents";
 import { COUTURE_MODULE_ID } from "./CoutureExtensions";
 
@@ -132,6 +132,8 @@ export async function listTailorStatements(db: Database, storeId: number, acting
 
 export interface PayTailorInput {
   tailorId: number;
+  /** « advance » : argent remis avant d'avoir été gagné, retenu ensuite sur la paie à la pièce. */
+  kind?: "wage" | "advance";
   amount: number;
   method: WagePayoutMethod;
   userId: number;
@@ -143,20 +145,22 @@ export async function payTailor(db: Database, input: PayTailorInput, actingPermi
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_expenses");
   assertValidAmount(input.amount);
+  const kind = input.kind === "advance" ? "advance" : "wage";
   // Hors transaction : un PIN refusé doit laisser son compteur d'essais.
   const approvedBy = await requireApproval(db, { kind: "expense", amount: input.amount, userId: input.userId, actingPermissions, approval: input.approval });
   const { payout, event } = await withTransaction(async () => {
     const tailor = await db.select().from(schema.coutureTailors).where(eq(schema.coutureTailors.id, input.tailorId)).get();
     if (!tailor) throw new Error(t("couture.errors.tailorMissing"));
     const due = await dueAmount(db, tailor.id);
-    if (input.amount > due + 1e-9) throw new Error(t("couture.errors.payTooMuch", { due }));
+    // Une avance est déduite du solde : le dû devient négatif et les pièces suivantes la remboursent.
+    if (kind === "wage" && input.amount > due + 1e-9) throw new Error(t("couture.errors.payTooMuch", { due: Math.max(0, due) }));
     const { expense, event } = await insertExpenseInTransaction(
       db,
       {
         category: COUTURE_WAGE_EXPENSE_CATEGORY,
         amount: input.amount,
         expenseDate: todayISO(),
-        note: t("couture.tailors.expenseNote", { name: tailor.name }),
+        note: t(kind === "advance" ? "couture.tailors.advanceNote" : "couture.tailors.expenseNote", { name: tailor.name }),
         paymentMethod: input.method,
         userId: input.userId,
         storeId: tailor.storeId,
@@ -170,6 +174,7 @@ export async function payTailor(db: Database, input: PayTailorInput, actingPermi
         tailorId: tailor.id,
         amount: input.amount,
         method: input.method,
+        kind,
         expenseId: expense.id,
         createdBy: input.userId,
       })
@@ -177,7 +182,7 @@ export async function payTailor(db: Database, input: PayTailorInput, actingPermi
       .get();
     await logAction(db, {
       userId: input.userId,
-      action: "pay_tailor",
+      action: kind === "advance" ? "pay_tailor_advance" : "pay_tailor",
       entity: "couture_tailor_payout",
       entityId: payout.id,
       metadata: { tailorId: tailor.id, amount: input.amount, method: input.method, approvedBy },
@@ -252,16 +257,30 @@ registerAccruedCharges(COUTURE_MODULE_ID, {
   payableAccount: () => ({ code: "422", label: t("couture.accounting.payableAccount") }),
 });
 
-// Identifiant propre : les acomptes occupent déjà « couture ».
-registerBalanceLiability(`${COUTURE_MODULE_ID}-wages`, async ({ db, utcTo }) => {
+// Solde de chaque tailleur à une date : positif = paie due, négatif = avance restant à retenir.
+async function tailorBalances(db: Database, utcTo: string): Promise<number[]> {
   const entries = await db
-    .select({ amount: schema.coutureTailorEntries.amount })
+    .select({ tailorId: schema.coutureTailorEntries.tailorId, amount: schema.coutureTailorEntries.amount })
     .from(schema.coutureTailorEntries)
     .where(lte(schema.coutureTailorEntries.createdAt, utcTo));
   const payouts = await db
-    .select({ amount: schema.coutureTailorPayouts.amount })
+    .select({ tailorId: schema.coutureTailorPayouts.tailorId, amount: schema.coutureTailorPayouts.amount })
     .from(schema.coutureTailorPayouts)
     .where(and(lte(schema.coutureTailorPayouts.createdAt, utcTo), isNull(schema.coutureTailorPayouts.cancelledAt)));
-  const due = roundMoney(entries.reduce((sum, e) => sum + e.amount, 0) - payouts.reduce((sum, p) => sum + p.amount, 0));
-  return Math.abs(due) > 0.005 ? { label: t("couture.accounting.balance"), amount: due } : null;
+  const byTailor = new Map<number, number>();
+  for (const e of entries) byTailor.set(e.tailorId, (byTailor.get(e.tailorId) ?? 0) + e.amount);
+  for (const p of payouts) byTailor.set(p.tailorId, (byTailor.get(p.tailorId) ?? 0) - p.amount);
+  return [...byTailor.values()].map(roundMoney);
+}
+
+// Identifiants propres : les acomptes occupent déjà « couture ». Une avance à un tailleur est une créance, elle ne se
+// compense pas avec la paie due aux autres.
+registerBalanceLiability(`${COUTURE_MODULE_ID}-wages`, async ({ db, utcTo }) => {
+  const due = roundMoney((await tailorBalances(db, utcTo)).reduce((sum, b) => sum + Math.max(0, b), 0));
+  return due > 0.005 ? { label: t("couture.accounting.balance"), amount: due } : null;
+});
+
+registerBalanceAsset(`${COUTURE_MODULE_ID}-advances`, async ({ db, utcTo }) => {
+  const advanced = roundMoney((await tailorBalances(db, utcTo)).reduce((sum, b) => sum + Math.max(0, -b), 0));
+  return advanced > 0.005 ? { label: t("couture.accounting.advances"), amount: advanced } : null;
 });

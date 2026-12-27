@@ -2,8 +2,11 @@ import {
   closeStockCount,
   getHeldQuantities,
   getOpenNoteQuantities,
+  getOpenTabQuantities,
   getOnBoard,
+  getInRepairQuantities,
   getOutQuantities,
+  getReservedPartQuantities,
   getOpenStockCount,
   getStockCountLines,
   getStockCountReport,
@@ -64,19 +67,31 @@ export function InventoryPage() {
   const [held, setHeld] = useState<Map<number, number>>(new Map());
   // Parti en location : toujours dans le stock, mais pas sur place. À ajouter au comptage.
   const [rented, setRented] = useState<Map<number, number>>(new Map());
+  // En réparation : au stock, peut-être chez le réparateur.
+  const [repairing, setRepairing] = useState<Map<number, number>>(new Map());
   // Porté sur une note de chambre (auberge) : plus en rayon, pas encore sorti du stock. À ajouter au comptage.
   const [onNotes, setOnNotes] = useState<Map<number, number>>(new Map());
+  // Servi sur une addition de buvette, pas encore encaissé : plus en rayon, pas encore sorti du stock.
+  const [onTabs, setOnTabs] = useState<Map<number, number>>(new Map());
   // À bord d'une tournée de grossiste : toujours dans le stock de la surface, mais pas sur place.
   const [onBoard, setOnBoard] = useState<Map<number, number>>(new Map());
+  // Retenu pour des réparations : une pièce déjà posée n'est plus en rayon mais pas encore sortie du stock.
+  const [forRepairs, setForRepairs] = useState<Map<number, number>>(new Map());
   const countsSurface = locations.find((l) => String(l.id) === locationId)?.type.startsWith("surface_vente");
 
   useEffect(() => {
     if (currentStoreId == null) return;
     void getHeldQuantities(db, currentStoreId).then(setHeld);
     void getOutQuantities(db, currentStoreId).then(setRented);
+    void getInRepairQuantities(db, currentStoreId).then(setRepairing);
     void getOpenNoteQuantities(db, currentStoreId).then(setOnNotes);
     void getOnBoard(db, currentStoreId).then(setOnBoard);
+    void getOpenTabQuantities(db, currentStoreId).then(setOnTabs);
   }, [db, currentStoreId, openCount]);
+  useEffect(() => {
+    if (currentStoreId == null) return;
+    void getReservedPartQuantities(db, currentStoreId, !countsSurface).then(setForRepairs);
+  }, [db, currentStoreId, openCount, countsSurface]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -258,14 +273,23 @@ export function InventoryPage() {
                       {rented.has(line.variantId) && (
                         <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("location.inventory.out", { quantity: rented.get(line.variantId) })}</div>
                       )}
+                      {repairing.has(line.variantId) && (
+                        <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("location.inventory.repair", { quantity: repairing.get(line.variantId) })}</div>
+                      )}
                       {countsSurface && (onBoard.get(line.variantId) ?? 0) > 0 && (
                         <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("grossiste.inventory.onBoard", { quantity: onBoard.get(line.variantId) })}</div>
                       )}
                       {countsSurface && held.has(line.variantId) && (
                         <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("materiaux.inventory.held", { quantity: held.get(line.variantId) })}</div>
                       )}
+                      {countsSurface && onTabs.has(line.variantId) && (
+                        <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("boissons.inventory.onTabs", { quantity: onTabs.get(line.variantId) })}</div>
+                      )}
                       {countsSurface && onNotes.has(line.variantId) && (
                         <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("auberge.inventory.onNotes", { quantity: onNotes.get(line.variantId) })}</div>
+                      )}
+                      {forRepairs.has(line.variantId) && (
+                        <div style={{ fontSize: 12.5, color: "var(--color-danger)" }}>{t("garage.inventory.held", { quantity: forRepairs.get(line.variantId) })}</div>
                       )}
                     </td>
                     <td style={tdStyle}>

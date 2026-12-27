@@ -1,13 +1,15 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { inChunks } from "../../domain/periodReads";
 import { assertMasterOnly } from "../../domain/relayGuard";
-import { consumeStockFefo, ensureLocationsForStore, recordMovement } from "../../services/StockService";
+import { logAction } from "../../services/AuditService";
+import { ensureLocationsForStore, recordMovement } from "../../services/StockService";
 import { registerIngredientSource, registerRefundExtension, registerSaleCostSource, registerSaleExtension, registerSaleHook, registerStockExemption } from "../../services/saleExtensions";
+import { consumeIngredient } from "./ingredientStock";
 import { quantitiesByVariant, roundQuantity, type OrderSplit } from "./payment";
-import { RESTAURANT_MODULE_ID, getDishVariantIds, ingredientNeeds, planOrderPayment } from "./RestaurantService";
+import { RESTAURANT_MODULE_ID, getDishVariantIds, ingredientNeeds, planOrderPayment, variantName } from "./RestaurantService";
 
 // Un plat avec fiche technique n'a pas de stock : `createSale` ne le contrôle ni ne le décrémente.
 // Pour une vente donnée (remboursement) : les plats actuels ET ceux dont des ingrédients sont sortis à cette vente (la fiche
@@ -45,18 +47,9 @@ const consumption = (db: Database, saleId: number) =>
 // plat a sorti (mêmes lots, mêmes emplacements), même si la fiche a changé entre-temps.
 const dishTag = (dishVariantId: number) => `dish:${dishVariantId}`;
 
-const balance = async (db: Database, variantId: number, locationId: number) =>
-  (
-    await db
-      .select({ total: sql<number>`COALESCE(SUM(${schema.stockMovements.quantityDelta}), 0)` })
-      .from(schema.stockMovements)
-      .where(and(eq(schema.stockMovements.variantId, variantId), eq(schema.stockMovements.locationId, locationId)))
-      .get()
-  )?.total ?? 0;
-
-// Toute vente d'un plat avec fiche (commande par table ou caisse) sort ses ingrédients : réserve d'abord, puis surface de
-// vente (FEFO). Un manque ne bloque pas l'encaissement (le client a mangé) : le solde de l'ingrédient devient négatif,
-// visible dans le stock.
+// Toute vente d'un plat avec fiche (commande par table ou caisse) sort ses ingrédients : lots frais d'abord, réserve puis
+// surface de vente (FEFO). Un manque ne bloque pas l'encaissement (le client a mangé) : le solde de l'ingrédient devient
+// négatif, visible dans le stock. Un lot périmé n'est pris qu'à défaut, et c'est alors signalé (journal et alerte).
 registerSaleHook(RESTAURANT_MODULE_ID, async (ctx) => {
   const sold = new Map<number, number>();
   for (const i of ctx.items) sold.set(i.variantId, (sold.get(i.variantId) ?? 0) + i.quantity);
@@ -65,16 +58,12 @@ registerSaleHook(RESTAURANT_MODULE_ID, async (ctx) => {
   assertMasterOnly("operation");
   const locations = await ensureLocationsForStore(ctx.db, ctx.storeId);
   for (const [dishVariantId, portions] of [...sold].filter(([v]) => dishIds.has(v))) {
-    const out = { movementType: "adjustment" as const, referenceType: "restaurant_order", referenceId: ctx.saleId, userId: ctx.userId, includeExpired: true, note: dishTag(dishVariantId) };
+    const out = { movementType: "adjustment" as const, referenceType: "restaurant_order", referenceId: ctx.saleId, userId: ctx.userId, note: dishTag(dishVariantId) };
     for (const [variantId, needed] of await ingredientNeeds(ctx.db, [{ variantId: dishVariantId, quantity: portions }])) {
-      let remaining = needed;
-      for (const locationId of [locations.reserve, locations.surface_vente]) {
-        const take = Math.min(remaining, Math.max(0, await balance(ctx.db, variantId, locationId)));
-        if (take <= 0) continue;
-        await consumeStockFefo(ctx.db, { ...out, variantId, locationId, quantity: take });
-        remaining -= take;
+      const { expiredUsed } = await consumeIngredient(ctx.db, [locations.reserve, locations.surface_vente], needed, { ...out, variantId });
+      if (expiredUsed > 0) {
+        await logAction(ctx.db, { userId: ctx.userId, action: "restaurant_expired_ingredient", entity: "sale", entityId: ctx.saleId, metadata: { variantId, dishVariantId, quantity: expiredUsed, product: await variantName(ctx.db, variantId) } });
       }
-      if (remaining > 1e-9) await consumeStockFefo(ctx.db, { ...out, variantId, locationId: locations.reserve, quantity: remaining });
     }
   }
 });
@@ -149,7 +138,7 @@ registerSaleExtension(RESTAURANT_MODULE_ID, async (ctx) => {
   }
   const part = await ctx.db
     .insert(schema.restaurantOrders)
-    .values({ ...closed, storeId: order.storeId, tableLabel: order.tableLabel, createdBy: ctx.userId })
+    .values({ ...closed, storeId: order.storeId, tableLabel: order.tableLabel, createdBy: ctx.userId, serverId: order.serverId })
     .returning()
     .get();
   for (const portion of plan.portions) {

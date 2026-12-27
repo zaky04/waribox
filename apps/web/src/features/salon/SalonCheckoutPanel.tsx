@@ -30,6 +30,8 @@ export interface ServiceBooking {
   /** Nom déjà saisi pour un client non enregistré (proposé pour un crédit). */
   clientName: string | null;
   services: { variantId: number; quantity: number; name: string; price: number }[];
+  /** Prestation dont une unité est offerte (fidélité lavage). */
+  freeLine?: number;
 }
 
 interface Props {
@@ -110,9 +112,10 @@ export function SalonCheckoutPanel({ title, booking, services, customers, checko
     redeemPoints: Number(points) || 0,
     availablePoints: customer?.loyaltyPoints ?? 0,
     loyaltyRatio,
+    freeLine: booking.freeLine,
   });
   const total = price.total;
-  const promoDiscount = price.lineDiscounts.reduce((sum, d) => sum + d, 0) + price.invoicePromoDiscount;
+  const promoDiscount = price.lineDiscounts.reduce((sum, d) => sum + d, 0) + price.invoicePromoDiscount - price.freeAmount;
   const paid = method === "credit" ? Number(amountPaid) || 0 : amountPaid === "" ? total : Number(amountPaid);
   const onCredit = paid < total;
 
@@ -251,6 +254,11 @@ export function SalonCheckoutPanel({ title, booking, services, customers, checko
         <input type="number" min="0" step="any" style={inputStyle} value={discount} onChange={(e) => setDiscount(e.target.value)} />
       </label>
       {promoDiscount > 0 && <span style={{ color: "var(--color-success)", fontSize: 13 }}>{t("salon.checkout.promoDiscount", { amount: formatMoney(promoDiscount) })}</span>}
+      {price.freeAmount > 0 && (
+        <span style={{ color: "var(--color-success)", fontWeight: 700 }}>
+          {t("lavage.queue.freeNow")} : -{formatMoney(price.freeAmount)}
+        </span>
+      )}
       <strong>{t("salon.checkout.total", { amount: formatMoney(total) })}</strong>
       <label>
         {t("salon.checkout.method")}

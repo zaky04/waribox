@@ -7,8 +7,14 @@ import {
   listLocations,
   listProducts,
   listSaleItems,
+  getSettings,
+  hasPermission,
+  isRelayDevice,
+  listOpenVouchers,
   listSales,
   quoteClothingExchange,
+  updateSettings,
+  type VoucherSummary,
   type ExchangeQuote,
   type RefundMethod,
 } from "@gestion-boutique/core";
@@ -27,6 +33,7 @@ import { useAuth } from "../auth/useAuth";
 import { useBarcodeScanner } from "../sales/useBarcodeScanner";
 import { errorStyle, okStyle, secondaryButton, tdStyle, thStyle } from "./common";
 import { VariantGridPicker } from "./VariantGridPicker";
+import { VoucherSlipButtons } from "./VoucherSlipButtons";
 
 type Sale = typeof schema.sales.$inferSelect;
 type SaleItem = typeof schema.saleItems.$inferSelect;
@@ -61,12 +68,21 @@ export function ClothingExchangePage() {
   const [done, setDone] = useState<string | null>(null);
   const [ticketSaleId, setTicketSaleId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [asVoucher, setAsVoucher] = useState(false);
+  const [vouchers, setVouchers] = useState<VoucherSummary[]>([]);
+  // Délai d'échange en jours, tel que saisi ; « saved » = la valeur enregistrée.
+  const [delay, setDelay] = useState("");
+  const [savedDelay, setSavedDelay] = useState<number | null>(null);
 
   const refresh = useCallback(async () => {
     const [p, v, l] = await Promise.all([listProducts(db), listAllVariants(db), listLocations(db, currentStoreId ?? undefined)]);
     setProducts(p);
     setVariants(v.filter((x) => x.isActive));
     setSurfaceId(l.find((x) => x.type.startsWith("surface_vente"))?.id ?? null);
+    const [settings, open] = await Promise.all([getSettings(db), listOpenVouchers(db)]);
+    setVouchers(open);
+    setSavedDelay(settings.exchangeDelayDays);
+    setDelay(String(settings.exchangeDelayDays));
     if (user && currentStoreId) setSessionOpen(!!(await getActiveSession(db, user.id, currentStoreId)));
   }, [db, user, currentStoreId]);
   useEffect(() => {
@@ -87,6 +103,7 @@ export function ClothingExchangePage() {
     setNewItems({});
     setReason("");
     setSamePrice(true);
+    setAsVoucher(false);
     setMethod("cash");
     setError(null);
   };
@@ -124,7 +141,7 @@ export function ClothingExchangePage() {
       .map((i) => ({ saleItemId: i.id, quantity: Number(returns[i.id]?.quantity || 0), restock: returns[i.id]?.restock ?? true }))
       .filter((r) => r.quantity > 0),
     newItems: Object.entries(newItems).map(([variantId, quantity]) => ({ variantId: Number(variantId), quantity })),
-    samePrice,
+    samePrice, asVoucher,
   });
 
   const complete = !!sale && items.some((i) => Number(returns[i.id]?.quantity || 0) > 0) && Object.values(newItems).some((q) => q > 0);
@@ -146,7 +163,7 @@ export function ClothingExchangePage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, sale, returns, newItems, samePrice]);
+  }, [db, sale, returns, newItems, samePrice, asVoucher]);
 
   const moneyLabel = (difference: number) =>
     difference > 0
@@ -168,7 +185,8 @@ export function ClothingExchangePage() {
         ),
       );
       reset();
-      setDone(t("habillement.exchange.done", { number: result.sale.number, money: moneyLabel(result.difference) }));
+      const left = result.voucher && result.voucher.balance > 0 ? ` ${t("habillement.vouchers.left", { number: result.voucher.number, amount: formatMoney(result.voucher.balance) })}` : "";
+      setDone(t("habillement.exchange.done", { number: result.sale.number, money: moneyLabel(result.difference) }) + left);
       setTicketSaleId(result.sale.id);
       await refresh();
     } catch (err) {
@@ -322,6 +340,10 @@ export function ClothingExchangePage() {
               <input type="checkbox" checked={samePrice} onChange={(e) => setSamePrice(e.target.checked)} />
               {t("habillement.exchange.samePrice")}
             </label>
+            <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <input type="checkbox" checked={asVoucher} onChange={(e) => setAsVoucher(e.target.checked)} />
+              {t("habillement.vouchers.exchangeAsVoucher")}
+            </label>
             <label>
               {t("journals.refundModal.reason")}
               <input style={inputStyle} value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -338,6 +360,9 @@ export function ClothingExchangePage() {
                 {line(t("habillement.exchange.returnValue"), quote.returnValue)}
                 {quote.debtReduced > 0 && line(t("habillement.exchange.debtReduced"), quote.debtReduced)}
                 {line(t("habillement.exchange.newTotal"), quote.newTotal)}
+                {quote.voucherUsed > 0 && line(t("habillement.vouchers.used"), quote.voucherUsed)}
+                {quote.voucherLeft > 0 && line(t("habillement.vouchers.remaining"), quote.voucherLeft)}
+                {quote.late && <p role="alert" style={errorStyle}>{t("habillement.late", quote.late)}</p>}
                 <strong style={{ fontSize: 18 }}>{moneyLabel(quote.difference)}</strong>
               </>
             )}
@@ -349,6 +374,44 @@ export function ClothingExchangePage() {
             </div>
           </div>
         </>
+      )}
+
+      {!sale && !isRelayDevice() && (
+        <div style={{ ...cardStyle, alignItems: "stretch", gap: 8, marginTop: 12 }}>
+          <strong>{t("habillement.vouchers.open")}</strong>
+          {vouchers.length === 0 && <p style={{ margin: 0 }}>{t("habillement.vouchers.none")}</p>}
+          {vouchers.map((v) => (
+            <div key={v.id} style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+              <span>{[v.number, v.customerName, formatDateTime(v.createdAt), formatMoney(v.balance)].filter(Boolean).join(" · ")}</span>
+              <VoucherSlipButtons voucher={v} />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!sale && user && hasPermission(user.permissions, "manage_settings") && !isRelayDevice() && (
+        <div style={{ ...cardStyle, alignItems: "stretch", gap: 8, marginTop: 12 }}>
+          <label>
+            {t("habillement.delay.label")}
+            <input style={inputStyle} type="number" min="0" max="365" step="1" value={delay} onChange={(e) => setDelay(e.target.value)} />
+          </label>
+          <p style={{ margin: 0, fontSize: 13, color: "var(--color-text-muted)" }}>{t("habillement.delay.hint")}</p>
+          <div>
+            <button
+              type="button"
+              style={secondaryButton}
+              disabled={delay === "" || Number(delay) === savedDelay}
+              onClick={() => {
+                setError(null);
+                updateSettings(db, { exchangeDelayDays: Number(delay) }, user.permissions)
+                  .then(() => setSavedDelay(Number(delay)))
+                  .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+              }}
+            >
+              {t("habillement.save")}
+            </button>
+          </div>
+        </div>
       )}
 
       {pickerProduct && (

@@ -46,6 +46,7 @@ export const coutureOrders = sqliteTable("couture_orders", {
   status: text("status").notNull().default("open"),
   deposit: real("deposit").notNull().default(0),
   depositOutcome: text("deposit_outcome"), // 'refunded' | 'kept'
+  depositApplied: real("deposit_applied").notNull().default(0), // part de l'acompte déjà imputée sur des livraisons
   saleId: integer("sale_id"),
   createdBy: integer("created_by").references(() => users.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
@@ -71,6 +72,29 @@ export const coutureOrderItems = sqliteTable("couture_order_items", {
   tailorId: integer("tailor_id").references(() => coutureTailors.id),
   pieceRate: real("piece_rate").notNull().default(0), // paie du tailleur par pièce
   stage: text("stage"), // vêtement : to_cut | sewing | fitting | alterations | ready
+  deliveredQuantity: real("delivered_quantity").notNull().default(0),
+  cutAt: text("cut_at"), // posé quand la pièce quitte « à couper », jamais effacé
+});
+
+// Une livraison = une vente ordinaire ; elle porte la part d'acompte imputée. L'acompte conservé après annulation en est une.
+export const coutureDeliveries = sqliteTable("couture_deliveries", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  orderId: integer("order_id")
+    .notNull()
+    .references(() => coutureOrders.id),
+  saleId: integer("sale_id").notNull().unique(),
+  depositApplied: real("deposit_applied").notNull().default(0),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const coutureDeliveryItems = sqliteTable("couture_delivery_items", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  deliveryId: integer("delivery_id")
+    .notNull()
+    .references(() => coutureDeliveries.id),
+  itemId: integer("item_id").notNull(),
+  quantity: real("quantity").notNull(),
 });
 
 // Grand livre de la paie à la pièce : une reprise est une ligne négative, rien n'est supprimé.
@@ -95,6 +119,7 @@ export const coutureTailorPayouts = sqliteTable("couture_tailor_payouts", {
     .references(() => coutureTailors.id),
   amount: real("amount").notNull(),
   method: text("method").notNull(),
+  kind: text("kind").notNull().default("wage"), // 'wage' | 'advance'
   expenseId: integer("expense_id").notNull(),
   createdBy: integer("created_by").references(() => users.id),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),

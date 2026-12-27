@@ -60,6 +60,21 @@ export async function runSaleHooks(extensions: Record<string, unknown> | undefin
   for (const [moduleId, hook] of saleHooks) await hook({ ...base, data: extensions?.[moduleId] });
 }
 
+// Vente faite sur un appareil relié, appliquée par le Maître (dans la transaction d'application) : les crochets de vente
+// n'y sont pas rejoués (les mouvements voyagent avec la vente). Un module qui sort un stock que seul le Maître connaît
+// (produits consommés par une prestation) s'inscrit ici.
+export type RelayedSaleHook = (db: Database, sale: { saleId: number; storeId: number; userId: number; items: { variantId: number; quantity: number }[] }) => Promise<void>;
+
+const relayedSaleHooks = new Map<string, RelayedSaleHook>();
+
+export function registerRelayedSaleHook(moduleId: string, hook: RelayedSaleHook): void {
+  relayedSaleHooks.set(moduleId, hook);
+}
+
+export async function runRelayedSaleHooks(db: Database, sale: Parameters<RelayedSaleHook>[1]): Promise<void> {
+  for (const hook of relayedSaleHooks.values()) await hook(db, sale);
+}
+
 // Coût de revient sorti autrement que par l'article vendu (ex. restaurant : les ingrédients d'un plat, qui n'a pas de
 // stock). Les rapports de marge et le compte de résultat l'ajoutent au coût des sorties de stock de la vente.
 export interface SaleCost {
@@ -148,7 +163,7 @@ export async function runRefundExtensions(
   base: Omit<RefundExtensionContext, "data">,
 ): Promise<void> {
   for (const moduleId of Object.keys(extensions ?? {})) {
-    if (!refundHandlers.has(moduleId)) throw new Error(t("coreErrors.sales.unknownExtension", { module: moduleId }));
+    if (!refundHandlers.has(moduleId) && !refundPayers.has(moduleId)) throw new Error(t("coreErrors.sales.unknownExtension", { module: moduleId }));
   }
   for (const [moduleId, handler] of refundHandlers) {
     await handler({ ...base, data: extensions?.[moduleId] });
@@ -218,9 +233,15 @@ export async function getStockExemptVariants(db: Database, variantIds: number[],
 export interface PriceContext {
   customerId: number | null;
 }
+/** Ligne jugée par une règle de prix ; `pack` : le conditionnement dont elle se réclame, s'il y en a un. */
+export interface PriceLine {
+  variantId: number;
+  quantity: number;
+  pack?: { name: string; factor: number };
+}
 export type PriceRule = (
   db: Database,
-  lines: { variantId: number; quantity: number }[],
+  lines: PriceLine[],
   context: PriceContext,
 ) => Promise<(number | null)[]>;
 
@@ -232,7 +253,7 @@ export function registerPriceRule(moduleId: string, rule: PriceRule): void {
 
 export async function getAuthorizedUnitPrices(
   db: Database,
-  lines: { variantId: number; quantity: number }[],
+  lines: PriceLine[],
   context: PriceContext,
 ): Promise<(number | null)[]> {
   const best: (number | null)[] = lines.map(() => null);
@@ -242,6 +263,48 @@ export async function getAuthorizedUnitPrices(
     });
   }
   return best;
+}
+
+// Offres par quantité d'un module (« 3 pour 2 » au supermarché) : pour chaque variante demandée, le lot en cours. Le prix
+// du lot est soit fixé (`groupPrice`), soit celui de `payQuantity` unités au prix du catalogue.
+export interface QuantityOfferRule {
+  variantId: number;
+  groupQuantity: number;
+  payQuantity: number | null;
+  groupPrice: number | null;
+}
+export type QuantityOfferSource = (db: Database, variantIds: number[]) => Promise<QuantityOfferRule[]>;
+
+const offerSources = new Map<string, QuantityOfferSource>();
+
+export function registerQuantityOffers(moduleId: string, source: QuantityOfferSource): void {
+  offerSources.set(moduleId, source);
+}
+
+export async function getQuantityOfferRules(db: Database, variantIds: number[]): Promise<QuantityOfferRule[]> {
+  const rules: QuantityOfferRule[] = [];
+  if (variantIds.length === 0) return rules;
+  for (const source of offerSources.values()) rules.push(...(await source(db, variantIds)));
+  return rules;
+}
+
+// Remise accordée par un programme d'un module (lavage offert…) : elle ne demande pas d'approbation. Appelé DANS la
+// transaction de la vente avec les données de l'extension du même module, qui revérifie le droit ; renvoie, ligne par
+// ligne, le montant accordé (jamais plus que la remise de la ligne).
+export type GrantedDiscount = (db: Database, data: unknown, lines: { variantId: number; unitPrice: number; discount?: number }[]) => Promise<number[]>;
+
+const grantedDiscounts = new Map<string, GrantedDiscount>();
+
+export function registerGrantedDiscount(moduleId: string, grant: GrantedDiscount): void {
+  grantedDiscounts.set(moduleId, grant);
+}
+
+export async function getGrantedDiscounts(db: Database, extensions: Record<string, unknown> | undefined, lines: Parameters<GrantedDiscount>[2]): Promise<number[]> {
+  const granted = lines.map(() => 0);
+  for (const [moduleId, data] of Object.entries(extensions ?? {})) {
+    (await grantedDiscounts.get(moduleId)?.(db, data, lines))?.forEach((amount, i) => (granted[i]! += amount));
+  }
+  return granted;
 }
 
 // Argent encaissé AVANT la vente (acompte) : la vente ne l'encaisse pas une seconde fois. `collect` est appelé DANS la
@@ -278,6 +341,29 @@ export async function getPrepaidAmountForSale(db: Database, saleId: number): Pro
   return amount;
 }
 
+// Délai de retour propre à une activité (habillement) : au-delà, le remboursement exige l'accord d'un responsable,
+// quel que soit son montant.
+export interface LateRefund {
+  days: number;
+  delay: number;
+}
+
+export type RefundDeadline = (db: Database, sale: { createdAt: string }) => Promise<LateRefund | null>;
+
+const refundDeadlines = new Map<string, RefundDeadline>();
+
+export function registerRefundDeadline(moduleId: string, deadline: RefundDeadline): void {
+  refundDeadlines.set(moduleId, deadline);
+}
+
+export async function getLateRefund(db: Database, sale: { createdAt: string }): Promise<LateRefund | null> {
+  for (const deadline of refundDeadlines.values()) {
+    const late = await deadline(db, sale);
+    if (late) return late;
+  }
+  return null;
+}
+
 // Tiers qui a porté une partie de la vente (assurance) : au remboursement, sa part lui revient au lieu d'être rendue au
 // client. Appelé dans la transaction du remboursement ; le module enregistre ce qu'il retire et renvoie ce montant.
 export interface RefundPayerContext {
@@ -288,6 +374,8 @@ export interface RefundPayerContext {
   total: number;
   saleTotal: number;
   everythingReturned: boolean;
+  /** Complément fourni par l'écran pour ce module (`extensions[id]`), comme pour une extension de remboursement. */
+  data?: unknown;
 }
 
 const refundPayers = new Map<string, (ctx: RefundPayerContext) => Promise<number>>();
@@ -302,8 +390,51 @@ export function registerRefundPayer(
   refundPayers.set(moduleId, payer);
 }
 
-export async function getRefundThirdPartyShare(ctx: RefundPayerContext): Promise<number> {
+export async function getRefundThirdPartyShare(ctx: RefundPayerContext, extensions?: Record<string, unknown>): Promise<number> {
   let amount = 0;
-  for (const payer of refundPayers.values()) amount += await payer(ctx);
+  for (const [moduleId, payer] of refundPayers) amount += await payer({ ...ctx, data: extensions?.[moduleId] });
   return amount;
 }
+
+// Vente de lots périmés : la dérogation d'un responsable est permise par défaut. Un module peut l'interdire pour son
+// activité (pharmacie) : `createSale` refuse alors, sans proposer de code.
+const expiredSaleBans = new Map<string, (db: Database) => Promise<boolean>>();
+
+export function registerExpiredSaleBan(moduleId: string, ban: (db: Database) => Promise<boolean>): void {
+  expiredSaleBans.set(moduleId, ban);
+}
+
+export async function isExpiredSaleForbidden(db: Database): Promise<boolean> {
+  for (const ban of expiredSaleBans.values()) {
+    if (await ban(db)) return true;
+  }
+  return false;
+}
+
+// Variantes qu'un module soumet à une règle : date de péremption obligatoire à l'entrée en stock, ou « Remettre en
+// stock » décoché par défaut au remboursement.
+type VariantRule = (db: Database, variantIds: number[]) => Promise<number[]>;
+
+const expiryRules = new Map<string, VariantRule>();
+const restockOffRules = new Map<string, VariantRule>();
+
+async function collectVariants(rules: Map<string, VariantRule>, db: Database, variantIds: number[]): Promise<Set<number>> {
+  const found = new Set<number>();
+  if (variantIds.length === 0) return found;
+  for (const rule of rules.values()) {
+    for (const id of await rule(db, variantIds)) found.add(id);
+  }
+  return found;
+}
+
+export function registerExpiryRequirement(moduleId: string, rule: VariantRule): void {
+  expiryRules.set(moduleId, rule);
+}
+
+export const getModuleExpiryRequiredVariants = (db: Database, variantIds: number[]) => collectVariants(expiryRules, db, variantIds);
+
+export function registerRestockOffByDefault(moduleId: string, rule: VariantRule): void {
+  restockOffRules.set(moduleId, rule);
+}
+
+export const getRestockOffByDefaultVariants = (db: Database, variantIds: number[]) => collectVariants(restockOffRules, db, variantIds);

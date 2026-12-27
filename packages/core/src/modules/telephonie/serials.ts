@@ -51,3 +51,10 @@ export function warrantyEndDate(saleDay: string, months: number): string | null 
   const lastDay = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
   return new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay))).toISOString().slice(0, 10);
 }
+
+/** Dernier jour (inclus) d'une garantie comptée en jours. null = pas de garantie. */
+export function warrantyEndAfterDays(day: string, days: number): string | null {
+  if (!(days > 0)) return null;
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10);
+}

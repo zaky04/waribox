@@ -91,7 +91,7 @@ registerRefundExtension(TELEPHONIE_MODULE_ID, async (ctx) => {
     .select({ linkId: schema.telephonieUnitSales.id, unitId: schema.telephonieUnits.id, variantId: schema.telephonieUnits.variantId, serial: schema.telephonieUnits.serial, serial2: schema.telephonieUnits.serial2 })
     .from(schema.telephonieUnitSales)
     .innerJoin(schema.telephonieUnits, eq(schema.telephonieUnits.id, schema.telephonieUnitSales.unitId))
-    .where(and(eq(schema.telephonieUnitSales.saleId, ctx.saleId), isNull(schema.telephonieUnitSales.refundId)))
+    .where(and(eq(schema.telephonieUnitSales.saleId, ctx.saleId), isNull(schema.telephonieUnitSales.refundId), isNull(schema.telephonieUnitSales.boughtBackAt)))
     .orderBy(asc(schema.telephonieUnitSales.id));
   const used = new Set<string>();
   for (const variantId of new Set(ctx.lines.map((l) => l.variantId))) {

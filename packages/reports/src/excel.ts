@@ -165,6 +165,7 @@ export function buildTaxReportExcel(data: TaxReportData): Blob {
         {
           [t("documents.reports.tax.excel.period")]: `${data.from} → ${data.to}`,
           [t("documents.reports.tax.excel.salesTax")]: data.salesTaxTotal,
+          ...(data.serviceTaxTotal !== 0 ? { [t("documents.reports.tax.excel.serviceTax")]: data.serviceTaxTotal } : {}),
           [t("documents.reports.tax.excel.refundsTax")]: data.refundsTaxTotal,
           [t("documents.reports.tax.excel.netTax")]: data.totalTaxCollected,
           [t("documents.reports.tax.excel.taxableRevenue")]: data.taxableRevenue,

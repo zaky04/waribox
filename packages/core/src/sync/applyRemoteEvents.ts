@@ -7,7 +7,7 @@ import { eq, sql } from "drizzle-orm";
 import { uniqueSaleNumber } from "../services/documentNumber";
 import { computeSaleItemTotal } from "../services/SalesService";
 import { computeTaxAmount, saleTaxTotal } from "../domain/tax";
-import { getStockExemptVariants } from "../services/saleExtensions";
+import { getStockExemptVariants, runRelayedSaleHooks } from "../services/saleExtensions";
 import { applyApprovalRequestCreated, applyApprovalRequestDecided } from "../services/ApprovalRequestsService";
 import { APPROVAL_GATED_EVENT_TYPES, assertWorkerEventApproved, isEventAlreadyApplied } from "./workerApproval";
 import { replayRefund } from "../services/RefundsService";
@@ -326,6 +326,9 @@ async function applySaleCreated(db: Database, payload: SaleCreatedEventPayload, 
       taxRate: item.taxRate,
       total: item.total,
       ...packColumns(item.packName, item.packFactor),
+      prescribedQuantity: item.prescribedQuantity ?? null,
+      offerQuantity: item.offerQuantity ?? null,
+      offerPrice: item.offerPrice ?? null,
     });
   }
 
@@ -391,6 +394,11 @@ async function applySaleCreated(db: Database, payload: SaleCreatedEventPayload, 
       })
       .where(eq(schema.customers.id, customerId))
       .run();
+  }
+
+  // `certify` désigne le Maître recevant la vente d'un appareil relié.
+  if (certify && sale.storeId != null) {
+    await runRelayedSaleHooks(db, { saleId: sale.id, storeId: sale.storeId, userId: payload.sale.userId, items: payload.items });
   }
 
   if (certify) {

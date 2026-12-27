@@ -1,12 +1,14 @@
 import { useApproval } from "../approval/ApprovalProvider";
 import { formatAmount } from "../../lib/format";
-import { getStockExemptVariants, getNothingToRestockVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listRefundsForSale, listSaleItems, planRefundAmounts, previewRefundSplit, listSaleSerials, joinSerials, getSalePending, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
+import { getStockExemptVariants, getNothingToRestockVariants, getRestockOffByDefaultVariants, createRefund, getRefundedQuantities, invoiceDiscountFactor, listRefundsForSale, listSaleItems, planRefundAmounts, returnedLineValue, previewRefundSplit, listSaleSerials, getLateReturn, getSettings, isRelayDevice, listRefundVouchers, type VoucherSummary, joinSerials, getSalePending, type RefundMethod, type SaleSerial } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { getCurrency } from "@gestion-boutique/i18n";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { useAuth } from "../auth/useAuth";
+import { VoucherSlipButtons } from "../habillement/VoucherSlipButtons";
 import { cardStyle, inputStyle, primaryButtonStyle } from "../../components/sharedStyles";
 
 type Sale = typeof schema.sales.$inferSelect;
@@ -45,6 +47,7 @@ export function RefundModal({
   const [lines, setLines] = useState<Record<number, RefundLineState>>({});
   const [reason, setReason] = useState("");
   const [method, setMethod] = useState<RefundMethod>("cash");
+  const [mobileChannel, setMobileChannel] = useState(NO_MOBILE_CHANNEL);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -52,12 +55,19 @@ export function RefundModal({
   const [madeToOrder, setMadeToOrder] = useState<Set<number>>(new Set());
   // Parmi elles, celles où il n'y a rien à remettre (prestations, main-d'œuvre) : pas de case à cocher.
   const [nothingToRestock, setNothingToRestock] = useState<Set<number>>(new Set());
+  // Pharmacie : un médicament rendu ne revient pas en rayon sans que le pharmacien le coche.
+  const [restockOff, setRestockOff] = useState<Set<number>>(new Set());
   // Téléphonie : appareils de la vente encore chez le client, et ceux cochés comme rendus.
   const [soldSerials, setSoldSerials] = useState<SaleSerial[]>([]);
   const [returned, setReturned] = useState<string[]>([]);
   // Matériaux : ce qui n'a pas encore été enlevé, et la part que le client rapporte.
   const [pending, setPending] = useState<Map<number, number>>(new Map());
   const [broughtBack, setBroughtBack] = useState<Record<number, string>>({});
+  // Habillement : rendre en avoir, et délai de retour dépassé.
+  const [clothing, setClothing] = useState(false);
+  const [late, setLate] = useState<{ days: number; delay: number } | null>(null);
+  const [asVoucher, setAsVoucher] = useState(false);
+  const [issued, setIssued] = useState<VoucherSummary | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -66,13 +76,17 @@ export function RefundModal({
       setMadeToOrder(exempt);
       setNothingToRestock(await getNothingToRestockVariants(db, saleItems.map((i) => i.variantId), sale.id));
       setPending(await getSalePending(db, sale.id));
+      const off = await getRestockOffByDefaultVariants(db, saleItems.map((i) => i.variantId));
+      setRestockOff(off);
+      setClothing((await getSettings(db)).sectorType === "habillement" && !isRelayDevice());
+      setLate(await getLateReturn(db, sale));
       setSoldSerials((await listSaleSerials(db, sale.id)).filter((s) => !s.refunded));
       setItems(saleItems);
       setRefunded(refundedQty);
       setRefundedTotal((await listRefundsForSale(db, sale.id)).reduce((sum, r) => sum + r.total, 0));
       const initialLines: Record<number, RefundLineState> = {};
       for (const item of saleItems) {
-        initialLines[item.id] = { quantity: "", restock: !exempt.has(item.variantId) };
+        initialLines[item.id] = { quantity: "", restock: !exempt.has(item.variantId) && !off.has(item.variantId) };
       }
       setLines(initialLines);
       setLoading(false);
@@ -87,8 +101,13 @@ export function RefundModal({
   const picked = items.map((item) => ({ item, qty: Math.max(0, Number(lines[item.id]?.quantity ?? 0) || 0) }));
   const everythingReturned = picked.every((p) => (refunded[p.item.id] ?? 0) + p.qty >= p.item.quantity);
   const previewTotal = planRefundAmounts({
-    lines: picked.filter((p) => p.qty > 0).map((p) => (p.item.total * paidFactor * p.qty) / p.item.quantity),
-    priorExact: items.reduce((sum, item) => sum + (item.total * paidFactor * (refunded[item.id] ?? 0)) / item.quantity, 0),
+    lines: picked
+      .filter((p) => p.qty > 0)
+      .map((p) => {
+        const before = refunded[p.item.id] ?? 0;
+        return (returnedLineValue(p.item, before + p.qty) - returnedLineValue(p.item, before)) * paidFactor;
+      }),
+    priorExact: items.reduce((sum, item) => sum + returnedLineValue(item, refunded[item.id] ?? 0) * paidFactor, 0),
     decimals: getCurrency().decimals,
     saleTotal: sale.total,
     refundedTotal,
@@ -99,13 +118,18 @@ export function RefundModal({
   const [split, setSplit] = useState<{ total: number; thirdParty: number; creditReduced: number; cash: number } | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void previewRefundSplit(db, { saleId: sale.id, total: previewTotal, everythingReturned }).then((result) => {
+    void previewRefundSplit(db, {
+      saleId: sale.id,
+      total: previewTotal,
+      everythingReturned,
+      extensions: asVoucher ? { habillement: { asVoucher: true } } : undefined,
+    }).then((result) => {
       if (!cancelled) setSplit({ total: previewTotal, ...result });
     });
     return () => {
       cancelled = true;
     };
-  }, [db, sale.id, previewTotal, everythingReturned]);
+  }, [db, sale.id, previewTotal, everythingReturned, asVoucher]);
   const reduced = split && split.total === previewTotal && (split.thirdParty > 0 || split.creditReduced > 0) ? split : null;
 
   const handleSubmit = async () => {
@@ -115,7 +139,7 @@ export function RefundModal({
     const selected = items
       .map((item) => {
         const qty = Number(lines[item.id]?.quantity ?? 0);
-        return { saleItemId: item.id, quantity: qty, restock: lines[item.id]?.restock ?? !madeToOrder.has(item.variantId) };
+        return { saleItemId: item.id, quantity: qty, restock: lines[item.id]?.restock ?? (!madeToOrder.has(item.variantId) && !restockOff.has(item.variantId)) };
       })
       .filter((line) => line.quantity > 0);
 
@@ -139,11 +163,12 @@ export function RefundModal({
     const extensions = {
       ...(serials.length > 0 ? { telephonie: { serials } } : {}),
       ...(materiaux.length > 0 ? { materiaux: { lines: materiaux } } : {}),
+      ...(asVoucher ? { habillement: { asVoucher: true } } : {}),
     };
 
     setSaving(true);
     try {
-      await approval.run((a) =>
+      const done = await approval.run((a) =>
         createRefund(
           db,
           {
@@ -151,6 +176,7 @@ export function RefundModal({
             items: selected,
             reason: reason.trim(),
             method,
+            mobile: toMobileChannel(method, mobileChannel),
             userId: user.id,
             approval: a,
             ...(Object.keys(extensions).length > 0 ? { extensions } : {}),
@@ -159,7 +185,10 @@ export function RefundModal({
         ),
       );
       onDone();
-      onClose();
+      // Un avoir a été créé : son numéro doit être remis au client avant de fermer.
+      const [voucher] = clothing ? await listRefundVouchers(db, done.id) : [];
+      if (voucher) setIssued(voucher);
+      else onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("journals.refundModal.errorGeneric"));
     } finally {
@@ -187,7 +216,15 @@ export function RefundModal({
       >
         <h2 style={{ margin: 0 }}>{t("journals.refundModal.title", { number: sale.number })}</h2>
 
-        {loading ? (
+        {issued ? (
+          <div role="status" style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
+            <strong>{t("habillement.vouchers.created", { number: issued.number, amount: formatAmount(issued.amount) })}</strong>
+            <VoucherSlipButtons voucher={issued} />
+            <button type="button" style={primaryButtonStyle} onClick={onClose}>
+              {t("habillement.close")}
+            </button>
+          </div>
+        ) : loading ? (
           <p>{t("journals.refundModal.loading")}</p>
         ) : (
           <>
@@ -218,7 +255,7 @@ export function RefundModal({
                           onChange={(e) =>
                             setLines((prev) => ({
                               ...prev,
-                              [item.id]: { quantity: e.target.value, restock: prev[item.id]?.restock ?? !madeToOrder.has(item.variantId) },
+                              [item.id]: { quantity: e.target.value, restock: prev[item.id]?.restock ?? (!madeToOrder.has(item.variantId) && !restockOff.has(item.variantId)) },
                             }))
                           }
                         />
@@ -243,6 +280,10 @@ export function RefundModal({
             </table>
             {items.some((i) => madeToOrder.has(i.variantId) && !nothingToRestock.has(i.variantId)) && (
               <p style={{ marginTop: 8, fontSize: 13, color: "var(--color-text-muted)" }}>{t("journals.refundModal.madeToOrderHint")}</p>
+            )}
+
+            {items.some((i) => restockOff.has(i.variantId) && !madeToOrder.has(i.variantId)) && (
+              <p style={{ marginTop: 8, fontSize: 13, color: "var(--color-text-muted)" }}>{t("pharmacy.restockHint")}</p>
             )}
 
             {pending.size > 0 && (
@@ -291,6 +332,18 @@ export function RefundModal({
               <input style={inputStyle} value={reason} onChange={(e) => setReason(e.target.value)} />
             </label>
 
+            {clothing && (
+              <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 12 }}>
+                <input type="checkbox" checked={asVoucher} onChange={(e) => setAsVoucher(e.target.checked)} />
+                {t("habillement.vouchers.refundAsVoucher")}
+              </label>
+            )}
+            {late && (
+              <p role="alert" style={{ color: "var(--color-danger)", marginBottom: 0 }}>
+                {t("habillement.late", late)}
+              </p>
+            )}
+
             <label style={{ display: "block", marginTop: 12 }}>
               {t("journals.refundModal.method")}
               <select style={inputStyle} value={method} onChange={(e) => setMethod(e.target.value as RefundMethod)}>
@@ -300,6 +353,7 @@ export function RefundModal({
                   </option>
                 ))}
               </select>
+              <MobileAccountField method={method} value={mobileChannel} onChange={setMobileChannel} />
             </label>
 
             <p style={{ marginTop: 12, fontWeight: 600 }}>
@@ -307,7 +361,9 @@ export function RefundModal({
             </p>
             {reduced && (
               <div role="status" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                {reduced.thirdParty > 0 && <span>{t("journals.refundModal.thirdPartyShare", { amount: formatAmount(reduced.thirdParty) })}</span>}
+                {reduced.thirdParty > 0 && (
+                  <span>{t(clothing ? "habillement.vouchers.share" : "journals.refundModal.thirdPartyShare", { amount: formatAmount(reduced.thirdParty) })}</span>
+                )}
                 {reduced.creditReduced > 0 && <span>{t("journals.refundModal.creditReduced", { amount: formatAmount(reduced.creditReduced) })}</span>}
                 <strong>{t("journals.refundModal.cashToGive", { amount: formatAmount(reduced.cash) })}</strong>
               </div>

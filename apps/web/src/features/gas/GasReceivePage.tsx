@@ -1,7 +1,8 @@
-import { createPurchase, listGasStock, listSuppliers, type GasPurchaseData, type GasStockRow, type GasDepositMethod } from "@gestion-boutique/core";
+import { createPurchase, ensureLocationsForStore, hasPermission, listGasStock, listSuppliers, transferStock, type GasPurchaseData, type GasStockRow, type GasDepositMethod } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
 import { formatMoney } from "../../lib/format";
@@ -25,6 +26,8 @@ export function GasReceivePage() {
   const [consigned, setConsigned] = useState("0");
   const [unitDeposit, setUnitDeposit] = useState("");
   const [depositMethod, setDepositMethod] = useState<GasDepositMethod>("cash");
+  const [mobileChannel, setMobileChannel] = useState(NO_MOBILE_CHANNEL);
+  const [depositChannel, setDepositChannel] = useState(NO_MOBILE_CHANNEL);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -42,6 +45,10 @@ export function GasReceivePage() {
   // Proposée : la consigne demandée aux clients ; le prix du fournisseur se corrige.
   const depositPrice = unitDeposit === "" ? (row?.depositAmount ?? 0) : Number(unitDeposit);
 
+  // La vente ne prend que le rayon : par défaut le gaz reçu y passe tout de suite (sinon il reste en réserve).
+  const [toShelf, setToShelf] = useState(true);
+  const canTransfer = hasPermission(user?.permissions ?? {}, "transfer_stock");
+
   const submit = async () => {
     if (!row || row.variantId == null || !user || currentStoreId == null) return;
     setError(null);
@@ -50,6 +57,7 @@ export function GasReceivePage() {
       const gas: GasPurchaseData = {
         lines: [{ variantId: row.variantId, emptiesReturned: returned, consigned: bought, unitDeposit: depositPrice }],
         depositMethod,
+        depositMobile: toMobileChannel(depositMethod, depositChannel),
       };
       await createPurchase(
         db,
@@ -58,13 +66,24 @@ export function GasReceivePage() {
           supplierId: Number(supplierId),
           items: [{ variantId: row.variantId, quantity: Number(qty), unitCost: Number(cost) }],
           paymentMethod: method,
+          mobile: toMobileChannel(method, mobileChannel),
           amountPaid: method === "credit" ? 0 : undefined,
           storeId: currentStoreId,
           extensions: { gaz: gas },
         },
         user.permissions,
       );
-      setNotice(t("gas.receive.done", { full: qty, empty: returned }));
+      const received = t("gas.receive.done", { full: qty, empty: returned });
+      setNotice(received);
+      if (toShelf && canTransfer) {
+        // L'achat est déjà enregistré : un échec ici ne doit pas le faire ressaisir.
+        try {
+          const locations = await ensureLocationsForStore(db, currentStoreId);
+          await transferStock(db, { variantId: row.variantId, quantity: Number(qty), fromLocationId: locations.reserve, toLocationId: locations.surface_vente, userId: user.id }, user.permissions);
+        } catch (err) {
+          setNotice(`${received} ${t("gas.receive.stayedInReserve", { reason: err instanceof Error ? err.message : String(err) })}`);
+        }
+      }
       setProductId("");
       setQty("1");
       setEmpties("0");
@@ -106,6 +125,7 @@ export function GasReceivePage() {
                   <option value="card">{t("gas.sale.card")}</option>
                 </select>
               </label>
+              <MobileAccountField method={depositMethod} value={depositChannel} onChange={setDepositChannel} />
               <small style={{ color: "var(--color-text-muted)" }}>{t("gas.receive.depositTotal", { amount: formatMoney(bought * depositPrice) })}</small>
             </>
           )}
@@ -116,8 +136,10 @@ export function GasReceivePage() {
             <option value="card">{t("gas.sale.card")}</option>
             <option value="credit">{t("gas.sale.credit")}</option>
           </select>
+          <MobileAccountField method={method} value={mobileChannel} onChange={setMobileChannel} />
           {error && <p role="alert" style={{ color: "var(--color-danger, #b00020)", margin: 0 }}>{error}</p>}
           {notice && <p style={{ margin: 0 }}>{notice}</p>}
+          {canTransfer && <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}><input type="checkbox" checked={toShelf} onChange={(e) => setToShelf(e.target.checked)} /> {t("gas.receive.toShelf")}</label>}
           <button type="submit" style={primaryButtonStyle} disabled={!row}>{t("gas.receive.submit")}</button>
         </form>
       )}

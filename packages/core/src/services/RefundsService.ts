@@ -1,4 +1,6 @@
+import { returnedLineValue } from "../domain/quantityOffer";
 import { invoiceDiscountFactor, planRefundAmounts, roundMoney } from "../domain/money";
+import { recordPaymentChannel, type MobileChannel } from "./paymentChannels";
 import { apportionTax } from "../domain/tax";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
@@ -12,7 +14,7 @@ import { isRelayDevice, MasterOnlyError } from "../domain/relayGuard";
 import { loadActorPermissions } from "../sync/workerApproval";
 import { assertReplayTime } from "../sync/replay";
 import { buildSyncEvent, emitSyncEvent, type RefundCreatedEventPayload } from "../sync/syncEvents";
-import { getRefundThirdPartyShare, getStockExemptVariants, isRefundMasterOnly, runRefundExtensions } from "./saleExtensions";
+import { getLateRefund, getRefundThirdPartyShare, getStockExemptVariants, isRefundMasterOnly, runRefundExtensions } from "./saleExtensions";
 import { getSettings } from "./SettingsService";
 import { ensureLocationsForStore } from "./StockService";
 import { emitFneQueued } from "../fne/fneEvents";
@@ -66,6 +68,8 @@ export interface CreateRefundInput {
   reason?: string;
   method: RefundMethod;
   userId: number;
+  /** Compte mobile qui rend l'argent (voir paymentChannels.ts). */
+  mobile?: MobileChannel;
   // Approbation d'un responsable quand le montant dépasse le plafond.
   approval?: ApprovalInput;
   // Données propres aux modules d'activité (ex. gaz), exécutées DANS la transaction : un refus annule tout.
@@ -248,11 +252,11 @@ async function createRefundInTransaction(
       );
     }
 
-    // Prorata sur le total déjà stocké de la ligne (TTC, remise incluse)
-    // plutôt que quantité×prix unitaire — évite de recalculer/dupliquer la
-    // logique de remise appliquée à la vente d'origine.
-    const fraction = requested.quantity / saleItem.quantity;
-    const lineTotal = saleItem.total * fraction * paidFactor;
+    // Prorata sur le total déjà stocké de la ligne (TTC, remise incluse) ; une ligne avec offre par quantité rend ce
+    // qui a été payé moins le prix, à l'offre, de ce que le client garde (voir domain/quantityOffer.ts).
+    const value = returnedLineValue(saleItem, refundedSoFar + requested.quantity) - returnedLineValue(saleItem, refundedSoFar);
+    const fraction = saleItem.total > 0 ? value / saleItem.total : requested.quantity / saleItem.quantity;
+    const lineTotal = value * paidFactor;
 
     subtotal += saleItem.unitPrice * requested.quantity;
     taxTotal += (taxShareById.get(saleItem.id) ?? 0) * fraction;
@@ -287,7 +291,7 @@ async function createRefundInTransaction(
   // L'argent rendu s'arrondit aux décimales de la devise (au franc en francs CFA).
   const amounts = planRefundAmounts({
     lines: lines.map((l) => l.total),
-    priorExact: saleItems.reduce((s, i) => s + (i.total * paidFactor * (alreadyRefunded[i.id] ?? 0)) / i.quantity, 0),
+    priorExact: saleItems.reduce((s, i) => s + returnedLineValue(i, alreadyRefunded[i.id] ?? 0) * paidFactor, 0),
     decimals: getCurrency().decimals,
     saleTotal: sale.total,
     refundedTotal: prior.reduce((s, r) => s + r.total, 0),
@@ -304,6 +308,8 @@ async function createRefundInTransaction(
     userId: input.userId,
     actingPermissions,
     verifiedApproverId,
+    // Délai de retour dépassé : un responsable, même pour un petit montant.
+    thresholdOverride: (await getLateRefund(db, sale)) ? 0 : undefined,
   });
 
   const refund = await db
@@ -416,7 +422,7 @@ async function createRefundInTransaction(
   // payé qu'une partie, et la créance restait due pour des articles rendus.
   // Part portée par un tiers (assurance) : elle lui revient, on ne la rend pas au client.
   const thirdParty = roundMoney(
-    Math.min(total, await getRefundThirdPartyShare({ db, saleId: sale.id, refundId: refund.id, total, saleTotal: sale.total, everythingReturned })),
+    Math.min(total, await getRefundThirdPartyShare({ db, saleId: sale.id, refundId: refund.id, total, saleTotal: sale.total, everythingReturned }, input.extensions)),
   );
   const owedToClient = roundMoney(total - thirdParty);
   let creditReduced = 0;
@@ -483,7 +489,7 @@ async function createRefundInTransaction(
 
   const cashRefund = roundMoney(owedToClient - creditReduced);
   if (cashRefund > 0) {
-    await db.insert(schema.payments).values({
+    const paidBack = await db.insert(schema.payments).values({
       referenceType: "refund",
       referenceId: refund.id,
       method: input.method,
@@ -491,7 +497,8 @@ async function createRefundInTransaction(
       receivedBy: input.userId,
       storeId: sale.storeId,
       ...(replay ? { createdAt: replay.createdAt } : {}),
-    });
+    }).returning({ id: schema.payments.id }).get();
+    if (!replay) await recordPaymentChannel(db, input.method, { source: "payment", sourceId: paidBack.id, channel: input.mobile, userId: input.userId });
   }
 
   // Modules d'activité (consigne gaz…) : dans la même transaction, un refus annule tout le remboursement.
@@ -533,13 +540,19 @@ async function createRefundInTransaction(
  * Ce qu'un remboursement de `total` rendra réellement au client, sans rien écrire : la part d'un tiers (assurance) lui
  * revient et la marchandise d'une vente à crédit efface d'abord ce que le client doit. Même règle que createRefund.
  */
-export async function previewRefundSplit(db: Database, input: { saleId: number; total: number; everythingReturned: boolean }) {
+export async function previewRefundSplit(
+  db: Database,
+  input: { saleId: number; total: number; everythingReturned: boolean; extensions?: Record<string, unknown> },
+) {
   const none = { thirdParty: 0, creditReduced: 0, cash: input.total };
   if (input.total <= 0) return none;
   const sale = await db.select().from(schema.sales).where(eq(schema.sales.id, input.saleId)).get();
   if (!sale) return none;
   const thirdParty = roundMoney(
-    Math.min(input.total, await getRefundThirdPartyShare({ db, saleId: sale.id, refundId: null, total: input.total, saleTotal: sale.total, everythingReturned: input.everythingReturned })),
+    Math.min(input.total, await getRefundThirdPartyShare(
+      { db, saleId: sale.id, refundId: null, total: input.total, saleTotal: sale.total, everythingReturned: input.everythingReturned },
+      input.extensions,
+    )),
   );
   const owedToClient = roundMoney(input.total - thirdParty);
   const credits = await db.select().from(schema.customerCredits).where(eq(schema.customerCredits.saleId, input.saleId));

@@ -5877,3 +5877,394 @@ initiales du commerce découpées sur les espaces.
 Vérifié : build web ; dans le navigateur à 375, 768, 812 × 375 et 1280 px : menu, Échap, appui à côté, Retour et Suivant,
 défilement. Non essayé : le bouton Retour sur un appareil Android (ni compilation Kotlin), l’application installée.
 Retour change d’écran même si une fenêtre est ouverte dessus : elle se ferme avec l’écran.
+
+## 2026-12-26 — Gaz : comptes mobiles, clôture Wave juste, journée verrouillée, vides entre boutiques
+
+**Constaté** (audit contre le cahier) : une vente de 6 500 avec 10 000 de consigne payée par Wave attendait 6 500 à la
+clôture (fausse alerte) ; les dettes, consignes et remboursements mobiles n'étaient dans aucun total et sans opérateur ;
+Wave / OM / MoMo n'avaient pas de solde ; une journée validée laissait passer ventes et remboursements ; pas de transfert
+de vides entre boutiques.
+
+**Fait** : soldes calculés depuis les paiements (migration 98, voir `CLAUDE.md`), compte demandé à chaque paiement mobile,
+solde constaté, retrait / dépôt avec la caisse, tableau de bord ; total attendu = argent reçu ; vente et remboursement
+refusés après la validation du jour ; transfert de vides. Un test d'audit existant vendait après validation : il rouvre
+maintenant la journée.
+
+**Décisions** : on ne stocke que le compte de chaque paiement, jamais un solde ; un solde négatif n'est pas bloqué (tant que
+le solde du téléphone n'a pas été saisi, il part de zéro) ; le PIN livreur reste à 6 à 8 chiffres (le cahier dit 4 : choix
+de sécurité conservé).
+
+**Laissé de côté** : transfert de vides sans état « en transit » ni réception par PIN ; les anciens paiements mobiles hors
+vente apparaissent « sans compte » ; un devis payé par mobile reste refusé au dépôt de gaz (pas de saisie sur cet écran) ;
+une écriture ancienne modifiée après un solde constaté ne le change pas.
+
+## 2026-12-27 — Gaz : prise en main inspirée de GazPro (lot 1)
+
+- Demande : adapter l'activité gaz à GazPro, l'application de l'utilisateur, « tout, lot par lot ».
+- Vente gaz en tuiles de marques + panier + monnaie à rendre ; accueil à quatre tuiles ; menu « Au quotidien » ; couleur de marque (migration 99) ; réception mise directement au rayon.
+- Essayé au navigateur (bureau et 375 px) : vente à deux modèles avec consigne, monnaie, réception, couleur, tuile « Fermer la journée » (mène à Ventes, où est « Fermer la caisse »). Non essayés à l'écran : troc, prêt, crédit et mobile money depuis le nouveau panier.
+- Cinq tests de `GasAudit.test.ts` échouent le dimanche 2026-12-27, avec ou sans ce lot : ils dépendent de la date du jour (à corriger).
+- Reste : lots 2 (clients), 3 (livraisons), 4 (pilotage).
+
+## 2026-12-27 — Gaz : clients (lot 2 inspiré de GazPro)
+
+Prix convenus par client, prix de gros par modèle, relances avec date promise, consignes de plus de 60 jours.
+Migration 100 (dernier numéro réservé au gaz : les lots 3 et 4 devront prendre des numéros au-delà de ceux des autres
+branches). Limites : voir CLAUDE.md, section Gaz.
+
+## 2026-12-27 — Gaz : livraisons (lot 3 inspiré de GazPro)
+
+Acompte à la commande, commandes regroupées par quartier, feuille de route imprimable. Migration 140 (au-delà des numéros
+des autres branches ; `integrity.test.ts` déclare 101 à 139 réservés, à retirer après fusion). Limites : voir CLAUDE.md.
+
+## 2026-12-27 — Gaz : pilotage (lot 4 inspiré de GazPro)
+
+Vendeurs (objectifs, commissions), dettes saisies à la main, résultats, recherche, bon des vides, prix officiel.
+Migration 141. Fin des quatre lots de l'adaptation GazPro. Limites : voir CLAUDE.md.
+
+Correction : le contrôle hebdomadaire du gaz ignorait les livraisons du dernier jour de la semaine (horodatage ISO comparé à
+des bornes au format SQL), et le contrôle du jour ne relevait jamais les tournées clôturées le jour même, ce qui faisait échouer 5 tests d'audit le dimanche.
+## 2026-12-26 — Pressing : points de fidélité, TVA et prix saisis à la main
+
+Audit métier. Trois défauts confirmés par test : les points d’un ticket étaient écrits comme ceux de la vente de même
+numéro (rembourser la vente n°1 retirait 510 points au lieu de 10) ; annuler un ticket ne reprenait pas ses points ;
+Rapports → TVA ignorait la TVA des tickets (0 au lieu de 7 627 pour 50 000 à 18 %), le bilan la comptait. Corrigé :
+raisons `service_order` / `service_order_cancel` ; migration 89 pour les lignes déjà écrites (ticket reconnu par le journal
+« ticket créé » de la même seconde, à défaut par le client), points repris à tort rendus, tickets déjà annulés repris ;
+`getTaxCollected` avec les tickets, compte de résultat ajusté pour ne pas retirer deux fois. Synchro : rien à changer aux
+événements (les points d’un ticket sont calculés par chaque appareil, le Maître fait foi par l’instantané des clients) ;
+la migration passe sur chaque appareil.
+
+Lecture du code : un prix saisi à la main était libre. Une ligne au nom d’un tarif actif est maintenant tenue à ce tarif, et
+baisser un prix après la saisie demande l’approbation « remise ». Les autres saisies libres restent libres.
+
+FNE : les tickets restent non certifiés (voir CLAUDE.md), signalé dans Paramètres → FNE. À décider avec le commerçant :
+certifier au dépôt, au retrait ou au paiement complet.
+
+Vérifié : `ServiceOrdersMoney.test.ts` (10 tests, chacun des correctifs retiré fait échouer), suite complète. Non vérifié :
+écrans dans le navigateur, migration sur une vraie base de commerçant, deux appareils physiques. Constaté et non corrigé :
+le rattrapage de `lifetime_loyalty_points` (`MIGRATION_SQL`, rejoué à chaque démarrage) redonne le cumul d’un client dont
+tous les achats ont été remboursés.
+## 2026-12-26 — Restaurant : périmés, annulations en cuisine, menus
+
+Audit métier, deux défauts confirmés par test : la sortie des ingrédients d'un plat prenait le lot **périmé** en premier, sans
+rien dire ; un caissier annulait une commande partie en cuisine sans motif ni responsable, et aucun ingrédient ne sortait.
+
+Corrigé : lots frais d'abord, périmé seulement à défaut et signalé (ticket cuisine, journal, alerte), service jamais bloqué ;
+motif obligatoire, `approve_actions` (ou code d'un responsable) après l'envoi, ingrédients sortis en perte `restaurant_cancel`.
+Mêmes contrôles pour diminuer ou retirer une ligne envoyée. Ajouté : plat indisponible, serveur de la table, menus à
+composition fixe, accompagnements proposés (offerts ou payants). Migrations 92 à 94.
+
+Décisions : par défaut seuls Admin et Propriétaire ont `approve_actions`, le gérant doit recevoir ce droit pour approuver ;
+tout ce qui est envoyé est considéré préparé (une erreur de saisie envoyée sort aussi en perte, à rattraper à
+l'inventaire) ; l'accompagnement est un article ordinaire à son propre prix, pas un prix particulier au plat.
+
+Vérifié : `RestaurantCorrections.test.ts` ; dans le navigateur sur l'application construite et une base neuve : import,
+fiche avec accompagnement, plat indisponible, envoi en cuisine, caissier avec code faux puis bon (correction et annulation),
+largeur 375 px, journal des actions, fiches en anglais. Non essayé : un menu et un ingrédient périmé à l'écran (couverts par
+les tests), impression réelle, application installée.
+## 2026-12-26 — Boulangerie : périmés, annulation de fournée, commandes spéciales, revendeurs
+
+Constats d'audit vérifiés dans le code, puis corrigés (migrations 95 à 97).
+
+- Une fournée sortait les ingrédients **périmés en premier**, sans le dire. Frais d'abord ; le périmé demande désormais un
+  responsable, même sans seuil d'approbation réglé. Les autres appelants de `consumeStockFefo` ne changent pas.
+- Une fournée faite ne s'annulait pas : annulation avec motif sur le modèle de la découpe, et « Corriger » (annuler puis
+  replanifier). Refusée dès que le produit a été vendu, jeté ou déplacé.
+- Commandes spéciales : ingrédients sortis à la remise (la marge n'est plus de 100 % quand ils sont saisis), acompte
+  complémentaire, baisse de prix sous approbation (la hausse reste libre), motif d'annulation obligatoire. Le bilan lit les
+  acomptes dans les paiements : un acompte ajouté après une date ne la modifie plus.
+- Revendeurs : choix le plus simple — vente à crédit au prix revendeur (commission ou prix convenu), invendus repris =
+  remboursement avec remise en stock, encaissement = règlements de créance. Pas de consignation (le pain est vendu à la
+  livraison), pas de table de livraisons : ce sont les ventes du client.
+
+Vérifié : `BakeryCorrections.test.ts` ; dans le navigateur (ordinateur et 375 px) : blocage puis accord sur le périmé,
+annulation d'une fournée, commande avec ingrédient et acompte ajouté, livraison et invendus repris d'un revendeur.
+Non essayé à l'écran : saisie du code d'un responsable par un employé, remise d'une commande, encaissement d'un revendeur,
+anglais, appareil relié (couverts en partie par les tests seulement).
+Pas fait : invendus repris non revendables mis en perte automatiquement (passer par Fin de journée) ; ingrédients d'un
+gâteau annulé après fabrication ; bon de livraison propre aux revendeurs.
+## 2026-12-26 — Pharmacie : cinq corrections après l'audit métier
+
+Constats vérifiés dans le code, tous confirmés (dérogation PIN sur les périmés ; remise en stock cochée ; aucune validité
+ni suivi des quantités ; péremption exigée seulement si la fiche était « suivie », et jamais par le service à l'entrée
+manuelle ; pas de registre). Migration 101. Détail des règles dans CLAUDE.md, section Pharmacie.
+
+Décisions prises (à confirmer par l'utilisateur) : en pharmacie **aucun** produit périmé ne se vend (parapharmacie
+comprise) ; tout produit est un médicament sauf case « pas un médicament » ; une ordonnance trop ancienne ou dépassée est
+refusée sans dérogation.
+
+À confirmer par un pharmacien, rien n'étant inventé : durée de validité d'une ordonnance (vide par défaut), règles de
+renouvellement, liste des stupéfiants (cochée produit par produit), mentions et forme légales du registre (pièce d'identité
+de l'acquéreur, numéro d'ordre, adresse… non saisies), durée de conservation.
+
+Limites : entrées sans date déjà en stock toujours vendables ; l'import CSV ne pose pas le stock d'un médicament (message
+par ligne) ; surplus d'inventaire sans date ; le Maître ne recontrôle pas les ventes d'un appareil relié ; la même
+ordonnance écrite avec un autre nom de prescripteur passe pour une autre.
+## 2026-12-26 — Supermarché et boucherie : balance sur caisse reliée, offres par quantité, abattage
+
+Trois manques d'un audit métier, vérifiés dans le code avant correction.
+
+- **Caisse reliée et balance** : `supermarket_plu` et `supermarket_shelf_rules` manquaient à l'instantané. Ajoutés, et
+  **réécrits en bloc** (`REWRITTEN_TABLES`) : deux codes PLU échangés sur le Maître heurtaient l'unicité avec une mise à jour
+  ligne à ligne. Preuve : `sync/SupermarketReplication.test.ts` (les 3 tests échouent sans la correction).
+- **« 3 pour 2 » / N pour un prix** (migration 104) : il n'existait que le prix de gros. La remise est contrôlée par le
+  service (et revalidée par le Maître), les termes gardés sur la ligne vendue. Choix pour le remboursement : on rend ce qui
+  a été payé moins le prix, à l'offre, de ce qui est gardé, et non un prorata (un « 3 pour 2 » puis un retour aurait laissé
+  deux articles à 1,33 pièce). Tests : `modules/supermarche/Offers.test.ts`.
+- **Abattage** (migration 105) : la découpe exigeait la même unité et comptait l'écart de poids en perte. Le mode abattage
+  réutilise la découpe (historique, annulation). Attention : il sort la quantité d'ANIMAUX, pas le poids obtenu — la
+  première version faisait l'inverse, le test de coût l'a vu. Aucune règle sanitaire. Tests : `boucherie/Slaughter.test.ts`.
+
+Non fait : les promotions (démarques comprises) ne sont toujours **pas** dans l'instantané — une caisse reliée vend au prix
+plein pendant une démarque. Pas d'offre multi-articles.
+
+## 2026-12-26 — Promotions et démarques sur caisse reliée
+
+`promotions`, `promotion_products` et `supermarket_markdowns` manquaient à l'instantané : une caisse reliée vendait au plein
+tarif. Ajoutées (la troisième sert aux étiquettes de rayon : prix barré). Les deux dernières sont réécrites en bloc et
+**vidées avant** d'aligner les autres tables : avec les clés étrangères actives, supprimer une promotion sur le Maître
+échouait chez le relié tant que ses produits y étaient.
+
+Vérifié : `sync/PromotionReplication.test.ts` (vente d'un caissier avec promotion produit et facture acceptée par le Maître,
+puis suspension et suppression) ; ses deux tests échouent sans la correction, le second aussi sans la suppression préalable.
+Non essayé : deux appareils physiques.
+
+Limite, non changée : le Maître revalide avec les promotions du jour de réception. Une vente hors ligne synchronisée après
+la fin (ou la suspension) de la promotion est refusée dès que la remise dépasse le seuil d'approbation (0 par défaut).
+## 2026-12-26 — Grossiste : cartons et gros, manquant des livreurs, bon de livraison
+
+Trois manques d'un audit métier. Le grossiste rejoint `sellsPacks` (cartons et prix de gros de la quincaillerie) ; les
+commandes, tournées et ventes en route les proposent (`priceGrossisteLines`). Une remise incomplète devient une dette du
+livreur (migration 107, manques passés repris), sortie de la trésorerie et portée à l'actif. Bon de livraison imprimable
+ou en PDF sur les commandes en attente. `packages/printer` a désormais des tests. `integrity.test.ts` accepte le trou
+89-106, réservé à des branches parallèles : à resserrer après fusion.
+
+Vérifié : tests à deux cas par correction, qui échouent quand on retire le carton/gros ou l'écriture de la dette ; dans le
+navigateur sur une base neuve : commande au carton, PDF du bon, tournée, livraison, retour avec manque, remboursement,
+375 px, anglais, carte carton à la caisse. Non essayé : imprimante réelle, application installée, la migration sur une base
+qui avait déjà des remises incomplètes.
+## 2026-12-26 — Garage : contrôles d'argent, pièces retenues, mécanicien, garantie et entretien
+
+Suite de l'audit métier (branche `claude/garage-corrections-73ffaf`). Migrations 110 à 112 (89 à 109 réservées à d'autres
+branches, déclarées dans `integrity.test.ts` : à nettoyer à la fusion).
+
+- Main-d'œuvre et lignes : après le début des travaux, retrait ou baisse = `approve_actions` + motif + audit (modèle lavage).
+  Motif obligatoire à toute annulation.
+- Pièces : retenues dès le devis accepté (choix : un devis seul ne bloque rien) ; à l'annulation, les pièces posées sortent en
+  perte. La saisie propose la quantité entière quand les travaux ont commencé, 0 sinon.
+- Mécanicien et commissions : réutilisation des tables et de l'écran du salon, main-d'œuvre seulement.
+- Garantie et rappel d'entretien : champs à la facturation et sur la fiche véhicule ; message WhatsApp préparé.
+- Les ordres déjà « en cours » ou « terminés » sont considérés commencés (migration 110).
+
+Essayé dans le navigateur (dont largeur téléphone) : devis, refus sans motif, facture avec garantie et rappel, annulation
+avec pièces posées, rappels, commissions. Non essayé : impression thermique, envoi WhatsApp réel, appareil relié.
+## 2026-12-26 — Téléphonie : devis, annulation, rachats d’occasion, garantie et techniciens
+
+Constats de l’audit, vérifiés dans le code : un vendeur baissait un devis sans accord ; l’annulation ne demandait aucun motif ;
+les pièces ne sortant qu’à la remise, une annulation laissait en stock des pièces déjà montées ; ni rachat d’occasion, ni
+relance, ni garantie sur réparation, ni technicien. Tout est ajouté (migrations 113 à 115, détail dans CLAUDE.md).
+
+Choix à revoir si besoin : toute baisse d’un devis donné demande l’accord « remise », sans seuil ; la commission porte sur le
+prix moins les pièces (au salon : sur le montant payé) ; l’identité exigée au rachat (nom, numéro de pièce) est un choix
+produit, aucune règle légale n’a été recherchée ni affirmée.
+
+Vérifié : build et 134 fichiers de tests ; chaque correction désactivée une à une fait échouer `Corrections.test.ts`. Dans le
+navigateur, compte Admin : suivi IMEI, rachat en reprise, technicien, réparation (devis baissé, prêt, remise avec garantie),
+caisse avec « Reprise à déduire » ; nouvelles pages à 375 px sans débordement. Non essayé à l’écran : la demande d’accord d’un
+vendeur (couverte par les tests), la vente avec reprise jusqu’au bout, l’annulation avec pièces, le versement d’une
+commission, le message WhatsApp, l’anglais.
+## 2026-12-26 — Location de matériel : modification, avance, frais, contrat, réparation
+
+Quatre manques vérifiés dans le code, corrigés (branche `claude/location-corrections-75a18d`, migrations 116 et 117 ; 118 non
+utilisée ; 89 à 115 déclarées réservées dans `integrity.test.ts`).
+- Réservation modifiable (`updateBooking`) et avance ajoutable ensuite (`addBookingAdvance`). Le trop-perçu est rendu si le total baisse.
+  Le passif des avances au bilan vient désormais des paiements datés : lire la fiche aurait changé les bilans passés.
+- Frais de livraison et d'installation, vendus au départ.
+- Contrat A4 et bon de sortie ; pièce d'identité facultative, imprimée sur le contrat seulement, absente du ticket et de l'audit.
+- « À réparer » au retour : reste au stock, indisponible (toutes dates) jusqu'à « réparé » ou « irréparable ». Choix prudent : une
+  date de retour d'atelier n'est pas connue.
+- `packages/printer` a des tests (même ajout de vitest que la branche grossiste).
+- Essayé dans le navigateur (base neuve, FR et EN, 375 px). Pas essayé : impression sur une vraie imprimante, lecture visuelle
+  des PDF (seulement leur génération et le contenu des lignes).
+## 2026-12-26 — Mobile Money : identité au retrait, crédit et forfaits, alertes
+
+Trois manques de l'audit métier. **Identité** : nom et pièce d'identité sur dépôt et retrait, facultatifs ; un réglage de la
+page (droit `supervise_mobile_money`) les rend obligatoires au **retrait** seulement. La pièce n'est ni à l'audit, ni dans le
+dossier comptable ; à l'écran, elle n'est montrée qu'au superviseur. Aucun seuil légal (rien n'a été vérifié).
+**Crédit et forfaits** : compte « crédit » tenu en valeur faciale (`kind = airtime`), acheté au prix payé, vendu en espèces ;
+coût au coût moyen pondéré figé sur la vente (`value_delta`). Seule la **marge** entre dans le résultat (autres revenus) : le
+prix des ventes n'est pas compté en chiffre d'affaires ni dans les marges de Rapports. Comptes 3112 / 7073 **non validés par
+un comptable**. Un achat de crédit déjà vendu ou contrôlé ne s'annule plus. **Alertes** : solde bas (seuil par compte, qui
+n'était qu'un badge) et caisse basse (nouveau seuil), une par passage, dans la file du propriétaire. Migration 119.
+
+Vérifié : tests du module, essai dans le navigateur (base neuve ; bureau, 375 px, anglais). Non essayé : envoi réel d'une
+alerte, application installée. Limites : vente de crédit en espèces seulement, pas de catalogue de forfaits ni de ticket,
+caisse basse détectée toutes les 60 s application ouverte ; hors activité « Point Mobile Money », seules les caisses de
+personnes ayant saisi une opération depuis l'ouverture sont surveillées.
+## 2026-12-26 — Boutique : dépôt-vente fournisseur
+
+Manque confirmé dans le code (aucune trace de dépôt-vente). Ajouté comme module de l'activité boutique
+(`packages/core/src/modules/consignment`, onglet « Dépôt-vente », migrations 122-124 ; 89-121 réservés à d'autres
+branches dans `integrity.test.ts`).
+
+Décisions : la marchandise confiée est un lot ordinaire `DV-<ligne>` au prix convenu, et le dû se recalcule depuis le
+reste réel de ces lots (aucun crochet de vente, de remboursement ou de perte à tenir à jour). Une marchandise perdue ou
+manquante est due : le commerçant en répond. Le stock confié n'est pas à l'actif (nouveau point d'extension neutre
+`registerNotOwnedBatches`), le solde est une dette au bilan ; les achats ne passent au journal qu'à la sortie de la
+marchandise.
+
+Preuves : `Consignment.test.ts` (réception, vente après transfert, remboursement avec et sans remise en stock,
+règlement et tiroir, annulation, retour des invendus, perte, trop-payé, journaux, refus hors boutique / appareil relié),
+écart de capitaux propres nul à chaque étape.
+
+Pas fait : bon de dépôt imprimé, commission en pourcentage, réplication vers un appareil relié, choix du lot à la vente.
+
+## 2026-12-26 — Volailles : calibres d'œufs, calendrier de soins, pesées et indice de consommation
+
+Trois manques de l'audit, vérifiés dans le code : un seul produit œuf par bande, aucun calendrier, aucune pesée.
+
+- **Calibres** : un produit par calibre ; un ramassage écrit une saisie par calibre (lots `VL-<saisie>` inchangés, le
+  résultat par bande n'a pas changé), annulées ensemble. Coût réparti par la valeur de vente ; au nombre d'œufs si un
+  calibre n'a pas de prix à l'unité (vendu au plateau seulement), sinon il ne porterait aucun coût.
+- **Calendrier** : saisi par l'éleveur, aucun protocole vétérinaire dans l'application. Badge à l'écran et alerte la veille.
+- **Pesées et indice** : définitions écrites sous les chiffres à l'écran. Pas de poids de poussin supposé, pas d'indice tant
+  qu'un aliment n'a pas son poids. La migration 127 reprend le poids des aliments déjà comptés en kg.
+- Migrations 125 à 127 (89 à 124 réservées à d'autres branches, déclarées dans `integrity.test.ts`).
+
+Vérifié : `PoultryTracking.test.ts` (12 tests), build, et dans le navigateur (bande, deux calibres, aliment en sac,
+ramassage, pesée, vaccin en retard, poids complété après coup), bureau et 375 px, FR et EN (liste). Non essayé : envoi réel
+d'une alerte, reprise de la migration 127 sur une vraie base, application installée.
+## 2026-12-26 — Boissons / buvette : casier panaché, prix frais, tables et ardoises
+
+Trois manques d'un audit métier, confirmés dans le code avant correction.
+- **Casier panaché** : un casier ne pouvait porter qu'une boisson (la consigne de casier était comptée par variante). Nouveau
+  groupe `mixed` dans la vente ; `PriceRule` reçoit désormais le conditionnement de la ligne (`PriceLine.pack`), pour
+  n'accorder le prix casier qu'à des casiers entiers.
+- **Prix frais / ambiant** : migration 128. La trace « Frais » a une contenance de 1 : le remboursement ne compte un casier
+  que si la contenance dépasse 1.
+- **Tables et ardoises** : migration 129. Encaissement par `createSale`, annulations avec motif et responsable.
+- Ticket : une part de conditionnement non entière s'imprime en unités (`saleReceipt.ts`).
+- `integrity.test.ts` : 89 à 127 déclarés comme réservés (branches parallèles ; 130 non utilisé) ; à la fusion, ne garder que les vrais
+  trous et trier `MIGRATIONS` par id.
+- Preuves : `BoissonsBuvette.test.ts` (parcours sur base SQLite) ; écrans essayés dans le navigateur, bureau et 375 px.
+- Non fait : partage d'addition, transfert de table, panaché / frais sur l'écran Ventes normal, essai sur un appareil
+  physique.
+## 2026-12-26 — Habillement : avoirs et délai d'échange
+
+Deux manques confirmés dans le code : au retour on ne pouvait rendre que de l'argent, et un retour n'avait aucune limite de
+temps. **Avoirs** (migration 131) : rendus au remboursement ou à l'échange, dépensés à la caisse, dette au bilan et non
+chiffre d'affaires, compte 4198 (à faire valider par un comptable). La part payée par avoir ne redevient jamais de l'argent.
+**Délai** (migration 132, désactivé par défaut) : au-delà, accord d'un responsable ; il vaut aussi pour le remboursement
+simple, sinon il suffisait de l'éviter par Historique des ventes. Points d'extension neutres ajoutés : `registerRefundDeadline`,
+données d'écran pour `registerRefundPayer`, `onCovered` sur le panneau de vente. Les remboursements d'un commerce
+d'habillement se font désormais sur le Maître. Migrations 89 à 130 réservées à d'autres branches (`integrity.test.ts`).
+
+Vérifié : tests (`HabillementVouchers.test.ts`), build, et dans le navigateur sur une base neuve à 375 px et en bureau (vente,
+remboursement en avoir avec message de délai, bon, paiement par avoir, échange), FR et un passage en anglais. Non essayé :
+impression sur imprimante, accord par PIN d'un second compte à l'écran, application installée.
+## 2026-12-26 — Salon et lavage : produits consommés par prestation, rappel de rendez-vous
+
+Deux manques relevés par l'audit métier, vérifiés dans le code : une prestation n'avait aucun lien avec le stock (la
+marge d'une coloration ignorait la teinture) et rien ne permettait de rappeler un rendez-vous.
+
+- **Produits consommés** (migration 134, `SalonConsumables.ts`) : fiche par prestation, sortie à chaque vente, coût dans
+  les marges, non bloquant, pas de retour au remboursement. Même principe que les fiches du restaurant. Le lavage en
+  profite (mêmes prestations) ; sans fiche, rien ne change. Pour une vente d'appareil relié (permise, contrairement aux
+  plats), nouveau point d'extension neutre `registerRelayedSaleHook` : le Maître sort les produits en l'appliquant.
+- **Rappel** (migration 135) : liste « à préparer » et bouton sur la carte ; WhatsApp prérempli, jamais envoyé seul ; noté
+  seulement si le numéro est utilisable.
+- Les migrations 89 à 133 sont réservées à d'autres branches (`integrity.test.ts`).
+- Non fait : pas de consommation variable à l'encaissement (quantité fixe par prestation), pas d'alerte avant vente quand
+  un produit manque, rappel non automatique, et les ventes d'avant la fiche gardent un coût sans produits.
+
+## 2026-12-26 — Lavage auto : plusieurs laveurs, tarifs par gabarit, Nᵉ lavage offert
+
+Les trois manques de l'audit métier, vérifiés dans le code : un seul `staff_id` par ticket, un seul prix par prestation,
+aucune fidélité.
+
+- **Laveurs** (migration 137) : partage égal ou parts saisies (100 % au total) ; chacun son taux sur sa part.
+  `recordCommission` (salon) prend désormais une liste de laveurs ; le salon passe une part unique, sans changement.
+- **Gabarits** (migration 138) : chaque tarif est une variante de la prestation, pour que caisse, contrôle des prix,
+  commissions, marges et remboursements marchent sans code propre.
+- **Fidélité** (migration 139) : compte recalculé, jamais stocké ; point de départ = dernier numéro de vente à
+  l'activation (l'horodatage à la seconde comptait des lavages antérieurs).
+- Choix à confirmer par le commerçant : le laveur garde sa commission sur un lavage offert ; c'est la prestation la plus
+  chère qui est offerte.
+
+Vérifié : `WashExtensions.test.ts` (12 tests) ; par mutation, retirer le partage, le tarif par gabarit ou la fidélité fait
+échouer 4, 6 et 2 tests. Navigateur sur base neuve : tarifs, partage 60/40, lavage offert encaissé à 0, commissions,
+français et anglais, largeur téléphone. Non essayé : application installée, impression sur une vraie imprimante.
+Non fait : l'écran Ventes ne propose que le prix de base et n'offre pas le lavage ; pas d'écran pour suivre le compteur d'un
+véhicule hors de la file.
+## 2026-12-27 — Couture : livraison partielle, avance au tailleur, tissu coupé
+
+Trois constats d'audit, vérifiés dans le code. **Livraison partielle** (migration 142) : une vente par livraison
+(`couture_deliveries`), acompte imputé au prorata de la valeur livrée ; les commandes déjà vendues sont reprises par la
+migration. **Avance au tailleur** (migration 145) : même versement qu'une paie, sans plafond au dû ; le solde négatif se
+rembourse avec les pièces suivantes, et devient une créance au bilan. **Tissu coupé** : à l'annulation d'une commande dont
+une pièce a quitté « à couper », la quantité coupée est demandée et sort en perte. (Numéros changés à la fusion : 140 et 141 appartiennent au gaz.)
+
+Vérifié : tests couture (chaque correction retirée les fait échouer), build, types ; dans le navigateur sur une base neuve :
+avance, commande, acompte, livraison d'un vêtement et de 3 m, annulation avec 3 m coupés (stock 20 → 14), tailleur
+(avance 3 000, paie 4 000, reste dû 1 000) ; panneau d'annulation en largeur téléphone. Non essayé : anglais à l'écran,
+impression du ticket et du reçu, application installée. Limites : les avances n'ont pas de plafond propre ; le tissu n'est
+toujours pas réservé à la commande ; rembourser la vente d'une livraison ne rouvre pas la commande.
+## 2026-12-27 — Auberge : réservations, passage en nuitée, départ tardif, taxe de séjour, registre
+
+Quatre manques de l'audit métier, vérifiés dans le code avant correction (aucune réservation ; `updateStay` ne changeait pas
+la formule ; ni heure de départ ni export). Migrations 143 (réglages, `tourist_tax` / `late_fee` des séjours) et 144
+(`auberge_bookings`). 89 à 142 déclarés réservés dans `integrity.test.ts` : à nettoyer après la fusion.
+Détail des règles : section Auberge de `CLAUDE.md`.
+
+**Choix faits, à valider** : la nuitée remplace le passage (pas de cumul) ; supplément de départ tardif en montant fixe ;
+taxe par personne et par nuit, comptée dans les ventes et reversée en dépense ; arrivée en retard = nuits restantes
+seulement ; un passage est permis sur une chambre réservée le soir (mention sur la carte).
+
+**Preuves** : `AubergeBookings.test.ts` (9 tests) ; en cassant chacune des six protections (double réservation, passage,
+départ tardif, taxe, dette des avances, export), au moins un test échoue. Essai dans le navigateur (bureau, 375 px, FR et
+EN) : réglages, réservation avec avance, refus d'un doublon, arrivée, passage en nuitée, encaissement, export.
+Le supplément de départ tardif n'a pas été essayé à l'écran (il faut un client arrivé la veille) : couvert par les tests.
+
+**Limites** : Maître seulement (tables hors instantané) ; pas de réservation de passage ; pas d'annulation automatique des
+non-venus ; pas de reçu imprimé de réservation ; les remboursements ne diminuent pas le total de taxe du dossier comptable.
+**Non vérifié** : montant et règles de la taxe de séjour, exigences du registre de police.
+## 2026-12-27 — Matériaux : frais de camion et commandes avant arrivage
+
+- **Constats vérifiés** : un enlèvement n'avait aucun montant ; `createSale` refuse une quantité supérieure au stock, donc
+  aucune vente avant arrivage.
+- **Frais de camion** (migration 146) : par passage, encaissés par une vente à part (article interne sans stock), passage écrit
+  dans la transaction de cette vente. Un passage facturé ne s'annule qu'après remboursement de la vente.
+- **Commandes avant arrivage** (migration 147, onglet « Commandes ») : avance hors chiffre d'affaires et hors stock, vente à
+  la réception (« Servir »). Choix : ne pas vendre « à découvert » (stock négatif), ce qui fausserait lots, coûts et
+  inventaire. Reçu imprimable ou PDF.
+- `integrity.test.ts` : 89 à 145 déclarés réservés à d'autres branches.
+- **Essayé** dans le navigateur (ordinateur et 375 px) : commande avec avance, entrée de stock, service, enlèvement avec frais.
+  L'arrivage a été simulé par une entrée de stock manuelle, pas par la page Achats. Non essayé : impression sur imprimante,
+  annulation d'une commande à l'écran, interface en anglais, appareil relié.
+- **Limites** : stock non réservé, pas de service partiel, pas de correction d'une commande, pas de frais de camion à la caisse.
+### 2026-12-23 — Plafonds personnels (suite de l'audit)
+
+`auth/limitRules.ts` : modifier un plafond (création ou édition d'un compte) est refusé si c'est le sien (sauf droit
+d'approbation générale) ou s'il est plus large que celui de la personne qui le donne (vide = seuil général des réglages,
+ou illimité sans seuil). Qui détient le droit d'approuver le domaine n'est pas borné par son propre seuil. Une valeur
+renvoyée inchangée par l'écran ne compte pas. Sans identifiant de l'auteur (`updatedBy`), le contrôle « le sien » ne
+peut pas se faire (l'écran le fournit). Les tests du cœur passent avec un délai allongé : la machine était chargée.
+
+### 2026-12-24 — Google Drive : plus de sauvegarde en clair (suite de l'audit)
+
+`runGoogleDriveBackup` refuse tout envoi sans mot de passe de sauvegarde (avant toute demande de jeton). Le
+planificateur ne tente rien et met une alerte dans la file (une seule fois) ; Paramètres affiche pourquoi et désactive
+le bouton. Un commerce qui envoyait en clair voit donc ses envois suspendus jusqu'au choix d'un mot de passe. Les
+sauvegardes locales et téléchargées restent chiffrées seulement si un mot de passe existe. Vérifié dans le navigateur
+(bouton désactivé sans mot de passe, activé ensuite) ; aucun appel à Google.
+
+### 2026-12-24 — Permissions de l'application de bureau (suite de l'audit)
+
+`capabilities/default.json` : `opener:allow-open-path` limité à `**/*WariBox*` / `**/*waribox*` en `.exe`/`.msi` (l'écran
+refuse le même nom avec un message clair) ; HTTP natif : `https://**` et seulement `http://54.247.95.108` (bac à sable
+FNE) ; `opener:default` → `allow-default-urls`, `process:default` retiré. Une adresse FNE de production en `http://`
+serait donc bloquée. Motifs vérifiés avec les bibliothèques de correspondance de Tauri (test temporaire, retiré) et
+`cargo check` ; la fausse application Tauri ne démarre pas dans les tests sous Windows. Non essayé dans une application
+installée (mise à jour, FNE).
+

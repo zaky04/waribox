@@ -1,10 +1,14 @@
 import {
   checkoutWashTicket,
   findKnownVehicle,
+  freeLineIndex,
+  getWashBaseVariants,
   hasPermission,
   listCustomers,
   listSalonServices,
   listSalonStaff,
+  listWashSizePrices,
+  listWashSizes,
   listWashTickets,
   nextWashStatuses,
   saveWashTicket,
@@ -12,6 +16,8 @@ import {
   type KnownVehicle,
   type SalonServiceEntry,
   type SalonStaff,
+  type WashSize,
+  type WashSizePrice,
   type WashStatus,
   type WashTicket,
 } from "@gestion-boutique/core";
@@ -42,7 +48,8 @@ interface FormState {
   id?: number;
   plate: string;
   vehicle: string;
-  staffId: string;
+  washers: { staffId: number; share: string }[];
+  sizeId: string;
   customerId: string;
   clientName: string;
   clientPhone: string;
@@ -50,7 +57,7 @@ interface FormState {
   services: { variantId: number; quantity: number }[];
 }
 
-const EMPTY_FORM: FormState = { plate: "", vehicle: "", staffId: "", customerId: "", clientName: "", clientPhone: "", note: "", services: [] };
+const EMPTY_FORM: FormState = { plate: "", vehicle: "", washers: [], sizeId: "", customerId: "", clientName: "", clientPhone: "", note: "", services: [] };
 
 export function WashQueuePage() {
   const { t } = useTranslation();
@@ -61,6 +68,10 @@ export function WashQueuePage() {
   const [staff, setStaff] = useState<SalonStaff[]>([]);
   const [services, setServices] = useState<SalonServiceEntry[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [sizes, setSizes] = useState<WashSize[]>([]);
+  const [sizePrices, setSizePrices] = useState<WashSizePrice[]>([]);
+  // Variante d'un tarif par gabarit → prestation de base (le formulaire ne manie que les prestations de base).
+  const [baseOf, setBaseOf] = useState<Map<number, number>>(new Map());
   const [form, setForm] = useState<FormState | null>(null);
   const [known, setKnown] = useState<KnownVehicle | null>(null);
   const [charging, setCharging] = useState<WashTicket | null>(null);
@@ -75,7 +86,18 @@ export function WashQueuePage() {
 
   const refresh = useCallback(async () => {
     if (!storeId) return;
-    const [list, s, p, c] = await Promise.all([listWashTickets(db, storeId), listSalonStaff(db, storeId, true), listSalonServices(db), listCustomers(db)]);
+    const [list, s, p, c, z, prices, bases] = await Promise.all([
+      listWashTickets(db, storeId),
+      listSalonStaff(db, storeId, true),
+      listSalonServices(db, { includeRetired: true }),
+      listCustomers(db),
+      listWashSizes(db),
+      listWashSizePrices(db),
+      getWashBaseVariants(db),
+    ]);
+    setSizes(z);
+    setSizePrices(prices);
+    setBaseOf(bases);
     setQueue(list.queue);
     setClosed(list.closedToday);
     setStaff(s);
@@ -87,6 +109,10 @@ export function WashQueuePage() {
   }, [refresh]);
 
   const activeStaff = staff.filter((s) => s.isActive);
+  const baseServices = services.filter((s) => !s.sizeName && s.isActive);
+  const sizeName = (id: number | null) => sizes.find((s) => s.id === id)?.name;
+  const priceFor = (variantId: number, sizeId: string) =>
+    sizePrices.find((p) => p.serviceVariantId === variantId && p.sizeId === Number(sizeId))?.price ?? services.find((s) => s.variantId === variantId)?.price ?? 0;
   const staffName = (id: number) => staff.find((s) => s.id === id)?.name ?? `#${id}`;
   const clientLabel = (ticket: WashTicket) => customers.find((c) => c.id === ticket.customerId)?.fullName ?? ticket.clientName ?? t("salon.appointments.walkIn");
   const vehicleLabel = (ticket: WashTicket) => [ticket.plate, ticket.vehicle].filter(Boolean).join(" · ");
@@ -103,12 +129,13 @@ export function WashQueuePage() {
             id: ticket.id,
             plate: ticket.plate ?? "",
             vehicle: ticket.vehicle ?? "",
-            staffId: ticket.staffId ? String(ticket.staffId) : "",
+            washers: ticket.washers.map((x) => ({ staffId: x.staffId, share: x.share == null ? "" : String(x.share) })),
+            sizeId: sizeName(ticket.sizeId) ? String(ticket.sizeId) : "",
             customerId: ticket.customerId ? String(ticket.customerId) : "",
             clientName: ticket.clientName ?? "",
             clientPhone: ticket.clientPhone ?? "",
             note: ticket.note ?? "",
-            services: ticket.services.map((s) => ({ variantId: s.variantId, quantity: s.quantity })),
+            services: ticket.services.map((s) => ({ variantId: baseOf.get(s.variantId) ?? s.variantId, quantity: s.quantity })),
           }
         : EMPTY_FORM,
     );
@@ -125,6 +152,7 @@ export function WashQueuePage() {
         ...f,
         vehicle: f.vehicle || (found.vehicle ?? ""),
         customerId: f.customerId || (found.customerId ? String(found.customerId) : ""),
+        sizeId: f.sizeId || (sizeName(found.sizeId) ? String(found.sizeId) : ""),
         clientName: f.clientName || (found.clientName ?? ""),
         clientPhone: f.clientPhone || (found.clientPhone ?? ""),
       },
@@ -144,7 +172,8 @@ export function WashQueuePage() {
           storeId,
           plate: form.plate,
           vehicle: form.vehicle,
-          staffId: form.staffId ? Number(form.staffId) : null,
+          washers: form.washers.map((x) => ({ staffId: x.staffId, share: x.share === "" ? null : Number(x.share) })),
+          sizeId: form.sizeId ? Number(form.sizeId) : null,
           customerId: form.customerId ? Number(form.customerId) : null,
           clientName: form.clientName,
           clientPhone: form.clientPhone,
@@ -204,6 +233,7 @@ export function WashQueuePage() {
           </strong>
           <span style={badgeStyle(BADGE[status])}>{t(`lavage.queue.status.${status}`)}</span>
           {prepaid && open && <span style={badgeStyle("ok")}>{t("lavage.queue.prepaid")}</span>}
+          {ticket.freeAmount != null && <span style={badgeStyle("ok")}>{t("lavage.queue.freeBadge", { amount: formatMoney(ticket.freeAmount) })}</span>}
           <span style={{ marginLeft: "auto", fontWeight: 700 }}>{formatMoney(ticket.total)}</span>
         </div>
         <div>
@@ -216,8 +246,15 @@ export function WashQueuePage() {
         </div>
         <div style={{ color: "var(--color-text-muted)", fontSize: 13 }}>
           {t("lavage.queue.arrived", { at: formatDateTime(ticket.createdAt) })}
-          {ticket.staffId != null && ` · ${staffName(ticket.staffId)}`}
+          {sizeName(ticket.sizeId) && ` · ${sizeName(ticket.sizeId)}`}
+          {ticket.washers.length > 0 &&
+            ` · ${ticket.washers.map((x) => (x.share == null ? staffName(x.staffId) : `${staffName(x.staffId)} ${x.share} %`)).join(", ")}`}
         </div>
+        {open && ticket.loyalty && (
+          <div style={{ fontSize: 13, color: ticket.loyalty.free ? "var(--color-success)" : "var(--color-text-muted)", fontWeight: ticket.loyalty.free ? 700 : 400 }}>
+            {ticket.loyalty.free ? t("lavage.queue.freeNow") : t("lavage.queue.loyalty", { paid: ticket.loyalty.paid, every: ticket.loyalty.every })}
+          </div>
+        )}
         {ticket.saleId != null && <SaleReceiptButtons saleId={ticket.saleId} />}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {status === "waiting" && ticket.staffId == null && (
@@ -301,12 +338,12 @@ export function WashQueuePage() {
       )}
       {showReport && canSupervise && <WashDayReportPanel onClose={() => setShowReport(false)} />}
       {!form && !charging && (
-        <button type="button" style={{ ...primaryButtonStyle, alignSelf: "flex-start" }} disabled={services.length === 0} onClick={() => openForm(null)}>
+        <button type="button" style={{ ...primaryButtonStyle, alignSelf: "flex-start" }} disabled={baseServices.length === 0} onClick={() => openForm(null)}>
           {t("lavage.queue.new")}
         </button>
       )}
       {activeStaff.length === 0 && <p style={{ color: "var(--color-warning)" }}>{t("lavage.queue.noStaff")}</p>}
-      {services.length === 0 && <p style={{ color: "var(--color-warning)" }}>{t("salon.appointments.noService")}</p>}
+      {baseServices.length === 0 && <p style={{ color: "var(--color-warning)" }}>{t("salon.appointments.noService")}</p>}
       {message && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <p style={{ color: "var(--color-success)", margin: 0 }}>{message}</p>
@@ -326,6 +363,19 @@ export function WashQueuePage() {
             {t("lavage.queue.vehicle")}
             <input style={inputStyle} value={form.vehicle} placeholder={t("lavage.queue.vehicleHint")} onChange={(e) => setForm({ ...form, vehicle: e.target.value })} />
           </label>
+          {sizes.length > 0 && (
+            <label>
+              {t("lavage.queue.size")}
+              <select style={inputStyle} disabled={prepaidForm} value={form.sizeId} onChange={(e) => setForm({ ...form, sizeId: e.target.value })}>
+                <option value="">{t("lavage.queue.noSize")}</option>
+                {sizes.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div>
             {t("salon.appointments.services")}
             {form.services.map((line) => {
@@ -359,26 +409,61 @@ export function WashQueuePage() {
             })}
             <select style={inputStyle} disabled={prepaidForm} value="" onChange={(e) => e.target.value && addService(Number(e.target.value))}>
               <option value="">{t("salon.appointments.addService")}</option>
-              {services.map((s) => (
+              {baseServices.map((s) => (
                 <option key={s.variantId} value={s.variantId}>
-                  {s.name} — {formatMoney(s.price)}
+                  {s.name} — {formatMoney(priceFor(s.variantId, form.sizeId))}
                 </option>
               ))}
             </select>
           </div>
-          <label>
-            {t("lavage.queue.washer")}
-            <select style={inputStyle} disabled={prepaidForm} value={form.staffId} onChange={(e) => setForm({ ...form, staffId: e.target.value })}>
-              <option value="">{t("lavage.queue.later")}</option>
-              {staff
-                .filter((s) => s.isActive || String(s.id) === form.staffId)
+          <div>
+            {t("lavage.queue.washers")}
+            {form.washers.map((w) => (
+              <div key={w.staffId} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
+                <span style={{ flex: 1, minWidth: 100 }}>{staffName(w.staffId)}</span>
+                {form.washers.length > 1 && (
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="any"
+                    style={{ ...inputStyle, width: 100, marginTop: 0 }}
+                    disabled={prepaidForm}
+                    placeholder={t("lavage.queue.share")}
+                    aria-label={t("lavage.queue.shareOf", { name: staffName(w.staffId) })}
+                    value={w.share}
+                    onChange={(e) => setForm({ ...form, washers: form.washers.map((x) => (x.staffId === w.staffId ? { ...x, share: e.target.value } : x)) })}
+                  />
+                )}
+                <button
+                  type="button"
+                  style={secondaryButtonStyle}
+                  disabled={prepaidForm}
+                  aria-label={t("lavage.queue.removeWasher", { name: staffName(w.staffId) })}
+                  onClick={() => setForm({ ...form, washers: form.washers.filter((x) => x.staffId !== w.staffId) })}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            <select
+              style={inputStyle}
+              disabled={prepaidForm}
+              aria-label={t("lavage.queue.addWasher")}
+              value=""
+              onChange={(e) => e.target.value && setForm({ ...form, washers: [...form.washers, { staffId: Number(e.target.value), share: "" }] })}
+            >
+              <option value="">{form.washers.length === 0 ? t("lavage.queue.later") : t("lavage.queue.addWasher")}</option>
+              {activeStaff
+                .filter((s) => !form.washers.some((x) => x.staffId === s.id))
                 .map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>
                 ))}
             </select>
-          </label>
+            {form.washers.length > 1 && <span style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("lavage.queue.sharesHint")}</span>}
+          </div>
           {prepaidForm && <span style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("lavage.errors.prepaidLocked")}</span>}
           <label>
             {t("salon.appointments.customer")}
@@ -420,7 +505,11 @@ export function WashQueuePage() {
       {charging && charging.staffId != null && (
         <SalonCheckoutPanel
           title={`${t("lavage.queue.checkoutTitle")} — ${vehicleLabel(charging)}`}
-          booking={charging}
+          booking={
+            charging.loyalty?.free
+              ? { ...charging, freeLine: freeLineIndex(charging.services, (v) => services.find((s) => s.variantId === v)?.price ?? 0) }
+              : charging
+          }
           services={services}
           customers={customers}
           checkout={(options) => checkoutWashTicket(db, { ...options, ticketId: charging.id, userId: user!.id }, user!.permissions)}

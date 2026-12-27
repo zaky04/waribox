@@ -12,6 +12,9 @@ import {
   searchByMolecule,
   hasPermission,
   getActivePromotionsWithProducts,
+  getQuantityOfferTerms,
+  offerSaving,
+  offerValue,
   getIngredientVariants,
   type CloseSessionResult,
   getSettings,
@@ -34,6 +37,8 @@ import {
   type PaymentMethod,
   findUnitInStock,
   getReceiptExtras,
+  listOpenTradeIns,
+  type Buyback,
   listSaleSerials,
   listSerialProfiles,
   getSaleInsurance,
@@ -168,6 +173,9 @@ export function SalesPage() {
   // jamais appliquée silencieusement sans passer par cette case.
   const [checkedPromotionIds, setCheckedPromotionIds] = useState<Set<number>>(new Set());
 
+  // Offres par quantité en cours (supermarché : « 3 pour 2 »), par variante.
+  const [quantityOffers, setQuantityOffers] = useState<Awaited<ReturnType<typeof getQuantityOfferTerms>>>(new Map());
+
   const [search, setSearch] = useState("");
   const [rawCart, setCart] = useState<CartLine[]>([]);
   // Matières premières des fiches et recettes : sans prix de vente, elles ne sont pas proposées à la vente.
@@ -179,17 +187,23 @@ export function SalesPage() {
   const [redeemPointsInput, setRedeemPointsInput] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [amountPaid, setAmountPaid] = useState<string>("");
+  const [tradeIns, setTradeIns] = useState<Buyback[]>([]);
+  const [tradeInId, setTradeInId] = useState("");
   const [cashReceived, setCashReceived] = useState<string>("");
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   // Pack Pharmacie : ordonnance (si le panier contient un produit sur ordonnance)
   // et équivalents proposés pour un produit du panier.
   const [prescription, setPrescription] = useState(EMPTY_PRESCRIPTION);
+  // Quantité totale prescrite, par variante (saisie libre, facultative).
+  const [prescribedQuantities, setPrescribedQuantities] = useState<Record<number, string>>({});
   const [insurance, setInsurance] = useState(EMPTY_INSURANCE);
   // Téléphonie : produits suivis à l'IMEI (vide pour les autres activités) et numéros choisis pour le panier.
   const [trackedProducts, setTrackedProducts] = useState<Set<number>>(new Set());
   const [pickedSerials, setPickedSerials] = useState<PickedSerial[]>([]);
   // Saisie du panneau de l'activité (voir modules/salePanel.ts), jointe à la vente sous l'identifiant du module.
   const [panelData, setPanelData] = useState<unknown>(undefined);
+  // Ce que le panneau règle déjà (avoir d'habillement) : retiré de ce que le client doit encore.
+  const [panelCovered, setPanelCovered] = useState(0);
   // Copie à jour pour la lecture de code-barres (deux lectures peuvent précéder le rendu suivant).
   const pickedRef = useRef<PickedSerial[]>([]);
   pickedRef.current = pickedSerials;
@@ -220,6 +234,7 @@ export function SalesPage() {
     setLoyaltyRatio(settings.loyaltyPointsRatio);
     setBusinessSettings(settings);
     setHardware(sellsPacks(settings.sectorType) ? await getHardwarePricing(db) : { packagings: [], wholesale: [] });
+    setQuantityOffers(await getQuantityOfferTerms(db, variantsRows.map((v) => v.id)));
     setTrackedProducts(
       new Set(settings.sectorType === "telephonie" ? (await listSerialProfiles(db)).filter((p) => p.trackSerial).map((p) => p.productId) : []),
     );
@@ -306,7 +321,7 @@ export function SalesPage() {
   const professionals = businessSettings?.sectorType === "quincaillerie" ? customers.filter((c) => c.isProfessional) : [];
   const professionalSelected = professionals.some((c) => c.id === Number(customerId));
   const cartTotals = totalsByVariant(rawCart);
-  const cart = rawCart.map((line) => ({
+  const pricedCart = rawCart.map((line) => ({
     ...line,
     ...cartLinePrice(hardware, { ...line, packagingId: line.pack?.id, retailPrice: line.unitPrice }, cartTotals.get(line.variantId)!, professionalSelected),
   }));
@@ -314,7 +329,7 @@ export function SalesPage() {
   const shownQuantity = (line: CartLine) => Math.round((line.quantity / (line.pack?.factor ?? 1)) * 1000) / 1000;
   const lineStep = (line: CartLine) => line.pack?.factor ?? 1;
   // Saisie directe de la quantité : 2,5 kg de riz, 1,5 litre d'huile, 2,5 m ou 150 vis sans cliquer 150 fois.
-  const typedQuantity = ["quincaillerie", "boucherie", "volaille", "materiaux", "boutique", "supermarche"].includes(businessSettings?.sectorType ?? "");
+  const typedQuantity = ["quincaillerie", "boucherie", "volaille", "materiaux", "boutique", "supermarche", "grossiste"].includes(businessSettings?.sectorType ?? "");
   // Au détail, un article compté à l'unité (et un carton) ne se vend pas en fraction.
   const wholeOnly = (line: CartLine) =>
     (businessSettings?.sectorType === "boutique" || businessSettings?.sectorType === "supermarche") &&
@@ -450,6 +465,19 @@ export function SalesPage() {
       ? checkedInvoicePromos.reduce((best, p) => (p.discountPercent > best.discountPercent ? p : best))
       : null;
 
+  // Remise de chaque ligne : la promotion cochée, ou l'offre par quantité si elle fait moins cher (jamais les deux ;
+  // l'offre part du prix catalogue, pas du prix de gros).
+  const cart = pricedCart.map((line) => {
+    const promo = lineDiscount(line.productId);
+    const offer = line.pack ? undefined : quantityOffers.get(line.variantId);
+    const promoCut = line.quantity * line.unitPrice * (promo.percent / 100);
+    if (offer && offerValue(line.quantity, offer.unitPrice, offer) < line.quantity * line.unitPrice - promoCut - 0.005) {
+      return { ...line, unitPrice: offer.unitPrice, wholesale: false, cut: offerSaving(line.quantity, offer.unitPrice, offer), promo: { percent: 0, name: undefined }, offer };
+    }
+    return { ...line, cut: promoCut, promo, offer: undefined };
+  });
+  const offerLabel = (offer: { quantity: number; price: number }) => t("sales.offerApplied", { quantity: offer.quantity, price: formatMoney(offer.price) });
+
   // Prix TTC : le sous-total est déjà le montant payé par le client, la TVA
   // n'est qu'extraite pour l'affichage (voir SalesService.computeTaxAmount),
   // jamais ajoutée au total.
@@ -457,10 +485,7 @@ export function SalesPage() {
   // Remise promo "produit" : appliquée ligne par ligne, en pourcentage
   // (jamais un montant fixe stocké dans le panier) pour rester correcte si la
   // quantité change après l'ajout au panier.
-  const productPromoDiscount = cart.reduce(
-    (sum, line) => sum + line.quantity * line.unitPrice * (lineDiscount(line.productId).percent / 100),
-    0,
-  );
+  const productPromoDiscount = cart.reduce((sum, line) => sum + line.cut, 0);
   const itemsTotal = subtotal - productPromoDiscount;
   // Remise promo "facture" : un pourcentage du total après remises produit,
   // jamais cumulée avec elles sur la même base (éviterait une remise > 100%
@@ -480,7 +505,7 @@ export function SalesPage() {
   // la TVA affichée et imprimée est celle qui sera enregistrée.
   const taxTotal = saleTaxTotal(
     cart.map((line) => ({
-      total: roundMoney(line.quantity * line.unitPrice * (1 - lineDiscount(line.productId).percent / 100)),
+      total: roundMoney(line.quantity * line.unitPrice - line.cut),
       taxRate: line.taxRate,
     })),
     roundMoney(invoicePromoDiscount + redemptionDiscount),
@@ -488,13 +513,27 @@ export function SalesPage() {
 
   // Tiers payant (pharmacie, appareil principal, hors caisse simplifiée) : le patient ne doit que sa part.
   const insuranceEnabled = businessSettings?.sectorType === "pharmacie" && !isRelayDevice() && mode !== "simple";
-  const insuranceLines = cart.map((line) => {
-    const percent = lineDiscount(line.productId).percent;
-    const gross = line.quantity * line.unitPrice;
-    return { variantId: line.variantId, total: roundMoney(gross - (percent > 0 ? gross * (percent / 100) : 0)) };
-  });
+  const insuranceLines = cart.map((line) => ({ variantId: line.variantId, total: roundMoney(line.quantity * line.unitPrice - line.cut) }));
   const cover = useInsurance(insuranceEnabled, insurance, insuranceLines, invoicePromoDiscount + redemptionDiscount);
-  const amountDue = cover.active ? Math.max(0, roundMoney(total - cover.share)) : total;
+  // Téléphonie : une reprise enregistrée est déduite de ce que le client paie (appareil principal, hors caisse simplifiée).
+  const tradeInEnabled = businessSettings?.sectorType === "telephonie" && !isRelayDevice() && mode !== "simple";
+  useEffect(() => {
+    if (!tradeInEnabled || currentStoreId == null) {
+      setTradeIns([]);
+      return;
+    }
+    let stale = false;
+    void listOpenTradeIns(db, currentStoreId).then((rows) => {
+      if (!stale) setTradeIns(rows);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [db, tradeInEnabled, currentStoreId, lastSaleNumber]);
+  const tradeIn = tradeInEnabled && cart.length > 0 ? tradeIns.find((x) => String(x.id) === tradeInId) : undefined;
+  const prepaidByPanel = cart.length > 0 ? Math.min(panelCovered, total) : 0;
+  const dueBeforeTradeIn = cover.active ? Math.max(0, roundMoney(total - cover.share)) : prepaidByPanel > 0 ? roundMoney(total - prepaidByPanel) : total;
+  const amountDue = tradeIn ? Math.max(0, roundMoney(dueBeforeTradeIn - tradeIn.price)) : dueBeforeTradeIn;
 
   const paidValuePreview = amountPaid === "" ? amountDue : Number(amountPaid);
   const needsCustomerIdentification = paymentMethod === "credit" || paidValuePreview < amountDue;
@@ -505,6 +544,12 @@ export function SalesPage() {
   const changeDue = Math.max(0, (Number(cashReceived) || 0) - amountDue);
 
   const cartNeedsPrescription = cart.some((l) => products.find((p) => p.id === l.productId)?.requiresPrescription);
+
+  const prescribedLines = cart.flatMap((line, index) =>
+    products.find((p) => p.id === line.productId)?.requiresPrescription && cart.findIndex((l) => l.variantId === line.variantId) === index
+      ? [{ variantId: line.variantId, productId: line.productId, name: line.productName }]
+      : [],
+  );
 
   const showEquivalents = async (productId: number) => {
     const source = products.find((p) => p.id === productId);
@@ -560,6 +605,7 @@ export function SalesPage() {
           lines={cart.map((l) => ({ variantId: l.variantId, quantity: l.quantity }))}
           clientPicker={withPicker ? { options: customers.map((c) => ({ value: String(c.id), label: c.fullName })), value: customerId, onChange: setCustomerId } : undefined}
           onChange={setPanelData}
+          onCovered={setPanelCovered}
         />
       </Suspense>
     ) : null;
@@ -594,6 +640,7 @@ export function SalesPage() {
           ? { pharmacie: { insurerId: Number(insurance.insurerId), memberNumber: insurance.memberNumber, patientName, rate: cover.rate } }
           : {}),
         ...(activity?.SalePanel && panelData !== undefined ? { [activity.id]: panelData } : {}),
+        ...(tradeIn ? { "telephonie-tradein": { buybackId: tradeIn.id } } : {}),
       };
 
       const submitSale = (expiredOverride: boolean) => approval.run((a) => createSale(db, {
@@ -611,17 +658,17 @@ export function SalesPage() {
         customerId: customerId ? Number(customerId) : null,
         newCustomerName: customerId ? undefined : newCustomerName,
         saleMode: mode === "simple" ? "pos" : mode,
-        items: cart.map((line) => {
-          const percent = lineDiscount(line.productId).percent;
-          return {
-            variantId: line.variantId,
-            quantity: line.quantity,
-            unitPrice: line.unitPrice,
-            taxRate: line.taxRate,
-            discount: percent > 0 ? line.quantity * line.unitPrice * (percent / 100) : undefined,
-            pack: line.pack && { name: line.pack.name, factor: line.pack.factor },
-          };
-        }),
+        items: cart.map((line) => ({
+          variantId: line.variantId,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          taxRate: line.taxRate,
+          discount: line.cut > 0 ? line.cut : undefined,
+          pack: line.pack && { name: line.pack.name, factor: line.pack.factor },
+          prescribedQuantity: prescribedLines.some((l) => l.variantId === line.variantId)
+            ? Number(prescribedQuantities[line.variantId] ?? "") || undefined
+            : undefined,
+        })),
         discount: invoicePromoDiscount > 0 ? invoicePromoDiscount : undefined,
         redeemPoints: redeemPointsValue || undefined,
         paymentMethod,
@@ -656,6 +703,7 @@ export function SalesPage() {
 
       setLastSaleNumber(sale.number);
       setPanelData(undefined);
+      setPanelCovered(0);
       setLastReceipt({
         notes: notes.length > 0 ? notes : undefined,
         businessName: businessSettings?.businessName ?? undefined,
@@ -687,19 +735,21 @@ export function SalesPage() {
         tax: taxTotal,
         total,
         paymentMethod,
-        amountPaid: paidValue,
+        amountPaid: roundMoney(paidValue + prepaidByPanel),
       });
       setReceiptPhone(customers.find((c) => c.id === Number(customerId))?.phone ?? "");
       setPrintError(null);
       setCart([]);
       setPickedSerials([]);
       setPrescription(EMPTY_PRESCRIPTION);
+      setPrescribedQuantities({});
       setInsurance(EMPTY_INSURANCE);
       setEquivalents(null);
       setCustomerId("");
       setNewCustomerName("");
       setRedeemPointsInput("");
       setAmountPaid("");
+      setTradeInId("");
       setPaymentMethod("cash");
       setCashReceived("");
       await refresh();
@@ -954,13 +1004,13 @@ export function SalesPage() {
               key: line.key,
               name: line.productName,
               quantity: shownQuantity(line),
-              total: line.quantity * line.unitPrice * (1 - lineDiscount(line.productId).percent / 100),
-              note: line.wholesale ? t("quincaillerie.wholesaleApplied") : undefined,
+              total: line.quantity * line.unitPrice - line.cut,
+              note: line.offer ? offerLabel(line.offer) : line.wholesale ? t("quincaillerie.wholesaleApplied") : undefined,
             }))}
             professionals={professionals.map((c) => ({ value: String(c.id), label: c.fullName }))}
             customerId={professionalSelected ? customerId : ""}
             onCustomer={setCustomerId}
-            total={total}
+            total={amountDue}
             onIncrease={(key) => {
               const line = cart.find((l) => l.key === key);
               if (line) updateQuantity(key, line.quantity + lineStep(line));
@@ -1216,8 +1266,8 @@ export function SalesPage() {
                   <div style={{ display: "flex", flexDirection: "column", maxHeight: 300, overflowY: "auto" }}>
                     {cart.map((line) => {
                       const lineGross = line.quantity * line.unitPrice;
-                      const promo = lineDiscount(line.productId);
-                      const lineDiscountAmount = lineGross * (promo.percent / 100);
+                      const promo = line.promo;
+                      const lineDiscountAmount = line.cut;
                       const stepper = {
                         width: 26,
                         height: 26,
@@ -1297,6 +1347,9 @@ export function SalesPage() {
                           {line.wholesale && (
                             <div style={{ color: "var(--color-success)", fontSize: 12, marginLeft: 92 }}>{t("quincaillerie.wholesaleApplied")}</div>
                           )}
+                          {line.offer && (
+                            <div style={{ color: "var(--color-success)", fontSize: 12, marginLeft: 92 }}>{offerLabel(line.offer)}</div>
+                          )}
                           {promo.percent > 0 && (
                             <div style={{ color: "var(--color-success)", fontSize: 12, marginLeft: 92 }}>
                               {t("sales.promo")}
@@ -1363,7 +1416,15 @@ export function SalesPage() {
             </div>
 
             <div style={{ ...cardStyle, marginTop: 0 }}>
-              {cartNeedsPrescription && <PrescriptionFields value={prescription} onChange={setPrescription} />}
+              {cartNeedsPrescription && (
+                <PrescriptionFields
+                  value={prescription}
+                  onChange={setPrescription}
+                  lines={prescribedLines}
+                  quantities={prescribedQuantities}
+                  onQuantityChange={(variantId, quantity) => setPrescribedQuantities((prev) => ({ ...prev, [variantId]: quantity }))}
+                />
+              )}
               {serialPicker}
               {insuranceEnabled && cart.length > 0 && (
                 <InsuranceSaleFields
@@ -1376,6 +1437,18 @@ export function SalesPage() {
                 />
               )}
               {salePanel(false)}
+              {tradeIns.length > 0 && cart.length > 0 && (
+                <label>
+                  {t("telephonie.buybacks.saleLabel")}
+                  <select style={inputStyle} value={tradeInId} onChange={(e) => setTradeInId(e.target.value)}>
+                    <option value="">{t("telephonie.buybacks.saleNone")}</option>
+                    {tradeIns.map((x) => (
+                      <option key={x.id} value={x.id}>{t("telephonie.buybacks.saleOption", { number: x.number, seller: x.sellerName, amount: formatAmount(x.price) })}</option>
+                    ))}
+                  </select>
+                  {tradeIn && <span style={{ color: "var(--color-success)", fontSize: 13 }}>{t("telephonie.buybacks.saleDue", { amount: formatAmount(tradeIn.price), due: formatAmount(amountDue) })}</span>}
+                </label>
+              )}
 
               <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: 0 }}>{t("sales.customerOptionalHint")}</p>
 
@@ -1460,6 +1533,12 @@ export function SalesPage() {
                   ))}
                 </div>
               </div>
+
+              {prepaidByPanel > 0 && (
+                <p role="status" style={{ margin: 0, fontWeight: 600 }}>
+                  {t("habillement.vouchers.applied", { amount: formatMoney(prepaidByPanel), due: formatMoney(amountDue) })}
+                </p>
+              )}
 
               <label>
                 {t("sales.amountPaid")}

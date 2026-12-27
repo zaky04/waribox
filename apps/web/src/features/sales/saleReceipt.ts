@@ -48,6 +48,10 @@ export async function buildSaleReceiptData(db: Database, saleId: number): Promis
     // Ligne vendue en conditionnement : « 1 × carton », comme sur le ticket de caisse.
     const pack = packTrace(item, item.unitPrice);
     if (!pack) return { label: name, quantity: item.quantity, unitPrice: item.unitPrice, total: item.total };
+    // Part d'un conditionnement (casier panaché) : en unités, avec le nom du conditionnement.
+    if (!Number.isInteger(pack.count)) {
+      return { label: t("sales.packLineLabel", { product: name, pack: pack.name }), quantity: item.quantity, unitPrice: item.unitPrice, total: item.total };
+    }
     return { label: t("sales.packLineLabel", { product: name, pack: pack.name }), quantity: pack.count, unitPrice: pack.price, total: item.total };
   });
   // Tiers payant : le patient n'a payé que sa part (aucun paiement si la prise en charge est totale).

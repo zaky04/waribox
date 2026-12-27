@@ -72,7 +72,8 @@ export async function getIncomeStatement(db: Database, range: DateRange): Promis
   // getMarginsSummary le fait déjà pour purchasePrice).
   const serviceRevenue = serviceOrders.reduce((sum, so) => sum + (so.total - so.taxTotal), 0);
 
-  const salesRevenue = margins.revenueTtc - tax.totalTaxCollected;
+  // La TVA des tickets est déjà retirée dans serviceRevenue : ne retirer ici que celle des ventes (nette des avoirs).
+  const salesRevenue = margins.revenueTtc - (tax.salesTaxTotal - tax.refundsTaxTotal);
   const revenue = salesRevenue + serviceRevenue;
   const cogs = margins.summary.cost;
 

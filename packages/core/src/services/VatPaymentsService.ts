@@ -1,4 +1,5 @@
 import type { Database } from "@gestion-boutique/database";
+import { recordPaymentChannel, type MobileChannel } from "./paymentChannels";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { and, desc, eq, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
@@ -29,6 +30,7 @@ export interface RecordVatPaymentInput {
   note?: string;
   userId: number;
   storeId: number;
+  mobile?: MobileChannel;
 }
 
 function isDay(value: string): boolean {
@@ -67,7 +69,7 @@ export async function recordVatPayment(db: Database, input: RecordVatPaymentInpu
       .returning()
       .get();
     // Comme pour les dépenses : la trésorerie rattache le mouvement à la date du versement, pas à celle de saisie.
-    await db.insert(schema.payments).values({
+    const paid = await db.insert(schema.payments).values({
       referenceType: VAT_PAYMENT_KIND,
       referenceId: payment.id,
       method: input.method,
@@ -75,7 +77,8 @@ export async function recordVatPayment(db: Database, input: RecordVatPaymentInpu
       receivedBy: input.userId,
       storeId: input.storeId,
       createdAt: `${input.paymentDate} 12:00:00`,
-    });
+    }).returning({ id: schema.payments.id }).get();
+    await recordPaymentChannel(db, input.method, { source: "payment", sourceId: paid.id, channel: input.mobile, userId: input.userId });
     await logAction(db, {
       userId: input.userId,
       action: "record_vat_payment",

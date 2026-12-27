@@ -10,17 +10,22 @@ import { buildAccountantExport } from "../../services/AccountantExportService";
 import { getBalanceSheet, getIncomeStatement } from "../../services/AccountingService";
 import { getExpectedCashAmount, openSession } from "../../services/CashSessionService";
 import { getCashFlow } from "../../services/ReportsService";
+import { getSettings } from "../../services/SettingsService";
 import { getJournalOperationsDiverses, getJournalTresorerie } from "../../services/SyscohadaService";
 import "./MobileMoneyExtensions";
+import { collectMobileMoneyAlerts } from "./MobileMoneyAlerts";
 import {
   cancelMobileMoneyOperation,
   getFloatBalance,
   getMobileMoneyDaySummary,
   listMobileMoneyOperators,
+  getMobileMoneyCashStatus,
+  recordAirtimeSale,
   recordBalanceCheck,
   recordClientOperation,
   recordFloatOperation,
   saveMobileMoneyOperator,
+  saveMobileMoneySettings,
 } from "./MobileMoneyService";
 
 let device: TestDevice;
@@ -87,7 +92,7 @@ describe("Mobile Money", () => {
     expect(statement.netIncome).toBe(400);
     // L'argent des clients n'enrichit pas l'agent : l'écart du bilan ne bouge pas.
     expect((await sheet()).equityGap).toBe(gapBefore);
-    expect(await getMobileMoneyDaySummary(db(), biz.storeId, day)).toEqual({ deposits: 30_000, withdrawals: 10_000, fees: 400, commissions: 0, count: 2 });
+    expect(await getMobileMoneyDaySummary(db(), biz.storeId, day)).toEqual({ deposits: 30_000, withdrawals: 10_000, fees: 400, commissions: 0, count: 2, airtimeSales: 0, airtimeMargin: 0 });
   });
 
   it("référence d'opérateur déjà saisie : refusée", async () => {
@@ -151,5 +156,121 @@ describe("Mobile Money", () => {
     } finally {
       setRelayDevice(false);
     }
+  });
+});
+
+// Identité du client, crédit téléphonique et alertes (base à part pour ne pas dépendre des soldes du dessus).
+describe("Mobile Money : identité, crédit et alertes", () => {
+  let cashId: number;
+  let airtimeId: number;
+  let session: typeof schema.cashSessions.$inferSelect;
+  const units = () => getFloatBalance(db(), airtimeId);
+  const assetOf = async (id: string) => (await sheet()).moduleAssets.find((a) => a.id === id)?.amount ?? 0;
+  const expected = async () => getExpectedCashAmount(db(), session);
+  const sell = (price: number, extra: { units?: number; label?: string } = {}) =>
+    recordAirtimeSale(db(), { operatorId: airtimeId, price, ...extra, ...by() }, admin());
+  const float = (type: "supply" | "opening", amount: number, cost?: number) =>
+    recordFloatOperation(db(), { operatorId: airtimeId, type, amount, cost, ...by() }, admin());
+
+  beforeAll(async () => {
+    releaseDevices();
+    device = await createDevice();
+    biz = await seedBusiness(db());
+    await openSession(db(), { userId: biz.admin.id, storeId: biz.storeId, openingAmount: 100_000 }, admin());
+    session = (await db().select().from(schema.cashSessions).get())!;
+    await getSettings(db());
+    await db().update(schema.businessSettings).set({ enableMobileMoney: true, sectorType: "mobile_money" }).run();
+    cashId = (await saveMobileMoneyOperator(db(), { storeId: biz.storeId, name: "Wave", lowBalanceThreshold: 20_000, ...by() }, admin())).id;
+    airtimeId = (await saveMobileMoneyOperator(db(), { storeId: biz.storeId, name: "Orange crédit", kind: "airtime", ...by() }, admin())).id;
+    await recordFloatOperation(db(), { operatorId: cashId, type: "opening", amount: 50_000, ...by() }, admin());
+  });
+
+  it("retrait : nom et pièce enregistrés, obligatoires seulement si le réglage le demande, jamais à l'audit ni dans l'export", async () => {
+    const withdraw = (extra: { customerName?: string; idDocument?: string } = {}) =>
+      recordClientOperation(db(), { operatorId: cashId, type: "withdrawal", amount: 1_000, ...extra, ...by() }, admin());
+    await withdraw();
+    await expect(saveMobileMoneySettings(db(), { requireIdentity: true, lowCashThreshold: 0, userId: biz.cashier.id }, biz.cashier.permissions)).rejects.toThrow(PermissionError);
+    await saveMobileMoneySettings(db(), { requireIdentity: true, lowCashThreshold: 0, ...by() }, admin());
+    await expect(withdraw()).rejects.toThrow(t("mobileMoney.errors.identityRequired"));
+    await expect(withdraw({ customerName: "Awa Koné" })).rejects.toThrow(t("mobileMoney.errors.identityRequired"));
+    await expect(withdraw({ idDocument: "CNI C0099887" })).rejects.toThrow(t("mobileMoney.errors.identityRequired"));
+    const operation = await withdraw({ customerName: " Awa Koné ", idDocument: "CNI C0099887" });
+    expect([operation.customerName, operation.idDocument]).toEqual(["Awa Koné", "CNI C0099887"]);
+    // Un dépôt reste libre.
+    await recordClientOperation(db(), { operatorId: cashId, type: "deposit", amount: 500, ...by() }, admin());
+    const audit = JSON.stringify(await db().select().from(schema.auditLog));
+    expect(audit).not.toContain("C0099887");
+    expect(audit).not.toContain("Awa");
+    expect(JSON.stringify(await buildAccountantExport(db(), range))).not.toContain("C0099887");
+  });
+
+  it("crédit : achat au prix payé, vente au coût moyen, la marge seule est un revenu", async () => {
+    const gap = (await sheet()).equityGap;
+    const net = (await income()).netIncome;
+    const cash = await expected();
+    await float("supply", 10_000, 9_500);
+    await float("supply", 10_000, 9_000);
+    expect(await units()).toBe(20_000);
+    expect(await expected()).toBe(cash - 18_500);
+    expect(await assetOf("mobile_money_airtime")).toBe(18_500);
+    const sale = await sell(1_000);
+    expect(sale.valueDelta).toBe(-925);
+    // Forfait : le prix encaissé et le crédit sorti diffèrent.
+    await sell(500, { units: 400, label: "Forfait 1 Go" });
+    expect(await units()).toBe(18_600);
+    expect(await expected()).toBe(cash - 17_000);
+    expect(await assetOf("mobile_money_airtime")).toBe(17_205);
+    expect((await income()).netIncome).toBe(net + 75 + 130);
+    expect((await sheet()).equityGap).toBe(gap);
+    const summary = await getMobileMoneyDaySummary(db(), biz.storeId, day);
+    expect([summary.airtimeSales, summary.airtimeMargin]).toEqual([1_500, 205]);
+    // Le solde d'argent électronique n'a pas bougé avec le crédit.
+    expect(await assetOf("mobile_money")).toBe(await getFloatBalance(db(), cashId));
+  });
+
+  it("crédit : comptes séparés, achat déjà vendu non annulable, vente annulable, écart au coût", async () => {
+    await expect(recordClientOperation(db(), { operatorId: airtimeId, type: "deposit", amount: 100, ...by() }, admin())).rejects.toThrow(
+      t("mobileMoney.errors.wrongAccount", { operator: "Orange crédit" }),
+    );
+    await expect(recordAirtimeSale(db(), { operatorId: cashId, price: 100, ...by() }, admin())).rejects.toThrow(t("mobileMoney.errors.wrongAccount", { operator: "Wave" }));
+    await expect(recordFloatOperation(db(), { operatorId: airtimeId, type: "commission", amount: 10, ...by() }, admin())).rejects.toThrow(t("mobileMoney.errors.typeInvalid"));
+    await expect(sell(1_000_000)).rejects.toThrow(t("mobileMoney.errors.insufficientFloat", { operator: "Orange crédit" }));
+    const supply = (await db().select().from(schema.mobileMoneyOperations)).find((o) => o.type === "supply")!;
+    await expect(cancelMobileMoneyOperation(db(), { operationId: supply.id, reason: "erreur", ...by() }, admin())).rejects.toThrow(t("mobileMoney.errors.airtimeAlreadyUsed"));
+
+    const before = { units: await units(), cash: await expected(), net: (await income()).netIncome, asset: await assetOf("mobile_money_airtime") };
+    const sale = await sell(2_000);
+    await cancelMobileMoneyOperation(db(), { operationId: sale.id, reason: "mauvais numéro", ...by() }, admin());
+    expect({ units: await units(), cash: await expected(), net: (await income()).netIncome, asset: await assetOf("mobile_money_airtime") }).toEqual(before);
+
+    const check = await recordBalanceCheck(db(), { operatorId: airtimeId, actualBalance: 18_500, note: "manque", ...by() }, admin());
+    expect(check.valueDelta).toBeCloseTo(-92.5, 0);
+    expect((await income()).netIncome).toBeCloseTo(before.net + check.valueDelta, 2);
+  });
+
+  it("journaux : les écritures du crédit sont équilibrées", async () => {
+    for (const lines of [await getJournalTresorerie(db(), range), await getJournalOperationsDiverses(db(), range)]) {
+      const own = lines.filter((l) => l.piece.startsWith("MM-"));
+      expect(own.reduce((s, l) => s + l.debit - l.credit, 0)).toBeCloseTo(0);
+    }
+    const treasury = await getJournalTresorerie(db(), range);
+    expect(treasury.some((l) => l.compte === "7073")).toBe(true);
+  });
+
+  it("alertes : solde bas et caisse basse, une fois par passage sous le seuil", async () => {
+    const collect = () => collectMobileMoneyAlerts(db(), { minSeverity: "warning" });
+    const texts = async () => (await db().select().from(schema.alertOutbox)).map((a) => a.text).join("\n");
+    expect(await collect()).toBe(0);
+    await recordFloatOperation(db(), { operatorId: cashId, type: "cashout", amount: (await getFloatBalance(db(), cashId)) - 15_000, ...by() }, admin());
+    await saveMobileMoneySettings(db(), { requireIdentity: true, lowCashThreshold: 1_000_000, ...by() }, admin());
+    expect((await getMobileMoneyCashStatus(db(), session)).low).toBe(true);
+    expect(await collect()).toBe(2);
+    expect(await collect()).toBe(0);
+    expect(await texts()).toContain("Wave");
+    // Remonté puis redescendu : nouvelle alerte.
+    await saveMobileMoneySettings(db(), { requireIdentity: true, lowCashThreshold: 0, ...by() }, admin());
+    expect(await collect()).toBe(0);
+    await saveMobileMoneySettings(db(), { requireIdentity: true, lowCashThreshold: 1_000_000, ...by() }, admin());
+    expect(await collect()).toBe(1);
   });
 });

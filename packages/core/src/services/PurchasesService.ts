@@ -1,4 +1,5 @@
 import { runPurchaseExtensions } from "./saleExtensions";
+import { recordPaymentChannel, type MobileChannel } from "./paymentChannels";
 import { assertValidAmount } from "../domain/validation";
 import { nextDocumentNumber, uniqueDocumentNumber } from "./documentNumber";
 import { roundMoney } from "../domain/money";
@@ -13,7 +14,7 @@ import { requireAnyPermission, requirePermission, type PermissionSet } from "../
 import { checkApprovalDeferrable, createApprovalRequest, verifyApprovalInput, type ApprovalInput } from "./ApprovalService";
 import { getSettings } from "./SettingsService";
 import { isExpired, todayISO } from "../domain/expiry";
-import { createBatch, listLocations, recordMovement } from "./StockService";
+import { createBatch, getExpiryRequiredVariants, listLocations, recordMovement } from "./StockService";
 import { isRelayDevice } from "../domain/relayGuard";
 import { loadActorPermissions } from "../sync/workerApproval";
 import { assertReplayTime } from "../sync/replay";
@@ -31,21 +32,6 @@ export interface PurchaseItemInput {
   expiryDate?: string;
   /** Ligne facturée en conditionnement (`quantity`/`unitCost` déjà en unité de base) : gardé pour l'historique. */
   pack?: PackInput;
-}
-
-// Variantes dont le produit est suivi en péremption → nom du produit.
-async function getTrackedVariants(db: Database, variantIds: number[]): Promise<Map<number, string>> {
-  const tracked = new Map<number, string>();
-  for (const variantId of new Set(variantIds)) {
-    const row = await db
-      .select({ name: schema.products.name, trackExpiry: schema.products.trackExpiry })
-      .from(schema.productVariants)
-      .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
-      .where(eq(schema.productVariants.id, variantId))
-      .get();
-    if (row?.trackExpiry) tracked.set(variantId, row.name);
-  }
-  return tracked;
 }
 
 // Un produit suivi en péremption ne rentre jamais en stock sans date : sinon il
@@ -115,6 +101,10 @@ export interface CreatePurchaseInput {
   approval?: ApprovalInput;
   // Données propres à un module d'activité (voir saleExtensions.ts).
   extensions?: Record<string, unknown>;
+  /** Compte mobile qui paie (voir paymentChannels.ts). */
+  mobile?: MobileChannel;
+  /** La marchandise est déjà en main (rachat au comptoir) : entrée en stock même si les achats se font en deux temps. */
+  immediate?: boolean;
 }
 
 export async function createPurchase(
@@ -181,10 +171,10 @@ async function purchaseInTransaction(
     const settings = await getSettings(db);
     // Achats en deux temps : la facture est saisie ici, le stock n'entre qu'à la
     // réception contrôlée (receivePurchase).
-    const twoStep = settings.requirePurchaseReceipt;
+    const twoStep = settings.requirePurchaseReceipt && !input.immediate;
     // En deux temps, lot et péremption se saisissent à la réception, pas ici.
     if (!twoStep) {
-      assertExpiryProvided(await getTrackedVariants(db, input.items.map((i) => i.variantId)), input.items);
+      assertExpiryProvided(await getExpiryRequiredVariants(db, input.items.map((i) => i.variantId)), input.items);
     }
     const priceRefs = await getPriceReferences(db, input.items.map((i) => i.variantId));
     const at = replay ? { createdAt: replay.createdAt } : {};
@@ -290,7 +280,7 @@ async function purchaseInTransaction(
     }
 
     if (amountPaid > 0) {
-      await db.insert(schema.payments).values({
+      const paid = await db.insert(schema.payments).values({
         ...at,
         ...(replay?.paymentSyncId ? { syncId: replay.paymentSyncId } : {}),
         referenceType: "purchase",
@@ -299,7 +289,8 @@ async function purchaseInTransaction(
         amount: amountPaid,
         receivedBy: input.userId,
         storeId: input.storeId,
-      });
+      }).returning({ id: schema.payments.id }).get();
+      if (!replay) await recordPaymentChannel(db, input.paymentMethod, { source: "payment", sourceId: paid.id, channel: input.mobile, userId: input.userId });
     }
 
     if (amountPaid < total) {
@@ -443,7 +434,7 @@ async function receiveInTransaction(
   }
   // Seules les lignes réellement reçues ont besoin d'une date de péremption.
   assertExpiryProvided(
-    await getTrackedVariants(db, items.map((i) => i.variantId)),
+    await getExpiryRequiredVariants(db, items.map((i) => i.variantId)),
     items.filter((i) => (receivedById.get(i.id) ?? 0) > 0).map((i) => ({ variantId: i.variantId, expiryDate: lineById.get(i.id)?.expiryDate })),
   );
 

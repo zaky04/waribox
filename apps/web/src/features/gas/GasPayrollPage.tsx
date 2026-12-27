@@ -6,6 +6,7 @@ import {
 } from "@gestion-boutique/core";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { BackToHomeButton } from "../../components/BackToHomeButton";
 import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
@@ -46,6 +47,7 @@ export function GasPayrollPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [method, setMethod] = useState<Method>("cash");
+  const [mobileChannel, setMobileChannel] = useState(NO_MOBILE_CHANNEL);
   const [staffForm, setStaffForm] = useState({ id: 0, name: "", job: "", userId: "", baseSalary: "", active: true });
   const [advance, setAdvance] = useState({ staffId: "", amount: "", note: "" });
   const [bonus, setBonus] = useState({ staffId: "", amount: "", reason: "" });
@@ -122,6 +124,7 @@ export function GasPayrollPage() {
       <div style={line}>
         <label>{t("gas.payroll.period")} <input style={inputStyle} type="month" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} /></label>
         {methodSelect}
+        <MobileAccountField method={method} value={mobileChannel} onChange={setMobileChannel} />
         <BackToHomeButton />
       </div>
       <small style={hint}>{t("gas.payroll.sensitive")}</small>
@@ -160,7 +163,7 @@ export function GasPayrollPage() {
                       type="button"
                       style={primaryButtonStyle}
                       disabled={storeId === undefined}
-                      onClick={() => { if (storeId !== undefined && user) void act(() => approval.run((a) => payPayslip(db, { staffId: p.staff.id, storeId, period, method, userId: user.id, approval: a }, perms)), t("gas.payroll.done")); }}
+                      onClick={() => { if (storeId !== undefined && user) void act(() => approval.run((a) => payPayslip(db, { staffId: p.staff.id, storeId, period, method, mobile: toMobileChannel(method, mobileChannel), userId: user.id, approval: a }, perms)), t("gas.payroll.done")); }}
                     >
                       {t("gas.payroll.pay")}
                     </button>
@@ -228,7 +231,7 @@ export function GasPayrollPage() {
             e.preventDefault();
             if (storeId === undefined || !user) return;
             void act(async () => {
-              await approval.run((a) => createAdvance(db, { staffId: Number(advance.staffId), storeId, amount: Number(advance.amount), method, note: advance.note, userId: user.id, approval: a }, perms));
+              await approval.run((a) => createAdvance(db, { staffId: Number(advance.staffId), storeId, amount: Number(advance.amount), method, mobile: toMobileChannel(method, mobileChannel), note: advance.note, userId: user.id, approval: a }, perms));
               setAdvance({ staffId: "", amount: "", note: "" });
             }, t("gas.payroll.done"));
           }}

@@ -53,6 +53,12 @@ Du plus grave au moins grave.
 5. **Qui gère les utilisateurs peut relever ses propres plafonds** (moyenne, lu dans le code) : remise, remboursement,
    crédit, approbation (`auth/AuthService.ts:453-462`). *Choix : réserver les plafonds à qui détient le droit
    d'approuver ?*
+4. **Permissions du logiciel de bureau très larges** (moyenne) — **resserrées** : ouverture limitée aux installeurs
+   nommés « WariBox » (`.exe`, `.msi`) ; `http://` limité au bac à sable FNE ; redémarrage et « montrer dans le dossier »
+   retirés. `https://` reste ouvert (adresses FNE et d'alerte choisies par le commerçant).
+5. **Qui gère les utilisateurs pouvait relever ses propres plafonds** (moyenne) — **corrigé** : on ne change pas les
+   siens (sauf l'approbation générale), et on n'en accorde pas de plus larges que les siens ; qui peut approuver un
+   domaine règle librement ses seuils (`auth/limitRules.ts`, `LimitRules.test.ts`).
 6. **Le Propriétaire peut prendre le compte Admin** (faible). Conservé tel quel : seul le droit de lire le journal
    d'audit les distingue, et le Propriétaire doit pouvoir réinitialiser l'Admin. Conséquence : il peut ainsi lire ce
    journal.
@@ -61,7 +67,7 @@ Du plus grave au moins grave.
 8. **Réception incomplète d'une commande** (faible, lu dans le code) : la dette au fournisseur n'est pas réduite
    automatiquement, l'écart est seulement signalé (`services/PurchasesService.ts:466`). Est-ce voulu ?
 9. **Sauvegardes sans mot de passe** (déjà connu) : elles contiennent la clé FNE et les empreintes des mots de passe et
-   PIN. *Proposition : rendre le mot de passe de sauvegarde obligatoire pour Google Drive.*
+   PIN. **Google Drive corrigé** : sans mot de passe, plus aucun envoi (bouton désactivé, envoi automatique suspendu, alerte). Les fichiers locaux et téléchargés restent en clair si aucun mot de passe n'est choisi.
 
 Détails mineurs, lus dans le code : le mode de paiement d'un règlement de créance ou d'un remboursement rejoué n'est pas
 vérifié (`services/CreditsService.ts:143`) ; une approbation et un refus envoyés en même temps sur une demande de dépense

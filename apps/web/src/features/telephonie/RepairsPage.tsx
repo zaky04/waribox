@@ -2,6 +2,13 @@ import {
   addRepairDeposit,
   cancelRepair,
   createRepair,
+  createWarrantyRepair,
+  isUncollected,
+  listTechnicians,
+  markRepairReminded,
+  todayISO,
+  UNCOLLECTED_REPAIR_DAYS,
+  type Technician,
   getSettings,
   getStockLevels,
   listAllVariants,
@@ -34,11 +41,13 @@ import { useApproval } from "../approval/ApprovalProvider";
 import { saveGeneratedFile } from "../../lib/saveFile";
 import { useAuth } from "../auth/useAuth";
 import { usePrinter } from "../printer/usePrinter";
+import { openWhatsApp } from "../../lib/whatsapp";
+import { formatDay } from "./serialNotes";
 
 const METHODS: RepairPaymentMethod[] = ["cash", "card", "mobile_money"];
 const rowStyle = { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" } as const;
 
-type Panel = { kind: "create" } | { kind: "edit" | "parts" | "deposit" | "deliver" | "cancel"; repair: Repair } | null;
+type Panel = { kind: "create" } | { kind: "edit" | "parts" | "deposit" | "deliver" | "cancel" | "warranty"; repair: Repair } | null;
 
 const emptyForm = () => ({
   customerId: "",
@@ -51,6 +60,8 @@ const emptyForm = () => ({
   quote: "",
   deposit: "",
   method: "cash" as RepairPaymentMethod,
+  warrantyDays: "",
+  technicianId: "",
 });
 
 export function RepairsPage() {
@@ -71,6 +82,12 @@ export function RepairsPage() {
   const [method, setMethod] = useState<RepairPaymentMethod>("cash");
   // Aucun choix d'acompte n'est coché d'avance : l'annulation doit dire explicitement ce que devient l'argent.
   const [outcome, setOutcome] = useState<"refund" | "keep" | "">("");
+  const [reason, setReason] = useState("");
+  // Pièces restées montées : aucune valeur d'avance, la personne doit répondre (0 compris).
+  const [mounted, setMounted] = useState<Record<number, string>>({});
+  const [warrantyDays, setWarrantyDays] = useState("");
+  const [problem, setProblem] = useState("");
+  const [technicians, setTechnicians] = useState<Technician[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -100,6 +117,7 @@ export function RepairsPage() {
       }),
     );
     setList(repairs);
+    setTechnicians(await listTechnicians(db, storeId, true));
     setCustomers(rows);
   }, [db, storeId]);
   useEffect(() => {
@@ -112,6 +130,10 @@ export function RepairsPage() {
     if (next?.kind === "parts") setDraft(parts.filter((x) => x.repairId === next.repair.id).map((x) => ({ variantId: x.variantId, quantity: String(x.quantity) })));
     setError(null);
     setOutcome("");
+    setReason("");
+    setMounted({});
+    setProblem("");
+    setWarrantyDays(next?.kind === "deliver" ? String(next.repair.warrantyDays) : "");
     setMethod("cash");
     setAmount("");
     if (next?.kind === "create") setForm(emptyForm());
@@ -124,6 +146,8 @@ export function RepairsPage() {
         problem: r.problem,
         intakeNotes: r.intakeNotes ?? "",
         quote: r.quote == null ? "" : String(r.quote),
+        warrantyDays: r.warrantyDays ? String(r.warrantyDays) : "",
+        technicianId: r.technicianId == null ? "" : String(r.technicianId),
       });
     }
     setPanel(next);
@@ -180,10 +204,12 @@ export function RepairsPage() {
           problem: form.problem,
           intakeNotes: form.intakeNotes,
           quote: form.quote === "" ? null : Number(form.quote),
+          warrantyDays: Number(form.warrantyDays || 0),
+          technicianId: form.technicianId ? Number(form.technicianId) : null,
         };
         void run(() =>
           editing
-            ? updateRepair(db, { ...fields, repairId: editing.id, userId: user.id }, permissions)
+            ? approval.run((a) => updateRepair(db, { ...fields, repairId: editing.id, userId: user.id, approval: a }, permissions))
             : createRepair(
                 db,
                 {
@@ -227,6 +253,18 @@ export function RepairsPage() {
         {!editing && field(t("telephonie.repairs.deposit"), input(form.deposit, "deposit", { type: "number", min: 0, step: "any" }))}
         {!editing && Number(form.deposit) > 0 && field(t("telephonie.repairs.method"), methodSelect(form.method, (m) => set({ method: m })))}
       </div>
+      <div style={rowStyle}>
+        {field(t("telephonie.repairs.technician"), (
+          <select style={{ ...inputStyle, marginTop: 0 }} value={form.technicianId} onChange={(e) => set({ technicianId: e.target.value })}>
+            <option value="">{t("telephonie.repairs.noTechnician")}</option>
+            {technicians.filter((x) => x.isActive || x.id === editing?.technicianId).map((x) => (
+              <option key={x.id} value={x.id}>{x.name}</option>
+            ))}
+          </select>
+        ))}
+        {field(t("telephonie.repairs.warrantyDays"), input(form.warrantyDays, "warrantyDays", { type: "number", min: 0, max: 3650, step: 1 }))}
+      </div>
+      {editing?.quote != null && <small style={{ color: "var(--color-text-muted)" }}>{t("telephonie.repairs.reductionHint")}</small>}
       {errorLine}
       {panelButtons(t("telephonie.common.save"))}
     </form>
@@ -308,30 +346,72 @@ export function RepairsPage() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!user) return;
-            void run(() => deliverRepair(db, { repairId: r.id, paymentMethod: method, userId: user.id }, permissions));
+            void run(() => deliverRepair(db, { repairId: r.id, paymentMethod: method, warrantyDays: Number(warrantyDays || 0), userId: user.id }, permissions));
           }}
         >
           <strong>{t("telephonie.repairs.balance", { amount: formatMoney(balance) })}</strong>
           {balance > 0 && field(t("telephonie.repairs.method"), methodSelect(method, setMethod), "none")}
+          {field(t("telephonie.repairs.warrantyDays"), <input style={{ ...inputStyle, marginTop: 0 }} type="number" min={0} max={3650} step={1} value={warrantyDays} onChange={(e) => setWarrantyDays(e.target.value)} />, "none")}
           {errorLine}
           {panelButtons(t("telephonie.repairs.deliver"))}
         </form>
       );
     }
+    if (panel.kind === "warranty") {
+      return (
+        <form
+          style={cardStyle}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!user) return;
+            void run(() => createWarrantyRepair(db, { repairId: r.id, problem, userId: user.id }, permissions));
+          }}
+        >
+          <strong>{t("telephonie.repairs.warrantyReturnTitle", { number: r.number })}</strong>
+          {field(t("telephonie.repairs.problem"), <input style={{ ...inputStyle, marginTop: 0 }} value={problem} onChange={(e) => setProblem(e.target.value)} required />, "none")}
+          {errorLine}
+          {panelButtons(t("telephonie.common.save"))}
+        </form>
+      );
+    }
+    const listed = parts.filter((x) => x.repairId === r.id);
+    const unanswered = listed.some((x) => (mounted[x.variantId] ?? "") === "");
     return (
       <form
         style={cardStyle}
         onSubmit={(e) => {
           e.preventDefault();
           if (!user) return;
+          const mountedParts = listed.length > 0 ? listed.map((x) => ({ variantId: x.variantId, quantity: Number(mounted[x.variantId]) })) : undefined;
           void run(() =>
             approval.run((a) =>
-              cancelRepair(db, { repairId: r.id, deposit: outcome || undefined, refundMethod: method, userId: user.id, approval: a }, permissions),
+              cancelRepair(db, { repairId: r.id, reason, mountedParts, deposit: outcome || undefined, refundMethod: method, userId: user.id, approval: a }, permissions),
             ),
           );
         }}
       >
         <strong>{t("telephonie.repairs.cancelTitle", { number: r.number })}</strong>
+        {field(t("telephonie.repairs.cancelReason"), <input style={{ ...inputStyle, marginTop: 0 }} value={reason} onChange={(e) => setReason(e.target.value)} required />, "none")}
+        {listed.length > 0 && (
+          <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 6 }}>
+            <legend style={{ fontSize: 13 }}>{t("telephonie.repairs.mountedParts")}</legend>
+            {listed.map((x) => (
+              <label key={x.variantId} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <span style={{ flex: "1 1 180px" }}>{t("telephonie.repairs.mountedOf", { part: partName(x.variantId), quantity: x.quantity })}</span>
+                <input
+                  style={{ ...inputStyle, marginTop: 0, width: 90 }}
+                  type="number"
+                  min={0}
+                  max={x.quantity}
+                  step="any"
+                  value={mounted[x.variantId] ?? ""}
+                  onChange={(e) => setMounted({ ...mounted, [x.variantId]: e.target.value })}
+                  required
+                />
+              </label>
+            ))}
+          </fieldset>
+        )}
         {r.deposit > 0 && (
           <>
             {canRefund && (
@@ -348,7 +428,7 @@ export function RepairsPage() {
           </>
         )}
         {errorLine}
-        {panelButtons(t("telephonie.repairs.cancelSubmit"), r.deposit > 0 && !outcome)}
+        {panelButtons(t("telephonie.repairs.cancelSubmit"), (r.deposit > 0 && !outcome) || !reason.trim() || unanswered)}
       </form>
     );
   };
@@ -398,6 +478,25 @@ export function RepairsPage() {
         </div>
       )}
       {r.intakeNotes && <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>{r.intakeNotes}</div>}
+      {r.warrantyOfId != null && (
+        <div style={{ fontSize: 13 }}>{t("telephonie.repairs.warrantyOf", { number: [...list.open, ...list.closed].find((x) => x.id === r.warrantyOfId)?.number ?? "" })}</div>
+      )}
+      {r.technicianId != null && (
+        <div style={{ fontSize: 13 }}>{t("telephonie.repairs.technicianShort", { name: technicians.find((x) => x.id === r.technicianId)?.name ?? "" })}</div>
+      )}
+      {r.status === "ready" && r.readyAt && (
+        <div style={{ fontSize: 13, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          {t("telephonie.repairs.readySince", { date: formatDateTime(r.readyAt) })}
+          {isUncollected(r) && <span style={badgeStyle("warning")}>{t("telephonie.repairs.uncollected")}</span>}
+          {r.remindedAt && <span style={{ color: "var(--color-text-muted)" }}>{t("telephonie.repairs.reminded", { date: formatDateTime(r.remindedAt) })}</span>}
+        </div>
+      )}
+      {r.warrantyEnd && (
+        <div style={{ fontSize: 13 }}>
+          {t(r.warrantyEnd >= todayISO() ? "telephonie.repairs.warrantyUntil" : "telephonie.repairs.warrantyEnded", { date: formatDay(r.warrantyEnd) })}
+        </div>
+      )}
+      {r.cancelReason && <div style={{ fontSize: 13 }}>{t("telephonie.repairs.cancelledBecause", { reason: r.cancelReason })}</div>}
       <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>
         {formatDateTime(r.createdAt)} · {r.quote == null ? t("telephonie.repairs.noQuote") : t("telephonie.repairs.quoteShort", { amount: formatMoney(r.quote) })}
         {r.deposit > 0 ? ` · ${t("telephonie.repairs.depositShort", { amount: formatMoney(r.deposit) })}` : ""}
@@ -406,9 +505,26 @@ export function RepairsPage() {
     </>
   );
 
+  const remind = (r: Repair) => {
+    if (!user) return;
+    void run(async () => {
+      await openWhatsApp(
+        r.customerPhone!,
+        settings?.whatsappCountryCode,
+        t("telephonie.repairs.whatsapp", { name: r.customerName, device: r.device, number: r.number, business: settings?.businessName ?? "" }),
+      );
+      // Sans indicatif réglé, aucun message n'a été préparé.
+      if (settings?.whatsappCountryCode) await markRepairReminded(db, { repairId: r.id, userId: user.id }, permissions);
+    });
+  };
+  const uncollected = list.open.filter((r) => isUncollected(r)).length;
+
   return (
     <main style={pageStyle}>
       <h1>{t("telephonie.repairs.title")}</h1>
+      {uncollected > 0 && (
+        <p style={{ color: "var(--color-warning)" }}>{t("telephonie.repairs.uncollectedTitle", { count: uncollected, days: UNCOLLECTED_REPAIR_DAYS })}</p>
+      )}
       {relay && <p style={{ color: "var(--color-warning)" }}>{t("telephonie.common.masterOnly")}</p>}
       {!relay && panel?.kind !== "create" && (
         <button type="button" style={primaryButtonStyle} onClick={() => open({ kind: "create" })}>{t("telephonie.repairs.new")}</button>
@@ -440,6 +556,9 @@ export function RepairsPage() {
               <button type="button" style={secondaryButtonStyle} onClick={() => open({ kind: "edit", repair: r })}>{t("telephonie.repairs.edit")}</button>
               <button type="button" style={secondaryButtonStyle} onClick={() => open({ kind: "deposit", repair: r })}>{t("telephonie.repairs.addDeposit")}</button>
               <button type="button" style={secondaryButtonStyle} onClick={() => open({ kind: "parts", repair: r })}>{t("telephonie.repairs.parts")}</button>
+              {r.status === "ready" && r.customerPhone && (
+                <button type="button" style={secondaryButtonStyle} disabled={busy} onClick={() => remind(r)}>{t("telephonie.repairs.remind")}</button>
+              )}
               {r.status === "ready" && (
                 <button type="button" style={primaryButtonStyle} onClick={() => open({ kind: "deliver", repair: r })}>{t("telephonie.repairs.deliver")}</button>
               )}
@@ -456,7 +575,15 @@ export function RepairsPage() {
         <>
           <h2>{t("telephonie.repairs.closed")}</h2>
           {list.closed.map((r) => (
-            <div key={r.id} style={cardStyle}>{summary(r)}</div>
+            <div key={r.id} style={cardStyle}>
+              {summary(r)}
+              {!relay && r.status === "delivered" && r.warrantyEnd && r.warrantyEnd >= todayISO() && (
+                <div style={rowStyle}>
+                  <button type="button" style={secondaryButtonStyle} onClick={() => open({ kind: "warranty", repair: r })}>{t("telephonie.repairs.warrantyReturn")}</button>
+                </div>
+              )}
+              {actionPanel(r)}
+            </div>
           ))}
         </>
       )}

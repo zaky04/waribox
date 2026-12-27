@@ -1,6 +1,6 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { listAllVariants, listProducts } from "./ProductsService";
 import { listSales } from "./SalesService";
 import { localDayEndUtc, localDayStartUtc, utcToLocalDay } from "../domain/localDay";
@@ -518,13 +518,15 @@ export async function getProductMarginsBreakdown(
 export interface TaxCollectedSummary {
   totalTaxCollected: number;
   salesTaxTotal: number;
+  // TVA des tickets de service non annulés (pressing) : ils ne passent pas par `sales`.
+  serviceTaxTotal: number;
   refundsTaxTotal: number;
   taxableRevenue: number;
   byDay: { date: string; taxCollected: number }[];
 }
 
 // TVA nette collectée sur la période : la TVA des ventes (déjà extraite du
-// prix TTC dans sales.taxTotal, voir SalesService) moins la TVA rendue via
+// prix TTC dans sales.taxTotal, voir SalesService) et des tickets de service, moins la TVA rendue via
 // les remboursements — jamais additionnée au prix, cf. le modèle TVA du
 // module Paramètres.
 export async function getTaxCollected(
@@ -536,8 +538,12 @@ export async function getTaxCollected(
   // Filtré par la base (index sur created_at) : avant, toutes les ventes et tous les remboursements étaient relus.
   const saleConditions = [gte(schema.sales.createdAt, normalized.from), lte(schema.sales.createdAt, normalized.to)];
   if (storeId) saleConditions.push(eq(schema.sales.storeId, storeId));
-  const [salesInRange, refundsInPeriod] = await Promise.all([
+  // Mêmes pièces que le bilan (getVatPosition) : un ticket compte à son dépôt, un ticket annulé ne compte pas.
+  const ticketConditions = [isNull(schema.serviceOrders.cancelledAt), gte(schema.serviceOrders.createdAt, normalized.from), lte(schema.serviceOrders.createdAt, normalized.to)];
+  if (storeId) ticketConditions.push(eq(schema.serviceOrders.storeId, storeId));
+  const [salesInRange, ticketsInRange, refundsInPeriod] = await Promise.all([
     db.select().from(schema.sales).where(and(...saleConditions)),
+    db.select().from(schema.serviceOrders).where(and(...ticketConditions)),
     db
       .select()
       .from(schema.refunds)
@@ -556,11 +562,14 @@ export async function getTaxCollected(
 
   const salesTaxTotal = salesInRange.reduce((sum, s) => sum + s.taxTotal, 0);
   const refundsTaxTotal = refundsInRange.reduce((sum, r) => sum + r.taxTotal, 0);
+  const serviceTaxTotal = ticketsInRange.reduce((sum, o) => sum + o.taxTotal, 0);
   const taxableRevenue =
-    salesInRange.reduce((sum, s) => sum + s.total, 0) - refundsInRange.reduce((sum, r) => sum + r.total, 0);
+    salesInRange.reduce((sum, s) => sum + s.total, 0) +
+    ticketsInRange.reduce((sum, o) => sum + o.total, 0) -
+    refundsInRange.reduce((sum, r) => sum + r.total, 0);
 
   const byDayMap = new Map<string, number>();
-  for (const sale of salesInRange) {
+  for (const sale of [...salesInRange, ...ticketsInRange]) {
     const key = dayKey(sale.createdAt);
     byDayMap.set(key, (byDayMap.get(key) ?? 0) + sale.taxTotal);
   }
@@ -573,8 +582,9 @@ export async function getTaxCollected(
     .sort((a, b) => a.date.localeCompare(b.date));
 
   return {
-    totalTaxCollected: salesTaxTotal - refundsTaxTotal,
+    totalTaxCollected: salesTaxTotal + serviceTaxTotal - refundsTaxTotal,
     salesTaxTotal,
+    serviceTaxTotal,
     refundsTaxTotal,
     taxableRevenue,
     byDay,

@@ -96,7 +96,7 @@ describe("atelier — dépôt et devis", () => {
     expect((await reload(o.id)).status).toBe("quoted");
     await expect(updateRepair(db(), { ...fields, repairId: o.id, quote: null }, admin())).rejects.toThrow();
     await expect(status(o.id, "delivered" as never)).rejects.toThrow();
-    await cancelRepair(db(), { repairId: o.id, userId: biz.admin.id }, admin());
+    await cancelRepair(db(), { reason: "test", repairId: o.id, userId: biz.admin.id }, admin());
   });
 
   it("appareil relié : aucune écriture", async () => {
@@ -108,11 +108,11 @@ describe("atelier — dépôt et devis", () => {
       await expect(status(o.id, "ready")).rejects.toThrow(MasterOnlyError);
       await expect(addRepairDeposit(db(), { repairId: o.id, amount: 10, method: "cash", userId: biz.admin.id }, admin())).rejects.toThrow(MasterOnlyError);
       await expect(deliver(o.id)).rejects.toThrow(MasterOnlyError);
-      await expect(cancelRepair(db(), { repairId: o.id, userId: biz.admin.id }, admin())).rejects.toThrow(MasterOnlyError);
+      await expect(cancelRepair(db(), { reason: "test", repairId: o.id, userId: biz.admin.id }, admin())).rejects.toThrow(MasterOnlyError);
     } finally {
       setRelayDevice(false);
     }
-    await cancelRepair(db(), { repairId: o.id, userId: biz.admin.id }, admin());
+    await cancelRepair(db(), { reason: "test", repairId: o.id, userId: biz.admin.id }, admin());
   });
 });
 
@@ -171,7 +171,7 @@ describe("atelier — acompte puis remise", () => {
   it("une réparation close ne bouge plus", async () => {
     await expect(deliver(id)).rejects.toThrow();
     await expect(status(id, "ready")).rejects.toThrow();
-    await expect(cancelRepair(db(), { repairId: id, deposit: "refund", userId: biz.admin.id }, admin())).rejects.toThrow();
+    await expect(cancelRepair(db(), { reason: "test", repairId: id, deposit: "refund", userId: biz.admin.id }, admin())).rejects.toThrow();
     await expect(addRepairDeposit(db(), { repairId: id, amount: 1, method: "cash", userId: biz.admin.id }, admin())).rejects.toThrow();
     expect(await salesCount()).toBe(1);
   });
@@ -196,11 +196,11 @@ describe("atelier — acompte puis remise", () => {
 describe("atelier — annulation", () => {
   it("exige un choix pour l'acompte, puis le rend", async () => {
     const o = await repair({ deposit: 2000 });
-    await expect(cancelRepair(db(), { repairId: o.id, userId: biz.admin.id }, admin())).rejects.toThrow();
+    await expect(cancelRepair(db(), { reason: "test", repairId: o.id, userId: biz.admin.id }, admin())).rejects.toThrow();
     const flow = await cashFlow();
     const cash = await drawer();
     const before = await salesCount();
-    await cancelRepair(db(), { repairId: o.id, deposit: "refund", refundMethod: "cash", userId: biz.admin.id }, admin());
+    await cancelRepair(db(), { reason: "test", repairId: o.id, deposit: "refund", refundMethod: "cash", userId: biz.admin.id }, admin());
     expect(await cashFlow()).toBe(flow - 2000);
     expect(await drawer()).toBe(cash - 2000);
     expect(await salesCount()).toBe(before);
@@ -213,7 +213,7 @@ describe("atelier — annulation", () => {
     const o = await repair({ deposit: 3000 });
     const flow = await cashFlow();
     const before = await revenue();
-    await cancelRepair(db(), { repairId: o.id, deposit: "keep", userId: biz.admin.id }, admin());
+    await cancelRepair(db(), { reason: "test", repairId: o.id, deposit: "keep", userId: biz.admin.id }, admin());
     const done = await reload(o.id);
     expect([done.status, done.depositOutcome]).toEqual(["cancelled", "kept"]);
     const sale = (await db().select().from(schema.sales).where(eq(schema.sales.id, done.saleId!)).get())!;
@@ -228,14 +228,14 @@ describe("atelier — annulation", () => {
     const o = await repair({ deposit: 4000 });
     const granted = { approverId: biz.admin.id, pin: ADMIN_APPROVAL_PIN };
     await expect(
-      cancelRepair(db(), { repairId: o.id, deposit: "refund", userId: biz.cashier.id, approval: granted }, { ...biz.cashier.permissions, manage_refunds: false }),
+      cancelRepair(db(), { reason: "test", repairId: o.id, deposit: "refund", userId: biz.cashier.id, approval: granted }, { ...biz.cashier.permissions, manage_refunds: false }),
     ).rejects.toThrow();
     await updateSettings(db(), { approvalRefundThreshold: 1000 }, admin());
     const perms = { ...biz.cashier.permissions, manage_refunds: true };
-    await expect(cancelRepair(db(), { repairId: o.id, deposit: "refund", userId: biz.cashier.id }, perms)).rejects.toThrow(ApprovalRequiredError);
+    await expect(cancelRepair(db(), { reason: "test", repairId: o.id, deposit: "refund", userId: biz.cashier.id }, perms)).rejects.toThrow(ApprovalRequiredError);
     expect((await reload(o.id)).status).toBe("received");
     expect(await paymentsFor("phone_repair_refund", o.id)).toHaveLength(0);
-    await cancelRepair(db(), { repairId: o.id, deposit: "refund", userId: biz.cashier.id, approval: granted }, perms);
+    await cancelRepair(db(), { reason: "test", repairId: o.id, deposit: "refund", userId: biz.cashier.id, approval: granted }, perms);
     expect((await reload(o.id)).depositOutcome).toBe("refunded");
     await updateSettings(db(), { approvalRefundThreshold: null }, admin());
   });
@@ -258,7 +258,7 @@ describe("atelier — protections et lectures", () => {
     await expect(sellAt(9000, 999)).rejects.toThrow();
     expect(await salesCount()).toBe(before);
     expect((await reload(o.id)).status).toBe("ready");
-    await cancelRepair(db(), { repairId: o.id, deposit: "refund", userId: biz.admin.id }, admin());
+    await cancelRepair(db(), { reason: "test", repairId: o.id, deposit: "refund", userId: biz.admin.id }, admin());
   });
 
   it("liste, recherche par IMEI et dossier comptable", async () => {

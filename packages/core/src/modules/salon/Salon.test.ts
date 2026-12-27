@@ -30,7 +30,9 @@ import {
   commissionFor,
   createSalonService,
   getCommissionStatement,
+  listAppointmentReminders,
   listAppointments,
+  markAppointmentReminded,
   listCommissionSummaries,
   listSalonServices,
   listSalonStaff,
@@ -437,5 +439,49 @@ describe("promotions et points à l'encaissement d'un rendez-vous", () => {
     const appointment = await book(nina, "08:00", [[haircut, 1]]);
     const sale = await checkout(appointment);
     expect([sale.discount, sale.total]).toEqual([0, 5000]);
+  });
+});
+
+describe("rappel de rendez-vous", () => {
+  const now = new Date(2031, 8, 10, 12, 0); // 10/09/2031 à 12 h
+  const today = "2031-09-10";
+  const nextDay = "2031-09-11";
+  const due = async () => (await listAppointmentReminders(db(), { storeId: biz.storeId, now })).map((r) => r.id);
+  const remind = (appointmentId: number) => markAppointmentReminded(db(), { appointmentId, userId: biz.admin.id }, perms());
+
+  it("liste ceux d'aujourd'hui à venir et de demain avec un numéro, et les retire une fois le rappel préparé", async () => {
+    const client = await createCustomer(db(), { fullName: "Mariam", phone: "0700000001" }, perms());
+    const appointment = (day: string, startTime: string, extra: Partial<Parameters<typeof saveAppointment>[1]> = {}) =>
+      saveAppointment(
+        db(),
+        { storeId: biz.storeId, staffId: awa, day, startTime, clientName: "Koffi", clientPhone: "0700000002", services: [{ variantId: haircut, quantity: 1 }], userId: biz.admin.id, ...extra },
+        perms(),
+      );
+    await appointment(today, "09:00"); // passé
+    const soon = await appointment(today, "15:00");
+    const tomorrow = await appointment(nextDay, "09:00", { customerId: client.id, clientName: "", clientPhone: "" });
+    await appointment(nextDay, "10:00", { clientPhone: "" }); // sans numéro
+    await appointment("2031-09-12", "10:00"); // trop tôt
+    expect(await due()).toEqual([soon, tomorrow]);
+    expect((await listAppointmentReminders(db(), { storeId: biz.storeId, now }))[1]).toMatchObject({ clientName: "Mariam", phone: "0700000001", services: ["Coupe"] });
+
+    await remind(soon);
+    expect(await due()).toEqual([tomorrow]);
+    const row = async () => (await db().select().from(schema.salonAppointments).where(eq(schema.salonAppointments.id, soon)).get())!;
+    expect((await row()).remindedAt).toBeTruthy();
+
+    // Corrigé sans changer l'heure : le rappel reste ; déplacé : à refaire.
+    await appointment(today, "15:00", { id: soon, note: "tresses" });
+    expect(await due()).toEqual([tomorrow]);
+    await appointment(today, "16:00", { id: soon });
+    expect(await due()).toEqual([soon, tomorrow]);
+
+    // Annulé : pas de rappel, ni possible à noter.
+    await setAppointmentStatus(db(), { appointmentId: soon, status: "cancelled", userId: biz.admin.id }, perms());
+    expect(await due()).toEqual([tomorrow]);
+    await expect(remind(soon)).rejects.toThrow();
+    await expect(markAppointmentReminded(db(), { appointmentId: tomorrow, userId: biz.admin.id }, {})).rejects.toThrow(PermissionError);
+    setRelayDevice(true);
+    await expect(remind(tomorrow)).rejects.toThrow(MasterOnlyError);
   });
 });

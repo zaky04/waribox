@@ -15,6 +15,22 @@ export const salonServices = sqliteTable("salon_services", {
   durationMinutes: integer("duration_minutes").notNull(),
 });
 
+// Produit consommé par une prestation : quantité par prestation réalisée, dans l'unité du produit.
+export const salonServiceProducts = sqliteTable(
+  "salon_service_products",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    serviceVariantId: integer("service_variant_id")
+      .notNull()
+      .references(() => productVariants.id),
+    productVariantId: integer("product_variant_id")
+      .notNull()
+      .references(() => productVariants.id),
+    quantity: real("quantity").notNull(),
+  },
+  (t) => [unique().on(t.serviceVariantId, t.productVariantId)],
+);
+
 // Employé qui réalise les prestations (pas forcément un utilisateur de l'application). Sa commission par défaut est un
 // pourcentage du prix payé (`percent`) ou un montant par prestation (`amount`).
 export const salonStaff = sqliteTable(
@@ -63,6 +79,8 @@ export const salonAppointments = sqliteTable("salon_appointments", {
   status: text("status").notNull().default("booked"),
   note: text("note"),
   saleId: integer("sale_id"),
+  // Dernier rappel préparé (rien n'est envoyé seul) ; effacé si le rendez-vous est déplacé.
+  remindedAt: text("reminded_at"),
   createdBy: integer("created_by"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   closedAt: text("closed_at"),

@@ -15,9 +15,11 @@ export interface CoutureOrderTicketData {
   customerPhone?: string;
   promisedDate: string;
   fittingDate?: string;
-  lines: { label: string; quantity: number; total: number; person?: string; customerFabric?: string }[];
+  lines: { label: string; quantity: number; total: number; person?: string; customerFabric?: string; delivered?: number }[];
   total: number;
   deposits: { date: string; amount: number }[];
+  /** Reste dû ; absent = total moins les acomptes. Fourni dès qu'une partie a été livrée et réglée. */
+  balance?: number;
 }
 
 export function coutureOrderTicketLines(data: CoutureOrderTicketData): TicketLine[] {
@@ -38,6 +40,7 @@ export function coutureOrderTicketLines(data: CoutureOrderTicketData): TicketLin
   for (const line of data.lines) {
     const name = line.person ? `${line.label} (${line.person})` : line.label;
     lines.push({ text: `${line.quantity} x ${name} : ${formatAmountPlain(line.total)}` });
+    if (line.delivered) lines.push({ text: t("documents.coutureTicket.delivered", { count: line.delivered }) });
     if (line.customerFabric) lines.push({ text: t("documents.coutureTicket.customerFabric", { fabric: line.customerFabric }) });
   }
   lines.push({ text: separator });
@@ -46,7 +49,11 @@ export function coutureOrderTicketLines(data: CoutureOrderTicketData): TicketLin
     lines.push({ text: t("documents.coutureTicket.deposit", { date: deposit.date, amount: formatAmountPlain(deposit.amount) }) });
   }
   const paid = data.deposits.reduce((sum, d) => sum + d.amount, 0);
-  lines.push({ text: t("documents.coutureTicket.balance", { amount: formatMoneyPlain(data.total - paid) }), bold: true });
+  const balance = data.balance ?? data.total - paid;
+  if (data.total - paid - balance > 0.005) {
+    lines.push({ text: t("documents.coutureTicket.paidAtDelivery", { amount: formatAmountPlain(data.total - paid - balance) }) });
+  }
+  lines.push({ text: t("documents.coutureTicket.balance", { amount: formatMoneyPlain(balance) }), bold: true });
   lines.push({ text: "" });
   lines.push(center(t("documents.coutureTicket.keep")));
   return lines;

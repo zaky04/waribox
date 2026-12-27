@@ -98,7 +98,7 @@ describe("commande par table", () => {
     const view = await getOrder(db, order.id);
     expect(view.lines.map((l) => l.quantity)).toEqual([2, 1]);
     expect(view.total).toBe(7500);
-    await cancelOrder(db, order.id, biz.admin.id, perms());
+    await cancelOrder(db, { orderId: order.id, reason: "test", userId: biz.admin.id }, perms());
     expect(await listOpenOrders(db, biz.storeId)).toHaveLength(0);
     await expect(addOrderLine(db, { orderId: order.id, variantId: beer, quantity: 1 }, perms())).rejects.toThrow();
   });
@@ -117,7 +117,7 @@ describe("commande par table", () => {
     expect(second.lines.map((l) => l.name)).toEqual(["Biere", "Poulet riz"]);
     const sentLine = (await getOrder(db, order.id)).lines[0]!;
     await expect(removeOrderLine(db, sentLine.id, perms())).rejects.toThrow();
-    await cancelOrder(db, order.id, biz.admin.id, perms());
+    await cancelOrder(db, { orderId: order.id, reason: "test", userId: biz.admin.id }, perms());
   });
 });
 
@@ -197,7 +197,7 @@ describe("encaissement", () => {
     await addOrderLine(db, { orderId: order.id, variantId: beer, quantity: 500 }, perms());
     await expect(payOrder(db, { orderId: order.id, userId: biz.admin.id, paymentMethod: "cash" }, perms())).rejects.toThrow();
     expect((await getOrder(db, order.id)).status).toBe("open");
-    await cancelOrder(db, order.id, biz.admin.id, perms());
+    await cancelOrder(db, { orderId: order.id, reason: "test", userId: biz.admin.id }, perms());
   });
 
   it("une fiche retirée rend au plat son contrôle de stock habituel", async () => {
@@ -208,7 +208,7 @@ describe("encaissement", () => {
     const order = await openOrder(db, { storeId: biz.storeId, tableLabel: "12", userId: biz.admin.id }, perms());
     await addOrderLine(db, { orderId: order.id, variantId: d2, quantity: 1 }, perms());
     await expect(payOrder(db, { orderId: order.id, userId: biz.admin.id, paymentMethod: "cash" }, perms())).rejects.toThrow();
-    await cancelOrder(db, order.id, biz.admin.id, perms());
+    await cancelOrder(db, { orderId: order.id, reason: "test", userId: biz.admin.id }, perms());
   });
 });
 

@@ -42,6 +42,10 @@ export interface CatalogSnapshot {
   stores?: Array<typeof schema.stores.$inferSelect>;
   stockLocations?: Array<typeof schema.stockLocations.$inferSelect>;
   suppliers?: Array<typeof schema.suppliers.$inferSelect>;
+  // Promotions et démarques : sans elles, une caisse reliée vendrait au plein tarif.
+  promotions?: Array<typeof schema.promotions.$inferSelect>;
+  promotionProducts?: Array<typeof schema.promotionProducts.$inferSelect>;
+  supermarketMarkdowns?: Array<typeof schema.supermarketMarkdowns.$inferSelect>;
   // Prix de vente propres à la quincaillerie : sans eux, un appareil relié refuserait le prix de gros ou le carton.
   quincailleriePackagings?: Array<typeof schema.quincailleriePackagings.$inferSelect>;
   quincaillerieWholesale?: Array<typeof schema.quincaillerieWholesale.$inferSelect>;
@@ -53,6 +57,11 @@ export interface CatalogSnapshot {
   telephonieProfiles?: Array<typeof schema.telephonieProfiles.$inferSelect>;
   // Prestations d'un salon : sans elles, un appareil relié croirait qu'elles ont un stock (vide) et ne les vendrait pas.
   salonServices?: Array<typeof schema.salonServices.$inferSelect>;
+  // Balance et réassort : sans eux, une caisse reliée ne lit pas les étiquettes (supermarché, boucherie).
+  supermarketPlu?: Array<typeof schema.supermarketPlu.$inferSelect>;
+  supermarketShelfRules?: Array<typeof schema.supermarketShelfRules.$inferSelect>;
+  // Offres par quantité : sans elles, la caisse reliée vendrait au prix plein.
+  supermarketOffers?: Array<typeof schema.supermarketOffers.$inferSelect>;
   garageVehicles?: Array<typeof schema.garageVehicles.$inferSelect>;
   garageOrders?: Array<typeof schema.garageOrders.$inferSelect>;
   garageOrderLines?: Array<typeof schema.garageOrderLines.$inferSelect>;
@@ -78,7 +87,11 @@ export interface CatalogSnapshot {
 }
 
 /** Tables remplacées en bloc, dans l'ordre d'application. */
-const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale", "boissonContainers", "boissonProfiles", "bakeryOrders", "telephonieProfiles", "salonServices", "garageVehicles", "garageOrders", "garageOrderLines", "serviceTariffs"] as const;
+const REPLACED_TABLES = ["roles", "stores", "users", "categories", "products", "productVariants", "promotions", "promotionProducts", "supermarketMarkdowns", "stockLocations", "suppliers", "quincailleriePackagings", "quincaillerieWholesale", "boissonContainers", "boissonProfiles", "bakeryOrders", "telephonieProfiles", "salonServices", "supermarketPlu", "supermarketShelfRules", "supermarketOffers", "garageVehicles", "garageOrders", "garageOrderLines", "serviceTariffs"] as const;
+// Tables que rien ne référence : réécrites en bloc. Elles sont vidées AVANT d'aligner les autres, car certaines pointent
+// vers elles (une promotion supprimée chez le Maître a encore ses produits ici), et un échange de codes PLU entre deux
+// lignes heurterait l'unicité ligne à ligne.
+const REWRITTEN_TABLES: ReadonlySet<string> = new Set(["promotionProducts", "supermarketMarkdowns", "supermarketPlu", "supermarketShelfRules", "supermarketOffers"]);
 const MERGED_TABLES = ["stockBatches", "customers"] as const;
 type ReplacedTable = (typeof REPLACED_TABLES)[number];
 
@@ -162,6 +175,9 @@ export async function buildCatalogSnapshot(db: Database, options: BuildSnapshotO
     categories: byIdentity(await db.select().from(schema.categories)),
     products: byIdentity(await db.select().from(schema.products)),
     productVariants: byIdentity(await db.select().from(schema.productVariants)),
+    promotions: byIdentity(await db.select().from(schema.promotions)),
+    promotionProducts: byIdentity(await db.select().from(schema.promotionProducts)),
+    supermarketMarkdowns: byIdentity(await db.select().from(schema.supermarketMarkdowns)),
     stockLocations: byIdentity(await db.select().from(schema.stockLocations)),
     suppliers: byIdentity(await db.select().from(schema.suppliers)),
     serviceTariffs: byIdentity(await db.select().from(schema.serviceTariffs)),
@@ -172,6 +188,9 @@ export async function buildCatalogSnapshot(db: Database, options: BuildSnapshotO
     bakeryOrders: byIdentity(await db.select().from(schema.bakeryOrders)),
     telephonieProfiles: byIdentity(await db.select().from(schema.telephonieProfiles)),
     salonServices: byIdentity(await db.select().from(schema.salonServices)),
+    supermarketPlu: byIdentity(await db.select().from(schema.supermarketPlu)),
+    supermarketShelfRules: byIdentity(await db.select().from(schema.supermarketShelfRules)),
+    supermarketOffers: byIdentity(await db.select().from(schema.supermarketOffers)),
     garageVehicles: byIdentity(await db.select().from(schema.garageVehicles)),
     garageOrders: byIdentity(await db.select().from(schema.garageOrders)),
     garageOrderLines: byIdentity(await db.select().from(schema.garageOrderLines)),
@@ -251,6 +270,9 @@ const TABLE_OBJECTS: Record<ReplacedTable, Parameters<Database["delete"]>[0]> = 
   categories: schema.categories,
   products: schema.products,
   productVariants: schema.productVariants,
+  promotions: schema.promotions,
+  promotionProducts: schema.promotionProducts,
+  supermarketMarkdowns: schema.supermarketMarkdowns,
   stockLocations: schema.stockLocations,
   suppliers: schema.suppliers,
   serviceTariffs: schema.serviceTariffs,
@@ -261,6 +283,9 @@ const TABLE_OBJECTS: Record<ReplacedTable, Parameters<Database["delete"]>[0]> = 
   bakeryOrders: schema.bakeryOrders,
   telephonieProfiles: schema.telephonieProfiles,
   salonServices: schema.salonServices,
+  supermarketPlu: schema.supermarketPlu,
+  supermarketShelfRules: schema.supermarketShelfRules,
+  supermarketOffers: schema.supermarketOffers,
   garageVehicles: schema.garageVehicles,
   garageOrders: schema.garageOrders,
   garageOrderLines: schema.garageOrderLines,
@@ -333,9 +358,14 @@ export async function rebaseStock(db: Database, masterBalances: StockBalance[]):
 export async function applyCatalogSnapshot(db: Database, snapshot: CatalogSnapshot): Promise<void> {
   // Ordre logique (boutique avant emplacement, produit avant variante...) — les clés étrangères SQLite
   // ne sont pas activées dans ce projet, mais cet ordre évite un état intermédiaire incohérent.
+  for (const name of [...REPLACED_TABLES].reverse()) {
+    if (REWRITTEN_TABLES.has(name) && snapshot[name]) await db.delete(TABLE_OBJECTS[name]).run();
+  }
   for (const name of REPLACED_TABLES) {
     const rows = snapshot[name];
-    if (rows) await syncById(db, TABLE_OBJECTS[name] as IdTable, rows as Record<string, unknown>[]);
+    if (!rows) continue;
+    if (REWRITTEN_TABLES.has(name)) await replaceAll(db, TABLE_OBJECTS[name], rows as Record<string, unknown>[]);
+    else await syncById(db, TABLE_OBJECTS[name] as IdTable, rows as Record<string, unknown>[]);
   }
   if (snapshot.stockBatches) await mergeBatches(db, snapshot.stockBatches);
   if (snapshot.customers) await mergeCustomers(db, snapshot.customers);

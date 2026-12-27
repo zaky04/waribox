@@ -2194,6 +2194,821 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  {
+    // Points des tickets de service : enregistrés comme ceux d'une vente de même numéro (raison 'purchase'). Ils prennent
+    // la raison 'service_order' ; les points repris à tort en remboursant la vente de même numéro sont rendus.
+    id: 89,
+    statements: [
+      // Écrits dans la même transaction que le journal « ticket créé » : l'heure les désigne, même rejoués par le Maître.
+      // Une vente de même numéro faite au même moment : le montant départage (points ≈ total du ticket × taux).
+      `UPDATE loyalty_transactions SET reason = 'service_order' WHERE id IN (
+        SELECT (SELECT lt.id FROM loyalty_transactions lt
+                WHERE lt.reason = 'purchase' AND lt.reference_id = a.entity_id
+                  AND ABS(strftime('%s', lt.created_at) - strftime('%s', a.created_at)) <= 5
+                ORDER BY (lt.customer_id = o.customer_id) DESC,
+                  ABS(lt.points_delta - o.total * COALESCE((SELECT loyalty_points_ratio FROM business_settings WHERE id = 1), 0)),
+                  ABS(strftime('%s', lt.created_at) - strftime('%s', a.created_at)), lt.id LIMIT 1)
+        FROM audit_log a JOIN service_orders o ON o.id = a.entity_id WHERE a.action = 'create_service_order')`,
+      // Sans ligne de journal : un ticket de ce client porte ce numéro et aucune de ses ventes.
+      `UPDATE loyalty_transactions SET reason = 'service_order'
+        WHERE reason = 'purchase'
+          AND NOT EXISTS (SELECT 1 FROM sales s WHERE s.id = loyalty_transactions.reference_id AND s.customer_id = loyalty_transactions.customer_id)
+          AND EXISTS (SELECT 1 FROM service_orders o WHERE o.id = loyalty_transactions.reference_id AND o.customer_id = loyalty_transactions.customer_id)`,
+      // Trop repris = repris − (points de la vente × part remboursée).
+      `CREATE TABLE __loyalty_fix AS
+        SELECT lt.customer_id AS customer_id, lt.reference_id AS sale_id, ROUND(
+          -SUM(CASE WHEN lt.reason = 'refund_reversal' THEN lt.points_delta ELSE 0 END)
+          - SUM(CASE WHEN lt.reason = 'purchase' THEN lt.points_delta ELSE 0 END)
+            * MIN(1.0, (SELECT COALESCE(SUM(r.total), 0) FROM refunds r WHERE r.sale_id = lt.reference_id)
+                       / (SELECT s.total FROM sales s WHERE s.id = lt.reference_id)), 2) AS points
+        FROM loyalty_transactions lt
+        WHERE EXISTS (SELECT 1 FROM loyalty_transactions t WHERE t.reason = 'service_order' AND t.customer_id = lt.customer_id AND t.reference_id = lt.reference_id)
+          AND EXISTS (SELECT 1 FROM loyalty_transactions v WHERE v.reason = 'refund_reversal' AND v.customer_id = lt.customer_id AND v.reference_id = lt.reference_id)
+          AND EXISTS (SELECT 1 FROM sales s WHERE s.id = lt.reference_id AND s.customer_id = lt.customer_id AND s.total > 0)
+        GROUP BY lt.customer_id, lt.reference_id`,
+      "DELETE FROM __loyalty_fix WHERE points IS NULL OR points <= 0.01",
+      // Ligne positive 'refund_reversal' : le prochain remboursement de la vente repart du bon « déjà repris ».
+      `INSERT INTO loyalty_transactions (sync_id, customer_id, points_delta, reason, reference_id)
+        SELECT lower(hex(randomblob(16))), customer_id, points, 'refund_reversal', sale_id FROM __loyalty_fix`,
+      // Solde : on rend le trop repris sans dépasser ce que donne le grand livre (la reprise avait pu être bornée à 0).
+      `UPDATE customers SET
+          loyalty_points = MAX(loyalty_points, MIN(
+            loyalty_points + (SELECT SUM(points) FROM __loyalty_fix f WHERE f.customer_id = customers.id),
+            (SELECT COALESCE(SUM(points_delta), 0) FROM loyalty_transactions l WHERE l.customer_id = customers.id))),
+          lifetime_loyalty_points = lifetime_loyalty_points + (SELECT SUM(points) FROM __loyalty_fix f WHERE f.customer_id = customers.id)
+        WHERE id IN (SELECT customer_id FROM __loyalty_fix)`,
+      "DROP TABLE __loyalty_fix",
+      // Tickets déjà annulés : leurs points n'avaient pas été repris.
+      `CREATE TABLE __loyalty_cancel AS
+        SELECT lt.customer_id AS customer_id, lt.reference_id AS order_id, SUM(lt.points_delta) AS points
+        FROM loyalty_transactions lt JOIN service_orders o ON o.id = lt.reference_id
+        WHERE lt.reason = 'service_order' AND o.cancelled_at IS NOT NULL
+        GROUP BY lt.customer_id, lt.reference_id`,
+      `INSERT INTO loyalty_transactions (sync_id, customer_id, points_delta, reason, reference_id)
+        SELECT lower(hex(randomblob(16))), customer_id, -points, 'service_order_cancel', order_id FROM __loyalty_cancel`,
+      `UPDATE customers SET
+          loyalty_points = MAX(0, loyalty_points - (SELECT SUM(points) FROM __loyalty_cancel c WHERE c.customer_id = customers.id)),
+          lifetime_loyalty_points = MAX(0, lifetime_loyalty_points - (SELECT SUM(points) FROM __loyalty_cancel c WHERE c.customer_id = customers.id))
+        WHERE id IN (SELECT customer_id FROM __loyalty_cancel)`,
+      "DROP TABLE __loyalty_cancel",
+    ],
+  },
+  {
+    // Restaurant : serveur de la commande, plats signalés indisponibles.
+    id: 92,
+    statements: [
+      "ALTER TABLE restaurant_orders ADD COLUMN server_id INTEGER",
+      `CREATE TABLE restaurant_unavailable (
+        store_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        marked_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (store_id, variant_id)
+      )`,
+    ],
+  },
+  {
+    // Restaurant : menus (fiches composées de plats et de boissons).
+    id: 93,
+    statements: [
+      `CREATE TABLE restaurant_menus (
+        variant_id INTEGER PRIMARY KEY REFERENCES product_variants(id)
+      )`,
+    ],
+  },
+  {
+    // Restaurant : accompagnements proposés avec un plat.
+    id: 94,
+    statements: [
+      `CREATE TABLE restaurant_dish_options (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        dish_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        option_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        UNIQUE (dish_variant_id, option_variant_id)
+      )`,
+    ],
+  },
+  {
+    // Boulangerie : annulation d'une fournée faite, motif d'annulation d'une commande.
+    id: 95,
+    statements: [
+      "ALTER TABLE bakery_productions ADD COLUMN cancelled_at TEXT",
+      "ALTER TABLE bakery_productions ADD COLUMN cancelled_by INTEGER",
+      "ALTER TABLE bakery_productions ADD COLUMN cancel_reason TEXT",
+      "ALTER TABLE bakery_orders ADD COLUMN cancel_reason TEXT",
+    ],
+  },
+  {
+    // Boulangerie : ce que consomme une commande spéciale.
+    id: 96,
+    statements: [
+      `CREATE TABLE bakery_order_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        quantity REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_bakery_order_items_order ON bakery_order_items(order_id)",
+    ],
+  },
+  {
+    // Boulangerie : revendeurs et dépôts de pain.
+    id: 97,
+    statements: [
+      `CREATE TABLE bakery_resellers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL UNIQUE REFERENCES customers(id),
+        discount_percent REAL NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE bakery_reseller_prices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        reseller_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        price REAL NOT NULL
+      )`,
+      "CREATE UNIQUE INDEX idx_bakery_reseller_prices ON bakery_reseller_prices(reseller_id, variant_id)",
+    ],
+  },
+  {
+    // Gaz : comptes mobiles (Wave, Orange Money, MTN) avec un solde. Le compte de chaque paiement mobile, le solde
+    // constaté par une personne (point de départ) et les passages entre un compte mobile et le tiroir.
+    id: 98,
+    statements: [
+      `CREATE TABLE gas_mobile_channels (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source TEXT NOT NULL,
+        source_id INTEGER NOT NULL,
+        operator TEXT NOT NULL,
+        reference TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(source, source_id)
+      )`,
+      `CREATE TABLE gas_mobile_balances (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        operator TEXT NOT NULL,
+        amount REAL NOT NULL,
+        computed REAL NOT NULL,
+        after_payment_id INTEGER NOT NULL,
+        after_repayment_id INTEGER NOT NULL,
+        after_debt_payment_id INTEGER NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE gas_mobile_transfers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        operator TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        amount REAL NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancel_reason TEXT,
+        cancelled_by INTEGER
+      )`,
+    ],
+  },
+  {
+    // Gaz : couleur de reconnaissance d'une marque, sur les tuiles de vente.
+    id: 99,
+    statements: [`ALTER TABLE gas_profiles ADD COLUMN color TEXT`],
+  },
+  {
+    // Gaz, clients : prix de gros par modèle, prix négociés, relances avec date promise.
+    id: 100,
+    statements: [
+      `ALTER TABLE gas_profiles ADD COLUMN wholesale_price REAL NOT NULL DEFAULT 0`,
+      `ALTER TABLE gas_profiles ADD COLUMN wholesale_min_qty INTEGER NOT NULL DEFAULT 0`,
+      `CREATE TABLE gas_customer_prices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL,
+        product_id INTEGER NOT NULL,
+        price REAL NOT NULL,
+        updated_by INTEGER,
+        UNIQUE(customer_id, product_id)
+      )`,
+      `CREATE TABLE gas_customer_reminders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL,
+        channel TEXT NOT NULL,
+        promised_date TEXT,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_customer_reminders_customer ON gas_customer_reminders(customer_id)",
+    ],
+  },
+  {
+    // Pharmacie : produit qui n'est pas un médicament, produits inscrits au registre des stupéfiants, validité des
+    // ordonnances et quantité totale prescrite (tout est saisi par le pharmacien, rien n'est prédéfini).
+    id: 101,
+    statements: [
+      "ALTER TABLE products ADD COLUMN not_medicine INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE products ADD COLUMN is_controlled INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE products ADD COLUMN controlled_since TEXT",
+      "ALTER TABLE sale_items ADD COLUMN prescribed_quantity REAL",
+      "ALTER TABLE business_settings ADD COLUMN pharmacy_prescription_validity_days INTEGER NOT NULL DEFAULT 0",
+    ],
+  },
+  {
+    // Supermarché : offres par quantité (« 3 pour 2 », « N pour un prix ») et trace sur la ligne vendue.
+    id: 104,
+    statements: [
+      `CREATE TABLE supermarket_offers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        variant_id INTEGER NOT NULL UNIQUE REFERENCES product_variants(id),
+        group_quantity INTEGER NOT NULL,
+        pay_quantity INTEGER,
+        group_price REAL,
+        start_date TEXT,
+        end_date TEXT
+      )`,
+      "ALTER TABLE sale_items ADD COLUMN offer_quantity REAL",
+      "ALTER TABLE sale_items ADD COLUMN offer_price REAL",
+    ],
+  },
+  {
+    // Boucherie : abattage d'un animal sur pied (mêmes tables que la découpe).
+    id: 105,
+    statements: [
+      "ALTER TABLE butcher_cuttings ADD COLUMN kind TEXT NOT NULL DEFAULT 'cutting'",
+      "ALTER TABLE butcher_cuttings ADD COLUMN live_weight REAL",
+    ],
+  },
+  {
+    // Grossiste : ce qu'un livreur doit après une remise incomplète. Les manques déjà constatés sont repris, avec la
+    // ligne de trésorerie qui retire de la caisse l'argent qui n'y est jamais entré.
+    id: 107,
+    statements: [
+      `CREATE TABLE grossiste_driver_debts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        driver_id INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        amount REAL NOT NULL,
+        method TEXT,
+        settlement_id INTEGER,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancelled_by INTEGER,
+        cancel_reason TEXT
+      )`,
+      "CREATE INDEX idx_grossiste_driver_debts_driver ON grossiste_driver_debts(store_id, driver_id)",
+      `INSERT INTO grossiste_driver_debts (store_id, driver_id, kind, amount, settlement_id, created_by, created_at)
+        SELECT store_id, driver_id, 'shortfall', ROUND(-difference, 2), id, created_by, created_at
+        FROM grossiste_settlements WHERE difference < -0.005`,
+      `INSERT INTO payments (sync_id, reference_type, reference_id, method, amount, received_by, store_id, created_at)
+        SELECT lower(hex(randomblob(16))), 'grossiste_driver_shortfall', id, 'cash', amount, created_by, store_id, created_at
+        FROM grossiste_driver_debts`,
+    ],
+  },
+  {
+    id: 110,
+    statements: [
+      "ALTER TABLE garage_orders ADD COLUMN started_at TEXT",
+      "ALTER TABLE garage_orders ADD COLUMN cancel_reason TEXT",
+      // Un ordre déjà en cours ou terminé a commencé : ses retraits de lignes demandent aussi un responsable.
+      "UPDATE garage_orders SET started_at = created_at WHERE status IN ('in_progress', 'done')",
+    ],
+  },
+  { id: 111, statements: ["ALTER TABLE garage_orders ADD COLUMN mechanic_id INTEGER"] },
+  {
+    id: 112,
+    statements: [
+      "ALTER TABLE garage_orders ADD COLUMN warranty_months INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE garage_orders ADD COLUMN warranty_km INTEGER",
+      "ALTER TABLE garage_orders ADD COLUMN warranty_until TEXT",
+      "ALTER TABLE garage_vehicles ADD COLUMN next_service_date TEXT",
+      "ALTER TABLE garage_vehicles ADD COLUMN next_service_note TEXT",
+      "ALTER TABLE garage_vehicles ADD COLUMN reminded_at TEXT",
+    ],
+  },
+  {
+    // Téléphonie : atelier (motif d'annulation, relances, garantie de la réparation).
+    id: 113,
+    statements: [
+      "ALTER TABLE telephonie_repairs ADD COLUMN cancel_reason TEXT",
+      "ALTER TABLE telephonie_repairs ADD COLUMN ready_at TEXT",
+      "ALTER TABLE telephonie_repairs ADD COLUMN reminded_at TEXT",
+      "ALTER TABLE telephonie_repairs ADD COLUMN warranty_days INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE telephonie_repairs ADD COLUMN warranty_end TEXT",
+      "ALTER TABLE telephonie_repairs ADD COLUMN warranty_of_id INTEGER",
+      "ALTER TABLE telephonie_repairs ADD COLUMN technician_id INTEGER",
+      "UPDATE telephonie_repairs SET ready_at = CURRENT_TIMESTAMP WHERE status = 'ready'",
+    ],
+  },
+  {
+    // Téléphonie : rachat et reprise d'appareils d'occasion.
+    id: 114,
+    statements: [
+      `CREATE TABLE telephonie_buybacks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        serial TEXT NOT NULL,
+        serial2 TEXT,
+        seller_name TEXT NOT NULL,
+        seller_phone TEXT,
+        seller_id_type TEXT,
+        seller_id_number TEXT NOT NULL,
+        condition_notes TEXT,
+        price REAL NOT NULL,
+        method TEXT NOT NULL,
+        purchase_id INTEGER NOT NULL,
+        sale_id INTEGER,
+        closed_at TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_telephonie_buybacks_store ON telephonie_buybacks(store_id, created_at)",
+      "ALTER TABLE telephonie_unit_sales ADD COLUMN bought_back_at TEXT",
+      "ALTER TABLE telephonie_unit_sales ADD COLUMN variant_id INTEGER",
+      "ALTER TABLE business_settings ADD COLUMN telephonie_buyback_supplier_id INTEGER",
+    ],
+  },
+  {
+    // Téléphonie : techniciens et commissions.
+    id: 115,
+    statements: [
+      `CREATE TABLE telephonie_technicians (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        name TEXT NOT NULL,
+        phone TEXT,
+        commission_percent REAL NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE telephonie_commission_entries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        technician_id INTEGER NOT NULL,
+        repair_id INTEGER NOT NULL,
+        sale_id INTEGER NOT NULL,
+        refund_id INTEGER,
+        base_amount REAL NOT NULL,
+        commission REAL NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE telephonie_commission_payouts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        technician_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        method TEXT NOT NULL,
+        expense_id INTEGER NOT NULL,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancelled_by INTEGER,
+        cancel_reason TEXT
+      )`,
+      "CREATE INDEX idx_telephonie_commission_entries ON telephonie_commission_entries(technician_id)",
+    ],
+  },
+  {
+    // Location : frais de livraison et d'installation (compris dans le total), pièce d'identité du client (facultative,
+    // imprimée sur le seul contrat) et articles internes des deux frais.
+    id: 116,
+    statements: [
+      "ALTER TABLE location_bookings ADD COLUMN delivery_fee REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE location_bookings ADD COLUMN setup_fee REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE location_bookings ADD COLUMN id_document TEXT",
+      "ALTER TABLE business_settings ADD COLUMN location_delivery_variant_id INTEGER",
+      "ALTER TABLE business_settings ADD COLUMN location_setup_variant_id INTEGER",
+    ],
+  },
+  {
+    // Location : matériel abîmé mais réparable, gardé au stock (indisponible) jusqu'à « réparé » ou « irréparable ».
+    id: 117,
+    statements: [
+      "ALTER TABLE location_returns ADD COLUMN repair REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE location_returns ADD COLUMN repair_fee REAL NOT NULL DEFAULT 0",
+      `CREATE TABLE location_repair_outcomes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        return_id INTEGER NOT NULL,
+        repaired REAL NOT NULL DEFAULT 0,
+        scrapped REAL NOT NULL DEFAULT 0,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_location_repair_outcomes_return ON location_repair_outcomes(return_id)",
+    ],
+  },
+  {
+    // Mobile Money : identité du client, crédit téléphonique et forfaits (au coût), alerte de caisse basse.
+    id: 119,
+    statements: [
+      "ALTER TABLE mobile_money_operators ADD COLUMN kind TEXT NOT NULL DEFAULT 'money'",
+      "ALTER TABLE mobile_money_operations ADD COLUMN value_delta REAL NOT NULL DEFAULT 0",
+      "UPDATE mobile_money_operations SET value_delta = float_delta",
+      "ALTER TABLE mobile_money_operations ADD COLUMN customer_name TEXT",
+      "ALTER TABLE mobile_money_operations ADD COLUMN id_document TEXT",
+      "ALTER TABLE business_settings ADD COLUMN mobile_money_require_identity INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE business_settings ADD COLUMN mobile_money_low_cash_threshold REAL NOT NULL DEFAULT 0",
+    ],
+  },
+  {
+    // Dépôt-vente fournisseur : la marchandise confiée et ses articles.
+    id: 122,
+    statements: [
+      `CREATE TABLE consignment_deposits (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        supplier_id INTEGER NOT NULL,
+        store_id INTEGER NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE consignment_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deposit_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL,
+        quantity REAL NOT NULL,
+        unit_cost REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_consignment_lines_deposit ON consignment_lines(deposit_id)",
+    ],
+  },
+  {
+    // Invendus rendus au déposant.
+    id: 123,
+    statements: [
+      `CREATE TABLE consignment_returns (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        line_id INTEGER NOT NULL,
+        quantity REAL NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_consignment_returns_line ON consignment_returns(line_id)",
+    ],
+  },
+  {
+    // Règlements des déposants.
+    id: 124,
+    statements: [
+      `CREATE TABLE consignment_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        supplier_id INTEGER NOT NULL,
+        store_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        method TEXT NOT NULL,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_by INTEGER,
+        cancelled_at TEXT,
+        cancel_reason TEXT
+      )`,
+    ],
+  },
+  // 89 à 124 : réservés à d'autres branches.
+  {
+    // Volailles : plusieurs calibres d'œufs par bande ; un ramassage = une saisie par calibre, liées par `group_id`.
+    id: 125,
+    statements: [
+      `CREATE TABLE poultry_egg_products (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        flock_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL,
+        UNIQUE (flock_id, variant_id)
+      )`,
+      "ALTER TABLE poultry_operations ADD COLUMN group_id INTEGER",
+    ],
+  },
+  {
+    // Volailles : calendrier de vaccination et de soins, saisi par l'éleveur.
+    id: 126,
+    statements: [
+      `CREATE TABLE poultry_schedule (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        flock_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        due_day TEXT NOT NULL,
+        note TEXT,
+        done_day TEXT,
+        done_by INTEGER,
+        cancelled_at TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_poultry_schedule_flock ON poultry_schedule(flock_id)",
+    ],
+  },
+  {
+    // Volailles : poids en kg (aliment, pesées, sorties) pour l'indice de consommation.
+    id: 127,
+    statements: [
+      "ALTER TABLE poultry_operations ADD COLUMN weight_kg REAL",
+      `UPDATE poultry_operations SET weight_kg = quantity WHERE type IN ('feed', 'birds') AND variant_id IN (
+        SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id WHERE p.unit = 'kg')`,
+    ],
+  },
+  {
+    // Boissons : prix d'une bouteille fraîche (le prix du produit reste le prix ambiant).
+    id: 128,
+    statements: ["ALTER TABLE boisson_profiles ADD COLUMN cold_price REAL NOT NULL DEFAULT 0"],
+  },
+  {
+    // Buvette : additions par table et ardoises.
+    id: 129,
+    statements: [
+      `CREATE TABLE boisson_tabs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        kind TEXT NOT NULL,
+        label TEXT NOT NULL,
+        customer_id INTEGER REFERENCES customers(id),
+        status TEXT NOT NULL DEFAULT 'open',
+        sale_id INTEGER,
+        cancel_reason TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER REFERENCES users(id),
+        closed_at TEXT
+      )`,
+      `CREATE TABLE boisson_tab_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tab_id INTEGER NOT NULL REFERENCES boisson_tabs(id),
+        variant_id INTEGER NOT NULL,
+        quantity INTEGER NOT NULL,
+        cold INTEGER NOT NULL DEFAULT 0,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancelled_by INTEGER REFERENCES users(id),
+        cancel_reason TEXT
+      )`,
+      "CREATE INDEX idx_boisson_tabs_store ON boisson_tabs(store_id, status)",
+      "CREATE INDEX idx_boisson_tab_lines_tab ON boisson_tab_lines(tab_id)",
+    ],
+  },
+  {
+    // Habillement : avoirs (bons d'achat) et leurs utilisations. 89 à 130 : réservés à d'autres branches.
+    id: 131,
+    statements: [
+      `CREATE TABLE clothing_vouchers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL,
+        customer_id INTEGER,
+        refund_id INTEGER NOT NULL,
+        sale_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        from_voucher REAL NOT NULL DEFAULT 0,
+        created_by INTEGER NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_clothing_vouchers_sale ON clothing_vouchers(sale_id)",
+      `CREATE TABLE clothing_voucher_uses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        voucher_id INTEGER NOT NULL,
+        sale_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_clothing_voucher_uses_voucher ON clothing_voucher_uses(voucher_id)",
+      "CREATE INDEX idx_clothing_voucher_uses_sale ON clothing_voucher_uses(sale_id)",
+    ],
+  },
+  {
+    // Habillement : délai d'échange / de retour en jours (0 = pas de limite).
+    id: 132,
+    statements: ["ALTER TABLE business_settings ADD COLUMN exchange_delay_days INTEGER NOT NULL DEFAULT 0"],
+  },
+  {
+    // Salon et lavage : produits consommés par prestation.
+    id: 134,
+    statements: [
+      `CREATE TABLE salon_service_products (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        service_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        product_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        quantity REAL NOT NULL,
+        UNIQUE(service_variant_id, product_variant_id)
+      )`,
+    ],
+  },
+  {
+    // Salon : rappel de rendez-vous préparé.
+    id: 135,
+    statements: ["ALTER TABLE salon_appointments ADD COLUMN reminded_at TEXT"],
+  },
+  {
+    // Lavage : plusieurs laveurs par véhicule. `share` en pourcentage, NULL = parts égales.
+    id: 137,
+    statements: [
+      `CREATE TABLE wash_ticket_washers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ticket_id INTEGER NOT NULL REFERENCES wash_tickets(id),
+        staff_id INTEGER NOT NULL REFERENCES salon_staff(id),
+        share REAL,
+        UNIQUE(ticket_id, staff_id)
+      )`,
+      "INSERT INTO wash_ticket_washers (ticket_id, staff_id) SELECT id, staff_id FROM wash_tickets WHERE staff_id IS NOT NULL",
+    ],
+  },
+  {
+    // Lavage : tarifs par gabarit (une variante de la prestation par gabarit).
+    id: 138,
+    statements: [
+      `CREATE TABLE wash_sizes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        is_active INTEGER NOT NULL DEFAULT 1
+      )`,
+      `CREATE TABLE wash_size_prices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        service_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        size_id INTEGER NOT NULL REFERENCES wash_sizes(id),
+        variant_id INTEGER NOT NULL UNIQUE REFERENCES product_variants(id),
+        UNIQUE(service_variant_id, size_id)
+      )`,
+      "ALTER TABLE wash_tickets ADD COLUMN size_id INTEGER REFERENCES wash_sizes(id)",
+    ],
+  },
+  {
+    // Lavage : Nᵉ lavage offert (0 = pas de programme).
+    id: 139,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN wash_free_every INTEGER NOT NULL DEFAULT 0",
+      // Dernière vente avant l'activation : les lavages plus anciens n'ouvrent pas de droit.
+      "ALTER TABLE business_settings ADD COLUMN wash_free_after_sale_id INTEGER",
+      "ALTER TABLE wash_tickets ADD COLUMN free_amount REAL",
+    ],
+  },
+  {
+    // Gaz, livraisons : acompte à la commande. Numéro au-delà de ceux des branches des autres métiers.
+    id: 140,
+    statements: [
+      `ALTER TABLE gas_deliveries ADD COLUMN advance REAL NOT NULL DEFAULT 0`,
+      `ALTER TABLE gas_deliveries ADD COLUMN advance_method TEXT`,
+    ],
+  },
+  {
+    // Gaz, pilotage : prix officiel, objectifs et commissions des vendeurs, dettes saisies à la main.
+    id: 141,
+    statements: [
+      `ALTER TABLE gas_profiles ADD COLUMN official_price REAL NOT NULL DEFAULT 0`,
+      `CREATE TABLE gas_seller_targets (user_id INTEGER PRIMARY KEY, monthly_target REAL NOT NULL DEFAULT 0, rate REAL NOT NULL DEFAULT 0)`,
+      `CREATE TABLE gas_seller_payouts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, store_id INTEGER NOT NULL, user_id INTEGER NOT NULL, period TEXT NOT NULL,
+        amount REAL NOT NULL, method TEXT NOT NULL, expense_id INTEGER NOT NULL, created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, cancelled_at TEXT, cancel_reason TEXT, cancelled_by INTEGER
+      )`,
+      `CREATE TABLE gas_manual_debts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, store_id INTEGER NOT NULL, party TEXT NOT NULL, motive TEXT NOT NULL,
+        category TEXT NOT NULL, amount REAL NOT NULL, due_date TEXT, created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, cancelled_at TEXT, cancel_reason TEXT
+      )`,
+      `CREATE TABLE gas_manual_debt_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, debt_id INTEGER NOT NULL, amount REAL NOT NULL, method TEXT NOT NULL,
+        expense_id INTEGER NOT NULL, created_by INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT, cancel_reason TEXT
+      )`,
+    ],
+  },
+  {
+    // Couture : livraisons partielles (une vente par livraison) et tissu coupé.
+    id: 142,
+    statements: [
+      "ALTER TABLE couture_orders ADD COLUMN deposit_applied REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE couture_order_items ADD COLUMN delivered_quantity REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE couture_order_items ADD COLUMN cut_at TEXT",
+      `CREATE TABLE couture_deliveries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL REFERENCES couture_orders(id),
+        sale_id INTEGER NOT NULL UNIQUE,
+        deposit_applied REAL NOT NULL DEFAULT 0,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE couture_delivery_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        delivery_id INTEGER NOT NULL REFERENCES couture_deliveries(id),
+        item_id INTEGER NOT NULL,
+        quantity REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_couture_deliveries_order ON couture_deliveries(order_id)",
+      "CREATE INDEX idx_couture_delivery_items ON couture_delivery_items(delivery_id)",
+      // Les commandes déjà vendues (livrées, ou acompte conservé) deviennent une livraison unique.
+      `INSERT INTO couture_deliveries (order_id, sale_id, deposit_applied, created_by, created_at)
+        SELECT id, sale_id, deposit, closed_by, COALESCE(closed_at, created_at) FROM couture_orders WHERE sale_id IS NOT NULL`,
+      `INSERT INTO couture_delivery_items (delivery_id, item_id, quantity)
+        SELECT d.id, i.id, i.quantity FROM couture_deliveries d
+        JOIN couture_orders o ON o.id = d.order_id AND o.status = 'delivered'
+        JOIN couture_order_items i ON i.order_id = o.id`,
+      "UPDATE couture_orders SET deposit_applied = deposit WHERE sale_id IS NOT NULL",
+      "UPDATE couture_order_items SET delivered_quantity = quantity WHERE order_id IN (SELECT id FROM couture_orders WHERE status = 'delivered')",
+      "UPDATE couture_order_items SET cut_at = CURRENT_TIMESTAMP WHERE kind = 'garment' AND stage <> 'to_cut'",
+    ],
+  },
+  {
+    // Auberge : heure de départ, supplément de départ tardif et taxe de séjour (0 = aucune).
+    id: 143,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN auberge_checkout_time TEXT",
+      "ALTER TABLE business_settings ADD COLUMN auberge_late_fee REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE business_settings ADD COLUMN auberge_tourist_tax REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE business_settings ADD COLUMN auberge_late_variant_id INTEGER",
+      "ALTER TABLE business_settings ADD COLUMN auberge_tax_variant_id INTEGER",
+      "ALTER TABLE auberge_stays ADD COLUMN tourist_tax REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE auberge_stays ADD COLUMN late_fee REAL NOT NULL DEFAULT 0",
+    ],
+  },
+  {
+    // Auberge : réservations à l'avance (nuitées), avec avance.
+    id: 144,
+    statements: [
+      `CREATE TABLE auberge_bookings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        room_id INTEGER NOT NULL REFERENCES auberge_rooms(id),
+        arrival_day TEXT NOT NULL,
+        nights INTEGER NOT NULL,
+        guest_name TEXT NOT NULL,
+        guest_phone TEXT,
+        guest_id_number TEXT,
+        guests INTEGER NOT NULL DEFAULT 1,
+        unit_price REAL NOT NULL,
+        tourist_tax REAL NOT NULL DEFAULT 0,
+        deposit REAL NOT NULL DEFAULT 0,
+        deposit_outcome TEXT,
+        status TEXT NOT NULL DEFAULT 'booked',
+        note TEXT,
+        stay_id INTEGER REFERENCES auberge_stays(id),
+        sale_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER REFERENCES users(id),
+        closed_at TEXT
+      )`,
+      "CREATE INDEX idx_auberge_bookings_room ON auberge_bookings(room_id, status)",
+    ],
+  },
+  {
+    // Couture : avances aux tailleurs, retenues sur leur paie à la pièce.
+    id: 145,
+    statements: ["ALTER TABLE couture_tailor_payouts ADD COLUMN kind TEXT NOT NULL DEFAULT 'wage'"],
+  },
+  // 89 à 145 : réservés à d'autres branches.
+  {
+    // Matériaux : frais de camion facturés à un passage (une vente à part, liée à l'enlèvement).
+    id: 146,
+    statements: [
+      "ALTER TABLE materiaux_pickups ADD COLUMN delivery_fee REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE materiaux_pickups ADD COLUMN delivery_sale_id INTEGER",
+      "ALTER TABLE business_settings ADD COLUMN materiaux_delivery_variant_id INTEGER",
+    ],
+  },
+  {
+    // Matériaux : commandes clients avant arrivage, avec avance.
+    id: 147,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN materiaux_deposit_variant_id INTEGER",
+      `CREATE TABLE materiaux_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL,
+        store_id INTEGER NOT NULL,
+        customer_id INTEGER NOT NULL,
+        customer_name TEXT NOT NULL,
+        customer_phone TEXT,
+        expected_date TEXT,
+        note TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        total REAL NOT NULL,
+        deposit REAL NOT NULL DEFAULT 0,
+        deposit_method TEXT,
+        deposit_outcome TEXT,
+        sale_id INTEGER,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER,
+        closed_at TEXT
+      )`,
+      "CREATE INDEX idx_materiaux_orders_status ON materiaux_orders(store_id, status)",
+      `CREATE TABLE materiaux_order_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL,
+        quantity REAL NOT NULL,
+        unit_price REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_materiaux_order_lines_order ON materiaux_order_lines(order_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

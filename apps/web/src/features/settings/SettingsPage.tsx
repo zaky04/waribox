@@ -881,6 +881,11 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
       setUpdateError(t("settings.errors.updateNoFile"));
       return;
     }
+    // Même règle que la portée « opener » de l'application de bureau (capabilities/default.json).
+    if (!/(WariBox|waribox)[^\\/]*\.(exe|msi)$/.test(updateFilePath)) {
+      setUpdateError(t("settings.errors.updateNotInstaller"));
+      return;
+    }
     if (!updateCode.trim()) {
       setUpdateError(t("settings.errors.updateNoCode"));
       return;
@@ -1519,6 +1524,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
       <div style={cardStyle}>
         <strong>{t("settings.fne.heading")}</strong>
         <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: 0 }}>{t("settings.fne.hint")}</p>
+        {enableServiceOrders && <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: 0 }}>{t("settings.fne.serviceOrdersNotCertified")}</p>}
         <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <input type="checkbox" checked={fneEnabled} onChange={(e) => setFneEnabled(e.target.checked)} />
           {t("settings.fne.enable")}
@@ -2006,6 +2012,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
             />
           </label>
           <p style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{t("settings.backups.driveHint")}</p>
+          {!backupPassphraseSet && <p style={{ color: "var(--color-danger)", fontSize: 13 }}>{t("settings.backups.driveNeedsPassphrase")}</p>}
           <button
             style={{
               ...primaryButtonStyle,
@@ -2016,7 +2023,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
               color: "var(--color-text)",
             }}
             onClick={handleDriveBackupNow}
-            disabled={runningDrive}
+            disabled={runningDrive || !backupPassphraseSet}
           >
             {runningDrive ? t("settings.backups.connecting") : t("settings.backups.connectAndBackup")}
           </button>

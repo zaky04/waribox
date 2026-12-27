@@ -10,6 +10,8 @@ export type AuditRefResolver = (kind: AuditRefKind, id: number) => string | unde
 
 const REF_KEYS: Record<string, AuditRefKind> = {
   variantId: "variant",
+  dishVariantId: "variant",
+  serverId: "user",
   parentVariantId: "variant",
   childVariantId: "variant",
   productId: "product",
@@ -23,6 +25,8 @@ const REF_KEYS: Record<string, AuditRefKind> = {
   priceApprovedBy: "user",
   customerId: "customer",
   storeId: "store",
+  fromStoreId: "store",
+  toStoreId: "store",
   supplierId: "supplier",
   roleId: "role",
   roleFrom: "role",
@@ -32,18 +36,21 @@ const REF_KEYS: Record<string, AuditRefKind> = {
 
 const MONEY_KEYS = new Set([
   "advance", "amount", "cashDue", "cashRefund", "caution", "cautionPerUnit", "closingAmount", "compensation",
-  "convertedToCredit", "cost", "cratePrice", "creditLimit", "creditReduced", "dailyRate", "damages", "deliveryFee",
+  "convertedToCredit", "cost", "coldPrice", "cratePrice", "creditLimit", "creditReduced", "dailyRate", "damages", "deliveryFee",
   "deposit", "depositAmount", "discount", "expectedAmount", "expectedCash", "expressSurcharge", "fee", "ingredientCost",
-  "inputCost", "lossCost", "lowBalanceThreshold", "missingValue", "nightPrice", "openBalance", "openingAmount",
+  "inputCost", "lossCost", "wholesalePrice", "officialPrice", "lowBalanceThreshold", "missingValue", "nightPrice", "openBalance", "openingAmount",
+  "lowCashThreshold",
+  "lateFee",
   "orderTotal", "passagePrice", "penalty", "perBottle", "previousUnitCost", "price", "priceBefore", "purchasePrice",
-  "quote", "quoteBefore", "refundAmount", "refunded", "remainingBalance", "rentalTotal", "replacementPrice",
-  "salePrice", "shortfallValue", "surplusValue", "total", "trocSurcharge", "unauthorizedDiscount", "unitCost",
+  "quote", "quoteBefore", "refundAmount", "refunded", "remainingBalance", "repairFee", "setupFee", "rentalTotal", "replacementPrice",
+  "salePrice", "shortfallValue", "surplusValue", "total", "totalAfter", "totalBefore", "trocSurcharge", "unauthorizedDiscount", "unitCost",
+  "touristTax",
   "unitPrice", "value", "writtenOffCost",
 ]);
 
 /** Clés dont la valeur est un code : traduit s'il est connu (`journals.detailValues`), sinon affiché tel quel. */
 const CODE_KEYS = new Set([
-  "basis", "commissionKind", "content", "destination", "from", "kind", "level", "method", "mode", "outcome",
+  "basis", "commissionKind", "content", "destination", "from", "kind", "level", "method", "mode", "operator", "outcome",
   "paymentMethod", "paymentStatus", "previousStatus", "reason", "status", "to", "type",
 ]);
 

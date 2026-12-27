@@ -18,6 +18,7 @@ import {
   priceIncreasePercent,
   receivePurchase,
   getSalesVelocity,
+  getExpiryRequiredVariants,
   seasonalOutlook,
   suggestRestockQuantity,
   listAllVariants,
@@ -33,6 +34,7 @@ import { isGridProduct, productOptions, variantDisplayName } from "../../lib/var
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SerialTextInput } from "../telephonie/SerialTextInput";
 import { useTranslation } from "react-i18next";
+import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { SearchableSelect } from "../../components/SearchableSelect";
 import {
@@ -114,6 +116,7 @@ export function PurchasesPage() {
   const [supplierId, setSupplierId] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<PurchasePaymentMethod>("cash");
+  const [mobileChannel, setMobileChannel] = useState(NO_MOBILE_CHANNEL);
   const [amountPaid, setAmountPaid] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -143,10 +146,9 @@ export function PurchasesPage() {
   const [receivedSerials, setReceivedSerials] = useState<Record<number, string>>({});
   const [receivedLots, setReceivedLots] = useState<Record<number, { lotNumber: string; expiryDate: string }>>({});
 
-  const isExpiryTracked = (variantId: number): boolean => {
-    const variant = variants.find((v) => v.id === variantId);
-    return products.find((p) => p.id === variant?.productId)?.trackExpiry ?? false;
-  };
+  // Articles qui exigent une date de péremption (produit suivi, ou médicament en pharmacie).
+  const [expiryRequired, setExpiryRequired] = useState<Set<number>>(new Set());
+  const isExpiryTracked = (variantId: number): boolean => expiryRequired.has(variantId);
 
   const refresh = useCallback(async () => {
     const [supplierRows, productRows, variantRows, purchaseRows, lowStockRows, velocityMap] = await Promise.all([
@@ -158,6 +160,7 @@ export function PurchasesPage() {
       getSalesVelocity(db, REORDER_WINDOW_DAYS, currentStoreId ?? undefined),
     ]);
     const settings = await getSettings(db);
+    setExpiryRequired(new Set((await getExpiryRequiredVariants(db, variantRows.map((v) => v.id))).keys()));
     setPurchaseUnits(await listPurchaseUnits(db));
     setTrackedProducts(
       new Set(settings.sectorType === "telephonie" ? (await listSerialProfiles(db)).filter((p) => p.trackSerial).map((p) => p.productId) : []),
@@ -374,6 +377,7 @@ export function PurchasesPage() {
             expiryDate: line.expiryDate || undefined,
           })),
           paymentMethod,
+          mobile: toMobileChannel(paymentMethod, mobileChannel),
           amountPaid: paidValue,
           dueDate: dueDate || undefined,
           storeId: currentStoreId,
@@ -692,6 +696,7 @@ export function PurchasesPage() {
                 </option>
               ))}
             </select>
+            <MobileAccountField method={paymentMethod} value={mobileChannel} onChange={setMobileChannel} />
           </label>
 
           <label>

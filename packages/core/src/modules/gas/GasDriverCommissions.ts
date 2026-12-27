@@ -1,4 +1,5 @@
 import { reverseExpenseInTransaction } from "../../services/ExpensesService";
+import type { MobileChannel } from "../../services/paymentChannels";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
@@ -156,6 +157,7 @@ export interface PayDriverInput {
   storeId: number;
   amount: number;
   method: DriverPayoutMethod;
+  mobile?: MobileChannel;
   userId: number;
   approval?: ApprovalInput;
 }
@@ -181,6 +183,7 @@ export async function payDriverCommission(db: Database, input: PayDriverInput, a
         expenseDate: todayISO(),
         note: t("gas.commissions.expenseNote", { name: driver.name }),
         paymentMethod: input.method,
+        mobile: input.mobile,
         userId: input.userId,
         storeId: input.storeId,
       },

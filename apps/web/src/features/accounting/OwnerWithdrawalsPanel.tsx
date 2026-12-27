@@ -8,6 +8,7 @@ import {
 } from "@gestion-boutique/core";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { cardStyle, inputStyle, primaryButtonStyle, secondaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
 import { formatDateTime } from "../../lib/dateTime";
@@ -25,6 +26,7 @@ export function OwnerWithdrawalsPanel() {
   const [rows, setRows] = useState<Row[]>([]);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<string>("cash");
+  const [mobileChannel, setMobileChannel] = useState(NO_MOBILE_CHANNEL);
   const [note, setNote] = useState("");
   const [cancelling, setCancelling] = useState<number | null>(null);
   const [reason, setReason] = useState("");
@@ -75,7 +77,7 @@ export function OwnerWithdrawalsPanel() {
             e.preventDefault();
             if (currentStoreId == null) return;
             void run(
-              () => recordOwnerWithdrawal(db, { amount: Number(amount), method, note, userId: user.id, storeId: currentStoreId }, user.permissions),
+              () => recordOwnerWithdrawal(db, { amount: Number(amount), method, mobile: toMobileChannel(method, mobileChannel), note, userId: user.id, storeId: currentStoreId }, user.permissions),
               () => {
                 setAmount("");
                 setNote("");
@@ -95,6 +97,7 @@ export function OwnerWithdrawalsPanel() {
                 <option key={m} value={m}>{methodLabel(m)}</option>
               ))}
             </select>
+            <MobileAccountField method={method} value={mobileChannel} onChange={setMobileChannel} />
           </label>
           <label>
             {t("accounting.withdrawals.note")}
