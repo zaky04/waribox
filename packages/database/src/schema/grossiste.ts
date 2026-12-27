@@ -108,3 +108,21 @@ export const grossisteTourRepayments = sqliteTable("grossiste_tour_repayments", 
   driverCash: real("driver_cash").notNull().default(0),
   settlementId: integer("settlement_id"),
 });
+
+// Dette d'un livreur : « shortfall » (manque à une remise), « repayment » (il rembourse) ou « writeoff » (passé en
+// perte). Le solde se recalcule ; une annulation garde la ligne avec son motif.
+export const grossisteDriverDebts = sqliteTable("grossiste_driver_debts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  driverId: integer("driver_id").notNull(),
+  kind: text("kind").notNull(),
+  amount: real("amount").notNull(),
+  method: text("method"),
+  settlementId: integer("settlement_id"),
+  note: text("note"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelledBy: integer("cancelled_by"),
+  cancelReason: text("cancel_reason"),
+});

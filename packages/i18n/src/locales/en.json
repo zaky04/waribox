@@ -1039,7 +1039,10 @@
       "set_bakery_reseller_active": "Reseller enabled / disabled",
       "supermarket_offer": "Quantity offer saved",
       "supermarket_offer_removed": "Quantity offer removed",
-      "butcher_slaughter": "Slaughter recorded"
+      "butcher_slaughter": "Slaughter recorded",
+      "grossiste_driver_repayment": "Driver shortfall repaid",
+      "grossiste_driver_writeoff": "Driver shortfall written off",
+      "grossiste_driver_debt_cancel": "Driver shortfall entry cancelled"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -3202,6 +3205,12 @@
       "total": "Total",
       "given": "Handed over by:",
       "received": "Received by:"
+    },
+    "deliveryNote": {
+      "title": "DELIVERY NOTE",
+      "driver": "Driver: {{name}}",
+      "total": "Total due: {{amount}}",
+      "signature": "Received in good order — signature:"
     }
   },
   "roles": {
@@ -7540,7 +7549,9 @@
       "available": "{{count}} available",
       "note": "Note",
       "reason": "Reason",
-      "total": "Total: {{amount}}"
+      "total": "Total: {{amount}}",
+      "pack": "{{name}} ({{factor}})",
+      "wholesale": "Wholesale price"
     },
     "methods": {
       "cash": "Cash",
@@ -7591,7 +7602,9 @@
         "inTour": "Out for delivery",
         "delivered": "Delivered",
         "cancelled": "Cancelled"
-      }
+      },
+      "printNote": "Print delivery note",
+      "pdfNote": "Delivery note (PDF)"
     },
     "tours": {
       "title": "Delivery rounds",
@@ -7700,10 +7713,37 @@
       "payTooMuch": "The amount exceeds what is due ({{due}}).",
       "payoutNotFound": "Payout not found or already cancelled.",
       "expenseLocked": "This expense is a commission payout: cancel it from \"Sales reps\".",
-      "method": "Payment method not accepted."
+      "method": "Payment method not accepted.",
+      "pack": "This packaging no longer exists, or the quantity is not a whole number of packs.",
+      "debtExceeded": "The amount exceeds what the driver owes ({{amount}}).",
+      "ownDebt": "You cannot write off your own debt.",
+      "debtMovement": "This entry cannot be cancelled."
     },
     "inventory": {
       "onBoard": "{{quantity}} on board a delivery round: add them to your count"
+    },
+    "debts": {
+      "title": "Driver shortfalls",
+      "empty": "No shortfall.",
+      "owes": "owes {{amount}}",
+      "cleared": "settled",
+      "repay": "Record a repayment",
+      "writeoff": "Write off",
+      "cancel": "Cancel this entry",
+      "amount": "Amount",
+      "confirm": "Confirm",
+      "kind": {
+        "shortfall": "Short at handover",
+        "repayment": "Repayment",
+        "writeoff": "Written off"
+      },
+      "cancelled": "Cancelled: {{reason}}",
+      "done": "Saved.",
+      "history": "History",
+      "balanceLabel": "Driver debts",
+      "lossLabel": "Driver shortfalls written off",
+      "journalLabel": "Driver shortfall",
+      "account": "Staff — driver shortfalls"
     }
   },
   "materiaux": {

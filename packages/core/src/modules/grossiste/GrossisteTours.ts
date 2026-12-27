@@ -3,6 +3,7 @@ import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { and, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { registerDrawerExclusion, registerPaymentKind, registerRepaymentDrawerExclusion } from "../../domain/paymentKinds";
+import type { PackInput } from "../../domain/pack";
 import { inChunks } from "../../domain/periodReads";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly, isRelayDevice } from "../../domain/relayGuard";
@@ -14,8 +15,12 @@ import { logAction } from "../../services/AuditService";
 import { recordCreditRepayment } from "../../services/CreditsService";
 import { createSale, type PaymentMethod } from "../../services/SalesService";
 import { registerSaleHook } from "../../services/saleExtensions";
+import { getSettings } from "../../services/SettingsService";
 import { ensureLocationsForStore, getSellableQuantity } from "../../services/StockService";
+import { cartLinePrice, isWholePacks, sellsPacks, totalsByVariant } from "../quincaillerie/pricing";
+import { getHardwarePricing, type Packaging, type Wholesale } from "../quincaillerie/QuincaillerieService";
 import { getGrossisteSettings, GROSSISTE_MODULE_ID, isGrossiste } from "./GrossisteClients";
+import { recordShortfallInTx } from "./GrossisteDriverDebts";
 
 // Commandes et tournées de livraison. Les marchandises chargées restent dans le stock de la surface de vente jusqu'à
 // leur vente (à la livraison d'une commande, ou en route) ; tant qu'elles sont à bord, le comptoir ne peut pas les
@@ -40,13 +45,20 @@ registerRepaymentDrawerExclusion(GROSSISTE_MODULE_ID, async (db, repaymentIds) =
 
 export interface OrderItem {
   variantId: number;
+  /** En unités de base, carton ou non. */
   quantity: number;
   unitPrice: number;
+  /** Ligne commandée en cartons : le conditionnement choisi, avec son nom et sa contenance d'alors. */
+  packagingId?: number;
+  pack?: PackInput;
 }
 export type GrossisteOrder = Omit<typeof schema.grossisteOrders.$inferSelect, "items"> & { items: OrderItem[] };
 export interface LoadLine {
   variantId: number;
+  /** En unités de base, carton ou non. */
   quantity: number;
+  /** Ligne saisie en cartons (absent = à l'unité). */
+  packagingId?: number;
 }
 export interface ClosingLine {
   variantId: number;
@@ -71,6 +83,41 @@ const parseTour = (row: typeof schema.grossisteTours.$inferSelect): GrossisteTou
   closing: row.closing ? (JSON.parse(row.closing) as ClosingLine[]) : null,
 });
 const add = (map: Map<number, number>, key: number, delta: number) => map.set(key, (map.get(key) ?? 0) + delta);
+/** Deux saisies du même article à l'unité et en carton restent deux lignes : leurs prix diffèrent. */
+export const orderLineKey = (line: { variantId: number; packagingId?: number }) => `${line.variantId}:${line.packagingId ?? 0}`;
+
+/**
+ * Prix des lignes d'une commande ou d'une vente en route : ceux de la vente au comptoir (carton, prix de gros dès que le
+ * total de l'article atteint le seuil). Partagé par l'écran et le service pour qu'ils ne divergent pas.
+ */
+export function priceGrossisteLines(
+  pricing: { packagings: Packaging[]; wholesale: Wholesale[] },
+  articles: { variantId: number; price: number }[],
+  lines: LoadLine[],
+): OrderItem[] {
+  const merged = new Map<string, LoadLine>();
+  for (const line of lines) {
+    const key = orderLineKey(line);
+    merged.set(key, { ...line, quantity: (merged.get(key)?.quantity ?? 0) + line.quantity });
+  }
+  const totals = totalsByVariant(lines);
+  return [...merged.values()].map(({ variantId, quantity, packagingId }) => {
+    const article = articles.find((a) => a.variantId === variantId);
+    if (!article) throw new Error(t("grossiste.errors.article"));
+    let pack: Packaging | undefined;
+    if (packagingId != null) {
+      pack = pricing.packagings.find((p) => p.id === packagingId && p.variantId === variantId);
+      if (!pack || !isWholePacks(quantity, pack.factor)) throw new Error(t("grossiste.errors.pack"));
+    }
+    const { unitPrice } = cartLinePrice(pricing, { variantId, quantity, packagingId, retailPrice: article.price }, totals.get(variantId)!);
+    return { variantId, quantity, unitPrice, ...(pack ? { packagingId, pack: { name: pack.name, factor: pack.factor } } : {}) };
+  });
+}
+
+async function loadPricing(db: Database) {
+  return sellsPacks((await getSettings(db)).sectorType) ? getHardwarePricing(db) : { packagings: [], wholesale: [] };
+}
+
 const sumByVariant = (lines: LoadLine[]) => {
   const map = new Map<number, number>();
   for (const l of lines) add(map, l.variantId, l.quantity);
@@ -145,6 +192,12 @@ export async function listArticles(db: Database, storeId: number): Promise<Sella
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+const sumByLine = (lines: LoadLine[]) => {
+  const map = new Map<string, number>();
+  for (const l of lines) map.set(orderLineKey(l), (map.get(orderLineKey(l)) ?? 0) + l.quantity);
+  return map;
+};
+
 function assertLines(lines: LoadLine[]) {
   if (lines.some((l) => !(l.quantity > 0) || !Number.isFinite(l.quantity))) throw new Error(t("grossiste.errors.quantity"));
 }
@@ -160,11 +213,7 @@ export async function createClientOrder(
   assertLines(input.items);
   const order = await withTransaction(async () => {
     const articles = await listArticles(db, input.storeId);
-    const items: OrderItem[] = [...sumByVariant(input.items)].map(([variantId, quantity]) => {
-      const article = articles.find((a) => a.variantId === variantId);
-      if (!article) throw new Error(t("grossiste.errors.article"));
-      return { variantId, quantity, unitPrice: article.price };
-    });
+    const items = priceGrossisteLines(await loadPricing(db), articles, input.items);
     if (!(await db.select({ id: schema.customers.id }).from(schema.customers).where(eq(schema.customers.id, input.customerId)).get())) {
       throw new Error(t("grossiste.errors.customer"));
     }
@@ -211,7 +260,7 @@ export async function releaseClientOrder(db: Database, input: { orderId: number;
   await logAction(db, { userId: input.userId, action: "grossiste_release_order", entity: "grossiste_order", entityId: input.orderId });
 }
 
-export type OrderRow = GrossisteOrder & { customerName: string; customerAddress: string | null; repName: string; total: number };
+export type OrderRow = GrossisteOrder & { customerName: string; customerAddress: string | null; customerPhone: string | null; repName: string; total: number };
 
 export async function listClientOrders(db: Database, storeId: number, filter: { status?: string; tourId?: number } = {}): Promise<OrderRow[]> {
   const conditions = [eq(schema.grossisteOrders.storeId, storeId)];
@@ -227,8 +276,9 @@ export async function listClientOrders(db: Database, storeId: number, filter: { 
       ...order,
       customerName: customer?.fullName ?? "",
       customerAddress: customer?.address ?? null,
+      customerPhone: customer?.phone ?? null,
       repName: reps.find((rep) => rep.id === r.repId)?.name ?? "",
-      total: roundMoney(order.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0)),
+      total: roundMoney(order.items.reduce((sum, i) => sum + roundMoney(i.quantity * i.unitPrice), 0)),
     };
   });
 }
@@ -312,12 +362,18 @@ export async function sellOnTour(db: Database, input: TourSaleInput, actingPermi
   if (lines.length === 0) throw new Error(t("grossiste.errors.empty"));
   assertLines(lines);
   const articles = await listArticles(db, tour.storeId);
-  const items = [...sumByVariant(lines)].map(([variantId, quantity]) => {
+  // Une commande garde le prix convenu à la prise de commande, même livrée en partie : sous le seuil du prix de gros,
+  // c'est la vente qui demande alors l'accord d'un responsable.
+  const agreed = new Map((order?.items ?? []).map((i) => [orderLineKey(i), i]));
+  const others = lines.filter((l) => !agreed.has(orderLineKey(l)));
+  const priced = [
+    ...[...sumByLine(lines.filter((l) => agreed.has(orderLineKey(l))))].map(([key, quantity]) => ({ ...agreed.get(key)!, quantity })),
+    ...(others.length ? priceGrossisteLines(await loadPricing(db), articles, others) : []),
+  ];
+  const items = priced.map(({ variantId, quantity, unitPrice, pack }) => {
     const article = articles.find((a) => a.variantId === variantId);
     if (!article) throw new Error(t("grossiste.errors.article"));
-    // Une commande garde le prix convenu à la prise de commande.
-    const unitPrice = order?.items.find((i) => i.variantId === variantId)?.unitPrice ?? article.price;
-    return { variantId, quantity, unitPrice, taxRate: article.taxRate };
+    return { variantId, quantity, unitPrice, taxRate: article.taxRate, pack };
   });
   const locations = await ensureLocationsForStore(db, tour.storeId);
   const data: GrossisteSaleData = { repId: order?.repId, tour: { tourId: tour.id, ...(order ? { orderId: order.id } : {}) } };
@@ -546,6 +602,9 @@ export async function closeTruckTour(
         .get();
       if (due.saleIds.length) await db.update(schema.grossisteSales).set({ settlementId: settlement.id }).where(inArray(schema.grossisteSales.id, due.saleIds)).run();
       if (due.debtIds.length) await db.update(schema.grossisteTourRepayments).set({ settlementId: settlement.id }).where(inArray(schema.grossisteTourRepayments.id, due.debtIds)).run();
+      if (settlement.difference < -0.005) {
+        await recordShortfallInTx(db, { storeId: row.storeId, driverId: row.driverId, settlementId: settlement.id, amount: -settlement.difference, userId: input.userId });
+      }
       // Les espèces remises entrent dans le tiroir de la personne qui les reçoit.
       if (counted > 0) {
         await db.insert(schema.payments).values({ referenceType: "grossiste_driver_settlement", referenceId: settlement.id, method: "cash", amount: counted, receivedBy: input.userId, storeId: row.storeId });

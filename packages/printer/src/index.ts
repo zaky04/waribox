@@ -16,3 +16,4 @@ export * from "./pickupSlip";
 export * from "./coutureOrderTicket";
 export * from "./deliveryRoute";
 export * from "./emptiesSheet";
+export * from "./deliveryNote";

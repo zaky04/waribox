@@ -460,8 +460,8 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (parts égales : toute la commande) ; pas de remise sur une partie. `createSale` tolère 1e-9 sur le contrôle de stock.
 - **Matières premières** : un module dont des produits entrent dans une préparation les déclare par
   `registerIngredientSource` (saleExtensions.ts) ; la page Ventes ne propose pas celles qui n'ont pas de prix de vente.
-- **Conditionnements en boutique et supermarché** : tout ce qui suit sur les conditionnements et le prix de gros vaut aussi
-  pour ces deux activités (`sellsPacks`, `pricing.ts`). Restent propres à la quincaillerie : client professionnel, saisie
+- **Conditionnements en boutique, supermarché et grossiste** : tout ce qui suit sur les conditionnements et le prix de gros
+  vaut aussi pour ces activités (`sellsPacks`, `pricing.ts`). Restent propres à la quincaillerie : client professionnel, saisie
   directe des quantités, préremplissage des bons de service. Un produit ne peut pas reprendre le code-barres d'un carton
   (`registerBarcodeCheck`, `barcodeExtensions.ts`). Avec un prix autorisé (gros), la promotion reste mesurée sur le prix
   demandé s'il est plus haut (`computeUnauthorizedDiscountForItems`).
@@ -746,8 +746,20 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   reprise sur l'argent rendu ; `sale` : gagnée à la vente, reprise au retour), taux et règle figés sur la vente
   (`grossiste_sales`), montants toujours recalculés ; charge quand gagnée, dette 422 jusqu'au versement (dépense « Salaires »
   verrouillée). Le commercial d'une vente = celui de la commande, sinon de la fiche client. Limites : Maître seulement
-  (tables hors instantané, une vente d'appareil relié n'est pas commissionnée), pas de PIN du livreur, pas de tarif de gros
-  par quantité ni de cartons, chargement depuis la surface de vente uniquement.
+  (tables hors instantané, une vente d'appareil relié n'est pas commissionnée), pas de PIN du livreur, chargement depuis la surface de
+  vente uniquement.
+  **Cartons et prix de gros** : ceux de la quincaillerie (onglet « Cartons et gros »). Commandes, chargement et ventes en
+  route les proposent ; `priceGrossisteLines` (partagé écran / service) applique les règles de la caisse. Une ligne de
+  commande garde `packagingId` / `pack` et son prix convenu, même livrée en partie : sous le seuil du prix de gros, la vente
+  demande un responsable. Quantités toujours en unité de base ; le retour de tournée se compte à l'unité.
+  **Manquant du livreur** ([GrossisteDriverDebts.ts](packages/core/src/modules/grossiste/GrossisteDriverDebts.ts), migration
+  107, `grossiste_driver_debts`, panneau des Tournées) : une remise incomplète crée une dette (paiement miroir
+  `grossiste_driver_shortfall`, sortie de trésorerie, actif au bilan). Remboursement (`open_close_cash`, tiroir de qui
+  reçoit) ; passage en perte (`approve_actions`, motif, jamais sa propre dette, charge) ; annulation d'une de ces deux
+  saisies avec motif, rien n'est supprimé. Un excédent à la remise ne compense rien. Journal SYSCOHADA : 421 / 658
+  (**non validés par un comptable**). La migration reprend les manques déjà constatés.
+  **Bon de livraison** ([deliveryNote.ts](packages/printer/src/deliveryNote.ts)) : commandes en attente (Commandes et
+  Tournées), imprimante ou PDF, avant la livraison.
   **Échéance** : chaque créance d'un grossiste reçoit `dueDate` à sa création (`registerCreditDueRule`, aussi à la
   réception d'une vente d'appareil relié) : Créances, relances et encours voient le même retard ; changer le délai ne
   déplace pas les créances ouvertes (celles d'avant la migration 88 restent sans échéance). **Dette encaissée en tournée**

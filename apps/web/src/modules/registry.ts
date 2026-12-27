@@ -56,7 +56,7 @@ export interface ActivityModule {
 }
 
 // Conditionnements et prix de gros : le même écran pour les activités de `sellsPacks` (core).
-const packagingTab = (sector: "boutique" | "supermarche" | "quincaillerie"): ModuleTabDef => ({
+const packagingTab = (sector: "boutique" | "supermarche" | "quincaillerie" | "grossiste"): ModuleTabDef => ({
   key: `module:${sector}:pricing`,
   labelKey: "quincaillerie.nav.pricing",
   icon: IconLayers,
@@ -548,6 +548,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         permission: "manage_expenses",
         Page: lazy(() => import("../features/grossiste/CommissionsPage").then((m) => ({ default: m.CommissionsPage }))),
       },
+      packagingTab("grossiste"),
     ],
   },
   // Point Mobile Money seul : l'onglet est celui du module générique « mobile_money », ajoutable à toute activité.

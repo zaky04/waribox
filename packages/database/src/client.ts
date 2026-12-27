@@ -2443,6 +2443,35 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
+    // Grossiste : ce qu'un livreur doit après une remise incomplète. Les manques déjà constatés sont repris, avec la
+    // ligne de trésorerie qui retire de la caisse l'argent qui n'y est jamais entré.
+    id: 107,
+    statements: [
+      `CREATE TABLE grossiste_driver_debts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        driver_id INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        amount REAL NOT NULL,
+        method TEXT,
+        settlement_id INTEGER,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancelled_by INTEGER,
+        cancel_reason TEXT
+      )`,
+      "CREATE INDEX idx_grossiste_driver_debts_driver ON grossiste_driver_debts(store_id, driver_id)",
+      `INSERT INTO grossiste_driver_debts (store_id, driver_id, kind, amount, settlement_id, created_by, created_at)
+        SELECT store_id, driver_id, 'shortfall', ROUND(-difference, 2), id, created_by, created_at
+        FROM grossiste_settlements WHERE difference < -0.005`,
+      `INSERT INTO payments (sync_id, reference_type, reference_id, method, amount, received_by, store_id, created_at)
+        SELECT lower(hex(randomblob(16))), 'grossiste_driver_shortfall', id, 'cash', amount, created_by, store_id, created_at
+        FROM grossiste_driver_debts`,
+    ],
+  },
+  {
     // Gaz, livraisons : acompte à la commande. Numéro au-delà de ceux des branches des autres métiers.
     id: 140,
     statements: [
