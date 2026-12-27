@@ -2472,6 +2472,27 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
+    id: 110,
+    statements: [
+      "ALTER TABLE garage_orders ADD COLUMN started_at TEXT",
+      "ALTER TABLE garage_orders ADD COLUMN cancel_reason TEXT",
+      // Un ordre déjà en cours ou terminé a commencé : ses retraits de lignes demandent aussi un responsable.
+      "UPDATE garage_orders SET started_at = created_at WHERE status IN ('in_progress', 'done')",
+    ],
+  },
+  { id: 111, statements: ["ALTER TABLE garage_orders ADD COLUMN mechanic_id INTEGER"] },
+  {
+    id: 112,
+    statements: [
+      "ALTER TABLE garage_orders ADD COLUMN warranty_months INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE garage_orders ADD COLUMN warranty_km INTEGER",
+      "ALTER TABLE garage_orders ADD COLUMN warranty_until TEXT",
+      "ALTER TABLE garage_vehicles ADD COLUMN next_service_date TEXT",
+      "ALTER TABLE garage_vehicles ADD COLUMN next_service_note TEXT",
+      "ALTER TABLE garage_vehicles ADD COLUMN reminded_at TEXT",
+    ],
+  },
+  {
     // Gaz, livraisons : acompte à la commande. Numéro au-delà de ceux des branches des autres métiers.
     id: 140,
     statements: [

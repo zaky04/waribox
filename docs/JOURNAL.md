@@ -6044,3 +6044,18 @@ Vérifié : tests à deux cas par correction, qui échouent quand on retire le c
 navigateur sur une base neuve : commande au carton, PDF du bon, tournée, livraison, retour avec manque, remboursement,
 375 px, anglais, carte carton à la caisse. Non essayé : imprimante réelle, application installée, la migration sur une base
 qui avait déjà des remises incomplètes.
+## 2026-12-26 — Garage : contrôles d'argent, pièces retenues, mécanicien, garantie et entretien
+
+Suite de l'audit métier (branche `claude/garage-corrections-73ffaf`). Migrations 110 à 112 (89 à 109 réservées à d'autres
+branches, déclarées dans `integrity.test.ts` : à nettoyer à la fusion).
+
+- Main-d'œuvre et lignes : après le début des travaux, retrait ou baisse = `approve_actions` + motif + audit (modèle lavage).
+  Motif obligatoire à toute annulation.
+- Pièces : retenues dès le devis accepté (choix : un devis seul ne bloque rien) ; à l'annulation, les pièces posées sortent en
+  perte. La saisie propose la quantité entière quand les travaux ont commencé, 0 sinon.
+- Mécanicien et commissions : réutilisation des tables et de l'écran du salon, main-d'œuvre seulement.
+- Garantie et rappel d'entretien : champs à la facturation et sur la fiche véhicule ; message WhatsApp préparé.
+- Les ordres déjà « en cours » ou « terminés » sont considérés commencés (migration 110).
+
+Essayé dans le navigateur (dont largeur téléphone) : devis, refus sans motif, facture avec garantie et rappel, annulation
+avec pièces posées, rappels, commissions. Non essayé : impression thermique, envoi WhatsApp réel, appareil relié.

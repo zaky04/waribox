@@ -1,10 +1,11 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, lte, notInArray, sql } from "drizzle-orm";
 import { roundMoney } from "../../domain/money";
 import { inChunks } from "../../domain/periodReads";
-import { requirePermission, type PermissionSet } from "../../domain/permissions";
+import { hasPermission, requirePermission, type PermissionSet } from "../../domain/permissions";
+import { todayISO } from "../../domain/expiry";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { assertValidAmount, assertValidLines } from "../../domain/validation";
 import { gridLabel } from "../../domain/variantGrid";
@@ -15,7 +16,8 @@ import { nextDocumentNumber } from "../../services/documentNumber";
 import { createSale, getSalePayment } from "../../services/SalesService";
 import { getSettings } from "../../services/SettingsService";
 import { ensureLocationsForStore } from "../../services/StockService";
-import { GARAGE_DEPOSIT_KIND, GARAGE_DEPOSIT_REFUND_KIND, GARAGE_MODULE_ID, type GarageSaleData } from "./GarageExtensions";
+import { getStaffOfStore } from "../salon/SalonCommissions";
+import { GARAGE_DEPOSIT_KIND, GARAGE_DEPOSIT_REFUND_KIND, GARAGE_MODULE_ID, writeOffUsedParts, type GarageSaleData, type UsedPart } from "./GarageExtensions";
 
 // Garage : véhicules par client et ordres de réparation (pièces du stock + main-d'œuvre). Un ordre est d'abord un devis ;
 // rien ne sort du stock avant la facturation, qui est une vente ordinaire (`createSale`). L'acompte n'est pas une vente.
@@ -232,7 +234,42 @@ export interface SaveRepairOrderInput {
   description: string;
   mileage?: number | null;
   lines: RepairLineInput[];
+  /** Mécanicien (employé actif de la boutique) ; `undefined` = inchangé. */
+  mechanicId?: number | null;
+  /** Motif, obligatoire pour retirer ou baisser une ligne une fois les travaux commencés. */
+  reason?: string;
   userId: number;
+}
+
+// Montant et quantité de chaque pièce, et montant total de la main-d'œuvre (ses libellés sont libres).
+function weigh(lines: { kind: string; variantId?: number | null; quantity: number; unitPrice: number }[]) {
+  const parts = new Map<number, { quantity: number; amount: number }>();
+  let labor = 0;
+  for (const l of lines) {
+    const amount = roundMoney(l.quantity * l.unitPrice);
+    if (l.kind === "labor") labor += amount;
+    else {
+      const current = parts.get(l.variantId!) ?? { quantity: 0, amount: 0 };
+      parts.set(l.variantId!, { quantity: current.quantity + l.quantity, amount: current.amount + amount });
+    }
+  }
+  return { parts, labor };
+}
+
+/** La correction retire des pièces ou fait payer moins qu'avant. */
+export function reducesRepair(before: Parameters<typeof weigh>[0], after: Parameters<typeof weigh>[0]): boolean {
+  const a = weigh(before);
+  const b = weigh(after);
+  if (b.labor < a.labor - 1e-6) return true;
+  return [...a.parts].some(([variantId, was]) => {
+    const now = b.parts.get(variantId);
+    return !now || now.quantity < was.quantity - 1e-9 || now.amount < was.amount - 1e-6;
+  });
+}
+
+async function activeMechanic(db: Database, staffId: number, storeId: number) {
+  const staff = await getStaffOfStore(db, staffId, storeId);
+  if (!staff.isActive) throw new Error(t("salon.errors.staffNotFound"));
 }
 
 export async function saveRepairOrder(db: Database, input: SaveRepairOrderInput, actingPermissions: PermissionSet): Promise<RepairOrderWithLines> {
@@ -242,16 +279,28 @@ export async function saveRepairOrder(db: Database, input: SaveRepairOrderInput,
   if (!description) throw new Error(t("garage.errors.descriptionRequired"));
   const mileage = cleanMileage(input.mileage);
 
+  const reason = input.reason?.trim() || null;
+
   const id = await withTransaction(async () => {
     let order: RepairOrder;
+    let reduction: { totalBefore: number; totalAfter: number; reason: string } | null = null;
     if (input.orderId) {
-      order = await getOpenOrder(db, input.orderId);
-      await db.update(schema.garageOrders).set({ description, mileage }).where(eq(schema.garageOrders.id, order.id)).run();
+      const open = await getOpenOrder(db, input.orderId);
+      order = open;
+      if (open.startedAt != null && reducesRepair(open.lines, input.lines)) {
+        if (!hasPermission(actingPermissions, "approve_actions")) throw new Error(t("garage.errors.reduceNeedsManager"));
+        if (!reason) throw new Error(t("garage.errors.reasonRequired"));
+        reduction = { totalBefore: open.total, totalAfter: repairTotal(input.lines), reason };
+      }
+      const mechanicId = input.mechanicId === undefined ? open.mechanicId : input.mechanicId;
+      if (mechanicId != null && mechanicId !== open.mechanicId) await activeMechanic(db, mechanicId, open.storeId);
+      await db.update(schema.garageOrders).set({ description, mileage, mechanicId }).where(eq(schema.garageOrders.id, order.id)).run();
     } else {
       const vehicle = input.vehicleId
         ? await db.select().from(schema.garageVehicles).where(eq(schema.garageVehicles.id, input.vehicleId)).get()
         : undefined;
       if (!vehicle || !input.storeId) throw new Error(t("garage.errors.vehicleMissing"));
+      if (input.mechanicId != null) await activeMechanic(db, input.mechanicId, input.storeId);
       order = await db
         .insert(schema.garageOrders)
         .values({
@@ -263,6 +312,7 @@ export async function saveRepairOrder(db: Database, input: SaveRepairOrderInput,
           customerPhone: vehicle.customerPhone,
           description,
           mileage,
+          mechanicId: input.mechanicId ?? null,
           createdBy: input.userId,
         })
         .returning()
@@ -277,6 +327,15 @@ export async function saveRepairOrder(db: Database, input: SaveRepairOrderInput,
       entityId: order.id,
       metadata: { number: order.number, total },
     });
+    if (reduction) {
+      await logAction(db, {
+        userId: input.userId,
+        action: "reduce_repair_order",
+        entity: "garage_order",
+        entityId: order.id,
+        metadata: { number: order.number, ...reduction },
+      });
+    }
     return order.id;
   });
   return (await getRepairOrder(db, id))!;
@@ -292,7 +351,12 @@ export async function setGarageStatus(
   if (!OPEN_GARAGE_STATUSES.includes(input.status)) throw new Error(t("garage.errors.statusInvalid"));
   await withTransaction(async () => {
     const order = await getOpenOrder(db, input.orderId);
-    await db.update(schema.garageOrders).set({ status: input.status }).where(eq(schema.garageOrders.id, order.id)).run();
+    const starts = input.status === "in_progress" || input.status === "done";
+    await db
+      .update(schema.garageOrders)
+      .set({ status: input.status, ...(starts && order.startedAt == null ? { startedAt: sql`CURRENT_TIMESTAMP` } : {}) })
+      .where(eq(schema.garageOrders.id, order.id))
+      .run();
     await logAction(db, {
       userId: input.userId,
       action: "set_repair_status",
@@ -365,6 +429,14 @@ export interface InvoiceRepairInput {
   discount?: number;
   /** Prix d'une pièce sous le catalogue, remise, crédit hors plafond. */
   approval?: ApprovalInput;
+  /** Mécanicien commissionné sur la main-d'œuvre ; `undefined` = celui de l'ordre. */
+  mechanicId?: number | null;
+  /** Garantie sur la réparation, en mois (0 = aucune), et limite facultative en kilomètres. */
+  warrantyMonths?: number;
+  warrantyKm?: number | null;
+  /** Prochain entretien du véhicule (rappel) ; absent = rappel inchangé. */
+  nextServiceDate?: string;
+  nextServiceNote?: string;
 }
 
 /** Facturation : la vente des pièces (sorties du stock à ce moment-là) et de la main-d'œuvre, acompte déduit. */
@@ -378,6 +450,14 @@ export async function invoiceRepairOrder(db: Database, input: InvoiceRepairInput
   const discount = roundMoney(input.discount ?? 0);
   if (!Number.isFinite(discount) || discount < 0) throw new Error(t("garage.errors.discountInvalid"));
   if (roundMoney(order.total - discount) < order.deposit) throw new Error(t("garage.errors.discountBelowDeposit"));
+  const warrantyMonths = input.warrantyMonths ?? 0;
+  const warrantyKm = input.warrantyKm ?? null;
+  if (!Number.isInteger(warrantyMonths) || warrantyMonths < 0 || warrantyMonths > 60 || (warrantyKm != null && (!Number.isInteger(warrantyKm) || warrantyKm <= 0))) {
+    throw new Error(t("garage.errors.warrantyInvalid"));
+  }
+  const nextService = input.nextServiceDate ? cleanServiceDate(input.nextServiceDate) : null;
+  const mechanicId = input.mechanicId === undefined ? order.mechanicId : input.mechanicId;
+  if (mechanicId != null && mechanicId !== order.mechanicId) await activeMechanic(db, mechanicId, order.storeId);
   const laborId = await ensureLaborVariant(db);
   const locations = await ensureLocationsForStore(db, order.storeId);
   const items = order.lines.map((l) => ({
@@ -388,7 +468,7 @@ export async function invoiceRepairOrder(db: Database, input: InvoiceRepairInput
   }));
   const rates = await taxRates(db, items.map((i) => i.variantId));
   // `createSale` ouvre sa propre transaction ; l'extension « garage » y relit l'ordre, vérifie la vente et le clôt.
-  return createSale(
+  const sale = await createSale(
     db,
     {
       userId: input.userId,
@@ -401,10 +481,12 @@ export async function invoiceRepairOrder(db: Database, input: InvoiceRepairInput
       storeId: order.storeId,
       discount: discount || undefined,
       approval: input.approval,
-      extensions: { [GARAGE_MODULE_ID]: { orderId: order.id, outcome: "invoiced", discount } satisfies GarageSaleData },
+      extensions: { [GARAGE_MODULE_ID]: { orderId: order.id, outcome: "invoiced", discount, mechanicId, warrantyMonths, warrantyKm } satisfies GarageSaleData },
     },
     actingPermissions,
   );
+  if (nextService) await writeServiceReminder(db, order.vehicleId, nextService, input.nextServiceNote);
+  return sale;
 }
 
 /** La vente d'un ordre facturé, pour (ré)imprimer son ticket : `amountPaid` compte l'acompte. */
@@ -422,8 +504,76 @@ export async function getRepairInvoice(db: Database, orderId: number) {
   };
 }
 
+// ------------------------------------------------------------------------------------------ Garantie et entretien
+
+/** Ordres facturés d'un véhicule dont la garantie court encore à la date `day` et au kilométrage relevé. */
+export async function getActiveWarranties(db: Database, vehicleId: number, day = todayISO(), mileage?: number | null): Promise<RepairOrderWithLines[]> {
+  const orders = await getVehicleHistory(db, vehicleId);
+  return orders.filter(
+    (o) =>
+      o.status === "invoiced" &&
+      o.warrantyUntil != null &&
+      o.warrantyUntil >= day &&
+      !(o.warrantyKm != null && o.mileage != null && mileage != null && mileage > o.mileage + o.warrantyKm),
+  );
+}
+
+function cleanServiceDate(date: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) throw new Error(t("garage.errors.serviceDateInvalid"));
+  return date;
+}
+
+// Une nouvelle date efface le « message préparé » de la précédente.
+async function writeServiceReminder(db: Database, vehicleId: number, date: string | null, note: string | undefined) {
+  await db
+    .update(schema.garageVehicles)
+    .set({ nextServiceDate: date, nextServiceNote: date ? note?.trim() || null : null, remindedAt: null })
+    .where(eq(schema.garageVehicles.id, vehicleId))
+    .run();
+}
+
+/** Fixe, corrige ou efface (`date` null = fait) le rappel d'entretien d'un véhicule. */
+export async function setServiceReminder(
+  db: Database,
+  input: { vehicleId: number; date: string | null; note?: string; userId: number },
+  actingPermissions: PermissionSet,
+): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  const date = input.date ? cleanServiceDate(input.date) : null;
+  await withTransaction(async () => {
+    const vehicle = await db.select().from(schema.garageVehicles).where(eq(schema.garageVehicles.id, input.vehicleId)).get();
+    if (!vehicle) throw new Error(t("garage.errors.vehicleMissing"));
+    await writeServiceReminder(db, vehicle.id, date, input.note);
+    await logAction(db, { userId: input.userId, action: "set_service_reminder", entity: "garage_vehicle", entityId: vehicle.id, metadata: { plate: vehicle.plate, date } });
+  });
+}
+
+/** Note qu'un message a été préparé pour ce rappel (rien n'est envoyé par l'application). */
+export async function markServiceReminded(db: Database, vehicleId: number, actingPermissions: PermissionSet): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  await db.update(schema.garageVehicles).set({ remindedAt: sql`CURRENT_TIMESTAMP` }).where(eq(schema.garageVehicles.id, vehicleId)).run();
+}
+
+export const SERVICE_REMINDER_DAYS = 14;
+
+/** Véhicules dont l'entretien est dépassé ou prévu dans les `days` jours, le plus ancien d'abord. */
+export async function listServiceReminders(db: Database, day = todayISO(), days = SERVICE_REMINDER_DAYS): Promise<Vehicle[]> {
+  const limit = new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
+  return db
+    .select()
+    .from(schema.garageVehicles)
+    .where(and(isNotNull(schema.garageVehicles.nextServiceDate), lte(schema.garageVehicles.nextServiceDate, limit)))
+    .orderBy(asc(schema.garageVehicles.nextServiceDate), asc(schema.garageVehicles.id));
+}
+
 export interface CancelGarageOrderInput {
   orderId: number;
+  /** Obligatoire. */
+  reason: string;
+  /** Pièces déjà posées (perte) : obligatoire pour un ordre commencé qui en porte, quantité 0 comprise. */
+  usedParts?: UsedPart[];
   /** Obligatoire si un acompte a été versé. */
   deposit?: "refund" | "keep";
   refundMethod?: GaragePaymentMethod;
@@ -435,6 +585,14 @@ export async function cancelRepairOrder(db: Database, input: CancelGarageOrderIn
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   const order = await getOpenOrder(db, input.orderId);
+  const reason = input.reason?.trim();
+  if (!reason) throw new Error(t("garage.errors.reasonRequired"));
+  const usedParts = input.usedParts ?? [];
+  const used = usedParts.some((p) => p.quantity > 0);
+  if ((order.startedAt != null || used) && !hasPermission(actingPermissions, "approve_actions")) throw new Error(t("garage.errors.cancelNeedsManager"));
+  if (used) requirePermission(actingPermissions, "record_stock_losses");
+  const partLines = order.lines.filter((l) => l.kind === "part");
+  if (order.startedAt != null && partLines.some((l) => !usedParts.some((p) => p.lineId === l.id))) throw new Error(t("garage.errors.usedPartsRequired"));
   if (order.deposit > 0 && input.deposit !== "refund" && input.deposit !== "keep") {
     throw new Error(t("garage.errors.depositChoiceRequired"));
   }
@@ -453,7 +611,7 @@ export async function cancelRepairOrder(db: Database, input: CancelGarageOrderIn
         paymentMethod: "cash",
         surfaceLocationId: locations.surface_vente,
         storeId: order.storeId,
-        extensions: { [GARAGE_MODULE_ID]: { orderId: order.id, outcome: "kept" } satisfies GarageSaleData },
+        extensions: { [GARAGE_MODULE_ID]: { orderId: order.id, outcome: "kept", cancellation: { reason, usedParts } } satisfies GarageSaleData },
       },
       actingPermissions,
     );
@@ -481,18 +639,23 @@ export async function cancelRepairOrder(db: Database, input: CancelGarageOrderIn
           storeId: current.storeId,
         });
       }
+      await writeOffUsedParts(db, current, usedParts, input.userId);
       await db
         .update(schema.garageOrders)
-        .set({ status: "cancelled", depositOutcome: refund ? "refunded" : null, closedBy: input.userId, closedAt: sql`CURRENT_TIMESTAMP` })
+        .set({ status: "cancelled", cancelReason: reason, depositOutcome: refund ? "refunded" : null, closedBy: input.userId, closedAt: sql`CURRENT_TIMESTAMP` })
         .where(eq(schema.garageOrders.id, current.id))
         .run();
     });
   }
+  const lost = order.lines.flatMap((l) => {
+    const quantity = usedParts.find((p) => p.lineId === l.id)?.quantity ?? 0;
+    return quantity > 0 ? [[l.variantId!, quantity] as const] : [];
+  });
   await logAction(db, {
     userId: input.userId,
     action: "cancel_repair_order",
     entity: "garage_order",
     entityId: order.id,
-    metadata: { number: order.number, deposit: order.deposit, outcome: order.deposit > 0 ? input.deposit : null },
+    metadata: { number: order.number, reason, deposit: order.deposit, outcome: order.deposit > 0 ? input.deposit : null, parts: lost },
   });
 }

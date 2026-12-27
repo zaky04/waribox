@@ -793,7 +793,8 @@
       "inventory": "Écart d'inventaire",
       "cutting": "Perte de découpe",
       "rental_damage": "Location : cassé ou non rendu",
-      "restaurant_cancel": "Plat préparé annulé"
+      "restaurant_cancel": "Plat préparé annulé",
+      "repair_abandoned": "Pièces posées sur une réparation annulée"
     },
     "actionLabels": {
       "create_sale": "Vente enregistrée",
@@ -1042,7 +1043,9 @@
       "butcher_slaughter": "Abattage enregistré",
       "grossiste_driver_repayment": "Remboursement d’un manquant de livreur",
       "grossiste_driver_writeoff": "Manquant de livreur passé en perte",
-      "grossiste_driver_debt_cancel": "Ligne de manquant de livreur annulée"
+      "grossiste_driver_debt_cancel": "Ligne de manquant de livreur annulée",
+      "reduce_repair_order": "Retrait sur un ordre de réparation commencé",
+      "set_service_reminder": "Rappel d'entretien"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1389,7 +1392,9 @@
       "expiredIngredients": "Ingrédients périmés utilisés",
       "discountPercent": "Commission (%)",
       "payQuantity": "Unités payées",
-      "liveWeight": "Poids vif"
+      "liveWeight": "Poids vif",
+      "totalBefore": "Total avant",
+      "totalAfter": "Total après"
     },
     "detailValues": {
       "yes": "Oui",
@@ -6898,7 +6903,16 @@
       "statusInvalid": "État non pris en charge.",
       "depositTooHigh": "L'acompte ne peut pas dépasser le total de l'ordre : ajoutez d'abord les lignes.",
       "noLines": "Ajoutez au moins une pièce ou une main-d'œuvre avant de facturer.",
-      "depositChoiceRequired": "Un acompte a été versé : indiquez s'il est rendu ou conservé."
+      "depositChoiceRequired": "Un acompte a été versé : indiquez s'il est rendu ou conservé.",
+      "reduceNeedsManager": "Les travaux ont commencé : retirer ou baisser une ligne demande un responsable.",
+      "reasonRequired": "Indiquez le motif.",
+      "cancelNeedsManager": "Les travaux ont commencé ou des pièces sont posées : seul un responsable peut annuler.",
+      "usedPartsRequired": "Indiquez, pour chaque pièce, la quantité déjà posée (0 si aucune).",
+      "usedPartsInvalid": "Quantité posée non valable : entre 0 et la quantité de la ligne.",
+      "usedPartMissing": "Stock insuffisant pour sortir « {{name}} » : {{available}} disponible(s).",
+      "partsReserved": "{{quantity}} « {{name}} » retenue(s) pour l'ordre de réparation {{orders}} : elles ne se vendent pas ailleurs.",
+      "warrantyInvalid": "Garantie non valable : 0 à 60 mois, kilomètres en nombre entier positif.",
+      "serviceDateInvalid": "Date d'entretien non valable."
     },
     "laborProductName": "Prestation atelier",
     "balanceLiability": "Acomptes reçus (réparations en cours)",
@@ -6944,7 +6958,18 @@
       "edit": "Modifier",
       "history": "Historique",
       "noHistory": "Aucune intervention enregistrée.",
-      "km": "{{km}} km"
+      "km": "{{km}} km",
+      "reminders": "Rappels d'entretien",
+      "nextService": "Prochain entretien",
+      "nextServiceNote": "Entretien prévu",
+      "due": "Prévu le {{date}}",
+      "overdue": "Dépassé depuis le {{date}}",
+      "reminded": "Message préparé le {{date}}",
+      "message": "Message au client",
+      "done": "Fait",
+      "reminder": "Rappel",
+      "whatsapp": "Bonjour {{name}}, l'entretien de votre véhicule {{plate}} ({{note}}) est prévu le {{date}}. Passez nous voir. {{business}}",
+      "defaultNote": "entretien"
     },
     "orders": {
       "sourceReserve": "Réserve",
@@ -6952,7 +6977,7 @@
       "source": "Prendre en",
       "discount": "Remise sur la facture",
       "title": "Réparations",
-      "hint": "Devis d'abord ; les pièces sortent du stock de la surface de vente à la facturation seulement.",
+      "hint": "Devis d'abord. Une fois accepté, les pièces sont retenues (non vendables ailleurs) ; elles sortent du stock à la facturation.",
       "relay": "Appareil relié : consultation seule, les réparations se gèrent sur l'appareil principal.",
       "new": "Nouveau devis",
       "noVehicle": "Enregistrez d'abord le véhicule dans l'onglet Véhicules.",
@@ -6998,7 +7023,29 @@
       "ticketPdf": "Ticket PDF",
       "refunded": "Acompte rendu",
       "kept": "Acompte conservé",
-      "stockReserve": "En réserve : {{count}}"
+      "stockReserve": "En réserve : {{count}}",
+      "mechanic": "Mécanicien",
+      "noMechanic": "— Aucun —",
+      "mechanicHint": "Sa commission porte sur la main-d'œuvre. Ajoutez les mécaniciens dans l'onglet Commissions.",
+      "startedHint": "Travaux commencés : retirer ou baisser une ligne demande un responsable et un motif.",
+      "reason": "Motif",
+      "usedTitle": "Pièces déjà posées (elles sortent du stock en perte)",
+      "usedHint": "Laissez 0 pour une pièce restée en rayon.",
+      "warrantyMonths": "Garantie (mois)",
+      "warrantyKm": "Limite en km (facultatif)",
+      "nextService": "Prochain entretien (rappel)",
+      "nextServiceNote": "Entretien prévu",
+      "underWarranty": "Véhicule sous garantie : {{number}} jusqu'au {{date}} — {{description}}",
+      "warrantyUntil": "Garantie jusqu'au {{date}}",
+      "cancelledReason": "Motif : {{reason}}",
+      "reserved": "retenu ailleurs : {{count}}"
+    },
+    "receipt": {
+      "warranty": "Garantie sur la réparation jusqu'au {{date}} (ordre {{number}}).",
+      "warrantyKm": "Garantie sur la réparation jusqu'au {{date}} ou {{km}} km (ordre {{number}})."
+    },
+    "inventory": {
+      "held": "Dont {{quantity}} retenue(s) pour des réparations : ajoutez au comptage celles déjà posées."
     }
   },
   "boucherie": {

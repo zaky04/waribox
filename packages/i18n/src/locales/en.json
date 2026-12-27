@@ -793,7 +793,8 @@
       "inventory": "Stock count gap",
       "cutting": "Cutting loss",
       "rental_damage": "Rental: broken or not returned",
-      "restaurant_cancel": "Cancelled prepared dish"
+      "restaurant_cancel": "Cancelled prepared dish",
+      "repair_abandoned": "Parts fitted on a cancelled repair"
     },
     "actionLabels": {
       "create_sale": "Sale recorded",
@@ -1042,7 +1043,9 @@
       "butcher_slaughter": "Slaughter recorded",
       "grossiste_driver_repayment": "Driver shortfall repaid",
       "grossiste_driver_writeoff": "Driver shortfall written off",
-      "grossiste_driver_debt_cancel": "Driver shortfall entry cancelled"
+      "grossiste_driver_debt_cancel": "Driver shortfall entry cancelled",
+      "reduce_repair_order": "Line removed from a started repair order",
+      "set_service_reminder": "Service reminder"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1389,7 +1392,9 @@
       "expiredIngredients": "Expired ingredients used",
       "discountPercent": "Commission (%)",
       "payQuantity": "Paid units",
-      "liveWeight": "Live weight"
+      "liveWeight": "Live weight",
+      "totalBefore": "Total before",
+      "totalAfter": "Total after"
     },
     "detailValues": {
       "yes": "Yes",
@@ -6898,7 +6903,16 @@
       "statusInvalid": "Status not supported.",
       "depositTooHigh": "The deposit cannot exceed the order total: add the lines first.",
       "noLines": "Add at least one part or labour line before invoicing.",
-      "depositChoiceRequired": "A deposit was paid: say whether it is returned or kept."
+      "depositChoiceRequired": "A deposit was paid: say whether it is returned or kept.",
+      "reduceNeedsManager": "Work has started: removing or lowering a line needs a manager.",
+      "reasonRequired": "Give the reason.",
+      "cancelNeedsManager": "Work has started or parts are fitted: only a manager can cancel.",
+      "usedPartsRequired": "For each part, give the quantity already fitted (0 if none).",
+      "usedPartsInvalid": "Invalid fitted quantity: between 0 and the line quantity.",
+      "usedPartMissing": "Not enough stock to take out “{{name}}”: {{available}} available.",
+      "partsReserved": "{{quantity}} “{{name}}” held for repair order {{orders}}: they cannot be sold elsewhere.",
+      "warrantyInvalid": "Invalid warranty: 0 to 60 months, kilometres as a positive whole number.",
+      "serviceDateInvalid": "Invalid service date."
     },
     "laborProductName": "Workshop service",
     "balanceLiability": "Deposits received (repairs in progress)",
@@ -6944,7 +6958,18 @@
       "edit": "Edit",
       "history": "History",
       "noHistory": "No work recorded.",
-      "km": "{{km}} km"
+      "km": "{{km}} km",
+      "reminders": "Service reminders",
+      "nextService": "Next service",
+      "nextServiceNote": "Planned service",
+      "due": "Due on {{date}}",
+      "overdue": "Overdue since {{date}}",
+      "reminded": "Message prepared on {{date}}",
+      "message": "Message to customer",
+      "done": "Done",
+      "reminder": "Reminder",
+      "whatsapp": "Hello {{name}}, the service of your vehicle {{plate}} ({{note}}) is due on {{date}}. Come and see us. {{business}}",
+      "defaultNote": "service"
     },
     "orders": {
       "sourceReserve": "Store room",
@@ -6952,7 +6977,7 @@
       "source": "Take from",
       "discount": "Invoice discount",
       "title": "Repairs",
-      "hint": "Estimate first; parts leave the sales floor stock only when invoiced.",
+      "hint": "Quote first. Once accepted, parts are held (not sold elsewhere); they leave stock at invoicing.",
       "relay": "Paired device: read-only, repairs are managed on the main device.",
       "new": "New estimate",
       "noVehicle": "Register the vehicle first in the Vehicles tab.",
@@ -6998,7 +7023,29 @@
       "ticketPdf": "Receipt PDF",
       "refunded": "Deposit returned",
       "kept": "Deposit kept",
-      "stockReserve": "In the store room: {{count}}"
+      "stockReserve": "In the store room: {{count}}",
+      "mechanic": "Mechanic",
+      "noMechanic": "— None —",
+      "mechanicHint": "Their commission is on labour. Add mechanics in the Commissions tab.",
+      "startedHint": "Work has started: removing or lowering a line needs a manager and a reason.",
+      "reason": "Reason",
+      "usedTitle": "Parts already fitted (they leave stock as a loss)",
+      "usedHint": "Leave 0 for a part still on the shelf.",
+      "warrantyMonths": "Warranty (months)",
+      "warrantyKm": "Km limit (optional)",
+      "nextService": "Next service (reminder)",
+      "nextServiceNote": "Planned service",
+      "underWarranty": "Vehicle under warranty: {{number}} until {{date}} — {{description}}",
+      "warrantyUntil": "Warranty until {{date}}",
+      "cancelledReason": "Reason: {{reason}}",
+      "reserved": "held elsewhere: {{count}}"
+    },
+    "receipt": {
+      "warranty": "Repair warranty until {{date}} (order {{number}}).",
+      "warrantyKm": "Repair warranty until {{date}} or {{km}} km (order {{number}})."
+    },
+    "inventory": {
+      "held": "Including {{quantity}} held for repairs: add to the count those already fitted."
     }
   },
   "boucherie": {
