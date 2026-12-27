@@ -5877,3 +5877,23 @@ initiales du commerce découpées sur les espaces.
 Vérifié : build web ; dans le navigateur à 375, 768, 812 × 375 et 1280 px : menu, Échap, appui à côté, Retour et Suivant,
 défilement. Non essayé : le bouton Retour sur un appareil Android (ni compilation Kotlin), l’application installée.
 Retour change d’écran même si une fenêtre est ouverte dessus : elle se ferme avec l’écran.
+
+## 2026-12-27 — Auberge : réservations, passage en nuitée, départ tardif, taxe de séjour, registre
+
+Quatre manques de l'audit métier, vérifiés dans le code avant correction (aucune réservation ; `updateStay` ne changeait pas
+la formule ; ni heure de départ ni export). Migrations 143 (réglages, `tourist_tax` / `late_fee` des séjours) et 144
+(`auberge_bookings`). 89 à 142 déclarés réservés dans `integrity.test.ts` : à nettoyer après la fusion.
+Détail des règles : section Auberge de `CLAUDE.md`.
+
+**Choix faits, à valider** : la nuitée remplace le passage (pas de cumul) ; supplément de départ tardif en montant fixe ;
+taxe par personne et par nuit, comptée dans les ventes et reversée en dépense ; arrivée en retard = nuits restantes
+seulement ; un passage est permis sur une chambre réservée le soir (mention sur la carte).
+
+**Preuves** : `AubergeBookings.test.ts` (9 tests) ; en cassant chacune des six protections (double réservation, passage,
+départ tardif, taxe, dette des avances, export), au moins un test échoue. Essai dans le navigateur (bureau, 375 px, FR et
+EN) : réglages, réservation avec avance, refus d'un doublon, arrivée, passage en nuitée, encaissement, export.
+Le supplément de départ tardif n'a pas été essayé à l'écran (il faut un client arrivé la veille) : couvert par les tests.
+
+**Limites** : Maître seulement (tables hors instantané) ; pas de réservation de passage ; pas d'annulation automatique des
+non-venus ; pas de reçu imprimé de réservation ; les remboursements ne diminuent pas le total de taxe du dossier comptable.
+**Non vérifié** : montant et règles de la taxe de séjour, exigences du registre de police.

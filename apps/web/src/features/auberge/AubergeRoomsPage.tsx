@@ -4,21 +4,29 @@ import {
   cancelStay,
   checkIn,
   checkoutStay,
+  convertToNight,
   elapsedUnits,
   getIngredientVariants,
+  getSettings,
   getStockLevels,
   ensureLocationsForStore,
   hasPermission,
+  isLateDeparture,
   isRelayDevice,
   listAllVariants,
   listProducts,
   listRooms,
   refundStayDeposit,
   removeStayItem,
+  saveAubergeSettings,
   saveRoom,
   setRoomCleaned,
+  shiftDay,
   stayTotal,
+  todayISO,
+  touristTaxTotal,
   updateStay,
+  utcToLocalDay,
   type AubergePaymentMethod,
   type RoomState,
   type StayKind,
@@ -53,9 +61,12 @@ interface Article {
 
 type Panel =
   | { kind: "room"; room: RoomState | null }
-  | { kind: "checkin" | "item" | "deposit" | "stay" | "checkout" | "cancel"; roomId: number }
+  | { kind: "settings" }
+  | { kind: "checkin" | "item" | "deposit" | "stay" | "checkout" | "cancel" | "convert"; roomId: number }
   | { kind: "paid"; number: string; saleId: number }
   | null;
+
+const displayDay = (day: string) => day.split("-").reverse().join("/");
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -74,6 +85,7 @@ export function AubergeRoomsPage() {
   const { session, open: openCash } = useCashSession(currentStoreId);
   const [rooms, setRooms] = useState<RoomState[]>([]);
   const [articles, setArticles] = useState<Article[]>([]);
+  const [settings, setSettings] = useState({ checkoutTime: "", lateFee: 0, touristTax: 0 });
   const [panel, setPanel] = useState<Panel>(null);
   const [form, setForm] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -88,15 +100,17 @@ export function AubergeRoomsPage() {
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
-    const [list, products, variants, levels, locations, hidden] = await Promise.all([
+    const [list, products, variants, levels, locations, hidden, business] = await Promise.all([
       listRooms(db, storeId),
       listProducts(db),
       listAllVariants(db),
       getStockLevels(db, storeId),
       ensureLocationsForStore(db, storeId),
       getIngredientVariants(db),
+      getSettings(db),
     ]);
     setRooms(list);
+    setSettings({ checkoutTime: business.aubergeCheckoutTime ?? "", lateFee: business.aubergeLateFee, touristTax: business.aubergeTouristTax });
     const byId = new Map(products.map((p) => [p.id, p] as const));
     setArticles(
       variants.flatMap((v) => {
@@ -213,6 +227,28 @@ export function AubergeRoomsPage() {
           <input type="checkbox" checked={value("active") !== "no"} onChange={(e) => set("active", e.target.checked ? "yes" : "no")} /> {t("auberge.rooms.active")}
         </label>
       )}
+      {buttons(t("auberge.common.save"))}
+    </form>
+  );
+
+  const settingsForm = (
+    <form
+      style={{ ...cardStyle, alignItems: "stretch", gap: 8 }}
+      onSubmit={submit(async (userId) => {
+        await saveAubergeSettings(
+          db,
+          { checkoutTime: value("checkoutTime"), lateFee: Number(value("lateFee") || 0), touristTax: Number(value("touristTax") || 0), userId },
+          permissions,
+        );
+      })}
+    >
+      <strong>{t("auberge.rooms.settings")}</strong>
+      <div style={rowStyle}>
+        <Field label={t("auberge.rooms.checkoutTime")}>{input("checkoutTime", { type: "time" })}</Field>
+        <Field label={t("auberge.rooms.lateFee")}>{input("lateFee", { type: "number", min: 0, step: "any" })}</Field>
+        <Field label={t("auberge.rooms.touristTax")}>{input("touristTax", { type: "number", min: 0, step: "any" })}</Field>
+      </div>
+      <small style={muted}>{t("auberge.rooms.taxHint")}</small>
       {buttons(t("auberge.common.save"))}
     </form>
   );
@@ -364,10 +400,31 @@ export function AubergeRoomsPage() {
         </form>
       );
     }
+    if (panel?.kind === "convert") {
+      return (
+        <form
+          style={formStyle}
+          onSubmit={submit(async (userId) => {
+            await convertToNight(db, { stayId: stay.id, units: Number(value("units") || 1), guestName: value("guestName"), guestIdNumber: value("guestIdNumber"), userId }, permissions);
+          })}
+        >
+          <small style={muted}>{t("auberge.rooms.convertHint", { price: formatMoney(room.nightPrice) })}</small>
+          <div style={rowStyle}>
+            <Field label={t("auberge.rooms.nights")}>{input("units", { type: "number", min: 1, step: 1, placeholder: "1" })}</Field>
+            <Field label={t("auberge.rooms.guestName")}>{input("guestName", { required: true })}</Field>
+            <Field label={t("auberge.rooms.guestId")}>{input("guestIdNumber")}</Field>
+          </div>
+          {buttons(t("auberge.rooms.convertConfirm"))}
+        </form>
+      );
+    }
     if (panel?.kind === "checkout") {
       const units = Number(value("units") || 0);
       const discount = Number(value("discount") || 0);
-      const balance = stayTotal(units, stay.unitPrice, stay.items) - discount - stay.deposit;
+      const late = settings.lateFee > 0 && isLateDeparture(kind, stay.checkInAt, settings.checkoutTime);
+      const charged = late && value("waive") !== "yes" ? settings.lateFee : 0;
+      const tax = touristTaxTotal(kind, stay.touristTax, stay.guests, units);
+      const balance = stayTotal(units, stay.unitPrice, stay.items) + tax + charged - discount - stay.deposit;
       return (
         <form
           style={formStyle}
@@ -375,7 +432,15 @@ export function AubergeRoomsPage() {
             const sale = await approval.run((granted) =>
               checkoutStay(
                 db,
-                { stayId: stay.id, units, paymentMethod: balance > 0 ? ((value("method") || "cash") as Method) : "cash", userId, discount, approval: granted },
+                {
+                  stayId: stay.id,
+                  units,
+                  paymentMethod: balance > 0 ? ((value("method") || "cash") as Method) : "cash",
+                  userId,
+                  discount,
+                  waiveLateFee: value("waive") === "yes",
+                  approval: granted,
+                },
                 permissions,
               ),
             );
@@ -392,6 +457,13 @@ export function AubergeRoomsPage() {
           <small style={muted}>
             {t("auberge.rooms.elapsed", { count: elapsed })}. {!canSupervise && t("auberge.rooms.elapsedRight")}
           </small>
+          {late && (
+            <label style={{ fontSize: 13 }}>
+              <input type="checkbox" checked={value("waive") !== "yes"} disabled={!canSupervise} onChange={(e) => set("waive", e.target.checked ? "no" : "yes")} />{" "}
+              {t("auberge.rooms.chargeLate", { price: formatMoney(settings.lateFee) })}
+            </label>
+          )}
+          {tax > 0 && <small>{t("auberge.rooms.taxLine", { amount: formatMoney(tax) })}</small>}
           <strong>{t("auberge.rooms.balance", { balance: formatMoney(Math.max(0, balance)) })}</strong>
           {buttons(t("auberge.rooms.checkoutConfirm"))}
         </form>
@@ -435,7 +507,10 @@ export function AubergeRoomsPage() {
   const stayCard = (room: RoomState, stay: StayWithItems) => {
     const kind = stay.kind as StayKind;
     const elapsed = elapsedUnits(kind, stay.checkInAt, stay.passageHours);
-    const total = stayTotal(Math.max(stay.plannedUnits, elapsed), stay.unitPrice, stay.items);
+    const billed = Math.max(stay.plannedUnits, elapsed);
+    const total = stayTotal(billed, stay.unitPrice, stay.items) + touristTaxTotal(kind, stay.touristTax, stay.guests, billed);
+    const departure = shiftDay(utcToLocalDay(stay.checkInAt), stay.plannedUnits);
+    const late = isLateDeparture(kind, stay.checkInAt, settings.checkoutTime);
     const mine = panel && "roomId" in panel && panel.roomId === room.id;
     return (
       <>
@@ -444,7 +519,15 @@ export function AubergeRoomsPage() {
           {stay.number} · {t("auberge.rooms.arrived", { date: formatDateTime(stay.checkInAt) })} ·{" "}
           {t(kind === "night" ? "auberge.rooms.plannedNights" : "auberge.rooms.plannedPassages", { count: stay.plannedUnits })}
         </small>
+        {kind === "night" && (
+          <small style={muted}>
+            {settings.checkoutTime
+              ? t("auberge.rooms.departureBy", { date: displayDay(departure), time: settings.checkoutTime })
+              : t("auberge.rooms.departureOn", { date: displayDay(departure) })}
+          </small>
+        )}
         {elapsed > stay.plannedUnits && <span style={{ ...badgeStyle("warning"), alignSelf: "flex-start" }}>{t("auberge.rooms.overdue")}</span>}
+        {late && <span style={{ ...badgeStyle("warning"), alignSelf: "flex-start" }}>{t("auberge.rooms.lateDeparture")}</span>}
         {stay.items.length > 0 && (
           <ul style={{ margin: 0, paddingLeft: 18 }}>
             {stay.items.map((item) => (
@@ -475,6 +558,15 @@ export function AubergeRoomsPage() {
                 <button type="button" style={primaryButtonStyle} onClick={() => open({ kind: "checkout", roomId: room.id }, { units: String(Math.max(stay.plannedUnits, elapsed)) })}>
                   {t("auberge.rooms.checkout")}
                 </button>
+                {kind === "passage" && room.nightPrice > 0 && (
+                  <button
+                    type="button"
+                    style={secondaryButtonStyle}
+                    onClick={() => open({ kind: "convert", roomId: room.id }, { units: "1", guestName: stay.guestName ?? "", guestIdNumber: stay.guestIdNumber ?? "" })}
+                  >
+                    {t("auberge.rooms.convert")}
+                  </button>
+                )}
                 <button type="button" style={secondaryButtonStyle} onClick={() => open({ kind: "deposit", roomId: room.id })}>
                   {t("auberge.rooms.deposit")}
                 </button>
@@ -530,6 +622,13 @@ export function AubergeRoomsPage() {
             .filter(Boolean)
             .join(" · ")}
         </small>
+        {room.nextBooking && (
+          <small style={{ color: "var(--color-primary)" }}>
+            {room.nextBooking.arrivalDay <= todayISO()
+              ? t("auberge.rooms.reservedToday", { name: room.nextBooking.guestName, number: room.nextBooking.number })
+              : t("auberge.rooms.reservedFrom", { date: displayDay(room.nextBooking.arrivalDay), name: room.nextBooking.guestName })}
+          </small>
+        )}
         {room.stay ? (
           stayCard(room, room.stay)
         ) : panel?.kind === "checkin" && panel.roomId === room.id ? (
@@ -571,13 +670,27 @@ export function AubergeRoomsPage() {
       <h2 style={{ margin: 0 }}>{t("auberge.rooms.title")}</h2>
       <p style={{ ...muted, fontSize: 13 }}>{t(relay ? "auberge.rooms.relay" : "auberge.rooms.hint")}</p>
       {rooms.length > 0 && <p>{t("auberge.rooms.summary", { occupied: rooms.filter((r) => r.stay).length, total: rooms.filter((r) => r.isActive).length })}</p>}
-      {canConfigure && panel === null && (
-        <div>
-          <button type="button" style={primaryButtonStyle} onClick={() => openRoomForm(null)}>
-            {t("auberge.rooms.add")}
-          </button>
+      {!relay && panel === null && (canConfigure || hasPermission(permissions, "manage_settings")) && (
+        <div style={rowStyle}>
+          {canConfigure && (
+            <button type="button" style={primaryButtonStyle} onClick={() => openRoomForm(null)}>
+              {t("auberge.rooms.add")}
+            </button>
+          )}
+          {hasPermission(permissions, "manage_settings") && (
+            <button
+              type="button"
+              style={secondaryButtonStyle}
+              onClick={() =>
+                open({ kind: "settings" }, { checkoutTime: settings.checkoutTime, lateFee: String(settings.lateFee), touristTax: String(settings.touristTax) })
+              }
+            >
+              {t("auberge.rooms.settings")}
+            </button>
+          )}
         </div>
       )}
+      {panel?.kind === "settings" && settingsForm}
       {panel?.kind === "room" && panel.room === null && roomForm(null)}
       {panel?.kind === "paid" && (
         <div style={{ ...cardStyle, alignItems: "stretch", gap: 8 }}>

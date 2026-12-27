@@ -864,6 +864,12 @@
       "add_couture_deposit": "Tailoring deposit taken",
       "assign_salon_service": "Service assigned to a staff member",
       "auberge_add_deposit": "Stay advance taken",
+      "auberge_book": "Room booked",
+      "auberge_update_booking": "Booking edited",
+      "auberge_cancel_booking": "Booking cancelled",
+      "auberge_convert_stay": "Day-use turned into a night",
+      "auberge_settings": "Guest house settings changed",
+      "auberge_export_register": "Guest register exported",
       "auberge_cancel_stay": "Stay cancelled",
       "auberge_check_in": "Guest checked in",
       "auberge_refund_deposit": "Stay advance refunded",
@@ -1338,7 +1344,10 @@
       "warrantyMonths": "Warranty (months)",
       "writtenOffCost": "Cost written off",
       "yieldQuantity": "Yield",
-      "zone": "Zone"
+      "zone": "Zone",
+      "checkoutTime": "Check-out time",
+      "lateFee": "Late check-out fee",
+      "touristTax": "Tourist tax"
     },
     "detailValues": {
       "yes": "Yes",
@@ -7623,11 +7632,14 @@
   "auberge": {
     "nav": {
       "rooms": "Rooms",
-      "register": "Register"
+      "register": "Register",
+      "bookings": "Bookings"
     },
     "lodgingProduct": {
       "night": "Night",
-      "passage": "Day-use"
+      "passage": "Day-use",
+      "late": "Late check-out",
+      "tax": "Tourist tax"
     },
     "balanceLiability": "Deposits received for current stays",
     "journal": {
@@ -7641,7 +7653,8 @@
       "applied": "Deposit applied",
       "kept": "Deposit kept",
       "totalReceived": "Stay deposits received",
-      "totalRefunded": "Stay deposits returned"
+      "totalRefunded": "Stay deposits returned",
+      "touristTax": "Tourist tax billed (to be paid over)"
     },
     "receipt": {
       "room": "Room {{room}}",
@@ -7673,13 +7686,23 @@
       "reasonRequired": "Give the reason for cancelling.",
       "cancelWithItems": "The bill has items: collect it, or have a manager remove them.",
       "depositChoiceRequired": "Choose what happens to the deposit: returned or kept.",
-      "heldOnNotes": "{{name}}: {{quantity}} on open room bills. Sell less, or settle the bill first."
+      "heldOnNotes": "{{name}}: {{quantity}} on open room bills. Sell less, or settle the bill first.",
+      "booked": "The room is booked from {{from}} to {{to}} ({{number}}).",
+      "stayUntil": "The room is occupied until {{to}}.",
+      "bookingClosed": "This booking was not found, or is already used or cancelled.",
+      "arrivalDay": "Enter the arrival date.",
+      "arrivalPast": "The arrival date is in the past.",
+      "arrivalEarly": "Arrival is planned for a later date: change the booking first.",
+      "arrivalOver": "The dates of this booking have passed: cancel it or change its dates.",
+      "notPassage": "Only a day-use stay can become an overnight stay.",
+      "checkoutTime": "Invalid check-out time (example: 12:00)."
     },
     "common": {
       "save": "Save",
       "cancel": "Cancel",
       "close": "Close",
-      "back": "Back"
+      "back": "Back",
+      "edit": "Edit"
     },
     "rooms": {
       "title": "Rooms",
@@ -7748,7 +7771,22 @@
       "cancelChoose": "A deposit of {{amount}} was received:",
       "cancelRefund": "Return it to the guest",
       "cancelKeep": "Keep it",
-      "cancelConfirm": "Confirm cancellation"
+      "cancelConfirm": "Confirm cancellation",
+      "reservedToday": "Booked today: {{name}} ({{number}})",
+      "reservedFrom": "Booked from {{date}}: {{name}}",
+      "settings": "Guest house settings",
+      "checkoutTime": "Check-out time (empty = none)",
+      "lateFee": "Late check-out fee (0 = none)",
+      "touristTax": "Tourist tax per person per night (0 = none)",
+      "taxHint": "The tax is added to overnight stays opened or booked after saving, without VAT. It counts in sales: record its payment to the authority as an expense. Amount and rules to be confirmed with the town hall and your accountant.",
+      "convert": "Make it overnight",
+      "convertHint": "The night replaces the day-use, at the night price: {{price}}.",
+      "convertConfirm": "Make it overnight",
+      "departureBy": "Due to leave {{date}} before {{time}}",
+      "departureOn": "Due to leave {{date}}",
+      "lateDeparture": "Late check-out",
+      "chargeLate": "Bill the late check-out fee ({{price}})",
+      "taxLine": "Tourist tax: {{amount}}"
     },
     "register": {
       "title": "Guest register",
@@ -7765,10 +7803,52 @@
       "total": "Total",
       "open": "Current",
       "done": "Paid",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "exportTitle": "Export the register",
+      "from": "From",
+      "to": "To",
+      "export": "Export (Excel)",
+      "exportHint": "Guests present during the period, with what the application records. This is not an official police form: check which details are required.",
+      "exportEmpty": "No guest in this period."
     },
     "inventory": {
       "onNotes": "{{quantity}} on open room bills: no longer on the shelf, add them to your count."
+    },
+    "bookings": {
+      "title": "Bookings",
+      "hint": "Promise a room for coming nights, with or without a deposit. On the day, \"Arrival\" opens the stay.",
+      "add": "New booking",
+      "edit": "Edit booking",
+      "arrivalDay": "Arrival date",
+      "departure": "Leaves {{date}}",
+      "deposit": "Deposit (optional)",
+      "addDeposit": "Collect a deposit",
+      "total": "Planned total: {{total}} · Deposit: {{deposit}}",
+      "arrive": "Arrival",
+      "arrived": "Used",
+      "cancelled": "Cancelled",
+      "booked": "Waiting",
+      "late": "Arrival expected",
+      "over": "Dates passed",
+      "empty": "No booking waiting.",
+      "history": "Latest closed bookings",
+      "confirm": "Book",
+      "cancel": "Cancel booking",
+      "noRoom": "First add a room offered per night (Rooms tab).",
+      "relay": "Linked device: bookings are managed on the main device."
+    },
+    "registerExport": {
+      "sheet": "Register",
+      "number": "No.",
+      "room": "Room",
+      "name": "Guest name",
+      "phone": "Phone",
+      "identity": "ID document",
+      "guests": "People",
+      "kind": "Option",
+      "arrival": "Arrival",
+      "departure": "Departure",
+      "status": "Status"
     }
   },
   "lavage": {

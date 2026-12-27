@@ -634,21 +634,37 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   préparé (`reminded_at`, rien n'est envoyé seul). **Reçu** de commande / d'acompte
   ([coutureOrderTicket.ts](packages/printer/src/coutureOrderTicket.ts), imprimante ou PDF, sans les mesures). Les mesures
   se saisissent aussi dans la commande (`newMeasures`, fiche écrite dans la même transaction).
-- **Auberge / petit hôtel** ([modules/auberge](packages/core/src/modules/auberge), onglets Chambres / Registre, migration 79) :
+- **Auberge / petit hôtel** ([modules/auberge](packages/core/src/modules/auberge), onglets Chambres / Réservations / Registre, migration 79) :
   `auberge_rooms` (prix à la nuit et au passage, 0 = non proposé ; « à nettoyer » après un départ), `auberge_stays` (une seule
   note ouverte par chambre, prix figé à l'arrivée) et `auberge_stay_items` (consommations). **Le stock ne sort qu'au départ**
   (`checkoutStay` = `createSale` + extension `auberge` qui relit la note et compare articles et total) ; à l'ajout, le rayon
   moins ce qui est déjà sur les notes ouvertes doit suffire. La même réserve vaut pour TOUTE vente (crochet
   `auberge`, `getOpenNoteQuantities`, surface de vente) ; l'inventaire de la surface indique les quantités sur notes à ajouter
   au comptage. Les transferts, les pertes et les ventes d'un appareil relié ne sont pas contrôlés. Le registre montre le
-  montant de la vente (remise comprise) et sa recherche porte sur tous les séjours (200 affichés au plus). Nuitées et passages sont vendus sous deux articles internes sans
-  stock (`business_settings.auberge_night_variant_id` / `auberge_passage_variant_id`). Décompte pur `billing.ts` : nuits =
+  montant de la vente (remise comprise) et sa recherche porte sur tous les séjours (200 affichés au plus). Nuitées et passages sont vendus sous des articles internes sans
+  stock (`business_settings.auberge_*_variant_id` : nuitée, passage, départ tardif, taxe). Décompte pur `billing.ts` : nuits =
   changements de jour local, passages = tranches avec 15 min de tolérance, au moins 1 ; facturer moins que l'écoulé, retirer
   une consommation ou annuler un séjour exige `approve_actions`. **Avance** (`auberge_deposit`) : hors chiffre d'affaires,
   dette au bilan, journal de trésorerie, dossier comptable ; jamais au-dessus de la note, à rendre en partie avant
   d'encaisser une note plus petite ; à l'annulation rendue ou conservée. Écran derrière l'ouverture de caisse. Nom client
   obligatoire pour une nuitée, pièce d'identité facultative (jamais sur le ticket ni à l'audit). Limites : Maître seulement
-  (tables hors instantané), pas de réservations à l'avance, pas de taxe de séjour ni de fiche de police officielle.
+  (tables hors instantané).
+  **Réservations** (`AubergeBookings.ts`, onglet « Réservations », migration 144, `auberge_bookings`) : nuitées seulement,
+  chambre prise de l'arrivée au départ exclu (jours locaux). `availability.ts` (`assertRoomFree`) refuse toute nuit déjà
+  réservée ou occupée : réservation, modification, arrivée d'un client sans réservation, prolongation, changement de chambre,
+  passage devenu nuitée, retrait d'une chambre. Un passage ne bloque pas une nuit. **Avance** `auberge_booking_deposit`
+  (mêmes règles que l'avance de séjour ; la dette au bilan suit la réservation puis le séjour). Arrivée
+  (`checkInRoomBooking`, à partir du jour prévu) : séjour au prix convenu ; en retard, seules les nuits restantes. Annulation :
+  motif ; avec avance, `approve_actions` et choix rendue / conservée. Une réservation dépassée reste à annuler à la main.
+  **Passage → nuitée** (`convertToNight`) : la nuitée REMPLACE le passage, au prix de la nuit du jour ; moins cher que les
+  passages écoulés = `approve_actions`. **Départ** (migration 143, réglages sur la page Chambres, droit `manage_settings`) :
+  heure de départ (vide = aucune) et supplément de départ tardif (montant fixe, 0 = aucun), facturé un autre jour que
+  l'arrivée après l'heure ; le lever exige `approve_actions`. **Taxe de séjour** (0 = aucune) : par personne et par nuit,
+  figée à la réservation / à l'arrivée, sans TVA, hors remise, ligne de la vente (donc **comptée dans le chiffre
+  d'affaires** ; son reversement se saisit en dépense), total dans le dossier comptable. **Registre** : export Excel par
+  période (`exportGuestRegister`, `export_reports`, audité) ; ce n'est pas un formulaire officiel. **À confirmer** (rien n'a
+  été vérifié) : montant, assiette et exonérations de la taxe, son traitement comptable et la TVA du supplément ;
+  informations et format exigés par la police.
 - **Mobile Money** ([modules/mobilemoney](packages/core/src/modules/mobilemoney), onglet « Mobile Money », migration 69) :
   l'application **enregistre** les opérations faites sur le téléphone de l'opérateur, elle ne déplace aucun argent.
   Module **générique** (`enableMobileMoney`, coupé par défaut, ajoutable à toute activité) + activité `mobile_money` pour un

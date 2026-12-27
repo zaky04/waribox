@@ -46,10 +46,43 @@ export const aubergeStays = sqliteTable("auberge_stays", {
   deposit: real("deposit").notNull().default(0),
   depositOutcome: text("deposit_outcome"), // 'refunded' | 'kept'
   status: text("status").notNull().default("open"),
+  touristTax: real("tourist_tax").notNull().default(0), // par personne et par nuit, figée à l'arrivée ; 0 = aucune
+  lateFee: real("late_fee").notNull().default(0), // supplément de départ tardif facturé
   note: text("note"),
   saleId: integer("sale_id"),
   createdBy: integer("created_by").references(() => users.id),
   checkInAt: text("check_in_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  closedBy: integer("closed_by").references(() => users.id),
+  closedAt: text("closed_at"),
+});
+
+// Réservation à l'avance (nuitées) : « booked » → « arrived » (devenue le séjour `stay_id`) ou « cancelled ». Les jours
+// sont des jours LOCAUX (AAAA-MM-JJ) ; la chambre est prise de l'arrivée au départ exclu.
+export const aubergeBookings = sqliteTable("auberge_bookings", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  number: text("number").notNull().unique(),
+  storeId: integer("store_id")
+    .notNull()
+    .references(() => stores.id),
+  roomId: integer("room_id")
+    .notNull()
+    .references(() => aubergeRooms.id),
+  arrivalDay: text("arrival_day").notNull(),
+  nights: integer("nights").notNull(),
+  guestName: text("guest_name").notNull(),
+  guestPhone: text("guest_phone"),
+  guestIdNumber: text("guest_id_number"),
+  guests: integer("guests").notNull().default(1),
+  unitPrice: real("unit_price").notNull(), // TTC, figé à la réservation
+  touristTax: real("tourist_tax").notNull().default(0),
+  deposit: real("deposit").notNull().default(0),
+  depositOutcome: text("deposit_outcome"), // 'refunded' | 'kept'
+  status: text("status").notNull().default("booked"),
+  note: text("note"),
+  stayId: integer("stay_id").references(() => aubergeStays.id),
+  saleId: integer("sale_id"),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   closedBy: integer("closed_by").references(() => users.id),
   closedAt: text("closed_at"),
 });

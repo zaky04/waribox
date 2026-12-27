@@ -469,6 +469,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         Page: lazy(() => import("../features/auberge/AubergeRoomsPage").then((m) => ({ default: m.AubergeRoomsPage }))),
       },
       {
+        key: "module:auberge:bookings",
+        labelKey: "auberge.nav.bookings",
+        icon: IconUsers,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/auberge/AubergeBookingsPage").then((m) => ({ default: m.AubergeBookingsPage }))),
+      },
+      {
         key: "module:auberge:register",
         labelKey: "auberge.nav.register",
         icon: IconBag,
