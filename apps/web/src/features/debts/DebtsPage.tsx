@@ -1,6 +1,7 @@
 import { formatAmount } from "../../lib/format";
 import {
   DEBT_PAYMENT_METHODS,
+  getConsignmentTotals,
   getDebtPaymentHistory,
   listAllVariants,
   listProducts,
@@ -56,6 +57,8 @@ export function DebtsPage() {
   const [variants, setVariants] = useState<Variant[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [showSettled, setShowSettled] = useState(false);
+  // Ce qui est dû aux déposants (dépôt-vente) se règle sur sa propre page : signalé ici pour ne pas l'oublier.
+  const [consignmentDue, setConsignmentDue] = useState(0);
 
   const [payingId, setPayingId] = useState<number | null>(null);
   const [historyId, setHistoryId] = useState<number | null>(null);
@@ -75,6 +78,7 @@ export function DebtsPage() {
         listAllVariants(db),
         listProducts(db),
       ]);
+    setConsignmentDue((await getConsignmentTotals(db, currentStoreId ?? undefined)).payable);
     setDebts(debtRows);
     setSuppliers(supplierRows);
     setPurchases(purchaseRows);
@@ -156,6 +160,8 @@ export function DebtsPage() {
           {showSettled ? t("debts.hideSettled") : t("debts.showSettled")}
         </button>
       </div>
+
+      {consignmentDue > 0 && <p>{t("consignment.debtsNotice", { amount: formatAmount(consignmentDue) })}</p>}
 
       <div className="table-scroll">
         <table style={tableStyle}>

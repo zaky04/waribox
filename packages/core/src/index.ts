@@ -105,6 +105,8 @@ export * from "./modules/auberge";
 export * from "./modules/mobilemoney";
 export * from "./modules/materiaux";
 export * from "./modules/location";
+export * from "./modules/consignment";
+export * from "./services/stockOwnershipExtensions";
 export type { ActivityModuleManifest, ActivityProfile, GenericModuleKey } from "./modules/types";
 export * from "./modules/activities";
 export * from "./domain/paymentKinds";

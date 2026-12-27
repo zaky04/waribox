@@ -1056,7 +1056,11 @@
       "location_update": "Réservation de location modifiée",
       "location_advance": "Avance de location ajoutée",
       "location_repair": "Matériel sorti de réparation",
-      "save_mobile_money_settings": "Réglages Mobile Money modifiés"
+      "save_mobile_money_settings": "Réglages Mobile Money modifiés",
+      "consignment_receive": "Réception en dépôt-vente",
+      "consignment_return": "Invendus rendus au déposant",
+      "consignment_payment": "Paiement d'un déposant",
+      "consignment_payment_cancel": "Paiement d'un déposant annulé"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -8791,5 +8795,74 @@
     "account": "Compte mobile",
     "reference": "Référence (facultatif)",
     "unchanged": "Compte inchangé"
+  },
+  "consignment": {
+    "title": "Dépôt-vente",
+    "nav": "Dépôt-vente",
+    "intro": "Marchandise confiée par un fournisseur : rien n'est dû à la réception, chaque article vendu (ou perdu) est dû au prix convenu, les invendus se rendent. Si vous avez aussi ce même article à vous, le stock le plus ancien part en premier.",
+    "newDeposit": "Nouveau dépôt",
+    "none": "Aucune marchandise en dépôt-vente.",
+    "supplier": "Déposant (fournisseur)",
+    "noSupplier": "Ajoutez d'abord le déposant dans la page Fournisseurs.",
+    "location": "Emplacement",
+    "article": "Article",
+    "quantity": "Quantité",
+    "unitCost": "Prix à payer par unité",
+    "expiry": "Date de péremption",
+    "removeLine": "Retirer",
+    "addLine": "Ajouter un article",
+    "note": "Note",
+    "save": "Enregistrer la réception",
+    "return": "Rendre",
+    "returnQuantity": "Quantité rendue : {{article}}",
+    "confirmReturn": "Rendre au déposant",
+    "pay": "Payer le déposant",
+    "amountPaid": "Montant payé",
+    "confirmPayment": "Enregistrer le paiement",
+    "cancelPayment": "Annuler ce paiement",
+    "confirmCancel": "Confirmer l'annulation",
+    "reason": "Motif",
+    "cancelled": "Annulé : {{reason}}",
+    "totals": {
+      "due": "Vendu (à payer)",
+      "paid": "Déjà payé",
+      "balance": "Reste à payer",
+      "overpaid": "Trop payé",
+      "stock": "Encore en magasin"
+    },
+    "columns": {
+      "date": "Reçu le",
+      "article": "Article",
+      "received": "Reçu",
+      "returned": "Rendu",
+      "inStock": "En magasin",
+      "sold": "Sorti",
+      "unitCost": "Prix",
+      "amount": "Dû"
+    },
+    "errors": {
+      "sector": "Le dépôt-vente est réservé à l'activité boutique.",
+      "lineRequired": "Ajoutez au moins un article.",
+      "location": "Choisissez un emplacement de cette boutique.",
+      "supplierRequired": "Choisissez un déposant.",
+      "article": "Cet article n'a pas de stock : il ne peut pas être pris en dépôt.",
+      "notFound": "Ligne de dépôt-vente introuvable.",
+      "reasonRequired": "Indiquez le motif de l'annulation.",
+      "alreadyCancelled": "Ce paiement est déjà annulé."
+    },
+    "balance": {
+      "payable": "Dépôt-vente : à payer aux déposants",
+      "overpaid": "Dépôt-vente : trop payé aux déposants"
+    },
+    "journal": {
+      "payment": "Dépôt-vente, paiement à {{supplier}}",
+      "paymentCancel": "Dépôt-vente, annulation du paiement à {{supplier}}",
+      "consumed": "Dépôt-vente, marchandise sortie ({{lot}})"
+    },
+    "export": {
+      "paid": "Payé aux déposants (dépôt-vente)",
+      "sheet": "Dépôt-vente"
+    },
+    "debtsNotice": "Dépôt-vente : {{amount}} à payer aux déposants (page Dépôt-vente)."
   }
 }

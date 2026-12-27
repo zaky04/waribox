@@ -6102,3 +6102,21 @@ Vérifié : tests du module, essai dans le navigateur (base neuve ; bureau, 375 
 alerte, application installée. Limites : vente de crédit en espèces seulement, pas de catalogue de forfaits ni de ticket,
 caisse basse détectée toutes les 60 s application ouverte ; hors activité « Point Mobile Money », seules les caisses de
 personnes ayant saisi une opération depuis l'ouverture sont surveillées.
+## 2026-12-26 — Boutique : dépôt-vente fournisseur
+
+Manque confirmé dans le code (aucune trace de dépôt-vente). Ajouté comme module de l'activité boutique
+(`packages/core/src/modules/consignment`, onglet « Dépôt-vente », migrations 122-124 ; 89-121 réservés à d'autres
+branches dans `integrity.test.ts`).
+
+Décisions : la marchandise confiée est un lot ordinaire `DV-<ligne>` au prix convenu, et le dû se recalcule depuis le
+reste réel de ces lots (aucun crochet de vente, de remboursement ou de perte à tenir à jour). Une marchandise perdue ou
+manquante est due : le commerçant en répond. Le stock confié n'est pas à l'actif (nouveau point d'extension neutre
+`registerNotOwnedBatches`), le solde est une dette au bilan ; les achats ne passent au journal qu'à la sortie de la
+marchandise.
+
+Preuves : `Consignment.test.ts` (réception, vente après transfert, remboursement avec et sans remise en stock,
+règlement et tiroir, annulation, retour des invendus, perte, trop-payé, journaux, refus hors boutique / appareil relié),
+écart de capitaux propres nul à chaque étape.
+
+Pas fait : bon de dépôt imprimé, commission en pourcentage, réplication vers un appareil relié, choix du lot à la vente.
+

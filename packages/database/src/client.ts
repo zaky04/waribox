@@ -2619,6 +2619,61 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
+    // Dépôt-vente fournisseur : la marchandise confiée et ses articles.
+    id: 122,
+    statements: [
+      `CREATE TABLE consignment_deposits (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        supplier_id INTEGER NOT NULL,
+        store_id INTEGER NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE consignment_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deposit_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL,
+        quantity REAL NOT NULL,
+        unit_cost REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_consignment_lines_deposit ON consignment_lines(deposit_id)",
+    ],
+  },
+  {
+    // Invendus rendus au déposant.
+    id: 123,
+    statements: [
+      `CREATE TABLE consignment_returns (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        line_id INTEGER NOT NULL,
+        quantity REAL NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_consignment_returns_line ON consignment_returns(line_id)",
+    ],
+  },
+  {
+    // Règlements des déposants.
+    id: 124,
+    statements: [
+      `CREATE TABLE consignment_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        supplier_id INTEGER NOT NULL,
+        store_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        method TEXT NOT NULL,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_by INTEGER,
+        cancelled_at TEXT,
+        cancel_reason TEXT
+      )`,
+    ],
+  },
+  {
     // Gaz, livraisons : acompte à la commande. Numéro au-delà de ceux des branches des autres métiers.
     id: 140,
     statements: [
