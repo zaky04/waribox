@@ -6001,3 +6001,34 @@ de l'acquéreur, numéro d'ordre, adresse… non saisies), durée de conservatio
 Limites : entrées sans date déjà en stock toujours vendables ; l'import CSV ne pose pas le stock d'un médicament (message
 par ligne) ; surplus d'inventaire sans date ; le Maître ne recontrôle pas les ventes d'un appareil relié ; la même
 ordonnance écrite avec un autre nom de prescripteur passe pour une autre.
+## 2026-12-26 — Supermarché et boucherie : balance sur caisse reliée, offres par quantité, abattage
+
+Trois manques d'un audit métier, vérifiés dans le code avant correction.
+
+- **Caisse reliée et balance** : `supermarket_plu` et `supermarket_shelf_rules` manquaient à l'instantané. Ajoutés, et
+  **réécrits en bloc** (`REWRITTEN_TABLES`) : deux codes PLU échangés sur le Maître heurtaient l'unicité avec une mise à jour
+  ligne à ligne. Preuve : `sync/SupermarketReplication.test.ts` (les 3 tests échouent sans la correction).
+- **« 3 pour 2 » / N pour un prix** (migration 104) : il n'existait que le prix de gros. La remise est contrôlée par le
+  service (et revalidée par le Maître), les termes gardés sur la ligne vendue. Choix pour le remboursement : on rend ce qui
+  a été payé moins le prix, à l'offre, de ce qui est gardé, et non un prorata (un « 3 pour 2 » puis un retour aurait laissé
+  deux articles à 1,33 pièce). Tests : `modules/supermarche/Offers.test.ts`.
+- **Abattage** (migration 105) : la découpe exigeait la même unité et comptait l'écart de poids en perte. Le mode abattage
+  réutilise la découpe (historique, annulation). Attention : il sort la quantité d'ANIMAUX, pas le poids obtenu — la
+  première version faisait l'inverse, le test de coût l'a vu. Aucune règle sanitaire. Tests : `boucherie/Slaughter.test.ts`.
+
+Non fait : les promotions (démarques comprises) ne sont toujours **pas** dans l'instantané — une caisse reliée vend au prix
+plein pendant une démarque. Pas d'offre multi-articles.
+
+## 2026-12-26 — Promotions et démarques sur caisse reliée
+
+`promotions`, `promotion_products` et `supermarket_markdowns` manquaient à l'instantané : une caisse reliée vendait au plein
+tarif. Ajoutées (la troisième sert aux étiquettes de rayon : prix barré). Les deux dernières sont réécrites en bloc et
+**vidées avant** d'aligner les autres tables : avec les clés étrangères actives, supprimer une promotion sur le Maître
+échouait chez le relié tant que ses produits y étaient.
+
+Vérifié : `sync/PromotionReplication.test.ts` (vente d'un caissier avec promotion produit et facture acceptée par le Maître,
+puis suspension et suppression) ; ses deux tests échouent sans la correction, le second aussi sans la suppression préalable.
+Non essayé : deux appareils physiques.
+
+Limite, non changée : le Maître revalide avec les promotions du jour de réception. Une vente hors ligne synchronisée après
+la fin (ou la suspension) de la promotion est refusée dès que la remise dépasse le seuil d'approbation (0 par défaut).

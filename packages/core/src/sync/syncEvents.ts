@@ -74,6 +74,9 @@ export interface SyncSaleItemPayload {
   packName?: string | null;
   packFactor?: number | null;
   prescribedQuantity?: number;
+  // Offre par quantité appliquée à la ligne (le remboursement s'en sert).
+  offerQuantity?: number | null;
+  offerPrice?: number | null;
 }
 
 export interface SyncStockMovementPayload {

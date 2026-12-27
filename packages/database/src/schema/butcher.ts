@@ -27,6 +27,9 @@ export const butcherCuttings = sqliteTable("butcher_cuttings", {
   cancelledAt: text("cancelled_at"),
   cancelledBy: integer("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),
+  // 'cutting' (découpe) ou 'slaughter' (abattage d'un animal) ; poids vif en kg si connu.
+  kind: text("kind").notNull().default("cutting"),
+  liveWeight: real("live_weight"),
 });
 
 // Perte de découpe habituelle d'une pièce (% de son poids) : remplace la tolérance générale pour cette pièce.

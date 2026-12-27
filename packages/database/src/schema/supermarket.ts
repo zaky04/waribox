@@ -39,3 +39,18 @@ export const supermarketMarkdowns = sqliteTable("supermarket_markdowns", {
   expiryDate: text("expiry_date").notNull(),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
+
+// Offre par quantité d'un produit : `group_quantity` unités pour le prix de `pay_quantity` unités, ou pour
+// `group_price`. Dates facultatives (incluses).
+export const supermarketOffers = sqliteTable("supermarket_offers", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  variantId: integer("variant_id")
+    .notNull()
+    .unique()
+    .references(() => productVariants.id),
+  groupQuantity: integer("group_quantity").notNull(),
+  payQuantity: integer("pay_quantity"),
+  groupPrice: real("group_price"),
+  startDate: text("start_date"),
+  endDate: text("end_date"),
+});

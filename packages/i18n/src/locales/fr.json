@@ -219,7 +219,8 @@
     "removeOne": "Retirer un exemplaire",
     "addOne": "Ajouter un exemplaire",
     "quantityLabel": "Quantité de {{product}}",
-    "modeSimple": "Simple"
+    "modeSimple": "Simple",
+    "offerApplied": "Offre : {{quantity}} pour {{price}}"
   },
   "salesHistory": {
     "creditNoteCertified": "Avoir FNE {{reference}}",
@@ -1035,7 +1036,10 @@
       "add_bakery_order_deposit": "Acompte ajouté à une commande",
       "cancel_done_bakery_production": "Fournée faite annulée",
       "save_bakery_reseller": "Revendeur enregistré",
-      "set_bakery_reseller_active": "Revendeur activé / désactivé"
+      "set_bakery_reseller_active": "Revendeur activé / désactivé",
+      "supermarket_offer": "Offre par quantité enregistrée",
+      "supermarket_offer_removed": "Offre par quantité retirée",
+      "butcher_slaughter": "Abattage enregistré"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1380,7 +1384,9 @@
       "serverId": "Serveur",
       "table": "Table",
       "expiredIngredients": "Ingrédients périmés utilisés",
-      "discountPercent": "Commission (%)"
+      "discountPercent": "Commission (%)",
+      "payQuantity": "Unités payées",
+      "liveWeight": "Poids vif"
     },
     "detailValues": {
       "yes": "Oui",
@@ -6271,7 +6277,8 @@
       "scale": "Balance",
       "shelf": "Réassort",
       "markdown": "Démarque",
-      "labels": "Étiquettes"
+      "labels": "Étiquettes",
+      "offers": "Offres par quantité"
     },
     "errors": {
       "pluRange": "Le code balance (PLU) doit être un nombre entier de 1 à 99999.",
@@ -6282,7 +6289,11 @@
       "notExpiring": "Ce produit n'a pas de péremption proche à démarquer.",
       "alreadyMarkedDown": "Une remise est déjà en cours sur ce produit.",
       "freshStockMixed": "Ce produit a aussi des lots frais : la remise s'appliquerait à tout le produit. Vendez ou retirez d'abord les lots qui périment.",
-      "percentRange": "La remise doit être comprise entre 0 et 90 %."
+      "percentRange": "La remise doit être comprise entre 0 et 90 %.",
+      "offerQuantity": "Le lot compte au moins 2 unités (nombre entier).",
+      "offerKind": "Choisissez « payer moins d’unités » ou « un prix pour le lot ».",
+      "offerPay": "Les unités payées : un nombre entier, plus petit que le lot.",
+      "offerPrice": "Le prix du lot doit être plus bas que le prix à l’unité multiplié par la quantité."
     },
     "scale": {
       "title": "Balance et vente au poids",
@@ -6365,6 +6376,29 @@
       "generated": "Planche générée : {{count}} étiquette(s).",
       "nothingSelected": "Cochez au moins un produit.",
       "close": "Fermer"
+    },
+    "offers": {
+      "title": "Offres par quantité",
+      "hint": "« 3 pour 2 » ou « 3 pour 1 000 F » : la caisse l’applique seule, sans s’ajouter à une promotion ou à un prix de gros (le moins cher l’emporte). Au remboursement, le client récupère ce qu’il a payé moins le prix de ce qu’il garde.",
+      "product": "Produit",
+      "kind": "Type d’offre",
+      "kindPay": "N pour le prix de M",
+      "kindPrice": "N pour un prix",
+      "quantity": "Quantité du lot (N)",
+      "payQuantity": "Unités payées (M)",
+      "groupPrice": "Prix du lot",
+      "startDate": "Début (facultatif)",
+      "endDate": "Fin (facultatif)",
+      "save": "Enregistrer l’offre",
+      "saved": "Offre enregistrée.",
+      "removed": "Offre retirée.",
+      "remove": "Retirer",
+      "empty": "Aucune offre.",
+      "offer": "Offre",
+      "period": "Période",
+      "always": "Sans limite",
+      "payDescription": "{{quantity}} pour le prix de {{pay}}",
+      "priceDescription": "{{quantity}} pour {{price}}"
     }
   },
   "restaurant": {
@@ -6977,7 +7011,10 @@
       "reasonRequired": "Indiquez le motif de l'annulation.",
       "cuttingNotFound": "Découpe introuvable.",
       "alreadyCancelled": "Cette découpe est déjà annulée.",
-      "outputUsed": "Impossible d'annuler : une partie de « {{name}} » a déjà été vendue, jetée ou déplacée."
+      "outputUsed": "Impossible d'annuler : une partie de « {{name}} » a déjà été vendue, jetée ou déplacée.",
+      "outputsInKg": "La carcasse et les abats doivent être des produits vendus au kg.",
+      "animalUnit": "Un animal se compte à la tête ou au kg.",
+      "headsWhole": "Le nombre de têtes doit être entier."
     },
     "cutting": {
       "title": "Découpe",
@@ -7052,6 +7089,22 @@
       "removed": "Invendus sortis du stock.",
       "noRows": "Rien à afficher pour aujourd'hui.",
       "note": "Invendus boucherie"
+    },
+    "slaughter": {
+      "mode": "Opération",
+      "title": "Abattage",
+      "hint": "Un animal acheté (page Achats, à la tête ou au kg vif) devient une carcasse et des abats pesés, qui se découpent ensuite. Tout le coût de l'animal passe sur ces produits : au prix de vente s'ils en ont tous un, sinon au poids. Les frais d'abattage se saisissent dans les Dépenses.",
+      "animal": "Animal",
+      "pickAnimal": "Choisir l'animal",
+      "heads": "Nombre de têtes",
+      "liveWeight": "Poids vif (kg)",
+      "liveWeightOptional": "Poids vif (kg, facultatif)",
+      "availableHeads": "Disponible : {{quantity}} tête(s)",
+      "to": "Entre dans",
+      "yield": "Rendement : {{percent}} % du poids vif",
+      "save": "Enregistrer l'abattage",
+      "done": "Abattage enregistré.",
+      "badge": "Abattage"
     }
   },
   "salon": {

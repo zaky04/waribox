@@ -189,6 +189,10 @@ promotions, etc.), miroir des services de `packages/core`.
   Toute nouvelle table « du Maître » doit être ajoutée à l'instantané ([snapshot.ts](packages/core/src/sync/snapshot.ts)) ;
   toute nouvelle opération qui touche au stock doit être répliquée (événement) OU gardée par `assertMasterOnly`,
   sinon l'alignement du stock l'annulerait.
+  Les **promotions** (et les démarques du supermarché) sont dans l'instantané : la caisse reliée les applique, le Maître juge
+  la remise avec SES promotions du jour — une vente faite hors ligne pendant une promotion terminée ou suspendue avant la
+  synchro est refusée si elle exige une approbation. Une table de l'instantané qui pointe vers une autre va dans
+  `REWRITTEN_TABLES` (vidée avant d'aligner les autres), sinon une suppression sur le Maître bloque le rafraîchissement.
 - **Réécrire une lecture pour la rendre plus rapide ?** Prendre d'abord un instantané de sa sortie avec
   l'ANCIEN code sur un jeu de données varié, puis comparer (voir `MarginsReports.test.ts`,
   `ControlsReport.test.ts`, `TaxAndDailyReads.test.ts`, `AccountingReads.test.ts`), et vérifier par mutation que le test
@@ -379,10 +383,19 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
 - **Supermarché** ([SupermarcheService.ts](packages/core/src/modules/supermarche/SupermarcheService.ts), onglets Balance / Réassort /
   Démarque) : trois outils sur le stock du cœur. **Balance** : PLU par variante (`supermarket_plu`) + lecture de l'étiquette EAN-13
   « 2 PPPPP VVVVVV C » (poids en g ou montant) ; `SalesPage` ne tente `resolveScaleBarcode` qu'en activité supermarché et après la
-  recherche d'un code-barres produit exact. **Réassort** : seuils `supermarket_shelf_rules`, `replenish` = suite de `transferStock`
+  recherche d'un code-barres produit exact. PLU et seuils de rayon sont dans l'instantané (réécrits en bloc) : une caisse
+  reliée lit les étiquettes et vend au poids, en supermarché comme en boucherie. **Offres par quantité** (onglet « Offres
+  par quantité », `OffersService.ts`, `supermarket_offers`, migration 104) : « N pour le prix de M » (suit le catalogue) ou
+  « N pour un prix », dates facultatives, une par variante, droit `manage_promotions`. Calcul pur dans
+  [quantityOffer.ts](packages/core/src/domain/quantityOffer.ts), partagé écran / contrôle / remboursement ; point d'extension
+  neutre `registerQuantityOffers`. La remise est celle de la ligne (au prix catalogue), sans cumul avec une promotion ou le
+  prix de gros : le moins cher l'emporte. La vente garde `sale_items.offer_quantity` / `offer_price` (posés par le service,
+  jamais par l'écran). **Remboursement** : payé moins le prix, à l'offre, de ce que le client garde (le premier article d'un
+  « 3 pour 2 » ne rend rien). Limites : pas d'offre mélangeant plusieurs articles, ni sur les devis, les cartons ou les
+  étiquettes de rayon ; l'avoir FNE ne transmet que des quantités (la DGI peut calculer un autre montant). **Réassort** : seuils `supermarket_shelf_rules`, `replenish` = suite de `transferStock`
   (une transaction par ligne, pas de tout-ou-rien). **Démarque** : paliers 50/30/15 % à 1/3/7 jours, `applyMarkdown` crée une
   promotion de produit jusqu'à la péremption et refuse s'il reste des lots frais du même produit. Écritures de réglage réservées
-  au Maître ; PLU/seuils hors instantané (un appareil relié ne lit pas les étiquettes). **Étiquettes de rayon** (onglet
+  au Maître ; **Étiquettes de rayon** (onglet
   Étiquettes) : planche A4 3 × 8 via `buildShelfLabelsPdf` ([shelfLabels.ts](packages/printer/src/shelfLabels.ts)), données
   par `listShelfLabelCandidates` ([ShelfLabelsService.ts](packages/core/src/modules/supermarche/ShelfLabelsService.ts)) :
   lecture seule, prix TTC de la variante, code-barres seulement s'il existe (jamais créé ici), prix barré + prix démarqué si
@@ -653,7 +666,12 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   est partagé avec la fin de journée de la boulangerie. Réservé au Maître. **Annulation** (`cancelCutting`, migration 55) : motif obligatoire, refusée dès qu'un morceau a bougé ;
   mouvements inverses `butcher_cutting_cancel` (la perte est reprise par `LossesService`). **Perte habituelle par pièce**
   (`butcher_piece_yields`) : remplace la tolérance générale. La perte d'une découpe annulée ne compte plus dans les Contrôles ni le résumé du jour
-  (`withoutCancelledCuttingLosses`, `LossesService.ts`). Limite : PLU hors instantané.
+  (`withoutCancelledCuttingLosses`, `LossesService.ts`). **Abattage** (même écran, `cutPiece` avec `slaughter`, migration 105
+  `butcher_cuttings.kind` / `live_weight`) : un animal acheté comme un produit (à la tête ou au kg vif) sort de la réserve et
+  devient carcasse et abats **au kg**, qui portent tout son coût — au prix de vente s'ils en ont tous un, sinon **au poids**
+  (la carcasse sans prix ne doit pas coûter 0). Ni perte ni approbation de perte : l'écart avec le poids vif n'est que le
+  rendement affiché. Chaque produit entre en réserve ou en surface. Limites : aucun suivi sanitaire ni traçabilité par
+  animal, frais d'abattage à saisir dans les Dépenses (hors coût des morceaux).
 - **Garage / mécanique** ([modules/garage](packages/core/src/modules/garage), onglets Réparations / Véhicules, migration 51) :
   `garage_vehicles` (immatriculation unique, comparée sans espaces ni tirets), `garage_orders` + `garage_order_lines` (pièces =
   variantes du catalogue, main-d'œuvre = libellé libre). États devis → accepté → en cours → terminé → facturé / annulé.

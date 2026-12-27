@@ -10,6 +10,7 @@ export * from "./domain/expiry";
 export * from "./domain/databaseErrors";
 export * from "./domain/pharmacy";
 export * from "./domain/pack";
+export * from "./domain/quantityOffer";
 export * from "./domain/variantGrid";
 export * from "./domain/focusPolicy";
 export * from "./domain/simpleCash";

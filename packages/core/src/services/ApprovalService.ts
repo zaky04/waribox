@@ -358,6 +358,8 @@ export interface DiscountLine {
   catalogPrice: number;
   // Meilleure promotion produit en cours pour cette ligne (%), 0 sinon.
   promoPercent: number;
+  // Remise permise par une offre par quantité (« 3 pour 2 »), 0 sinon. Ne s'ajoute pas à la promotion.
+  allowedDiscount?: number;
 }
 
 // Part de remise NON couverte par une promotion programmée : baisse de prix sous
@@ -375,7 +377,7 @@ export function computeUnauthorizedDiscount(input: {
   for (const line of input.lines) {
     const priceCut = Math.max(0, line.quantity * (line.catalogPrice - line.unitPrice));
     const cut = priceCut + (line.discount ?? 0);
-    const allowed = (line.quantity * line.catalogPrice * line.promoPercent) / 100;
+    const allowed = Math.max((line.quantity * line.catalogPrice * line.promoPercent) / 100, line.allowedDiscount ?? 0);
     unauthorized += Math.max(0, cut - allowed);
     itemsTotal += line.quantity * line.unitPrice - (line.discount ?? 0);
   }

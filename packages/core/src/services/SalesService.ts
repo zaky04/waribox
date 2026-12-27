@@ -1,4 +1,5 @@
-import { getAuthorizedUnitPrices, getSalePrepayment, getStockExemptVariants, isExpiredSaleForbidden, runSaleExtensions, runSaleHooks } from "./saleExtensions";
+import { offerSaving, offerValue, type QuantityOfferTerms } from "../domain/quantityOffer";
+import { getAuthorizedUnitPrices, getQuantityOfferRules, getSalePrepayment, getStockExemptVariants, isExpiredSaleForbidden, runSaleExtensions, runSaleHooks } from "./saleExtensions";
 import { creditDueDate } from "./creditRules";
 import { roundMoney } from "../domain/money";
 import { computeTaxAmount, saleTaxTotal } from "../domain/tax";
@@ -91,6 +92,26 @@ export { computeItemTotal as computeSaleItemTotal };
 // Définie dans domain/tax.ts (partagée avec le remboursement et la synchro).
 export { computeTaxAmount };
 
+/** Offres par quantité en cours pour ces variantes, avec leur prix de lot et le prix catalogue de référence. */
+export async function getQuantityOfferTerms(db: Database, variantIds: number[]): Promise<Map<number, QuantityOfferTerms & { unitPrice: number }>> {
+  const terms = new Map<number, QuantityOfferTerms & { unitPrice: number }>();
+  const rules = await getQuantityOfferRules(db, [...new Set(variantIds)]);
+  if (rules.length === 0) return terms;
+  const rows = await db
+    .select({ variantId: schema.productVariants.id, override: schema.productVariants.priceOverride, salePrice: schema.products.salePrice })
+    .from(schema.productVariants)
+    .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+    .where(inArray(schema.productVariants.id, rules.map((r) => r.variantId)));
+  for (const rule of rules) {
+    const row = rows.find((r) => r.variantId === rule.variantId);
+    if (!row) continue;
+    const unitPrice = row.override ?? row.salePrice;
+    const price = rule.groupPrice ?? roundMoney((rule.payQuantity ?? rule.groupQuantity) * unitPrice);
+    terms.set(rule.variantId, { quantity: rule.groupQuantity, price, unitPrice });
+  }
+  return terms;
+}
+
 // Part de remise NON couverte par une promotion programmée, calculée côté « serveur »
 // à partir du catalogue et des promotions en cours (jamais sur la foi de l'écran).
 // Partagée avec la revalidation d'une vente reçue d'un appareil relié (workerApproval).
@@ -121,6 +142,7 @@ export async function computeUnauthorizedDiscountForItems(
   const invoicePromoPercent = activePromos.filter((p) => p.scope === "invoice").reduce((best, p) => Math.max(best, p.discountPercent), 0);
   // Prix autorisés par un module (prix de gros, conditionnement) : ils remplacent le catalogue s'ils sont plus bas.
   const authorized = await getAuthorizedUnitPrices(db, items, { customerId });
+  const offers = await getQuantityOfferTerms(db, variantIds);
   return computeUnauthorizedDiscount({
     lines: items.map((item, index) => {
       const row = catalogByVariant.get(item.variantId);
@@ -135,11 +157,28 @@ export async function computeUnauthorizedDiscountForItems(
         discount: item.discount,
         catalogPrice: row ? reference : item.unitPrice,
         promoPercent: row ? productPromoPercent(row.productId) : 0,
+        // Offre par quantité : la ligne peut descendre à son prix en lots, sans s'ajouter à un prix déjà réduit.
+        allowedDiscount: offerAllowance(offers.get(item.variantId), item.quantity, reference),
       };
     }),
     invoiceDiscount,
     invoicePromoPercent,
   });
+}
+
+function offerAllowance(offer: (QuantityOfferTerms & { unitPrice: number }) | undefined, quantity: number, reference: number): number {
+  return offer ? Math.max(0, roundMoney(quantity * reference - offerValue(quantity, offer.unitPrice, offer))) : 0;
+}
+
+/**
+ * Termes d'offre à garder sur la ligne vendue (le remboursement s'en sert) : seulement si la remise de la ligne est bien
+ * celle de l'offre au prix catalogue. L'écran ne les fournit jamais.
+ */
+function offerColumns(offers: Map<number, QuantityOfferTerms & { unitPrice: number }>, item: SaleItemInput) {
+  const offer = offers.get(item.variantId);
+  if (!offer || item.pack || Math.abs(item.unitPrice - offer.unitPrice) > 0.005) return {};
+  const saving = offerSaving(item.quantity, offer.unitPrice, offer);
+  return saving > 0 && Math.abs((item.discount ?? 0) - saving) <= 0.01 ? { offerQuantity: offer.quantity, offerPrice: offer.price } : {};
 }
 
 export async function createSale(db: Database, input: CreateSaleInput, actingPermissions: PermissionSet) {
@@ -361,6 +400,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
       .returning()
       .get();
 
+    const offers = await getQuantityOfferTerms(db, input.items.map((i) => i.variantId));
     const itemEvents: SaleCreatedEventPayload["items"] = [];
     // Une entrée par mouvement créé, avec son `batchId` LOCAL le temps de
     // résoudre les syncId correspondants en une seule requête groupée à la
@@ -382,6 +422,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         total: computeItemTotal(item),
         ...pack,
         prescribedQuantity: item.prescribedQuantity || null,
+        ...offerColumns(offers, item),
       });
       itemEvents.push({
         syncId: itemSyncId,
@@ -393,6 +434,7 @@ export async function createSale(db: Database, input: CreateSaleInput, actingPer
         total: computeItemTotal(item),
         ...pack,
         ...(item.prescribedQuantity ? { prescribedQuantity: item.prescribedQuantity } : {}),
+        ...offerColumns(offers, item),
       });
 
       if (stockExempt.has(item.variantId)) continue;

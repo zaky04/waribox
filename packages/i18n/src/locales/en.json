@@ -219,7 +219,8 @@
     "removeOne": "Remove one",
     "addOne": "Add one",
     "quantityLabel": "Quantity of {{product}}",
-    "modeSimple": "Simple"
+    "modeSimple": "Simple",
+    "offerApplied": "Offer: {{quantity}} for {{price}}"
   },
   "salesHistory": {
     "creditNoteCertified": "FNE credit note {{reference}}",
@@ -1035,7 +1036,10 @@
       "add_bakery_order_deposit": "Deposit added to an order",
       "cancel_done_bakery_production": "Completed batch cancelled",
       "save_bakery_reseller": "Reseller saved",
-      "set_bakery_reseller_active": "Reseller enabled / disabled"
+      "set_bakery_reseller_active": "Reseller enabled / disabled",
+      "supermarket_offer": "Quantity offer saved",
+      "supermarket_offer_removed": "Quantity offer removed",
+      "butcher_slaughter": "Slaughter recorded"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1380,7 +1384,9 @@
       "serverId": "Server",
       "table": "Table",
       "expiredIngredients": "Expired ingredients used",
-      "discountPercent": "Commission (%)"
+      "discountPercent": "Commission (%)",
+      "payQuantity": "Paid units",
+      "liveWeight": "Live weight"
     },
     "detailValues": {
       "yes": "Yes",
@@ -6271,7 +6277,8 @@
       "scale": "Scale",
       "shelf": "Restock",
       "markdown": "Markdown",
-      "labels": "Shelf labels"
+      "labels": "Shelf labels",
+      "offers": "Quantity offers"
     },
     "errors": {
       "pluRange": "The scale code (PLU) must be a whole number from 1 to 99999.",
@@ -6282,7 +6289,11 @@
       "notExpiring": "This product has no near expiry to mark down.",
       "alreadyMarkedDown": "A discount is already running on this product.",
       "freshStockMixed": "This product also has fresh lots: the discount would apply to the whole product. Sell or remove the expiring lots first.",
-      "percentRange": "The discount must be between 0 and 90%."
+      "percentRange": "The discount must be between 0 and 90%.",
+      "offerQuantity": "A lot has at least 2 units (whole number).",
+      "offerKind": "Choose either “pay for fewer units” or “one price for the lot”.",
+      "offerPay": "Paid units: a whole number, smaller than the lot.",
+      "offerPrice": "The lot price must be lower than the unit price times the quantity."
     },
     "scale": {
       "title": "Scale and sale by weight",
@@ -6365,6 +6376,29 @@
       "generated": "Sheet generated: {{count}} label(s).",
       "nothingSelected": "Tick at least one product.",
       "close": "Close"
+    },
+    "offers": {
+      "title": "Quantity offers",
+      "hint": "“3 for 2” or “3 for 1,000”: the till applies it on its own, never on top of a promotion or a wholesale price (the cheaper one wins). On a refund, the customer gets back what they paid minus the price of what they keep.",
+      "product": "Product",
+      "kind": "Offer type",
+      "kindPay": "N for the price of M",
+      "kindPrice": "N for one price",
+      "quantity": "Lot quantity (N)",
+      "payQuantity": "Paid units (M)",
+      "groupPrice": "Lot price",
+      "startDate": "Start (optional)",
+      "endDate": "End (optional)",
+      "save": "Save offer",
+      "saved": "Offer saved.",
+      "removed": "Offer removed.",
+      "remove": "Remove",
+      "empty": "No offer.",
+      "offer": "Offer",
+      "period": "Period",
+      "always": "No limit",
+      "payDescription": "{{quantity}} for the price of {{pay}}",
+      "priceDescription": "{{quantity}} for {{price}}"
     }
   },
   "restaurant": {
@@ -6977,7 +7011,10 @@
       "reasonRequired": "Give a reason for cancelling.",
       "cuttingNotFound": "Cutting not found.",
       "alreadyCancelled": "This cutting is already cancelled.",
-      "outputUsed": "Cannot cancel: part of \"{{name}}\" has already been sold, thrown away or moved."
+      "outputUsed": "Cannot cancel: part of \"{{name}}\" has already been sold, thrown away or moved.",
+      "outputsInKg": "The carcass and offal must be products sold by the kg.",
+      "animalUnit": "An animal is counted by head or by kg.",
+      "headsWhole": "The number of head must be a whole number."
     },
     "cutting": {
       "title": "Cutting",
@@ -7052,6 +7089,22 @@
       "removed": "Unsold goods removed from stock.",
       "noRows": "Nothing to show for today.",
       "note": "Butcher unsold"
+    },
+    "slaughter": {
+      "mode": "Operation",
+      "title": "Slaughter",
+      "hint": "A purchased animal (Purchases page, by head or live weight) becomes a weighed carcass and offal, which you then cut. The whole cost of the animal goes to these products: by sale value if they all have a price, otherwise by weight. Record slaughter fees under Expenses.",
+      "animal": "Animal",
+      "pickAnimal": "Choose the animal",
+      "heads": "Number of head",
+      "liveWeight": "Live weight (kg)",
+      "liveWeightOptional": "Live weight (kg, optional)",
+      "availableHeads": "Available: {{quantity}} head",
+      "to": "Goes into",
+      "yield": "Yield: {{percent}}% of live weight",
+      "save": "Save slaughter",
+      "done": "Slaughter saved.",
+      "badge": "Slaughter"
     }
   },
   "salon": {

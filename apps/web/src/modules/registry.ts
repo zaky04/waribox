@@ -173,6 +173,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     tabs: [
       packagingTab("supermarche"),
       {
+        key: "module:supermarche:offers",
+        labelKey: "supermarche.nav.offers",
+        icon: IconPercent,
+        permission: "manage_promotions",
+        Page: lazy(() => import("../features/supermarche/SupermarcheOffersPage").then((m) => ({ default: m.SupermarcheOffersPage }))),
+      },
+      {
         key: "module:supermarche:scale",
         labelKey: "supermarche.nav.scale",
         icon: IconBox,

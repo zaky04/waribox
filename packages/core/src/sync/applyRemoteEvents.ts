@@ -327,6 +327,8 @@ async function applySaleCreated(db: Database, payload: SaleCreatedEventPayload, 
       total: item.total,
       ...packColumns(item.packName, item.packFactor),
       prescribedQuantity: item.prescribedQuantity ?? null,
+      offerQuantity: item.offerQuantity ?? null,
+      offerPrice: item.offerPrice ?? null,
     });
   }
 

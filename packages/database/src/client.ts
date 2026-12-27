@@ -2418,6 +2418,31 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
+    // Supermarché : offres par quantité (« 3 pour 2 », « N pour un prix ») et trace sur la ligne vendue.
+    id: 104,
+    statements: [
+      `CREATE TABLE supermarket_offers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        variant_id INTEGER NOT NULL UNIQUE REFERENCES product_variants(id),
+        group_quantity INTEGER NOT NULL,
+        pay_quantity INTEGER,
+        group_price REAL,
+        start_date TEXT,
+        end_date TEXT
+      )`,
+      "ALTER TABLE sale_items ADD COLUMN offer_quantity REAL",
+      "ALTER TABLE sale_items ADD COLUMN offer_price REAL",
+    ],
+  },
+  {
+    // Boucherie : abattage d'un animal sur pied (mêmes tables que la découpe).
+    id: 105,
+    statements: [
+      "ALTER TABLE butcher_cuttings ADD COLUMN kind TEXT NOT NULL DEFAULT 'cutting'",
+      "ALTER TABLE butcher_cuttings ADD COLUMN live_weight REAL",
+    ],
+  },
+  {
     // Gaz, livraisons : acompte à la commande. Numéro au-delà de ceux des branches des autres métiers.
     id: 140,
     statements: [
