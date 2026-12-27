@@ -2194,6 +2194,52 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  // 89 à 145 : réservés à d'autres branches.
+  {
+    // Matériaux : frais de camion facturés à un passage (une vente à part, liée à l'enlèvement).
+    id: 146,
+    statements: [
+      "ALTER TABLE materiaux_pickups ADD COLUMN delivery_fee REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE materiaux_pickups ADD COLUMN delivery_sale_id INTEGER",
+      "ALTER TABLE business_settings ADD COLUMN materiaux_delivery_variant_id INTEGER",
+    ],
+  },
+  {
+    // Matériaux : commandes clients avant arrivage, avec avance.
+    id: 147,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN materiaux_deposit_variant_id INTEGER",
+      `CREATE TABLE materiaux_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL,
+        store_id INTEGER NOT NULL,
+        customer_id INTEGER NOT NULL,
+        customer_name TEXT NOT NULL,
+        customer_phone TEXT,
+        expected_date TEXT,
+        note TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        total REAL NOT NULL,
+        deposit REAL NOT NULL DEFAULT 0,
+        deposit_method TEXT,
+        deposit_outcome TEXT,
+        sale_id INTEGER,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER,
+        closed_at TEXT
+      )`,
+      "CREATE INDEX idx_materiaux_orders_status ON materiaux_orders(store_id, status)",
+      `CREATE TABLE materiaux_order_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL,
+        variant_id INTEGER NOT NULL,
+        quantity REAL NOT NULL,
+        unit_price REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_materiaux_order_lines_order ON materiaux_order_lines(order_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

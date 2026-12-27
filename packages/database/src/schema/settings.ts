@@ -30,6 +30,8 @@ export const businessSettings = sqliteTable("business_settings", {
   email: text("email"),
   // Article interne (sans stock) sous lequel les commandes spéciales de la boulangerie sont vendues.
   bakeryOrderVariantId: integer("bakery_order_variant_id"),
+  materiauxDeliveryVariantId: integer("materiaux_delivery_variant_id"),
+  materiauxDepositVariantId: integer("materiaux_deposit_variant_id"),
   // Article interne (sans stock) sous lequel les réparations de l'atelier téléphonie sont vendues.
   telephonieRepairVariantId: integer("telephonie_repair_variant_id"),
   // Article interne (sans stock) sous lequel le garage facture la main-d'œuvre.

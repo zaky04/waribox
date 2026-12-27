@@ -1007,7 +1007,10 @@
       "upsert_gas_profile": "Gas cylinder profile saved",
       "wash_ticket_status": "Vehicle status changed",
       "wash_ticket_update": "Vehicle services or washer changed",
-      "grossiste_tour_repayment": "Debt collected on tour"
+      "grossiste_tour_repayment": "Debt collected on tour",
+      "materiaux_order_create": "Pre-order recorded",
+      "materiaux_order_serve": "Order served",
+      "materiaux_order_cancel": "Order cancelled"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -7196,7 +7199,8 @@
   },
   "materiaux": {
     "nav": {
-      "pickups": "Pick-ups"
+      "pickups": "Pick-ups",
+      "orders": "Orders"
     },
     "title": "Left to deliver",
     "intro": "What customers have bought but not yet collected. Stock already left at the sale: these quantities are still in your yard and cannot be sold again.",
@@ -7258,7 +7262,8 @@
       "signature": "Signature:",
       "duplicate": "DUPLICATE of {{date}}",
       "takenThen": "Collected on that visit",
-      "remainingOn": "Left to collect as of {{date}}"
+      "remainingOn": "Left to collect as of {{date}}",
+      "fee": "Truck fee paid: {{amount}}"
     },
     "errors": {
       "customerRequired": "Choose a customer: what is left to collect must be in their name.",
@@ -7269,7 +7274,109 @@
       "alreadyCancelled": "This pick-up is already cancelled.",
       "pickupReturned": "Not possible: these goods have since been returned and refunded.",
       "returnedTooMuch": "The customer does not hold that much: part of it was never collected.",
-      "mustRestock": "Uncollected goods are still in the yard: tick \"Restock\"."
+      "mustRestock": "Uncollected goods are still in the yard: tick \"Restock\".",
+      "refundDeliveryFirst": "A truck fee was collected: refund that sale first (Sales history), then cancel."
+    },
+    "delivery": {
+      "productName": "Truck delivery",
+      "fee": "Truck fee (optional)",
+      "method": "Fee payment",
+      "hint": "A fee entered here is collected right away, as a separate sale.",
+      "line": "Truck fee: {{amount}}",
+      "needSession": "Open the till first (Sales page) to collect a cash fee."
+    },
+    "orders": {
+      "title": "Pre-orders",
+      "hint": "An order and its deposit do not touch stock. Once the goods are received (Purchases page), serve the order: the sale is created, deposit deducted. Stock is not reserved: a counter sale can take it.",
+      "relay": "Orders are managed on the main device.",
+      "new": "New order",
+      "customer": "Customer",
+      "newCustomer": "New customer…",
+      "customerName": "Customer name",
+      "phone": "Phone",
+      "article": "Item",
+      "chooseArticle": "Choose an item",
+      "quantity": "Quantity",
+      "unitPrice": "Unit price",
+      "addLine": "Add an item",
+      "removeLine": "Remove",
+      "expectedDate": "Expected arrival",
+      "note": "Note",
+      "deposit": "Deposit",
+      "method": "Payment method",
+      "total": "Total: {{amount}}",
+      "save": "Save order",
+      "cancel": "Cancel",
+      "back": "Back",
+      "close": "Close",
+      "saved": "Order {{number}} saved.",
+      "empty": "No pending orders.",
+      "summary": "Total {{total}} · deposit {{deposit}} · balance {{balance}}",
+      "lineStock": "{{name}} × {{quantity}}: {{available}} available",
+      "ready": "Goods arrived",
+      "waiting": "Awaiting arrival",
+      "expected": "Expected on {{date}}",
+      "serve": "Serve",
+      "serveTitle": "Balance to collect: {{balance}}",
+      "later": "Customer collects later (stays in the yard)",
+      "serveConfirm": "Create the sale",
+      "served": "Order served: sale {{number}}.",
+      "cancelOrder": "Cancel order",
+      "cancelTitle": "Cancel order {{number}}",
+      "cancelChoose": "What happens to the {{amount}} deposit?",
+      "cancelRefund": "Give it back to the customer",
+      "cancelNoRefundRight": "You are not allowed to refund.",
+      "cancelKeep": "Keep it",
+      "cancelNoDeposit": "No deposit was paid.",
+      "cancelConfirm": "Confirm cancellation",
+      "history": "Closed orders",
+      "status": {
+        "served": "Served",
+        "cancelled": "Cancelled"
+      },
+      "outcome": {
+        "refunded": "deposit refunded",
+        "kept": "deposit kept"
+      },
+      "slipPrint": "Print receipt",
+      "slipPdf": "PDF receipt",
+      "slip": {
+        "title": "ORDER SLIP",
+        "number": "Order {{number}}",
+        "line": "{{name}}: {{quantity}} × {{price}}",
+        "total": "Total: {{amount}}",
+        "deposit": "Deposit paid: {{amount}}",
+        "balance": "Balance due: {{amount}}",
+        "expected": "Expected arrival: {{date}}"
+      },
+      "keptProductName": "Kept order deposit",
+      "balanceLiability": "Deposits on building material orders",
+      "journal": {
+        "deposit": "Order deposit — {{customer}}",
+        "refund": "Deposit refunded — {{customer}}"
+      },
+      "export": {
+        "sheet": "Order deposits",
+        "received": "Deposit received",
+        "refunded": "Deposit refunded",
+        "applied": "Deposit applied to the sale",
+        "kept": "Deposit kept",
+        "totalReceived": "Order deposits received",
+        "totalRefunded": "Order deposits refunded"
+      },
+      "errors": {
+        "notPending": "This order is no longer pending.",
+        "saleMismatch": "The sale does not match the order.",
+        "method": "Invalid payment method.",
+        "linesRequired": "Add at least one item.",
+        "duplicateLine": "An item appears only once per order.",
+        "depositTooHigh": "The deposit cannot exceed the total.",
+        "date": "Invalid or past arrival date.",
+        "customerRequired": "Enter the customer for this order.",
+        "noStockArticle": "This item has no stock: it cannot be ordered here.",
+        "notArrived": "The goods are not all here yet: record the delivery from the supplier first.",
+        "depositChoiceRequired": "Choose what happens to the deposit."
+      }
     }
   },
   "location": {

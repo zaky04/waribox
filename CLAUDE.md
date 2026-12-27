@@ -451,8 +451,19 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   premier et doit être remis en stock ; la fenêtre demande la part « rapportée par le client »
   (`MateriauxRefundData.returned`). **Inventaire** : le comptage de la surface de vente indique les quantités vendues non
   enlevées à ne pas compter (`getHeldQuantities`). Réservé au Maître (tables hors instantané, remboursement compris).
-  Limites : on ne vend pas plus que le stock présent (pas de commande avant arrivage), pas d'écran de saisie depuis un devis
-  ou un bon de service, chiffre d'affaires compté à la vente et non à l'enlèvement.
+  **Frais de camion** (migration 146, par passage) : saisis à l'enlèvement, ils sont encaissés par une vente à part sous un
+  article interne sans stock (`business_settings.materiaux_delivery_variant_id`, TVA par défaut) ; le passage s'écrit DANS la
+  transaction de cette vente (extension `materiaux_delivery`). Annuler un passage facturé exige d'abord de rembourser la vente.
+  **Commandes avant arrivage** (onglet « Commandes », migration 147, `materiaux_orders` + `materiaux_order_lines`,
+  `MateriauxOrdersService.ts` / `MateriauxOrderExtensions.ts`) : la commande ne touche **pas** au stock ; l'avance
+  (`materiaux_order_deposit`) n'est pas du chiffre d'affaires (tiroir, trésorerie, dette au bilan, dossier comptable).
+  « Servir » = `createSale` au prix convenu, avance déduite (surface puis réserve), extension `materiaux_order` qui relit la
+  commande ; on peut laisser la marchandise « à enlever ». Annuler avec avance : la rendre (droit et plafond de
+  remboursement) ou la garder (vente sans TVA). « Arrivée » = calcul d'écran, les commandes les plus anciennes d'abord.
+  Limites : le stock n'est **pas réservé** (le comptoir peut le vendre), une commande se sert en entier (pas de livraison
+  partielle), pas de correction (annuler et recréer), un prix convenu sous le catalogue au jour du service exige une
+  approbation, frais de camion seulement sur un enlèvement, pas d'écran de saisie depuis un devis ou un bon de service,
+  chiffre d'affaires compté à la vente et non à l'enlèvement.
 - **Location de matériel** ([modules/location](packages/core/src/modules/location), activité `location`, onglets Réservations /
   Matériel à louer, migration 78) : le **parc est le stock du cœur** — le matériel loué n'en sort pas (il reste à nous), il
   est **engagé** sur des dates (`availability.ts`, pic par jour, jours inclus) puis dehors ; un retard bloque jusqu'à

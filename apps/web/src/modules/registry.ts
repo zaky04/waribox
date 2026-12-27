@@ -291,6 +291,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         permission: "manage_sales",
         Page: lazy(() => import("../features/materiaux/MateriauxPickupsPage").then((m) => ({ default: m.MateriauxPickupsPage }))),
       },
+      {
+        key: "module:materiaux:orders",
+        labelKey: "materiaux.nav.orders",
+        icon: IconTruck,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/materiaux/MateriauxOrdersPage").then((m) => ({ default: m.MateriauxOrdersPage }))),
+      },
     ],
   },
   {
