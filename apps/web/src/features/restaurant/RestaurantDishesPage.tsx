@@ -1,4 +1,4 @@
-import { listAllVariants, listDishes, listProducts, removeDishSheet, setDishSheet, type DishView } from "@gestion-boutique/core";
+import { listAllVariants, listDishes, listProducts, removeDishSheet, setDishOptions, setDishSheet, type DishView } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,6 +28,8 @@ export function RestaurantDishesPage() {
   const [dishId, setDishId] = useState("");
   const [isPreparation, setIsPreparation] = useState(false);
   const [yieldQty, setYieldQty] = useState("");
+  const [isMenu, setIsMenu] = useState(false);
+  const [options, setOptions] = useState<number[]>([]);
   const [lines, setLines] = useState<Line[]>([{ variantId: "", quantity: "" }]);
 
   const refresh = useCallback(async () => {
@@ -46,6 +48,8 @@ export function RestaurantDishesPage() {
     setEditing(true);
     setDishId(d ? String(d.dishVariantId) : "");
     setIsPreparation(d?.preparationYield != null);
+    setIsMenu(d?.isMenu ?? false);
+    setOptions(d?.options ?? []);
     setYieldQty(d?.preparationYield != null ? String(d.preparationYield) : "");
     setLines(d ? d.ingredients.map((i) => ({ variantId: String(i.ingredientVariantId), quantity: String(i.quantity) })) : [{ variantId: "", quantity: "" }]);
   };
@@ -65,9 +69,10 @@ export function RestaurantDishesPage() {
     void run(async () => {
       await setDishSheet(
         db,
-        { dishVariantId: Number(dishId), items: lines.filter((l) => l.variantId).map((l) => ({ ingredientVariantId: Number(l.variantId), quantity: Number(l.quantity) })), preparationYield: isPreparation ? Number(yieldQty) : null, userId: user?.id },
+        { dishVariantId: Number(dishId), items: lines.filter((l) => l.variantId).map((l) => ({ ingredientVariantId: Number(l.variantId), quantity: Number(l.quantity) })), preparationYield: isPreparation ? Number(yieldQty) : null, isMenu, userId: user?.id },
         permissions,
       );
+      await setDishOptions(db, { dishVariantId: Number(dishId), optionVariantIds: isPreparation ? [] : options, userId: user?.id }, permissions);
       setEditing(false);
     });
   };
@@ -90,10 +95,15 @@ export function RestaurantDishesPage() {
             {variants.map((v) => <option key={v.id} value={v.id}>{label(v)}</option>)}
           </select>
           <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <input type="checkbox" checked={isPreparation} onChange={(e) => setIsPreparation(e.target.checked)} />
+            <input type="checkbox" checked={isPreparation} onChange={(e) => { setIsPreparation(e.target.checked); if (e.target.checked) setIsMenu(false); }} />
             {t("restaurant.dishes.preparation")}
           </label>
           <small style={{ color: "var(--color-text-muted)" }}>{t("restaurant.dishes.preparationHint")}</small>
+          <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <input type="checkbox" checked={isMenu} onChange={(e) => { setIsMenu(e.target.checked); if (e.target.checked) setIsPreparation(false); }} />
+            {t("restaurant.dishes.menu")}
+          </label>
+          {isMenu && <small style={{ color: "var(--color-text-muted)" }}>{t("restaurant.dishes.menuHint")}</small>}
           {isPreparation && (
             <label style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               {t("restaurant.dishes.yield")}
@@ -101,7 +111,7 @@ export function RestaurantDishesPage() {
               <span style={{ color: "var(--color-text-muted)" }}>{unitLabel(unitOf(variants.find((x) => String(x.id) === dishId)))}</span>
             </label>
           )}
-          <strong>{isPreparation ? t("restaurant.dishes.preparationIngredients") : t("restaurant.dishes.ingredients")}</strong>
+          <strong>{isMenu ? t("restaurant.dishes.menuIngredients") : isPreparation ? t("restaurant.dishes.preparationIngredients") : t("restaurant.dishes.ingredients")}</strong>
           {lines.map((l, i) => (
             <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <select style={{ ...inputStyle, flex: "2 1 160px", marginTop: 0 }} value={l.variantId} onChange={(e) => setLine(i, { variantId: e.target.value })} aria-label={t("restaurant.dishes.pickIngredient")}>
@@ -114,6 +124,20 @@ export function RestaurantDishesPage() {
             </div>
           ))}
           <div><button type="button" style={secondaryButton} onClick={() => setLines((ls) => [...ls, { variantId: "", quantity: "" }])}>{t("restaurant.dishes.addIngredient")}</button></div>
+          {!isPreparation && (
+            <fieldset style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)" }}>
+              <legend>{t("restaurant.dishes.options")}</legend>
+              <small style={{ color: "var(--color-text-muted)" }}>{t("restaurant.dishes.optionsHint")}</small>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 8, maxHeight: 220, overflowY: "auto", marginTop: 8 }}>
+                {variants.filter((v) => String(v.id) !== dishId).map((v) => (
+                  <label key={v.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    <input type="checkbox" checked={options.includes(v.id)} onChange={(e) => setOptions((ids) => (e.target.checked ? [...ids, v.id] : ids.filter((id) => id !== v.id)))} />
+                    {label(v)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <div style={{ display: "flex", gap: 8 }}>
             <button type="submit" style={primaryButtonStyle}>{t("restaurant.common.save")}</button>
             <button type="button" style={secondaryButton} onClick={() => setEditing(false)}>{t("restaurant.common.cancel")}</button>
@@ -129,6 +153,7 @@ export function RestaurantDishesPage() {
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
               <strong>
                 {d.name}
+                {d.isMenu && <span style={{ ...badgeStyle("info"), marginLeft: 8 }}>{t("restaurant.dishes.menuBadge")}</span>}
                 {d.preparationYield != null && <span style={{ ...badgeStyle("info"), marginLeft: 8 }}>{t("restaurant.dishes.preparationBadge", { quantity: d.preparationYield, unit: unitLabel(d.unit) })}</span>}
               </strong>
               <span style={{ display: "flex", gap: 8 }}>

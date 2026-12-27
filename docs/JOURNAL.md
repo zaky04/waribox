@@ -5945,3 +5945,21 @@ Vérifié : `ServiceOrdersMoney.test.ts` (10 tests, chacun des correctifs retir�
 écrans dans le navigateur, migration sur une vraie base de commerçant, deux appareils physiques. Constaté et non corrigé :
 le rattrapage de `lifetime_loyalty_points` (`MIGRATION_SQL`, rejoué à chaque démarrage) redonne le cumul d’un client dont
 tous les achats ont été remboursés.
+## 2026-12-26 — Restaurant : périmés, annulations en cuisine, menus
+
+Audit métier, deux défauts confirmés par test : la sortie des ingrédients d'un plat prenait le lot **périmé** en premier, sans
+rien dire ; un caissier annulait une commande partie en cuisine sans motif ni responsable, et aucun ingrédient ne sortait.
+
+Corrigé : lots frais d'abord, périmé seulement à défaut et signalé (ticket cuisine, journal, alerte), service jamais bloqué ;
+motif obligatoire, `approve_actions` (ou code d'un responsable) après l'envoi, ingrédients sortis en perte `restaurant_cancel`.
+Mêmes contrôles pour diminuer ou retirer une ligne envoyée. Ajouté : plat indisponible, serveur de la table, menus à
+composition fixe, accompagnements proposés (offerts ou payants). Migrations 92 à 94.
+
+Décisions : par défaut seuls Admin et Propriétaire ont `approve_actions`, le gérant doit recevoir ce droit pour approuver ;
+tout ce qui est envoyé est considéré préparé (une erreur de saisie envoyée sort aussi en perte, à rattraper à
+l'inventaire) ; l'accompagnement est un article ordinaire à son propre prix, pas un prix particulier au plat.
+
+Vérifié : `RestaurantCorrections.test.ts` ; dans le navigateur sur l'application construite et une base neuve : import,
+fiche avec accompagnement, plat indisponible, envoi en cuisine, caissier avec code faux puis bon (correction et annulation),
+largeur 375 px, journal des actions, fiches en anglais. Non essayé : un menu et un ingrédient périmé à l'écran (couverts par
+les tests), impression réelle, application installée.

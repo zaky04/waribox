@@ -10,6 +10,8 @@ export type AuditRefResolver = (kind: AuditRefKind, id: number) => string | unde
 
 const REF_KEYS: Record<string, AuditRefKind> = {
   variantId: "variant",
+  dishVariantId: "variant",
+  serverId: "user",
   parentVariantId: "variant",
   childVariantId: "variant",
   productId: "product",

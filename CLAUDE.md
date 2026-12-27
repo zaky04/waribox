@@ -393,8 +393,20 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   transaction) ; un appareil relié n'a pas les fiches et ne peut pas vendre un plat. **Commandes
   par table** (`restaurant_orders`, une ouverte par table) → `sendToKitchen` (ticket cuisine, lignes nouvelles seulement) →
   `payOrder` = `createSale` + extension `restaurant` qui, dans la transaction de la vente, relit que la commande est ouverte
-  et la clôt. La sortie des ingrédients (crochet de vente) : réserve puis surface, FEFO, jamais bloquante (solde négatif si
-  manque). Boissons/produits
+  et la clôt. La sortie des ingrédients (crochet de vente, `ingredientStock.ts`) : **lots frais d'abord** (réserve puis surface,
+  FEFO), **périmés seulement à défaut** (journal `restaurant_expired_ingredient` + alerte), puis solde négatif : jamais bloquante.
+  `consumeStockFefo` est inchangé pour les autres. Le ticket cuisine signale ce qui manque ou est périmé
+  (`checkIngredients`), la liste des plats marque « stock insuffisant ».
+  **Ce qui est parti en cuisine** : `cancelOrder` exige un **motif** (toujours) et, après envoi, `approve_actions` (la personne,
+  ou un responsable qui saisit son code : `ManagerRequiredError`) ; `correctSentLine` (diminuer / retirer une ligne) a les
+  mêmes contrôles. Les ingrédients de ce qui est abandonné sortent en **perte** `restaurant_cancel` (journal, alerte
+  propriétaire). Une ligne non envoyée se retire librement. Un nouveau chemin qui retire ou réduit une ligne envoyée doit
+  passer par ces contrôles.
+  **Indisponible** (`restaurant_unavailable`, par boutique, tout vendeur) : plus ajoutable à une commande (l'écran Ventes
+  ne le bloque pas). **Serveur** : `restaurant_orders.server_id` (qui ouvre, changeable par tout vendeur), sur le plan et
+  le ticket cuisine. **Menus** (`restaurant_menus`) : une fiche qui peut contenir des plats et des boissons, à prix fixe.
+  **Accompagnements** (`restaurant_dish_options`) : articles du catalogue proposés avec un plat, vendus à **leur** prix
+  (0 = offert), ajoutés comme lignes « avec … » indépendantes (retirer le plat ne les retire pas). Migrations 92 à 94. Boissons/produits
   sans fiche : vente normale depuis le stock de la surface. **Remboursement** : servi = consommé, rien ne revient sauf si la
   ligne demande la remise en stock (`restock`, décochée par défaut pour un plat dans `RefundModal`) ; l'extension de
   remboursement rend alors les ingrédients dans les lots sortis (note de mouvement `dish:<variante>`), au prorata des
@@ -403,7 +415,8 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   réparation), `RefundModal` ne propose pas « Remettre en stock » (`getNothingToRestockVariants`). **Stock bas** : un article sans stock propre n'est jamais « bas » (`getLowStockProducts`, pages Stock et Produits, via
   `getStockExemptVariants` ; avec un `saleId`, ce résolveur répond pour ce qui a été vendu sans sortie de stock). Dans les rapports, le coût d'un plat vendu = ses
   mouvements d'ingrédients au coût des lots sortis (`registerSaleCostSource`, saleExtensions.ts). Limites : le coût affiché
-  sur la fiche reste une estimation au prix d'achat des ingrédients, écritures réservées au Maître.
+  sur la fiche reste une estimation au prix d'achat des ingrédients, écritures réservées au Maître ; pas de menu « au
+  choix » (seulement composition fixe et accompagnements).
   **Sous-fiches** (migration 53, `restaurant_preparations`) : une préparation a un rendement, entre dans d'autres fiches, n'a
   pas de stock ; coût et sorties se développent jusqu'aux matières premières.
   **Plan de salle** (migration 47, `restaurant_tables` : nom + zone par boutique ; `RestaurantFloorService`, `floor.ts`) :

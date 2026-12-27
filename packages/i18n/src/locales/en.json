@@ -791,7 +791,8 @@
       "other": "Other",
       "inventory": "Stock count gap",
       "cutting": "Cutting loss",
-      "rental_damage": "Rental: broken or not returned"
+      "rental_damage": "Rental: broken or not returned",
+      "restaurant_cancel": "Cancelled prepared dish"
     },
     "actionLabels": {
       "create_sale": "Sale recorded",
@@ -1024,7 +1025,13 @@
       "gas_debt_pay_cancel": "Debt payment cancelled",
       "gas_seller_pay": "Seller commission paid",
       "gas_seller_pay_cancel": "Seller commission cancelled",
-      "gas_seller_target": "Seller target set"
+      "gas_seller_target": "Seller target set",
+      "assign_restaurant_server": "Server assigned to a table",
+      "correct_restaurant_order_line": "Kitchen line corrected",
+      "restaurant_dish_available": "Dish available again",
+      "restaurant_dish_unavailable": "Dish marked unavailable",
+      "restaurant_expired_ingredient": "Expired ingredient used",
+      "set_restaurant_dish_options": "Sides of a dish saved"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1364,7 +1371,10 @@
       "wholesaleMinQty": "Wholesale from",
       "target": "Target",
       "officialPrice": "Official price",
-      "pointsReversed": "Points taken back"
+      "pointsReversed": "Points taken back",
+      "dishVariantId": "Dish",
+      "serverId": "Server",
+      "table": "Table"
     },
     "detailValues": {
       "yes": "Yes",
@@ -3085,7 +3095,8 @@
       }
     },
     "kitchenTicket": {
-      "table": "Table {{table}}"
+      "table": "Table {{table}}",
+      "server": "Server: {{name}}"
     },
     "fne": {
       "deliveryFee": "Delivery fee"
@@ -3878,7 +3889,10 @@
       "dayReopened": "Day {{day}} reopened ({{reason}}) — {{who}}.",
       "mobileGap": "Mobile payments: gap of {{difference}} at till closing — {{who}}.",
       "expenseCancelled": "Expense cancelled: {{amount}} ({{category}}) by {{who}}. Reason: {{reason}}",
-      "gasLowStock": "Low stock: {{product}}, {{count}} full for a threshold of {{threshold}} ({{store}})."
+      "gasLowStock": "Low stock: {{product}}, {{count}} full for a threshold of {{threshold}} ({{store}}).",
+      "restaurantCancelled": "Table {{table}}: order in the kitchen cancelled ({{amount}}) by {{who}}. Reason: {{reason}}",
+      "restaurantCorrected": "Table {{table}}: {{product}} changed from {{before}} to {{after}} after it went to the kitchen, by {{who}}. Reason: {{reason}}",
+      "expiredIngredient": "Expired ingredient used: {{product}} ({{quantity}}) — sale cashed by {{who}}."
     },
     "test": "WariBox alert test: if you read this message, automatic sending works.",
     "backupNotRestorable": "WARNING: backup {{file}} was written but the restore test failed ({{reason}}). Do not rely on it; run another backup."
@@ -6244,7 +6258,13 @@
       "preparationIngredients": "Ingredients (for the quantity obtained)",
       "preparationBadge": "Preparation: {{quantity}} {{unit}}",
       "subSheet": "sub-sheet",
-      "costUnit": "Cost per {{unit}}"
+      "costUnit": "Cost per {{unit}}",
+      "menu": "This is a set menu (fixed price)",
+      "menuHint": "A set menu can hold dishes and drinks: when sold, their ingredients and the bottles leave stock.",
+      "menuIngredients": "Contents (for one menu)",
+      "menuBadge": "Set menu",
+      "options": "Sides offered",
+      "optionsHint": "Catalogue items, sold at their own price (price 0 = free)."
     },
     "orders": {
       "title": "Table orders",
@@ -6272,7 +6292,28 @@
       "kitchenTitle": "Kitchen ticket — table {{table}}",
       "print": "Print",
       "printerRequired": "Connect a printer to print.",
-      "paying": "Processing…"
+      "paying": "Processing…",
+      "withDish": "with {{dish}}",
+      "server": "Server",
+      "accompaniments": "Sides",
+      "free": "free",
+      "unavailableTag": "unavailable",
+      "shortTag": "not enough stock",
+      "availability": "Unavailable dishes",
+      "availabilityHint": "Tick what can no longer be served: it can no longer be added to an order.",
+      "correct": "Correct",
+      "correctTitle": "Correct “{{name}}” (already in the kitchen)",
+      "newQuantity": "Quantity to keep (0 = remove)",
+      "cancelTitle": "Cancel the order of table {{table}}",
+      "reason": "Reason",
+      "lossHint": "Dishes sent to the kitchen count as prepared: their ingredients are written off as a loss.",
+      "approver": "Manager",
+      "pin": "Manager code",
+      "noApprover": "No manager has a code: ask one to do it from their own account.",
+      "confirmCancel": "Confirm cancellation",
+      "confirmCorrect": "Confirm correction",
+      "warnExpired": "{{name}}: {{quantity}} {{unit}} of expired stock would be used — check before serving.",
+      "warnMissing": "{{name}}: {{quantity}} {{unit}} missing from stock."
     },
     "errors": {
       "restockUnavailable": "Ingredients cannot be restocked for this sale (collected with an older version). Untick “Restock”.",
@@ -6302,7 +6343,17 @@
       "sharesInvalid": "Invalid number of shares.",
       "yieldInvalid": "The quantity obtained must be greater than zero.",
       "cycle": "Loop: this preparation would end up among its own ingredients.",
-      "preparationUsed": "This preparation is used in other sheets: remove it from those sheets first."
+      "preparationUsed": "This preparation is used in other sheets: remove it from those sheets first.",
+      "menuNotPreparation": "A set menu cannot be a preparation.",
+      "ingredientIsMenu": "A set menu cannot be part of another sheet.",
+      "dishInMenu": "This dish is part of a set menu: remove it from the menu first.",
+      "optionNotOffered": "This side is not offered with this dish.",
+      "unavailable": "{{name}} is marked unavailable.",
+      "serverNotFound": "Server not found.",
+      "reasonRequired": "Enter the reason.",
+      "managerRequired": "A manager must approve: what went to the kitchen cannot be cancelled alone.",
+      "lineNotSent": "This line has not gone to the kitchen yet: just remove it.",
+      "correctionInvalid": "The quantity kept must be lower than the current quantity."
     },
     "floor": {
       "title": "Floor plan",

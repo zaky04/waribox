@@ -43,6 +43,7 @@ export function FloorGrid({
       <strong>{name}</strong>
       <span style={badgeStyle(STATE_BADGE[state])}>{t(`restaurant.floor.state.${state}`)}</span>
       {order && <span>{formatMoney(order.total)}</span>}
+      {order?.serverName && <small style={{ color: "var(--color-text-muted)" }}>{order.serverName}</small>}
     </button>
   );
 
