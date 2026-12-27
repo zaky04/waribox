@@ -1073,7 +1073,11 @@
       "clothing_voucher_issued": "Store credit issued (clothing)",
       "clothing_voucher_used": "Store credit used (clothing)",
       "set_salon_service_products": "Service products changed",
-      "remind_salon_appointment": "Appointment reminder prepared"
+      "remind_salon_appointment": "Appointment reminder prepared",
+      "save_wash_size": "Vehicle size added",
+      "remove_wash_size": "Vehicle size removed",
+      "set_wash_size_price": "Price by size changed",
+      "set_wash_loyalty": "Free wash configured"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -8753,7 +8757,12 @@
       "prepaidRefund": "This vehicle is paid: refund the whole sale first, then cancel.",
       "alreadyPaid": "This vehicle is already paid.",
       "reason": "Enter the reason for cancelling.",
-      "reduceNeedsManager": "Washing has started: only a manager can remove or replace a service."
+      "reduceNeedsManager": "Washing has started: only a manager can remove or replace a service.",
+      "washerTwice": "This washer is already on the vehicle.",
+      "shares": "Enter each washer's share, totalling 100%, or none at all (equal shares).",
+      "sizeExists": "This vehicle size already exists.",
+      "sizeNotFound": "Vehicle size not found.",
+      "freeEvery": "Enter a whole number from 2 to 100, or 0 to stop."
     },
     "queue": {
       "title": "Vehicle queue",
@@ -8788,10 +8797,22 @@
       "cancelReason": "Reason for cancelling",
       "confirmCancel": "Confirm cancellation",
       "back": "Back",
-      "cancelNeedsManager": "Washing started: only a manager can cancel it."
+      "cancelNeedsManager": "Washing started: only a manager can cancel it.",
+      "washers": "Washers",
+      "addWasher": "Add a washer…",
+      "share": "Share (%)",
+      "shareOf": "Share of {{name}} in %",
+      "sharesHint": "Empty shares: the commission is split equally.",
+      "removeWasher": "Remove {{name}}",
+      "size": "Vehicle size",
+      "noSize": "— Not specified —",
+      "freeNow": "This wash is free (loyalty)",
+      "loyalty": "Loyalty: {{paid}} paid wash(es), number {{every}} is free",
+      "freeBadge": "Free: {{amount}}"
     },
     "receipt": {
-      "vehicle": "Vehicle: {{vehicle}}"
+      "vehicle": "Vehicle: {{vehicle}}",
+      "free": "Free wash (loyalty)"
     },
     "report": {
       "title": "Day summary",
@@ -8805,6 +8826,24 @@
       "afterStart": "after washing started",
       "byWasher": "By washer",
       "washerLine": "{{name}}: {{count}} washed, {{amount}} paid"
+    },
+    "sizes": {
+      "title": "Prices by vehicle size",
+      "hint": "Add your sizes (motorbike, saloon, 4×4…), then set their price on each service. Without a price, the service price applies.",
+      "name": "New size",
+      "add": "Add",
+      "remove": "Remove size {{name}}",
+      "confirmRemove": "Remove size \"{{name}}\" and its prices?",
+      "editPrices": "Prices by size",
+      "pricesOf": "Prices of \"{{name}}\"",
+      "priceFor": "Price for {{name}}",
+      "samePrice": "Service price"
+    },
+    "loyalty": {
+      "title": "Free wash",
+      "hint": "Every N paid washes of a vehicle (plate, else customer), the Nth is free: one unit of the most expensive service. Counting starts when you turn it on; the washer keeps their commission.",
+      "every": "Give the Nth wash free (0 = no)",
+      "saved": "Programme saved."
     }
   },
   "volaille": {

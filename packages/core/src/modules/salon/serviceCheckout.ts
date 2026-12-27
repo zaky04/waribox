@@ -15,6 +15,15 @@ import { getSalonServiceVariantIds } from "./SalonService";
 
 // Encaissement de prestations préparées d'avance (rendez-vous du salon, véhicule du lavage) et écriture des commissions.
 
+/** Part d'un employé dans une prestation faite à plusieurs (`share` entre 0 et 1). */
+export interface CommissionShare {
+  staffId: number;
+  share: number;
+}
+
+/** Qui a fait la prestation d'une ligne : une personne, plusieurs, ou personne. */
+export type LineStaff = number | CommissionShare[] | null;
+
 export interface ServiceLineInput {
   variantId: number;
   quantity: number;
@@ -36,17 +45,22 @@ export interface ServiceCheckoutOptions {
   approval?: ApprovalInput;
 }
 
-/** Commissions d'une vente qui vient d'être écrite (dans sa transaction) : un employé ou null par ligne, dans l'ordre. */
-export async function recordSaleCommissions(db: Database, saleId: number, storeId: number, staffByLine: (number | null)[]): Promise<void> {
+/**
+ * Commissions d'une vente qui vient d'être écrite (dans sa transaction) : qui a fait chaque ligne, dans l'ordre.
+ * `extraBase` : ce qui a été offert sur une ligne et compte quand même pour la commission.
+ */
+export async function recordSaleCommissions(db: Database, saleId: number, storeId: number, staffByLine: LineStaff[], extraBase: number[] = []): Promise<void> {
   if (staffByLine.every((s) => s == null)) return;
   const sale = (await db.select().from(schema.sales).where(eq(schema.sales.id, saleId)).get())!;
   const saleLines = await db.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, saleId)).orderBy(asc(schema.saleItems.id));
   const services = new Set(await getSalonServiceVariantIds(db, saleLines.map((l) => l.variantId)));
-  for (const [index, staffId] of staffByLine.entries()) {
+  for (const [index, who] of staffByLine.entries()) {
     const item = saleLines[index];
-    if (staffId == null || !item) continue;
+    if (who == null || !item) continue;
     if (!services.has(item.variantId)) throw new Error(t("salon.errors.notAService"));
-    await recordCommission(db, { sale, item, staff: await getStaffOfStore(db, staffId, storeId) });
+    const shares = typeof who === "number" ? [{ staffId: who, share: 1 }] : who;
+    const staff = await Promise.all(shares.map((s) => getStaffOfStore(db, s.staffId, storeId)));
+    await recordCommission(db, { sale, item, shares: shares.map((s, i) => ({ staff: staff[i]!, share: s.share })), extraBase: extraBase[index] });
   }
 }
 
@@ -58,8 +72,10 @@ export async function sellBookedServices(
   db: Database,
   input: ServiceCheckoutOptions & {
     storeId: number;
-    staffId: number;
+    staffId: number | CommissionShare[];
     booked: ServiceLineInput[];
+    /** Ligne réservée dont une unité est offerte. */
+    freeLine?: number;
     extension: { id: string; data: Record<string, unknown> };
   },
   actingPermissions: PermissionSet,
@@ -94,6 +110,7 @@ export async function sellBookedServices(
       ? (await db.select({ points: schema.customers.loyaltyPoints }).from(schema.customers).where(eq(schema.customers.id, input.customerId)).get())?.points
       : 0,
     loyaltyRatio: settings.loyaltyPointsRatio,
+    freeLine: input.freeLine,
   });
   // Plus de points demandés que possible : on le dit plutôt que d'en échanger moins en silence.
   if ((input.redeemPoints ?? 0) > price.redeemPoints + 1e-9) throw new Error(t("salon.errors.points", { max: price.redeemPoints }));
@@ -117,6 +134,7 @@ export async function sellBookedServices(
       extensions: {
         [input.extension.id]: {
           ...input.extension.data,
+          ...(input.freeLine != null ? { free: { line: input.freeLine, amount: price.freeAmount } } : {}),
           staffByLine: lines.map((_, i) => (i < input.booked.length ? input.staffId : null)),
         },
       },

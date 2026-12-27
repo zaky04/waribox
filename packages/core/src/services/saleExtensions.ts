@@ -288,6 +288,25 @@ export async function getQuantityOfferRules(db: Database, variantIds: number[]):
   return rules;
 }
 
+// Remise accordée par un programme d'un module (lavage offert…) : elle ne demande pas d'approbation. Appelé DANS la
+// transaction de la vente avec les données de l'extension du même module, qui revérifie le droit ; renvoie, ligne par
+// ligne, le montant accordé (jamais plus que la remise de la ligne).
+export type GrantedDiscount = (db: Database, data: unknown, lines: { variantId: number; unitPrice: number; discount?: number }[]) => Promise<number[]>;
+
+const grantedDiscounts = new Map<string, GrantedDiscount>();
+
+export function registerGrantedDiscount(moduleId: string, grant: GrantedDiscount): void {
+  grantedDiscounts.set(moduleId, grant);
+}
+
+export async function getGrantedDiscounts(db: Database, extensions: Record<string, unknown> | undefined, lines: Parameters<GrantedDiscount>[2]): Promise<number[]> {
+  const granted = lines.map(() => 0);
+  for (const [moduleId, data] of Object.entries(extensions ?? {})) {
+    (await grantedDiscounts.get(moduleId)?.(db, data, lines))?.forEach((amount, i) => (granted[i]! += amount));
+  }
+  return granted;
+}
+
 // Argent encaissé AVANT la vente (acompte) : la vente ne l'encaisse pas une seconde fois. `collect` est appelé DANS la
 // transaction de la vente avec les données de l'extension du même module ; il relit et vérifie ce qui a été encaissé
 // (l'écran ne donne jamais le montant). `paidFor` sert à réimprimer le ticket d'une vente déjà enregistrée.

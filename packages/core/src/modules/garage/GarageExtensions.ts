@@ -246,7 +246,7 @@ registerSaleExtension(GARAGE_MODULE_ID, async (ctx) => {
     const staff = await getStaffOfStore(ctx.db, mechanicId, ctx.storeId);
     const sold = (await ctx.db.select().from(schema.sales).where(eq(schema.sales.id, ctx.saleId)).get())!;
     const saleLines = await ctx.db.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, ctx.saleId)).orderBy(asc(schema.saleItems.id));
-    for (const item of saleLines.filter((l) => l.variantId === labor)) await recordCommission(ctx.db, { sale: sold, item, staff });
+    for (const item of saleLines.filter((l) => l.variantId === labor)) await recordCommission(ctx.db, { sale: sold, item, shares: [{ staff, share: 1 }] });
   }
   if (!invoiced && data.cancellation) await writeOffUsedParts(ctx.db, order, data.cancellation.usedParts, ctx.userId);
   await ctx.db

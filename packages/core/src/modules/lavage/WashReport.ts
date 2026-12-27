@@ -49,7 +49,7 @@ export async function getWashDayReport(db: Database, input: { storeId: number; d
       ),
     );
   const paid = await db
-    .select({ saleId: schema.sales.id, total: schema.sales.total, staffId: tickets.staffId })
+    .select({ saleId: schema.sales.id, total: schema.sales.total, ticketId: tickets.id })
     .from(tickets)
     .innerJoin(schema.sales, eq(schema.sales.id, tickets.saleId))
     .where(and(eq(tickets.storeId, input.storeId), gte(schema.sales.createdAt, from), lte(schema.sales.createdAt, to)));
@@ -62,9 +62,18 @@ export async function getWashDayReport(db: Database, input: { storeId: number; d
     db.select({ id: schema.salonStaff.id, name: schema.salonStaff.name }).from(schema.salonStaff),
     db.select({ id: schema.users.id, name: schema.users.fullName }).from(schema.users),
   ]);
+  // Un véhicule à plusieurs laveurs compte pour chacun, et son montant se partage selon leurs parts.
+  const washerRows = await inChunks(
+    rows.map((r) => r.id).concat(paid.map((p) => p.ticketId)),
+    (ids) => db.select().from(schema.washTicketWashers).where(inArray(schema.washTicketWashers.ticketId, ids)),
+  );
+  const sharesOf = (ticketId: number) => {
+    const mine = [...new Map(washerRows.filter((w) => w.ticketId === ticketId).map((w) => [w.staffId, w])).values()];
+    return new Map(mine.map((w) => [w.staffId, w.share == null ? 1 / mine.length : w.share / 100]));
+  };
   const vehicle = (r: (typeof rows)[number]): WashReportVehicle => ({ id: r.id, day: r.day, number: r.number, plate: r.plate, vehicle: r.vehicle });
   const washed = rows.filter((r) => inDay(r.doneAt) && r.status !== "cancelled");
-  const washerIds = [...new Set([...washed, ...net].map((x) => x.staffId).filter((id): id is number => id != null))];
+  const washerIds = [...new Set([...washed.map((w) => w.id), ...net.map((p) => p.ticketId)].flatMap((id) => [...sharesOf(id).keys()]))];
   return {
     entered: rows.filter((r) => inDay(r.createdAt)).length,
     washed: washed.length,
@@ -77,8 +86,8 @@ export async function getWashDayReport(db: Database, input: { storeId: number; d
     byWasher: washerIds.map((staffId) => ({
       staffId,
       name: staff.find((s) => s.id === staffId)?.name ?? `#${staffId}`,
-      washed: washed.filter((w) => w.staffId === staffId).length,
-      paidAmount: net.filter((p) => p.staffId === staffId).reduce((s, p) => s + p.amount, 0),
+      washed: washed.filter((w) => sharesOf(w.id).has(staffId)).length,
+      paidAmount: net.reduce((s, p) => s + p.amount * (sharesOf(p.ticketId).get(staffId) ?? 0), 0),
     })),
   };
 }

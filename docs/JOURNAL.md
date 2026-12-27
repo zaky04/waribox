@@ -6177,3 +6177,23 @@ marge d'une coloration ignorait la teinture) et rien ne permettait de rappeler u
 - Les migrations 89 à 133 sont réservées à d'autres branches (`integrity.test.ts`).
 - Non fait : pas de consommation variable à l'encaissement (quantité fixe par prestation), pas d'alerte avant vente quand
   un produit manque, rappel non automatique, et les ventes d'avant la fiche gardent un coût sans produits.
+
+## 2026-12-26 — Lavage auto : plusieurs laveurs, tarifs par gabarit, Nᵉ lavage offert
+
+Les trois manques de l'audit métier, vérifiés dans le code : un seul `staff_id` par ticket, un seul prix par prestation,
+aucune fidélité.
+
+- **Laveurs** (migration 137) : partage égal ou parts saisies (100 % au total) ; chacun son taux sur sa part.
+  `recordCommission` (salon) prend désormais une liste de laveurs ; le salon passe une part unique, sans changement.
+- **Gabarits** (migration 138) : chaque tarif est une variante de la prestation, pour que caisse, contrôle des prix,
+  commissions, marges et remboursements marchent sans code propre.
+- **Fidélité** (migration 139) : compte recalculé, jamais stocké ; point de départ = dernier numéro de vente à
+  l'activation (l'horodatage à la seconde comptait des lavages antérieurs).
+- Choix à confirmer par le commerçant : le laveur garde sa commission sur un lavage offert ; c'est la prestation la plus
+  chère qui est offerte.
+
+Vérifié : `WashExtensions.test.ts` (12 tests) ; par mutation, retirer le partage, le tarif par gabarit ou la fidélité fait
+échouer 4, 6 et 2 tests. Navigateur sur base neuve : tarifs, partage 60/40, lavage offert encaissé à 0, commissions,
+français et anglais, largeur téléphone. Non essayé : application installée, impression sur une vraie imprimante.
+Non fait : l'écran Ventes ne propose que le prix de base et n'offre pas le lavage ; pas d'écran pour suivre le compteur d'un
+véhicule hors de la file.

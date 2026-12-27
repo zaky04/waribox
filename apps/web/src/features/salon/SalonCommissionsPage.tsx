@@ -265,7 +265,7 @@ export function SalonCommissionsPage() {
                         {line.name}
                         {line.isRefund && <span style={{ color: "var(--color-warning)" }}> ({t("salon.commissions.refund")})</span>}
                       </td>
-                      <td style={tdStyle}>{line.quantity}</td>
+                      <td style={tdStyle}>{Number(line.quantity.toFixed(2))}</td>
                       <td style={tdStyle}>{formatMoney(line.baseAmount)}</td>
                       <td style={tdStyle}>{formatMoney(line.commission)}</td>
                     </tr>
