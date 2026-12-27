@@ -14,3 +14,5 @@ export * from "./bakeryOrderTicket";
 export * from "./repairTicket";
 export * from "./pickupSlip";
 export * from "./coutureOrderTicket";
+export * from "./deliveryRoute";
+export * from "./emptiesSheet";

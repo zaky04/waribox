@@ -1,15 +1,15 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, eq, gte, lte } from "drizzle-orm";
 import { roundMoney } from "../../domain/money";
 import { isRelayDevice } from "../../domain/relayGuard";
 import { logAction } from "../../services/AuditService";
 import { registerCashCloseExtension } from "../../services/CashSessionService";
+import { isReceived, listMobileMovements } from "./GasMobileAccounts";
 import { MOBILE_OPERATORS, type MobileOperatorId } from "./GasTreasuryService";
 
 // Clôture de caisse au dépôt de gaz : en plus des espèces, on saisit le total reçu par opérateur mobile sur le compte
-// marchand depuis l'ouverture (comparé aux ventes, sans bloquer) et, si on veut, le détail des billets.
+// marchand depuis l'ouverture (comparé à tout l’argent reçu, sans bloquer) et, si on veut, le détail des billets.
 
 export interface GasCashCloseData {
   mobile: Record<MobileOperatorId, number>;
@@ -39,13 +39,10 @@ registerCashCloseExtension("gaz", async ({ db, session, data }) => {
     }
   }
 
-  const m = schema.gasMobilePayments;
   const storeId = session.storeId ?? 1;
-  const rows = await db
-    .select({ operator: m.operator, amount: m.amount })
-    .from(m)
-    .where(and(eq(m.storeId, storeId), gte(m.createdAt, session.openedAt), lte(m.createdAt, session.closedAt!)));
-  const expected = (op: MobileOperatorId) => roundMoney(rows.filter((r) => r.operator === op).reduce((sum, r) => sum + r.amount, 0));
+  // Tout ce qui est arrivé sur le compte marchand depuis l'ouverture : ventes, consignes, dettes de clients.
+  const received = (await listMobileMovements(db, storeId)).filter((m) => isReceived(m) && m.createdAt >= session.openedAt && m.createdAt <= session.closedAt!);
+  const expected = (op: MobileOperatorId) => roundMoney(received.filter((r) => r.operator === op).reduce((sum, r) => sum + r.amount, 0));
   const lines = MOBILE_OPERATORS.map((op) => ({ operator: op, expected: expected(op), counted: roundMoney(input.mobile[op]) }));
   const [wave, orange, mtn] = lines as [(typeof lines)[number], (typeof lines)[number], (typeof lines)[number]];
 

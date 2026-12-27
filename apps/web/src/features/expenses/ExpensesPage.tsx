@@ -17,6 +17,7 @@ import {
 import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { FilterBar } from "../../components/FilterBar";
 import {
@@ -70,6 +71,7 @@ export function ExpensesPage() {
   const [amount, setAmount] = useState("");
   const [expenseDate, setExpenseDate] = useState(isoDate(new Date()));
   const [paymentMethod, setPaymentMethod] = useState("cash");
+  const [mobileChannel, setMobileChannel] = useState(NO_MOBILE_CHANNEL);
   const [note, setNote] = useState("");
   // Dépôt de gaz : photo du justificatif (prise à l'appareil), exigée au-dessus du seuil réglé dans Trésorerie.
   const [receipt, setReceipt] = useState("");
@@ -109,6 +111,7 @@ export function ExpensesPage() {
     setAmount("");
     setExpenseDate(isoDate(new Date()));
     setPaymentMethod("cash");
+    setMobileChannel(NO_MOBILE_CHANNEL);
     setNote("");
     setReceipt("");
     setShowForm(false);
@@ -125,6 +128,7 @@ export function ExpensesPage() {
     setAmount(String(expense.amount));
     setExpenseDate(expense.expenseDate);
     setPaymentMethod(expense.paymentMethod ?? "cash");
+    setMobileChannel(NO_MOBILE_CHANNEL);
     setNote(expense.note ?? "");
     setShowForm(true);
   };
@@ -150,6 +154,7 @@ export function ExpensesPage() {
             amount: value,
             expenseDate,
             paymentMethod,
+            mobile: toMobileChannel(paymentMethod, mobileChannel),
             note: note.trim() || undefined,
             userId: user?.id,
             approval: a,
@@ -162,6 +167,7 @@ export function ExpensesPage() {
             amount: value,
             expenseDate,
             paymentMethod,
+            mobile: toMobileChannel(paymentMethod, mobileChannel),
             note: note.trim() || undefined,
             receiptImage: receipt || undefined,
             userId: user?.id,
@@ -269,6 +275,7 @@ export function ExpensesPage() {
                 </option>
               ))}
             </select>
+            <MobileAccountField method={paymentMethod} value={mobileChannel} onChange={setMobileChannel} optional={editingId != null} />
           </label>
           <label>
             {t("expenses.note")}

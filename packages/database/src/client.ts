@@ -2194,6 +2194,111 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_grossiste_tour_repayments_tour ON grossiste_tour_repayments(tour_id)",
     ],
   },
+  {
+    // Gaz : comptes mobiles (Wave, Orange Money, MTN) avec un solde. Le compte de chaque paiement mobile, le solde
+    // constaté par une personne (point de départ) et les passages entre un compte mobile et le tiroir.
+    id: 98,
+    statements: [
+      `CREATE TABLE gas_mobile_channels (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source TEXT NOT NULL,
+        source_id INTEGER NOT NULL,
+        operator TEXT NOT NULL,
+        reference TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(source, source_id)
+      )`,
+      `CREATE TABLE gas_mobile_balances (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        operator TEXT NOT NULL,
+        amount REAL NOT NULL,
+        computed REAL NOT NULL,
+        after_payment_id INTEGER NOT NULL,
+        after_repayment_id INTEGER NOT NULL,
+        after_debt_payment_id INTEGER NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE gas_mobile_transfers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        store_id INTEGER NOT NULL,
+        operator TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        amount REAL NOT NULL,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT,
+        cancel_reason TEXT,
+        cancelled_by INTEGER
+      )`,
+    ],
+  },
+  {
+    // Gaz : couleur de reconnaissance d'une marque, sur les tuiles de vente.
+    id: 99,
+    statements: [`ALTER TABLE gas_profiles ADD COLUMN color TEXT`],
+  },
+  {
+    // Gaz, clients : prix de gros par modèle, prix négociés, relances avec date promise.
+    id: 100,
+    statements: [
+      `ALTER TABLE gas_profiles ADD COLUMN wholesale_price REAL NOT NULL DEFAULT 0`,
+      `ALTER TABLE gas_profiles ADD COLUMN wholesale_min_qty INTEGER NOT NULL DEFAULT 0`,
+      `CREATE TABLE gas_customer_prices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL,
+        product_id INTEGER NOT NULL,
+        price REAL NOT NULL,
+        updated_by INTEGER,
+        UNIQUE(customer_id, product_id)
+      )`,
+      `CREATE TABLE gas_customer_reminders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL,
+        channel TEXT NOT NULL,
+        promised_date TEXT,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_customer_reminders_customer ON gas_customer_reminders(customer_id)",
+    ],
+  },
+  {
+    // Gaz, livraisons : acompte à la commande. Numéro au-delà de ceux des branches des autres métiers.
+    id: 140,
+    statements: [
+      `ALTER TABLE gas_deliveries ADD COLUMN advance REAL NOT NULL DEFAULT 0`,
+      `ALTER TABLE gas_deliveries ADD COLUMN advance_method TEXT`,
+    ],
+  },
+  {
+    // Gaz, pilotage : prix officiel, objectifs et commissions des vendeurs, dettes saisies à la main.
+    id: 141,
+    statements: [
+      `ALTER TABLE gas_profiles ADD COLUMN official_price REAL NOT NULL DEFAULT 0`,
+      `CREATE TABLE gas_seller_targets (user_id INTEGER PRIMARY KEY, monthly_target REAL NOT NULL DEFAULT 0, rate REAL NOT NULL DEFAULT 0)`,
+      `CREATE TABLE gas_seller_payouts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, store_id INTEGER NOT NULL, user_id INTEGER NOT NULL, period TEXT NOT NULL,
+        amount REAL NOT NULL, method TEXT NOT NULL, expense_id INTEGER NOT NULL, created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, cancelled_at TEXT, cancel_reason TEXT, cancelled_by INTEGER
+      )`,
+      `CREATE TABLE gas_manual_debts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, store_id INTEGER NOT NULL, party TEXT NOT NULL, motive TEXT NOT NULL,
+        category TEXT NOT NULL, amount REAL NOT NULL, due_date TEXT, created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, cancelled_at TEXT, cancel_reason TEXT
+      )`,
+      `CREATE TABLE gas_manual_debt_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, debt_id INTEGER NOT NULL, amount REAL NOT NULL, method TEXT NOT NULL,
+        expense_id INTEGER NOT NULL, created_by INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        cancelled_at TEXT, cancel_reason TEXT
+      )`,
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

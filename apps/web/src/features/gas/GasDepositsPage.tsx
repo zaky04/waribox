@@ -12,6 +12,7 @@ import {
 } from "@gestion-boutique/core";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { formatDateTime } from "../../lib/dateTime";
 import { cardStyle, inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
@@ -39,6 +40,7 @@ export function GasDepositsPage() {
   const [unitDeposit, setUnitDeposit] = useState<Map<number, number>>(new Map());
   const [loanAction, setLoanAction] = useState<LoanAction | null>(null);
   const [method, setMethod] = useState<GasDepositMethod>("cash");
+  const [mobileChannel, setMobileChannel] = useState(NO_MOBILE_CHANNEL);
   const { session, open } = useCashSession(currentStoreId);
 
   const refresh = useCallback(async () => {
@@ -85,7 +87,7 @@ export function GasDepositsPage() {
         await returnLoanedBottles(db, input, user.permissions);
         setNotice(t("gas.deposits.loanReturned", { customer: row.customerName }));
       } else {
-        const { depositAmount } = await payLoanedBottles(db, { ...input, method }, user.permissions);
+        const { depositAmount } = await payLoanedBottles(db, { ...input, method, mobile: toMobileChannel(method, mobileChannel) }, user.permissions);
         setNotice(t("gas.deposits.loanPaid", { customer: row.customerName, amount: depositAmount }));
       }
       setLoanAction(null);
@@ -215,6 +217,7 @@ export function GasDepositsPage() {
                 <option value="mobile_money">{t("gas.sale.mobileMoney")}</option>
                 <option value="card">{t("gas.sale.card")}</option>
               </select>
+              <MobileAccountField method={method} value={mobileChannel} onChange={setMobileChannel} />
               <small style={{ color: "var(--color-text-muted)" }}>{t("gas.deposits.loanPayHint", { amount: (unitDeposit.get(loanAction.row.productId) ?? 0) * (Number(qty) || 0) })}</small>
             </>
           )}

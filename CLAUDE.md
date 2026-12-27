@@ -791,8 +791,21 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (`recordMobilePaymentInTx`, table `gas_mobile_payments`, une ligne par vente) : sans cela toute la vente est refusée. La
   colonne `payments.method` reste `mobile_money` (aucun changement du cœur, rien dans la synchro) ; `SaleExtensionContext`
   reçoit `amountPaid` et `SalePanelProps` le mode de paiement. Livraison payée en mobile : `completeDelivery({ mobile })`
-  (saisie par fenêtres de dialogue). `getMobileTotals` = total attendu et références par opérateur, à pointer sur le téléphone
-  marchand. **Coffre / banque** (`gas_vault_movements`, droit `approve_actions`, Maître seulement) : un versement sort des
+  (saisie par fenêtres de dialogue). `getMobileTotals` = argent REÇU par opérateur (ventes consigne comprise, consignes, dettes de clients),
+  à pointer sur le téléphone marchand. **Comptes mobiles** ([GasMobileAccounts.ts](packages/core/src/modules/gas/GasMobileAccounts.ts), migration 98) : Wave /
+  Orange Money / MTN ont un **solde calculé** (dernier solde constaté sur le téléphone + paiements `mobile_money`
+  d'après : table `payments`, `credit_repayments`, `supplier_debt_payments`) ; seul le COMPTE de chaque paiement est noté
+  (`gas_mobile_channels` ; une vente suit sa ligne `gas_mobile_payments`, une annulation suit l'écriture d'origine).
+  Point d'extension neutre `recordPaymentChannel` ([paymentChannels.ts](packages/core/src/services/paymentChannels.ts)),
+  appelé DANS la transaction par les services qui encaissent ou paient : au dépôt de gaz un paiement mobile sans compte est
+  refusé (hors rejeu d'un appareil relié). **Toute nouvelle écriture `mobile_money` doit l'appeler**, et l'écran offrir
+  `MobileAccountField` (comptes déclarés par `mobileAccounts` dans le registre web) ; sinon le paiement apparaît « sans
+  compte » dans Trésorerie (attribuable une fois). Retrait vers la caisse / dépôt depuis la caisse (`gas_mobile_transfers`,
+  lignes `gas_mobile_to_cash` / `_from_cash`, ni recette ni charge, annulation avec motif). Soldes au tableau de bord et
+  dans Trésorerie (droit `approve_actions`). Un solde peut devenir négatif (affiché en rouge, rien n'est bloqué).
+  **Clôture de caisse** : le total attendu par opérateur vient des mêmes mouvements reçus.
+  **Vides entre boutiques** (`transferEmpties`, page Bouteilles) : `transfer_out` / `transfer_in`, sans transit ni PIN.
+  **Coffre / banque** (`gas_vault_movements`, droit `approve_actions`, Maître seulement) : un versement sort des
   espèces du tiroir sans être une charge (paiements miroir `gas_vault_in` / `gas_vault_out`, `drawer` ±1, `cashFlow: none` : la
   trésorerie reste la même, donc pas de ligne de bilan à part) ; retrait plafonné au solde ; **annuler ne supprime rien** (motif,
   ligne miroir inverse datée du jour, refusé si un retrait a repris une partie). **Justificatif des dépenses** : `expenses.receipt_image`
@@ -800,8 +813,7 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   `business_settings.gas_expense_photo_threshold` (réglé dans Trésorerie, 0 = jamais) un dépôt de gaz refuse la dépense sans photo
   (`createExpense` seulement : les versements de commission en sont dispensés). Le plafond de caisse reste celui des
   **approbations existantes** (seuil + PIN ou validation ultérieure) : pas d'OTP à distance. Limites : la photo reste sur
-  l'appareil (non répliquée), l'appareil photo n'est imposé que sur téléphone (`capture`), la consigne et le remboursement payés
-  en mobile n'ont pas d'opérateur, pas de rattachement de la dépense à un véhicule.
+  l'appareil (non répliquée), l'appareil photo n'est imposé que sur téléphone (`capture`), pas de rattachement de la dépense à un véhicule.
   **Paie** ([GasPayrollService.ts](packages/core/src/modules/gas/GasPayrollService.ts), onglet « Paie », droit **`manage_payroll`**
   — Admin et Propriétaire seulement par défaut —, Maître seulement, migration 75, tables hors instantané) : employés
   (`gas_payroll_staff`, pas forcément des comptes : `user_id` ne sert qu'à lire les commissions de livraison), **avance** = sortie
@@ -818,11 +830,12 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   la marge brute du mois (`getTwoCashView`), rien n'est bloqué. Audit : ids et période seulement, jamais de nom ni de montant.
   Limites : pas de cotisations sociales (CNPS) calculées, pas de fiche imprimable, pas de congés ni d'heures, Maître seulement.
   **Contrôle de l'argent** (migration 83) : la **validation du contrôle du jour** (Audits) verrouille les dépenses de cette
-  date ; `reopenGasDay` (droit `reopen_closed_day`, Admin et Propriétaire, motif, alerte) la rouvre, et on la revalide
+  date **et, pour le jour même, les ventes et remboursements de la boutique** (crochet de vente et extension de
+  remboursement du gaz) ; `reopenGasDay` (droit `reopen_closed_day`, Admin et Propriétaire, motif, alerte) la rouvre, et on la revalide
   ensuite. **Restreindre le Gérant** (Paramètres, `GasManagerRights.ts`) : retire prix, inventaire et suppression de dépense,
   sur clic seulement. **Clôture de caisse** (`GasCashClosing.ts`, point d'extension neutre `registerCashCloseExtension`,
-  dans la transaction de clôture) : totaux Wave / Orange Money / MTN obligatoires (comparés aux ventes mobiles de la
-  boutique depuis l'ouverture, sans bloquer, alerte `gas_mobile_gap`), détail des billets facultatif mais égal au montant
+  dans la transaction de clôture) : totaux Wave / Orange Money / MTN obligatoires (comparés à tout l’argent mobile reçu (ventes, consignes, dettes de clients) de la
+  boutique depuis l’ouverture, sans bloquer, alerte `gas_mobile_gap`), détail des billets facultatif mais égal au montant
   compté ; table `gas_cash_closings`. Alertes au propriétaire : dépense annulée (avec motif), ou modifiée en montant ou
   en date (pas un changement de mode de paiement seul). **Carburant** : catégorie proposée au dépôt de gaz
   (`getExpenseCategories`), stockée « Carburant », affichée traduite. **Stock bas** (`GasStockAlerts.ts`, appelé par
@@ -851,6 +864,44 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   manque) devient aussi une alerte (`eventAlertFromAudit`). Limites : tables hors instantané (Maître seulement), ventes
   des 30 jours sans retrancher les remboursements, rapprochement des références mobiles = pointage humain avant validation, pas
   de rattachement des dépenses à un véhicule (carburant = tout le dépôt), pas d'envoi automatique au client ni aux gérants.
+
+  **Prise en main (lot 1 inspiré de l'application GazPro de l'utilisateur, migration 99)** : l'écran Vente gaz est en
+  **tuiles** (couleur de marque `gas_profiles.color`, réglable page Bouteilles, sinon tirée du nom) avec un **panier**
+  à plusieurs modèles et la monnaie à rendre dessinée ([ChangeIcons](apps/web/src/components/ChangeIcons.tsx)).
+  `buildGasCart` ([GasCart.ts](packages/core/src/modules/gas/GasCart.ts), pur) fait du panier les articles et la saisie
+  `extensions.gaz` (une entrée par variante ; un troc se vend seul sur son modèle). La réception met par défaut le gaz
+  **au rayon** (`transferStock` après l'achat). Le registre web déclare les **tuiles d'accueil** (`shortcuts`) et le groupe de
+  menu d'un onglet (`group` : « Au quotidien », finances). GazPro est à `D:\myApps\Gestion de magasin de gaz` (lecture seule) ;
+  lots suivants prévus : prix négocié et gros, relances suivies ; acompte, feuille de route, quartiers ; objectifs des
+  vendeurs, résultats comparés, dettes saisies à la main, recherche, bon des vides, prix officiel.
+
+  **Clients (lot 2 GazPro, migration 100)** : prix d'une bouteille = **prix convenu avec le client** (`gas_customer_prices`),
+  sinon **gros** (`gas_profiles.wholesale_price`, dès `wholesale_min_qty` bouteilles du modèle, ou sans minimum pour un
+  client professionnel ; 0 = aucun), sinon catalogue (`gasUnitPrice`, pur, partagé par le panier, la livraison et le crochet de
+  vente ; `registerPriceRule("gaz")` évite l'accord d'un responsable). Fixer ces prix exige `edit_product_prices`. Page
+  « Relances et prix » (`manage_credits`, Maître seulement) : dettes en cours et consignes de plus de 60 jours
+  (`OLD_DEPOSIT_DAYS`, les retours soldent les plus anciennes), relance notée avec date promise (`gas_customer_reminders`),
+  message WhatsApp préparé (rien n'est envoyé seul). Limites : l'écran Ventes, la caisse simplifiée et les devis ne
+  proposent pas ces prix d'eux-mêmes ; pas d'approbation au-delà d'un seuil pour un prix convenu.
+
+  **Livraisons (lot 3 GazPro, migration 140)** : **acompte à la commande** (`gas_deliveries.advance` / `advance_method`, au plus
+  gaz + frais, jamais la consigne) = paiement `gas_delivery_advance` (tiroir, trésorerie, pas du chiffre d'affaires, dette au
+  bilan, journal, dossier comptable ; `GasDeliveryAdvance.ts`) ; la vente de livraison le déduit par `registerSalePrepayment("gaz")`,
+  le livreur n'encaisse que le reste ; annulation ou échec le rend par le même moyen (`manage_refunds`, plafond de
+  remboursement). Commandes en attente **regroupées par quartier** (`area`, repris de la dernière commande du client) et
+  **feuille de route** A4 ([deliveryRoute.ts](packages/printer/src/deliveryRoute.ts), par livreur) avec le montant à encaisser
+  (`getDeliveryAmounts`, aux prix du jour). Limites : acompte non modifiable (annuler et ressaisir), pas d'acompte conservé ; la
+  demande d'approbation d'un remboursement n'a pas de saisie de PIN sur cet écran (refus).
+
+  **Pilotage (lot 4 GazPro, migration 141)** : page **Vendeurs** (`manage_payroll`, `GasSellers.ts`) : objectif mensuel et
+  commission en % des ventes du mois du vendeur (remboursements déduits, livraisons exclues), calculée à la lecture, charge au
+  versement seulement (dépense « Salaires » verrouillée, annulable). **Dettes diverses** (`manage_expenses`, `GasManualDebts.ts`) :
+  charge comptée à la saisie (`registerAccruedCharges`, compte 408 **non validé par un comptable**), dette au bilan, chaque
+  paiement = dépense qui la solde ; rien n'est supprimé. **Résultats** (`view_reports`, `GasResults.ts`, lecture : six mois, seuil
+  d'équilibre = charges fixes, et salaires avec `manage_payroll`, ÷ taux de marge des 3 derniers mois). **Recherche** (`GasSearch.ts`,
+  chaque famille sous le droit de son écran). **Bon des vides** (page Bouteilles, PDF sans mouvement). **Prix officiel**
+  (`gas_profiles.official_price`) : l'écran Vente gaz avertit au-dessus, rien n'est bloqué. Limites : Maître seulement, pas de
+  prêts ni d'argent emprunté dans les dettes, l'alerte de prix officiel ne vaut que sur l'écran Vente gaz.
 
 ## Environnement de dev (spécifique à cette machine)
 

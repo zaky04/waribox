@@ -13,6 +13,7 @@ import {
 import { schema } from "@gestion-boutique/database";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
 import { useDatabase } from "../../app/DatabaseProvider";
 import {
   badgeStyle,
@@ -60,6 +61,7 @@ export function DebtsPage() {
   const [historyId, setHistoryId] = useState<number | null>(null);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<DebtPaymentMethod>("cash");
+  const [mobileChannel, setMobileChannel] = useState(NO_MOBILE_CHANNEL);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -127,7 +129,7 @@ export function DebtsPage() {
 
     setSaving(true);
     try {
-      await approval.run((a) => recordDebtPayment(db, { debtId: debt.id, amount: value, method, userId: user.id, approval: a }, user.permissions));
+      await approval.run((a) => recordDebtPayment(db, { debtId: debt.id, amount: value, method, mobile: toMobileChannel(method, mobileChannel), userId: user.id, approval: a }, user.permissions));
       setPayingId(null);
       setAmount("");
       await refresh();
@@ -224,6 +226,7 @@ export function DebtsPage() {
                             </option>
                           ))}
                         </select>
+                        <MobileAccountField method={method} value={mobileChannel} onChange={setMobileChannel} />
                         <button
                           style={{ ...primaryButtonStyle, padding: "6px 12px", fontSize: 14 }}
                           onClick={() => handleSubmit(debt)}

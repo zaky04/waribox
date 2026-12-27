@@ -53,7 +53,8 @@
       "sales": "Vente",
       "relations": "Relations",
       "finance": "Finances",
-      "system": "Système"
+      "system": "Système",
+      "daily": "Au quotidien"
     },
     "appearance": "Apparence",
     "advanced": "Configuration avancée",
@@ -205,7 +206,7 @@
       "alertHint": "Cet écart dépasse le seuil : il est signalé au responsable dans « Contrôles ».",
       "dismiss": "OK",
       "error": "La clôture a échoué.",
-      "summaryLine": "saisi {{counted}} · ventes {{expected}}"
+      "summaryLine": "saisi {{counted}} · reçu selon l’application {{expected}}"
     },
     "paymentMethods": {
       "cash": "Espèces",
@@ -1007,7 +1008,22 @@
       "upsert_gas_profile": "Fiche bouteille de gaz enregistrée",
       "wash_ticket_status": "Statut d'un véhicule changé",
       "wash_ticket_update": "Prestations ou laveur d'un véhicule modifiés",
-      "grossiste_tour_repayment": "Dette encaissée en tournée"
+      "grossiste_tour_repayment": "Dette encaissée en tournée",
+      "gas_mobile_assign": "Compte mobile attribué à un paiement",
+      "gas_mobile_balance": "Solde d'un compte mobile constaté",
+      "gas_mobile_transfer": "Passage entre compte mobile et caisse",
+      "gas_mobile_transfer_cancel": "Passage compte mobile / caisse annulé",
+      "gas_transfer_empties": "Vides transférées entre boutiques",
+      "gas_customer_price": "Prix négocié avec un client",
+      "gas_customer_price_remove": "Prix négocié retiré",
+      "gas_customer_reminder": "Relance d'un client",
+      "gas_debt_cancel": "Dette annulée",
+      "gas_debt_create": "Dette saisie",
+      "gas_debt_pay": "Dette payée",
+      "gas_debt_pay_cancel": "Paiement de dette annulé",
+      "gas_seller_pay": "Commission vendeur versée",
+      "gas_seller_pay_cancel": "Commission vendeur annulée",
+      "gas_seller_target": "Objectif vendeur réglé"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1338,7 +1354,15 @@
       "warrantyMonths": "Garantie (mois)",
       "writtenOffCost": "Coût passé en perte",
       "yieldQuantity": "Rendement",
-      "zone": "Zone"
+      "zone": "Zone",
+      "fromStoreId": "Boutique de départ",
+      "toStoreId": "Boutique d'arrivée",
+      "color": "Couleur",
+      "channel": "Moyen",
+      "wholesalePrice": "Prix de gros",
+      "wholesaleMinQty": "Gros à partir de",
+      "target": "Objectif",
+      "officialPrice": "Prix officiel"
     },
     "detailValues": {
       "yes": "Oui",
@@ -1425,7 +1449,12 @@
       "feed": "Aliment",
       "care": "Soins",
       "broiler": "Poulets de chair",
-      "layer": "Pondeuses"
+      "layer": "Pondeuses",
+      "wave": "Wave",
+      "orange": "Orange Money",
+      "mtn": "MTN MoMo",
+      "to_cash": "Vers la caisse",
+      "from_cash": "Depuis la caisse"
     }
   },
   "pharmacy": {
@@ -3065,6 +3094,23 @@
       "deposit": "Acompte du {{date}} : {{amount}}",
       "balance": "Reste à payer : {{amount}}",
       "keep": "Reçu à présenter au retrait."
+    },
+    "route": {
+      "title": "Feuille de route du {{date}}",
+      "driver": "Livreur : {{name}}",
+      "total": "{{count}} arrêt(s), {{amount}} à encaisser",
+      "noArea": "Sans quartier",
+      "collect": "À encaisser : {{amount}}",
+      "advance": "acompte déjà versé : {{amount}}"
+    },
+    "empties": {
+      "title": "Bon des bouteilles vides, {{date}}",
+      "supplier": "Fournisseur : {{name}}",
+      "model": "Bouteille",
+      "quantity": "Quantité",
+      "total": "Total",
+      "given": "Remis par :",
+      "received": "Reçu par :"
     }
   },
   "roles": {
@@ -5237,7 +5283,7 @@
       "vaultNotFound": "Versement introuvable ou déjà annulé.",
       "thresholdInvalid": "Le seuil doit être un montant positif ou nul.",
       "receiptRequired": "Photo du justificatif obligatoire au-dessus de {{amount}}.",
-      "periodInvalid": "Période invalide (format AAAA-MM).",
+      "periodInvalid": "Mois invalide.",
       "periodFuture": "On ne paie pas un mois qui n'a pas commencé.",
       "periodPaid": "La fiche de ce mois est déjà payée pour cet employé : annulez-la d'abord pour modifier avances, primes ou retenues.",
       "payrollMethod": "Choisissez le mode de paiement (espèces, mobile money ou carte).",
@@ -5246,7 +5292,7 @@
       "staffName": "Indiquez le nom de l'employé.",
       "salaryInvalid": "Le salaire de base doit être un nombre positif ou nul.",
       "percentInvalid": "Le pourcentage doit être compris entre 0 et 100.",
-      "advanceTooHigh": "Avance impossible : elle dépasserait le salaire et les primes du mois (reste possible : {{left}}).",
+      "advanceTooHigh": "L'acompte dépasse le prix du gaz et des frais de cette commande.",
       "advanceOverCap": "Cette avance dépasse {{percent}} % du salaire de base : un responsable doit la saisir ou l'approuver.",
       "advanceNotFound": "Avance introuvable.",
       "bonusNotFound": "Prime introuvable.",
@@ -5263,11 +5309,23 @@
       "auditNoteRequired": "Ce contrôle porte des écarts : indiquez la note (perte acceptée, retenue décidée, explication).",
       "auditAlreadySigned": "Ce contrôle est déjà validé.",
       "loanNone": "Ce client ne doit plus de bouteilles de ce modèle.",
-      "dayLocked": "La journée du {{day}} est validée : ses dépenses sont verrouillées. Le propriétaire peut la rouvrir dans Audits.",
+      "dayLocked": "La journée du {{day}} est validée : plus de vente, de remboursement ni de dépense à cette date. Le propriétaire peut la rouvrir dans Audits.",
       "reopenReasonRequired": "Indiquez pourquoi vous rouvrez la journée.",
       "dayNotLocked": "Cette journée n'est pas verrouillée.",
       "mobileTotalsRequired": "Saisissez le total reçu pour chaque opérateur mobile (0 si rien).",
-      "denominationsMismatch": "Le détail des billets ne correspond pas au montant compté."
+      "denominationsMismatch": "Le détail des billets ne correspond pas au montant compté.",
+      "mobileNoteRequired": "Le solde saisi diffère du solde calculé : expliquez l'écart.",
+      "mobileAlreadyAssigned": "Ce paiement a déjà un compte mobile.",
+      "mobileTransferNotFound": "Passage introuvable ou déjà annulé.",
+      "sameStore": "Choisissez deux boutiques différentes.",
+      "colorInvalid": "Couleur invalide.",
+      "trocAlone": "Un troc se vend seul pour ce modèle : une seule marque rendue, sans autre ligne du même modèle. Faites deux ventes.",
+      "priceInvalid": "Prix invalide.",
+      "channelInvalid": "Moyen de relance inconnu.",
+      "promisePast": "La date promise est déjà passée.",
+      "debtIncomplete": "Indiquez la personne et le motif.",
+      "debtNotFound": "Dette introuvable.",
+      "debtHasPayments": "Annulez d'abord ses paiements."
     },
     "nav": {
       "stock": "Bouteilles",
@@ -5279,7 +5337,12 @@
       "tours": "Tournées",
       "treasury": "Trésorerie",
       "payroll": "Paie",
-      "audit": "Audits"
+      "audit": "Audits",
+      "clients": "Relances et prix",
+      "search": "Recherche",
+      "sellers": "Vendeurs",
+      "results": "Résultats",
+      "debts": "Dettes diverses"
     },
     "common": {
       "close": "Fermer",
@@ -5332,7 +5395,16 @@
       "trocNet": "Solde troc",
       "trocSurcharge": "Supplément de troc (quand le client rend une vide de ce modèle)",
       "trocRefused": "Refuser ses vides au troc",
-      "trocHint": "Solde troc : vides de ce modèle reçues en troc, moins les pleines de ce modèle vendues contre une autre marque."
+      "trocHint": "Solde troc : vides de ce modèle reçues en troc, moins les pleines de ce modèle vendues contre une autre marque.",
+      "transfer": "Transférer des vides",
+      "transferTitle": "Vides vers une autre boutique — {{name}}",
+      "toStore": "Boutique d'arrivée",
+      "color": "Couleur de la marque",
+      "colorAuto": "Couleur automatique",
+      "wholesalePrice": "Prix de gros (0 = aucun)",
+      "wholesaleMinQty": "Gros à partir de (bouteilles ; 0 = clients professionnels seuls)",
+      "officialPrice": "Prix officiel (0 = aucun)",
+      "emptiesSheet": "Bon des vides à rendre"
     },
     "deposits": {
       "title": "Consignes en circulation",
@@ -5362,9 +5434,8 @@
     },
     "sale": {
       "title": "Vente de gaz",
-      "hint": "Échange : le client rapporte une vide. Avec consigne : il garde la bouteille et verse une consigne, rendue au retour. Prêt : il la doit sans consigne. Troc : il rapporte une vide d'une autre marque.",
+      "hint": "Touchez une bouteille pour l'ajouter au panier, puis encaissez.",
       "noProducts": "Aucun produit gaz. Ajoutez-en dans l'onglet Bouteilles.",
-      "pickBottle": "Choisir la bouteille",
       "inStock": "{{count}} en rayon",
       "modeExchange": "Échange (vide rapportée)",
       "modeDeposit": "Avec consigne",
@@ -5386,7 +5457,25 @@
       "trocPick": "Vide rendue par le client",
       "noTrocModel": "Aucune autre marque de même contenance n'est acceptée au troc.",
       "trocLine": "Dont supplément de troc : {{amount}}",
-      "loanNote": "Ni vide ni consigne : la bouteille reste due par le client."
+      "loanNote": "Ni vide ni consigne : la bouteille reste due par le client.",
+      "cart": "Panier",
+      "cartEmpty": "Panier vide : touchez une bouteille.",
+      "remove": "Retirer {{name}}",
+      "less": "Une de moins : {{name}}",
+      "more": "Une de plus : {{name}}",
+      "howSold": "Façon de vendre {{name}}",
+      "unavailable": "Rien en rayon",
+      "clear": "Vider le panier",
+      "clientGives": "Le client donne",
+      "otherAmount": "Autre montant",
+      "notEnough": "Montant insuffisant.",
+      "changeToGive": "À rendre",
+      "addToCart": "Ajouter {{name}}",
+      "change": "Monnaie à rendre : {{amount}}",
+      "pickBottle": "Choisir la bouteille",
+      "customPrice": "Prix convenu avec ce client : {{amount}}",
+      "wholesalePrice": "Prix de gros : {{amount}}",
+      "aboveOfficial": "Au-dessus du prix officiel ({{amount}})"
     },
     "receive": {
       "title": "Réception de gaz",
@@ -5402,7 +5491,9 @@
       "unitDeposit": "Consigne par bouteille",
       "depositMethod": "Paiement de la consigne",
       "depositTotal": "Consigne à payer en plus au fournisseur : {{amount}}",
-      "purchaseMethod": "Paiement du gaz (facture)"
+      "purchaseMethod": "Paiement du gaz (facture)",
+      "toShelf": "Mettre directement en vente (au rayon)",
+      "stayedInReserve": "Le gaz est resté en réserve : {{reason}}"
     },
     "deliveries": {
       "title": "Livraisons à domicile",
@@ -5451,7 +5542,18 @@
       "tourOf": "Tournée {{id}}",
       "lineTrocFrom": "troc contre {{model}}",
       "pickTroc": "Vide rendue par le client",
-      "noTrocModel": "Aucune autre marque de même contenance n'est acceptée au troc."
+      "noTrocModel": "Aucune autre marque de même contenance n'est acceptée au troc.",
+      "area": "Quartier",
+      "advance": "Acompte reçu à la commande (facultatif)",
+      "advanceMethod": "Moyen de l'acompte",
+      "advancePaid": "Acompte versé : {{amount}}",
+      "advanceBack": "Rendre l'acompte de {{amount}} au client et fermer la commande ?",
+      "toCollect": "À encaisser : {{amount}}",
+      "noArea": "Sans quartier",
+      "routeSheet": "Feuille de route (PDF)",
+      "routeDriver": "Livreur de la feuille de route",
+      "routeAll": "Toutes les commandes",
+      "routeEmpty": "Aucune commande en attente pour ce livreur."
     },
     "accountant": {
       "sheet": "Consignes",
@@ -5602,7 +5704,7 @@
       "net": "Résultat net",
       "viewNote": "Lecture calculée sur la période : aucun argent ne passe d'une caisse à l'autre.",
       "mobile": "Paiements mobiles",
-      "mobileHint": "Total attendu par opérateur et références à pointer sur le téléphone marchand.",
+      "mobileHint": "Argent reçu par opérateur sur la période (ventes, consignes, dettes de clients), à pointer sur le téléphone marchand.",
       "operator": {
         "wave": "Wave",
         "orange": "Orange Money",
@@ -5842,6 +5944,164 @@
       "hint": "Retire au rôle Gérant la modification des prix, l'inventaire et la suppression de dépense. Réversible dans les rôles.",
       "apply": "Restreindre le Gérant",
       "done": "Le Gérant est restreint."
+    },
+    "accounts": {
+      "title": "Comptes mobiles",
+      "hint": "Solde calculé depuis le dernier solde constaté et les paiements mobiles enregistrés. Il paie fournisseurs, dépenses et salaires en choisissant « Mobile Money » puis le compte.",
+      "declaredAt": "Constaté le {{date}}",
+      "neverDeclared": "Jamais constaté : saisissez le solde du téléphone",
+      "action": "Opération",
+      "declare": "Solde lu sur le téléphone",
+      "toCash": "Retrait vers la caisse",
+      "fromCash": "Dépôt depuis la caisse",
+      "readBalance": "Solde sur le téléphone",
+      "unassigned": "Paiements sans compte",
+      "unassignedHint": "Ils ne sont comptés dans aucun solde : indiquez le compte.",
+      "unassignedCount_one": "{{count}} paiement mobile sans compte : à indiquer dans Trésorerie.",
+      "unassignedCount_other": "{{count}} paiements mobiles sans compte : à indiquer dans Trésorerie.",
+      "date": "Date",
+      "types": {
+        "sale": "Vente",
+        "refund": "Remboursement",
+        "purchase": "Achat",
+        "expense": "Dépense",
+        "gas_deposit": "Consigne client",
+        "gas_deposit_refund": "Consigne rendue",
+        "gas_supplier_deposit": "Consigne fournisseur",
+        "gas_supplier_deposit_refund": "Consigne récupérée",
+        "credit_repayment": "Dette client",
+        "debt_payment": "Dette fournisseur",
+        "owner_withdrawal": "Retrait du propriétaire",
+        "owner_withdrawal_cancel": "Retrait annulé",
+        "vat_payment": "Versement de TVA",
+        "vat_payment_cancel": "Versement annulé",
+        "service_order": "Ticket de service"
+      }
+    },
+    "home": {
+      "sell": "Vendre",
+      "receive": "J'ai reçu du gaz",
+      "collect": "On me paie une dette",
+      "close": "Fermer la journée"
+    },
+    "clients": {
+      "title": "Clients : relances et prix",
+      "followUp": "À relancer",
+      "followUpHint": "Dettes en cours et bouteilles consignées depuis plus de {{days}} jours. L'encaissement d'une dette se fait dans Créances.",
+      "nobody": "Personne à relancer.",
+      "promiseBroken": "Promesse non tenue",
+      "overdue": "Échu depuis {{count}} j",
+      "debtAge": "Dette de {{count}} j",
+      "oldBottles": "{{count}} bouteille(s) gardée(s) depuis {{days}} j",
+      "lastReminder": "Dernière relance le {{day}} ({{channel}})",
+      "promised": "promis pour le {{day}}",
+      "whatsapp": "Message WhatsApp",
+      "note": "Noter la relance",
+      "how": "Comment",
+      "promiseDate": "Paiement ou retour promis le (facultatif)",
+      "noteText": "Ce qu'a dit le client",
+      "channel": {
+        "whatsapp": "WhatsApp",
+        "sms": "SMS",
+        "call": "Appel",
+        "visit": "Visite"
+      },
+      "msgHello": "Bonjour {{name}}, ici {{business}}.",
+      "msgDebt": "Il reste {{amount}} à régler.",
+      "msgBottles": "Vous avez encore {{count}} bouteille(s) consignée(s) à rapporter ou à garder : dites-nous.",
+      "prices": "Prix convenus",
+      "pricesHint": "Un prix convenu passe avant le prix de gros et le catalogue, à la vente de gaz et à la livraison. Le gros sans minimum se donne sur la fiche client (client professionnel).",
+      "customer": "Client",
+      "model": "Bouteille",
+      "price": "Prix convenu",
+      "noPrice": "Aucun prix convenu."
+    },
+    "advance": {
+      "balanceLiability": "Acomptes sur livraisons de gaz",
+      "journalReceived": "Acompte de livraison : {{customer}}",
+      "journalRefund": "Acompte rendu : {{customer}}",
+      "totalReceived": "Acomptes de livraison reçus",
+      "totalRefunded": "Acomptes de livraison rendus",
+      "sheet": "Acomptes livraisons",
+      "received": "Reçu",
+      "refunded": "Rendu"
+    },
+    "sellers": {
+      "expenseNote": "Commission de {{name}} ({{period}})",
+      "title": "Vendeurs : objectifs et commissions",
+      "hint": "Ventes au comptoir du mois, remboursements déduits, sans les livraisons (les livreurs ont leur commission). La commission devient une dépense quand elle est versée.",
+      "month": "Mois",
+      "progress": "{{percent}} % de {{target}}",
+      "commission": "Commission {{rate}} % : {{amount}} · versée {{paid}} · reste {{due}}",
+      "setTarget": "Objectif et taux",
+      "target": "Objectif du mois",
+      "rate": "Commission (%)",
+      "pay": "Verser",
+      "amount": "Montant",
+      "paidLine": "Versé {{amount}} le {{day}}",
+      "cancelPayout": "Annuler ce versement",
+      "cancelReason": "Motif de l'annulation"
+    },
+    "debts": {
+      "payableAccount": "Charges à payer",
+      "balance": "Dettes diverses (saisies à la main)",
+      "title": "Dettes diverses",
+      "hint": "Loyer, salaire ou facture à payer plus tard. La charge compte dès la saisie ; le paiement la solde. Les dettes fournisseurs d'achats restent sur la page Dettes.",
+      "new": "Nouvelle dette",
+      "party": "À qui",
+      "motive": "Pour quoi",
+      "category": "Catégorie",
+      "amount": "Montant",
+      "dueDate": "À payer avant le (facultatif)",
+      "showSettled": "Voir les dettes soldées et annulées",
+      "total": "Reste à payer : {{amount}}",
+      "none": "Aucune dette en cours.",
+      "detail": "{{category}} · {{amount}}, payé {{paid}}",
+      "dueOn": "échéance {{day}}",
+      "cancelled": "annulée : {{reason}}",
+      "overdue": "En retard",
+      "pay": "Payer",
+      "cancelDebt": "Annuler la dette",
+      "paidLine": "Payé {{amount}} le {{day}}",
+      "cancelPayment": "Annuler ce paiement",
+      "cancelReason": "Motif de l'annulation"
+    },
+    "results": {
+      "title": "Résultats",
+      "hint": "Ce mois comparé au précédent. Tous les points de vente réunis pour les montants.",
+      "revenue": "Ventes",
+      "margin": "Marge brute",
+      "expenses": "Charges",
+      "losses": "Pertes",
+      "net": "Résultat",
+      "month": "Mois",
+      "previous": "(mois précédent : {{amount}})",
+      "breakEven": "Seuil d'équilibre du mois",
+      "breakEvenUnknown": "Saisissez vos charges fixes (page Paie) et faites des ventes pour le calculer.",
+      "reached": "Atteint : {{sold}} vendus pour {{needed}} nécessaires.",
+      "toReach": "Il faut vendre {{needed}} ce mois-ci ; {{sold}} vendus.",
+      "fixedWithSalaries": "Charges fixes et salaires : {{amount}} par mois",
+      "fixedOnly": "Charges fixes : {{amount}} par mois (sans les salaires)",
+      "marginRate": "marge {{percent}} % des ventes"
+    },
+    "search": {
+      "title": "Recherche",
+      "placeholder": "Client, téléphone, numéro de vente, quartier, marque…",
+      "nothing": "Rien trouvé.",
+      "open": "Ouvrir l'écran",
+      "kind": {
+        "customer": "Client",
+        "sale": "Vente",
+        "delivery": "Livraison",
+        "expense": "Dépense",
+        "bottle": "Bouteille"
+      }
+    },
+    "empties": {
+      "title": "Bon des vides à rendre",
+      "hint": "Un document à faire signer : le stock ne change pas (les vides sortent à la réception).",
+      "supplier": "Fournisseur (facultatif)",
+      "print": "Créer le bon (PDF)"
     }
   },
   "supermarche": {
@@ -7976,5 +8236,10 @@
     "eggHint": "Laissez 1 œuf par unité pour vendre à l'unité, puis ajoutez un plateau de 30 et son prix dans « Plateaux et gros ». Passé la date limite, la caisse ne vend plus les œufs sans un responsable.",
     "resultHint": "Ventes hors taxe des œufs et volailles de cette bande, crédit compris. Le résultat à ce jour retire tout le coût : il monte à mesure des ventes.",
     "expenseDeleted": "Dépense supprimée : elle ne compte plus."
+  },
+  "mobileAccount": {
+    "account": "Compte mobile",
+    "reference": "Référence (facultatif)",
+    "unchanged": "Compte inchangé"
   }
 }

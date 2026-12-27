@@ -21,6 +21,7 @@ import { formatDateTime } from "../../lib/dateTime";
 import { formatMoney } from "../../lib/format";
 import { useAuth } from "../auth/useAuth";
 import { useCashSession } from "../sales/useCashSession";
+import { GasAccountsSection } from "./GasAccountsSection";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const hint = { color: "var(--color-text-muted)", fontSize: 13 } as const;
@@ -115,6 +116,8 @@ export function GasTreasuryPage() {
         </section>
       )}
 
+      {canVault && storeId !== undefined && <GasAccountsSection storeId={storeId} canRecordCash={Boolean(session)} onChange={() => void refresh()} />}
+
       <section style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 8 }}>
         <h2>{t("gas.treasury.mobile")}</h2>
         <small style={hint}>{t("gas.treasury.mobileHint")}</small>
@@ -126,10 +129,10 @@ export function GasTreasuryPage() {
             ) : (
               <div style={{ overflowX: "auto" }}>
                 <table style={tableStyle}>
-                  <thead><tr><th style={thStyle}>{t("gas.treasury.reference")}</th><th style={thStyle}>{t("gas.treasury.amount")}</th><th style={thStyle}>{t("gas.treasury.from")}</th></tr></thead>
+                  <thead><tr><th style={thStyle}>{t("gas.treasury.reference")}</th><th style={thStyle}>{t("gas.treasury.amount")}</th><th style={thStyle}>{t("gas.accounts.date")}</th></tr></thead>
                   <tbody>
                     {m.payments.map((p) => (
-                      <tr key={`${p.saleId}-${p.reference}`}><td style={tdStyle}>{p.reference}</td><td style={tdStyle}>{formatMoney(p.amount)}</td><td style={tdStyle}>{formatDateTime(p.createdAt)}</td></tr>
+                      <tr key={p.key}><td style={tdStyle}>{p.reference ?? t(`gas.accounts.types.${p.type}`, { defaultValue: p.type })}</td><td style={tdStyle}>{formatMoney(p.amount)}</td><td style={tdStyle}>{formatDateTime(p.createdAt)}</td></tr>
                     ))}
                   </tbody>
                 </table>

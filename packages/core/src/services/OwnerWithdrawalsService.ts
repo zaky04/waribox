@@ -1,4 +1,5 @@
 import type { Database } from "@gestion-boutique/database";
+import { recordPaymentChannel, type MobileChannel } from "./paymentChannels";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
@@ -24,7 +25,7 @@ function nowSql(): string {
 
 export async function recordOwnerWithdrawal(
   db: Database,
-  input: { amount: number; method: string; note?: string; userId: number; storeId: number },
+  input: { amount: number; method: string; note?: string; userId: number; storeId: number; mobile?: MobileChannel },
   actingPermissions: PermissionSet,
 ): Promise<OwnerWithdrawal> {
   assertMasterOnly("operation");
@@ -39,7 +40,7 @@ export async function recordOwnerWithdrawal(
       .values({ storeId: input.storeId, amount, method: input.method, note: input.note?.trim() || null, createdBy: input.userId, createdAt: at })
       .returning()
       .get();
-    await db.insert(schema.payments).values({
+    const paid = await db.insert(schema.payments).values({
       referenceType: OWNER_WITHDRAWAL_KIND,
       referenceId: row.id,
       method: input.method,
@@ -47,7 +48,8 @@ export async function recordOwnerWithdrawal(
       receivedBy: input.userId,
       storeId: input.storeId,
       createdAt: at,
-    });
+    }).returning({ id: schema.payments.id }).get();
+    await recordPaymentChannel(db, input.method, { source: "payment", sourceId: paid.id, channel: input.mobile, userId: input.userId });
     await logAction(db, { userId: input.userId, action: "record_owner_withdrawal", entity: "owner_withdrawal", entityId: row.id, metadata: { amount, method: input.method } });
     return row;
   });

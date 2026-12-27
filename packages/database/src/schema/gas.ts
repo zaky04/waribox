@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { integer, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 import { customers } from "./customers";
 import { products } from "./products";
 import { stores } from "./stores";
@@ -22,6 +22,10 @@ export const gasProfiles = sqliteTable("gas_profiles", {
   // Troc entre marques, quand c'est CE modèle que le client rend vide : supplément par bouteille, ou refus.
   trocSurcharge: real("troc_surcharge").notNull().default(0),
   trocRefused: integer("troc_refused", { mode: "boolean" }).notNull().default(false),
+  color: text("color"),
+  wholesalePrice: real("wholesale_price").notNull().default(0),
+  wholesaleMinQty: integer("wholesale_min_qty").notNull().default(0),
+  officialPrice: real("official_price").notNull().default(0),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 
@@ -111,6 +115,9 @@ export const gasDeliveries = sqliteTable("gas_deliveries", {
   collectedCash: real("collected_cash").notNull().default(0),
   // Frais de livraison facultatifs (0 = aucun) : compris dans la vente, recette, jamais une consigne.
   deliveryFee: real("delivery_fee").notNull().default(0),
+  // Acompte encaissé à la commande (0 = aucun) et son moyen : déduit de la vente, rendu si la commande n'aboutit pas.
+  advance: real("advance").notNull().default(0),
+  advanceMethod: text("advance_method"),
   deliveredAt: text("delivered_at"),
   settlementId: integer("settlement_id"),
   // Tournée (gas_tours) dont cette commande fait partie : ses bouteilles sont déjà sur le véhicule.
@@ -277,6 +284,46 @@ export const gasMobilePayments = sqliteTable("gas_mobile_payments", {
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 
+// Comptes mobiles (migration 98) : compte d'un paiement « mobile money » (hors vente, déjà dans gas_mobile_payments),
+// solde constaté (point de départ, avec les derniers paiements qu'il couvre) et passages compte ↔ tiroir.
+export const gasMobileChannels = sqliteTable("gas_mobile_channels", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  source: text("source").notNull(), // 'payment' | 'credit_repayment' | 'debt_payment'
+  sourceId: integer("source_id").notNull(),
+  operator: text("operator").notNull(),
+  reference: text("reference"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const gasMobileBalances = sqliteTable("gas_mobile_balances", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  operator: text("operator").notNull(),
+  amount: real("amount").notNull(),
+  computed: real("computed").notNull(),
+  afterPaymentId: integer("after_payment_id").notNull(),
+  afterRepaymentId: integer("after_repayment_id").notNull(),
+  afterDebtPaymentId: integer("after_debt_payment_id").notNull(),
+  note: text("note"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const gasMobileTransfers = sqliteTable("gas_mobile_transfers", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  operator: text("operator").notNull(),
+  kind: text("kind").notNull(), // 'to_cash' | 'from_cash'
+  amount: real("amount").notNull(),
+  note: text("note"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: integer("cancelled_by"),
+});
+
 // Versements du tiroir vers le coffre ou la banque (et retraits). Ce n'est pas une charge. Annuler ne supprime rien.
 export const gasVaultMovements = sqliteTable("gas_vault_movements", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -423,4 +470,77 @@ export const gasLoanReminders = sqliteTable("gas_loan_reminders", {
   note: text("note"),
   handledBy: integer("handled_by"),
   handledAt: text("handled_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Prix négocié avec un client pour un modèle : prioritaire sur le prix de gros et le catalogue.
+export const gasCustomerPrices = sqliteTable(
+  "gas_customer_prices",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    customerId: integer("customer_id").notNull(),
+    productId: integer("product_id").notNull(),
+    price: real("price").notNull(),
+    updatedBy: integer("updated_by"),
+  },
+  (table) => [unique().on(table.customerId, table.productId)],
+);
+
+// Relance d'un client (dette ou consigne ancienne) et date de paiement promise. Rien n'est envoyé par l'application.
+export const gasCustomerReminders = sqliteTable("gas_customer_reminders", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  customerId: integer("customer_id").notNull(),
+  channel: text("channel").notNull(), // 'whatsapp' | 'sms' | 'call' | 'visit'
+  promisedDate: text("promised_date"),
+  note: text("note"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Objectif mensuel et taux de commission d'un vendeur.
+export const gasSellerTargets = sqliteTable("gas_seller_targets", {
+  userId: integer("user_id").primaryKey(),
+  monthlyTarget: real("monthly_target").notNull().default(0),
+  rate: real("rate").notNull().default(0),
+});
+
+export const gasSellerPayouts = sqliteTable("gas_seller_payouts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  userId: integer("user_id").notNull(),
+  period: text("period").notNull(),
+  amount: real("amount").notNull(),
+  method: text("method").notNull(),
+  expenseId: integer("expense_id").notNull(),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: integer("cancelled_by"),
+});
+
+// Dettes saisies à la main : charge comptée à la saisie, soldée par des dépenses.
+export const gasManualDebts = sqliteTable("gas_manual_debts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  party: text("party").notNull(),
+  motive: text("motive").notNull(),
+  category: text("category").notNull(),
+  amount: real("amount").notNull(),
+  dueDate: text("due_date"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelReason: text("cancel_reason"),
+});
+
+export const gasManualDebtPayments = sqliteTable("gas_manual_debt_payments", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  debtId: integer("debt_id").notNull(),
+  amount: real("amount").notNull(),
+  method: text("method").notNull(),
+  expenseId: integer("expense_id").notNull(),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  cancelledAt: text("cancelled_at"),
+  cancelReason: text("cancel_reason"),
 });

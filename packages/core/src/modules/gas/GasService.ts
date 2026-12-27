@@ -1,4 +1,5 @@
 import type { Database } from "@gestion-boutique/database";
+import { recordPaymentChannel, type MobileChannel } from "../../services/paymentChannels";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
@@ -27,6 +28,13 @@ export interface GasProfileInput {
   trocSurcharge?: number;
   /** Troc : les vides de ce modèle ne sont pas reprises. Absent = inchangé. */
   trocRefused?: boolean;
+  /** Couleur de la marque (« #rrggbb ») sur les tuiles de vente. Absent = inchangée, "" = automatique. */
+  color?: string;
+  /** Prix de gros (0 = aucun) et nombre de bouteilles à partir duquel il vaut (0 = clients professionnels seuls). Absent = inchangé. */
+  wholesalePrice?: number;
+  wholesaleMinQty?: number;
+  /** Prix officiel (réglementé) : au-dessus, la vente le signale. 0 = aucun. Absent = inchangé. */
+  officialPrice?: number;
   userId?: number;
 }
 
@@ -36,9 +44,21 @@ export async function upsertGasProfile(db: Database, input: GasProfileInput, act
   if (!Number.isFinite(input.sizeKg) || input.sizeKg <= 0) throw new Error(t("gas.errors.sizeInvalid"));
   if (!Number.isFinite(input.depositAmount) || input.depositAmount < 0) throw new Error(t("gas.errors.depositInvalid"));
   if (input.trocSurcharge !== undefined && (!Number.isFinite(input.trocSurcharge) || input.trocSurcharge < 0)) throw new Error(t("gas.errors.surchargeInvalid"));
+  if (input.color && !/^#[0-9a-f]{6}$/i.test(input.color)) throw new Error(t("gas.errors.colorInvalid"));
   const product = await db.select().from(schema.products).where(eq(schema.products.id, input.productId)).get();
   if (!product) throw new Error(t("gas.errors.productNotFound"));
 
+  const current = await db.select().from(schema.gasProfiles).where(eq(schema.gasProfiles.productId, input.productId)).get();
+  const wholesalePrice = input.wholesalePrice === undefined ? undefined : roundMoney(input.wholesalePrice);
+  if (wholesalePrice !== undefined && (!Number.isFinite(wholesalePrice) || wholesalePrice < 0)) throw new Error(t("gas.errors.priceInvalid"));
+  if (input.wholesaleMinQty !== undefined && (!Number.isInteger(input.wholesaleMinQty) || input.wholesaleMinQty < 0)) throw new Error(t("gas.errors.quantityPositive"));
+  const officialPrice = input.officialPrice === undefined ? undefined : roundMoney(input.officialPrice);
+  if (officialPrice !== undefined && (!Number.isFinite(officialPrice) || officialPrice < 0)) throw new Error(t("gas.errors.priceInvalid"));
+  // Un prix de gros baisse des prix : mêmes droits que sur le catalogue, seulement quand il change.
+  const pricingChanged =
+    (wholesalePrice !== undefined && wholesalePrice !== (current?.wholesalePrice ?? 0)) ||
+    (input.wholesaleMinQty !== undefined && input.wholesaleMinQty !== (current?.wholesaleMinQty ?? 0));
+  if (pricingChanged) requirePermission(actingPermissions, "edit_product_prices");
   const values = {
     productId: input.productId,
     brand: input.brand.trim(),
@@ -46,6 +66,10 @@ export async function upsertGasProfile(db: Database, input: GasProfileInput, act
     depositAmount: input.depositAmount,
     ...(input.trocSurcharge === undefined ? {} : { trocSurcharge: roundMoney(input.trocSurcharge) }),
     ...(input.trocRefused === undefined ? {} : { trocRefused: input.trocRefused }),
+    ...(input.color === undefined ? {} : { color: input.color.toLowerCase() || null }),
+    ...(wholesalePrice === undefined ? {} : { wholesalePrice }),
+    ...(officialPrice === undefined ? {} : { officialPrice }),
+    ...(input.wholesaleMinQty === undefined ? {} : { wholesaleMinQty: input.wholesaleMinQty }),
   };
   const profile = await db
     .insert(schema.gasProfiles)
@@ -66,6 +90,7 @@ export async function removeGasProfile(db: Database, productId: number, actingPe
     (await db.select({ id: schema.gasDefectiveMovements.id }).from(schema.gasDefectiveMovements).where(eq(schema.gasDefectiveMovements.productId, productId)).get()) ||
     (await db.select({ id: schema.gasLoanMovements.id }).from(schema.gasLoanMovements).where(eq(schema.gasLoanMovements.productId, productId)).get());
   if (hasHistory) throw new Error(t("gas.errors.profileHasHistory"));
+  await db.delete(schema.gasCustomerPrices).where(eq(schema.gasCustomerPrices.productId, productId)).run();
   await db.delete(schema.gasProfiles).where(eq(schema.gasProfiles.productId, productId)).run();
 }
 
@@ -95,6 +120,13 @@ export interface GasStockRow {
   surface: number;
   empty: number;
   lowStockThreshold: number;
+  wholesalePrice: number;
+  wholesaleMinQty: number;
+  officialPrice: number;
+  /** Couleur choisie pour la marque ; null = automatique. */
+  color: string | null;
+  /** Photo du produit (vignette), si elle existe. */
+  imageDataUrl: string | null;
 }
 
 /** Bouteilles pleines (stock WariBox) et vides (grand livre gaz) de chaque produit gaz d'une boutique. */
@@ -138,6 +170,11 @@ export async function listGasStock(db: Database, storeId: number): Promise<GasSt
         depositAmount: profile.depositAmount,
         trocSurcharge: profile.trocSurcharge,
         trocRefused: profile.trocRefused,
+        wholesalePrice: profile.wholesalePrice,
+        wholesaleMinQty: profile.wholesaleMinQty,
+        officialPrice: profile.officialPrice,
+        color: profile.color,
+        imageDataUrl: product?.imageDataUrl ?? null,
         variantId: variants.filter((v) => v.productId === profile.productId).sort((a, b) => a.id - b.id)[0]?.id ?? null,
         salePrice: variants.filter((v) => v.productId === profile.productId).sort((a, b) => a.id - b.id)[0]?.priceOverride ?? product?.salePrice ?? 0,
         full: fullByProduct.get(profile.productId) ?? 0,
@@ -164,7 +201,7 @@ export interface EmptyMovementInput {
   storeId: number;
   /** Positif = des vides entrent en magasin, négatif = ils en sortent. */
   delta: number;
-  movementType: "exchange" | "troc" | "exchange_return" | "customer_return" | "loan_return" | "supplier_return" | "adjustment" | "defective" | "defective_return";
+  movementType: "exchange" | "troc" | "exchange_return" | "customer_return" | "loan_return" | "supplier_return" | "adjustment" | "defective" | "defective_return" | "transfer_out" | "transfer_in";
   swapProductId?: number;
   swapFee?: number;
   referenceType?: string;
@@ -217,7 +254,7 @@ export interface DepositIssuedInput {
   referenceId?: number;
   userId?: number;
   /** Encaissement de la consigne au tiroir (méthode de paiement du client, jamais « crédit »). */
-  collect?: { method: string; userId: number; storeId: number };
+  collect?: { method: string; userId: number; storeId: number; mobile?: MobileChannel };
 }
 
 /** Vente « avec consigne » : le client repart avec la bouteille, la consigne est due pour chacune. */
@@ -241,14 +278,18 @@ export async function recordDepositIssuedInTx(db: Database, input: DepositIssued
     .get();
   // La consigne n'est PAS du chiffre d'affaires : elle a sa propre ligne de paiement (voir CashSessionService).
   if (input.collect && amount > 0) {
-    await db.insert(schema.payments).values({
+    const paid = await db.insert(schema.payments).values({
       referenceType: "gas_deposit",
       referenceId: movement.id,
       method: input.collect.method,
       amount,
       receivedBy: input.collect.userId,
       storeId: input.collect.storeId,
-    });
+    }).returning({ id: schema.payments.id }).get();
+    // La consigne d'une vente suit le compte de la vente ; les autres encaissements le disent eux-mêmes.
+    if (input.referenceType !== "sale") {
+      await recordPaymentChannel(db, input.collect.method, { source: "payment", sourceId: paid.id, channel: input.collect.mobile, userId: input.collect.userId });
+    }
   }
   return { depositAmount: amount };
 }
@@ -346,13 +387,35 @@ export async function adjustEmpties(db: Database, input: AdjustEmptiesInput, act
   await logAction(db, { userId: input.userId, action: "gas_adjust_empties", entity: "product", entityId: input.productId, metadata: { delta: input.delta, reason: input.reason } });
 }
 
+/** Des vides passent d'une boutique à une autre (un kiosque les renvoie au dépôt avant le camion). Le parc ne change pas. */
+export async function transferEmpties(
+  db: Database,
+  input: { productId: number; fromStoreId: number; toStoreId: number; quantity: number; note?: string; userId: number },
+  actingPermissions: PermissionSet,
+): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_stock");
+  assertPositiveInt(input.quantity);
+  if (input.fromStoreId === input.toStoreId) throw new Error(t("gas.errors.sameStore"));
+  await requireGasProfile(db, input.productId);
+  await withTransaction(async () => {
+    const target = await db.select({ id: schema.stores.id }).from(schema.stores).where(eq(schema.stores.id, input.toStoreId)).get();
+    if (!target) throw new Error(t("gas.errors.sameStore"));
+    const move = { productId: input.productId, userId: input.userId, note: input.note?.trim() || undefined, referenceType: "store" };
+    // La sortie vérifie qu'il y a assez de vides : un refus annule les deux lignes.
+    await recordEmptyMovementInTx(db, { ...move, storeId: input.fromStoreId, delta: -input.quantity, movementType: "transfer_out", referenceId: input.toStoreId });
+    await recordEmptyMovementInTx(db, { ...move, storeId: input.toStoreId, delta: input.quantity, movementType: "transfer_in", referenceId: input.fromStoreId });
+  });
+  await logAction(db, { userId: input.userId, action: "gas_transfer_empties", entity: "product", entityId: input.productId, metadata: { quantity: input.quantity, fromStoreId: input.fromStoreId, toStoreId: input.toStoreId } });
+}
+
 /**
  * Des vides repartent chez le fournisseur. En échange contre des pleines (enregistrées à part en achat), sa consigne
  * reste chez lui. Avec `supplierId`, les bouteilles sont rendues définitivement : on récupère la consigne versée.
  */
 export async function returnEmptiesToSupplier(
   db: Database,
-  input: { productId: number; storeId: number; quantity: number; supplierName?: string; supplierId?: number; method?: GasDepositMethod; userId?: number },
+  input: { productId: number; storeId: number; quantity: number; supplierName?: string; supplierId?: number; method?: GasDepositMethod; mobile?: MobileChannel; userId?: number },
   actingPermissions: PermissionSet,
 ): Promise<{ refundAmount: number }> {
   assertMasterOnly("operation");
@@ -368,6 +431,7 @@ export async function returnEmptiesToSupplier(
       storeId: input.storeId,
       quantity: input.quantity,
       method: input.method ?? "cash",
+      mobile: input.mobile,
       userId: input.userId,
     });
   });
@@ -394,6 +458,7 @@ interface SupplierDepositInput {
   storeId: number;
   quantity: number;
   method: GasDepositMethod;
+  mobile?: MobileChannel;
   userId: number;
   referenceType?: string;
   referenceId?: number;
@@ -416,14 +481,15 @@ async function writeSupplierDepositInTx(db: Database, input: SupplierDepositInpu
     .returning()
     .get();
   if (amount > 0) {
-    await db.insert(schema.payments).values({
+    const paid = await db.insert(schema.payments).values({
       referenceType: direction > 0 ? "gas_supplier_deposit" : "gas_supplier_deposit_refund",
       referenceId: movement.id,
       method: input.method,
       amount,
       receivedBy: input.userId,
       storeId: input.storeId,
-    });
+    }).returning({ id: schema.payments.id }).get();
+    await recordPaymentChannel(db, input.method, { source: "payment", sourceId: paid.id, channel: input.mobile, userId: input.userId });
   }
 }
 

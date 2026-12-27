@@ -6,6 +6,7 @@ import {
 import { schema } from "@gestion-boutique/database";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MobileAccountField, NO_MOBILE_CHANNEL, toMobileChannel } from "../../components/MobileAccountField";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle, tableStyle, tdStyle, thStyle } from "../../components/sharedStyles";
 import { formatDateTime } from "../../lib/dateTime";
@@ -63,6 +64,7 @@ export function GasToursPage() {
   // Commissions
   const [rates, setRates] = useState<Record<number, { perBottle: string; feePercent: string }>>({});
   const [pay, setPay] = useState<{ driverId: number; amount: string; method: "cash" | "mobile_money" | "card" } | null>(null);
+  const [mobileChannel, setMobileChannel] = useState(NO_MOBILE_CHANNEL);
 
   const refresh = useCallback(async () => {
     if (storeId === undefined) return;
@@ -354,7 +356,7 @@ export function GasToursPage() {
                 e.preventDefault();
                 if (!user || storeId === undefined) return;
                 void act(async () => {
-                  await approval.run((a) => payDriverCommission(db, { driverId: pay.driverId, storeId, amount: Number(pay.amount), method: pay.method, userId: user.id, approval: a }, perms));
+                  await approval.run((a) => payDriverCommission(db, { driverId: pay.driverId, storeId, amount: Number(pay.amount), method: pay.method, mobile: toMobileChannel(pay.method, mobileChannel), userId: user.id, approval: a }, perms));
                   setPay(null);
                 }, t("gas.commissions.paid_ok"));
               }}
@@ -366,6 +368,7 @@ export function GasToursPage() {
                 <option value="mobile_money">{t("gas.sale.mobileMoney")}</option>
                 <option value="card">{t("gas.sale.card")}</option>
               </select>
+              <MobileAccountField method={pay.method} value={mobileChannel} onChange={setMobileChannel} />
               <button type="submit" style={primaryButtonStyle}>{t("gas.common.save")}</button>
               <button type="button" style={secondary} onClick={() => setPay(null)}>{t("gas.common.cancel")}</button>
             </form>

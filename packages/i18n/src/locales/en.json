@@ -53,7 +53,8 @@
       "sales": "Sales",
       "relations": "Relations",
       "finance": "Finance",
-      "system": "System"
+      "system": "System",
+      "daily": "Daily"
     },
     "appearance": "Appearance",
     "advanced": "Advanced settings",
@@ -205,7 +206,7 @@
       "alertHint": "This difference exceeds the threshold: it is flagged to the manager in “Controls”.",
       "dismiss": "OK",
       "error": "Closing failed.",
-      "summaryLine": "entered {{counted}} · sales {{expected}}"
+      "summaryLine": "entered {{counted}} · received per the app {{expected}}"
     },
     "paymentMethods": {
       "cash": "Cash",
@@ -1007,7 +1008,22 @@
       "upsert_gas_profile": "Gas cylinder profile saved",
       "wash_ticket_status": "Vehicle status changed",
       "wash_ticket_update": "Vehicle services or washer changed",
-      "grossiste_tour_repayment": "Debt collected on tour"
+      "grossiste_tour_repayment": "Debt collected on tour",
+      "gas_mobile_assign": "Mobile account assigned to a payment",
+      "gas_mobile_balance": "Mobile account balance recorded",
+      "gas_mobile_transfer": "Transfer between mobile account and till",
+      "gas_mobile_transfer_cancel": "Mobile account / till transfer cancelled",
+      "gas_transfer_empties": "Empties moved between stores",
+      "gas_customer_price": "Customer price agreed",
+      "gas_customer_price_remove": "Customer price removed",
+      "gas_customer_reminder": "Customer followed up",
+      "gas_debt_cancel": "Debt cancelled",
+      "gas_debt_create": "Debt recorded",
+      "gas_debt_pay": "Debt paid",
+      "gas_debt_pay_cancel": "Debt payment cancelled",
+      "gas_seller_pay": "Seller commission paid",
+      "gas_seller_pay_cancel": "Seller commission cancelled",
+      "gas_seller_target": "Seller target set"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1338,7 +1354,15 @@
       "warrantyMonths": "Warranty (months)",
       "writtenOffCost": "Cost written off",
       "yieldQuantity": "Yield",
-      "zone": "Zone"
+      "zone": "Zone",
+      "fromStoreId": "From store",
+      "toStoreId": "To store",
+      "color": "Colour",
+      "channel": "Channel",
+      "wholesalePrice": "Wholesale price",
+      "wholesaleMinQty": "Wholesale from",
+      "target": "Target",
+      "officialPrice": "Official price"
     },
     "detailValues": {
       "yes": "Yes",
@@ -1425,7 +1449,12 @@
       "feed": "Feed",
       "care": "Care",
       "broiler": "Broilers",
-      "layer": "Layers"
+      "layer": "Layers",
+      "wave": "Wave",
+      "orange": "Orange Money",
+      "mtn": "MTN MoMo",
+      "to_cash": "To the till",
+      "from_cash": "From the till"
     }
   },
   "pharmacy": {
@@ -3065,6 +3094,23 @@
       "deposit": "Deposit on {{date}}: {{amount}}",
       "balance": "Balance due: {{amount}}",
       "keep": "Please bring this slip on collection."
+    },
+    "route": {
+      "title": "Route sheet, {{date}}",
+      "driver": "Driver: {{name}}",
+      "total": "{{count}} stop(s), {{amount}} to collect",
+      "noArea": "No neighbourhood",
+      "collect": "To collect: {{amount}}",
+      "advance": "advance already paid: {{amount}}"
+    },
+    "empties": {
+      "title": "Empty cylinders slip, {{date}}",
+      "supplier": "Supplier: {{name}}",
+      "model": "Cylinder",
+      "quantity": "Quantity",
+      "total": "Total",
+      "given": "Handed over by:",
+      "received": "Received by:"
     }
   },
   "roles": {
@@ -5237,7 +5283,7 @@
       "vaultNotFound": "Transfer not found or already cancelled.",
       "thresholdInvalid": "The threshold must be zero or a positive amount.",
       "receiptRequired": "A photo of the receipt is required above {{amount}}.",
-      "periodInvalid": "Invalid period (format YYYY-MM).",
+      "periodInvalid": "Invalid month.",
       "periodFuture": "A month that has not started cannot be paid.",
       "periodPaid": "This employee's slip for that month is already paid: cancel it first to change advances, bonuses or deductions.",
       "payrollMethod": "Choose the payment method (cash, mobile money or card).",
@@ -5246,7 +5292,7 @@
       "staffName": "Enter the employee's name.",
       "salaryInvalid": "The base salary must be zero or more.",
       "percentInvalid": "The percentage must be between 0 and 100.",
-      "advanceTooHigh": "Advance not possible: it would exceed the month's salary and bonuses (possible: {{left}}).",
+      "advanceTooHigh": "The advance is more than the gas and fee of this order.",
       "advanceOverCap": "This advance is above {{percent}}% of the base salary: a manager must enter or approve it.",
       "advanceNotFound": "Advance not found.",
       "bonusNotFound": "Bonus not found.",
@@ -5263,11 +5309,23 @@
       "auditNoteRequired": "This check has discrepancies: add a note (loss accepted, deduction decided, explanation).",
       "auditAlreadySigned": "This check is already signed off.",
       "loanNone": "This customer no longer owes bottles of this model.",
-      "dayLocked": "The day {{day}} is signed off: its expenses are locked. The owner can reopen it in Audits.",
+      "dayLocked": "The day {{day}} has been signed off: no more sales, refunds or expenses on that date. The owner can reopen it in Audits.",
       "reopenReasonRequired": "Enter why you are reopening the day.",
       "dayNotLocked": "This day is not locked.",
       "mobileTotalsRequired": "Enter the total received for each mobile operator (0 if none).",
-      "denominationsMismatch": "The bills breakdown does not match the counted amount."
+      "denominationsMismatch": "The bills breakdown does not match the counted amount.",
+      "mobileNoteRequired": "The entered balance differs from the computed one: explain the difference.",
+      "mobileAlreadyAssigned": "This payment already has a mobile account.",
+      "mobileTransferNotFound": "Transfer not found or already cancelled.",
+      "sameStore": "Choose two different stores.",
+      "colorInvalid": "Invalid colour.",
+      "trocAlone": "A swap is sold on its own for this model: one brand handed back, with no other line for the same model. Record two sales.",
+      "priceInvalid": "Invalid price.",
+      "channelInvalid": "Unknown follow-up channel.",
+      "promisePast": "The promised date is already past.",
+      "debtIncomplete": "Give the person and the reason.",
+      "debtNotFound": "Debt not found.",
+      "debtHasPayments": "Cancel its payments first."
     },
     "nav": {
       "stock": "Bottles",
@@ -5279,7 +5337,12 @@
       "tours": "Tours",
       "treasury": "Treasury",
       "payroll": "Payroll",
-      "audit": "Audits"
+      "audit": "Audits",
+      "clients": "Follow-ups and prices",
+      "search": "Search",
+      "sellers": "Sellers",
+      "results": "Results",
+      "debts": "Other debts"
     },
     "common": {
       "close": "Close",
@@ -5332,7 +5395,16 @@
       "trocNet": "Swap balance",
       "trocSurcharge": "Swap surcharge (when the customer hands in an empty of this model)",
       "trocRefused": "Refuse its empties for swaps",
-      "trocHint": "Swap balance: empties of this model received in swaps, minus full ones of this model sold against another brand."
+      "trocHint": "Swap balance: empties of this model received in swaps, minus full ones of this model sold against another brand.",
+      "transfer": "Move empties",
+      "transferTitle": "Empties to another store — {{name}}",
+      "toStore": "Destination store",
+      "color": "Brand colour",
+      "colorAuto": "Automatic colour",
+      "wholesalePrice": "Wholesale price (0 = none)",
+      "wholesaleMinQty": "Wholesale from (cylinders; 0 = trade customers only)",
+      "officialPrice": "Official price (0 = none)",
+      "emptiesSheet": "Empties return slip"
     },
     "deposits": {
       "title": "Deposits in circulation",
@@ -5362,9 +5434,8 @@
     },
     "sale": {
       "title": "Gas sale",
-      "hint": "Exchange: the customer brings back an empty. With deposit: they keep the bottle and pay a deposit, refunded on return. Loan: they owe it without a deposit. Brand swap: they bring an empty of another brand.",
+      "hint": "Tap a cylinder to add it to the cart, then take the payment.",
       "noProducts": "No gas product. Add some in the Bottles tab.",
-      "pickBottle": "Pick the bottle",
       "inStock": "{{count}} on the shop floor",
       "modeExchange": "Exchange (empty brought back)",
       "modeDeposit": "With deposit",
@@ -5386,7 +5457,25 @@
       "trocPick": "Empty handed in by the customer",
       "noTrocModel": "No other brand of the same size is accepted for a swap.",
       "trocLine": "Including swap surcharge: {{amount}}",
-      "loanNote": "No empty and no deposit: the customer still owes the bottle."
+      "loanNote": "No empty and no deposit: the customer still owes the bottle.",
+      "cart": "Cart",
+      "cartEmpty": "Empty cart: tap a cylinder.",
+      "remove": "Remove {{name}}",
+      "less": "One fewer: {{name}}",
+      "more": "One more: {{name}}",
+      "howSold": "How {{name}} is sold",
+      "unavailable": "None on the shelf",
+      "clear": "Empty the cart",
+      "clientGives": "Customer gives",
+      "otherAmount": "Other amount",
+      "notEnough": "Not enough money.",
+      "changeToGive": "Change to give",
+      "addToCart": "Add {{name}}",
+      "change": "Change to give: {{amount}}",
+      "pickBottle": "Choose the cylinder",
+      "customPrice": "Price agreed with this customer: {{amount}}",
+      "wholesalePrice": "Wholesale price: {{amount}}",
+      "aboveOfficial": "Above the official price ({{amount}})"
     },
     "receive": {
       "title": "Gas receiving",
@@ -5402,7 +5491,9 @@
       "unitDeposit": "Deposit per bottle",
       "depositMethod": "Deposit payment",
       "depositTotal": "Deposit to pay the supplier on top: {{amount}}",
-      "purchaseMethod": "Gas payment (invoice)"
+      "purchaseMethod": "Gas payment (invoice)",
+      "toShelf": "Put straight on sale (on the shelf)",
+      "stayedInReserve": "The gas stayed in reserve: {{reason}}"
     },
     "deliveries": {
       "title": "Home deliveries",
@@ -5451,7 +5542,18 @@
       "tourOf": "Tour {{id}}",
       "lineTrocFrom": "swap against {{model}}",
       "pickTroc": "Empty returned by the customer",
-      "noTrocModel": "No other brand of the same size is accepted for swaps."
+      "noTrocModel": "No other brand of the same size is accepted for swaps.",
+      "area": "Neighbourhood",
+      "advance": "Advance received with the order (optional)",
+      "advanceMethod": "Advance payment method",
+      "advancePaid": "Advance paid: {{amount}}",
+      "advanceBack": "Return the {{amount}} advance to the customer and close the order?",
+      "toCollect": "To collect: {{amount}}",
+      "noArea": "No neighbourhood",
+      "routeSheet": "Route sheet (PDF)",
+      "routeDriver": "Driver for the route sheet",
+      "routeAll": "All orders",
+      "routeEmpty": "No pending order for this driver."
     },
     "accountant": {
       "sheet": "Deposits",
@@ -5602,7 +5704,7 @@
       "net": "Net result",
       "viewNote": "Computed over the period: no money moves between the two boxes.",
       "mobile": "Mobile payments",
-      "mobileHint": "Expected total per operator and references to tick off on the merchant phone.",
+      "mobileHint": "Money received per operator over the period (sales, deposits, customer debts), to tick off on the merchant phone.",
       "operator": {
         "wave": "Wave",
         "orange": "Orange Money",
@@ -5842,6 +5944,164 @@
       "hint": "Removes price changes, inventory and expense deletion from the Manager role. Reversible in the roles.",
       "apply": "Restrict the Manager",
       "done": "The Manager is restricted."
+    },
+    "accounts": {
+      "title": "Mobile accounts",
+      "hint": "Balance computed from the last recorded balance and the mobile payments entered. Pay suppliers, expenses and salaries from it by choosing \"Mobile Money\" then the account.",
+      "declaredAt": "Recorded on {{date}}",
+      "neverDeclared": "Never recorded: enter the balance shown on the phone",
+      "action": "Operation",
+      "declare": "Balance read on the phone",
+      "toCash": "Withdrawal to the till",
+      "fromCash": "Deposit from the till",
+      "readBalance": "Balance on the phone",
+      "unassigned": "Payments without an account",
+      "unassignedHint": "They are in no balance: say which account.",
+      "unassignedCount_one": "{{count}} mobile payment without an account: set it in Treasury.",
+      "unassignedCount_other": "{{count}} mobile payments without an account: set them in Treasury.",
+      "date": "Date",
+      "types": {
+        "sale": "Sale",
+        "refund": "Refund",
+        "purchase": "Purchase",
+        "expense": "Expense",
+        "gas_deposit": "Customer deposit",
+        "gas_deposit_refund": "Deposit returned",
+        "gas_supplier_deposit": "Supplier deposit",
+        "gas_supplier_deposit_refund": "Deposit recovered",
+        "credit_repayment": "Customer debt",
+        "debt_payment": "Supplier debt",
+        "owner_withdrawal": "Owner withdrawal",
+        "owner_withdrawal_cancel": "Withdrawal cancelled",
+        "vat_payment": "VAT payment",
+        "vat_payment_cancel": "Payment cancelled",
+        "service_order": "Service ticket"
+      }
+    },
+    "home": {
+      "sell": "Sell",
+      "receive": "Gas received",
+      "collect": "Debt being paid",
+      "close": "Close the day"
+    },
+    "clients": {
+      "title": "Customers: follow-ups and prices",
+      "followUp": "To follow up",
+      "followUpHint": "Open debts and cylinders held on deposit for more than {{days}} days. Debts are collected under Receivables.",
+      "nobody": "Nobody to follow up.",
+      "promiseBroken": "Promise not kept",
+      "overdue": "Overdue by {{count}} d",
+      "debtAge": "Debt {{count}} d old",
+      "oldBottles": "{{count}} cylinder(s) kept for {{days}} d",
+      "lastReminder": "Last follow-up {{day}} ({{channel}})",
+      "promised": "promised for {{day}}",
+      "whatsapp": "WhatsApp message",
+      "note": "Note the follow-up",
+      "how": "How",
+      "promiseDate": "Payment or return promised on (optional)",
+      "noteText": "What the customer said",
+      "channel": {
+        "whatsapp": "WhatsApp",
+        "sms": "SMS",
+        "call": "Call",
+        "visit": "Visit"
+      },
+      "msgHello": "Hello {{name}}, this is {{business}}.",
+      "msgDebt": "{{amount}} is still due.",
+      "msgBottles": "You still hold {{count}} cylinder(s) on deposit: please bring them back or tell us.",
+      "prices": "Agreed prices",
+      "pricesHint": "An agreed price comes before the wholesale and list prices, for gas sales and deliveries. Wholesale with no minimum is set on the customer record (trade customer).",
+      "customer": "Customer",
+      "model": "Cylinder",
+      "price": "Agreed price",
+      "noPrice": "No agreed price."
+    },
+    "advance": {
+      "balanceLiability": "Gas delivery deposits (advance payments)",
+      "journalReceived": "Delivery advance: {{customer}}",
+      "journalRefund": "Advance returned: {{customer}}",
+      "totalReceived": "Delivery advances received",
+      "totalRefunded": "Delivery advances returned",
+      "sheet": "Delivery advances",
+      "received": "Received",
+      "refunded": "Returned"
+    },
+    "sellers": {
+      "expenseNote": "{{name}}'s commission ({{period}})",
+      "title": "Sellers: targets and commissions",
+      "hint": "Counter sales of the month, refunds deducted, deliveries excluded (drivers have their own commission). A commission becomes an expense when paid.",
+      "month": "Month",
+      "progress": "{{percent}} % of {{target}}",
+      "commission": "Commission {{rate}} %: {{amount}} · paid {{paid}} · due {{due}}",
+      "setTarget": "Target and rate",
+      "target": "Monthly target",
+      "rate": "Commission (%)",
+      "pay": "Pay",
+      "amount": "Amount",
+      "paidLine": "Paid {{amount}} on {{day}}",
+      "cancelPayout": "Cancel this payment",
+      "cancelReason": "Reason for cancelling"
+    },
+    "debts": {
+      "payableAccount": "Accrued charges",
+      "balance": "Other debts (entered by hand)",
+      "title": "Other debts",
+      "hint": "Rent, wages or a bill to pay later. The expense counts when recorded; paying settles it. Supplier debts from purchases stay on the Payables page.",
+      "new": "New debt",
+      "party": "Owed to",
+      "motive": "For what",
+      "category": "Category",
+      "amount": "Amount",
+      "dueDate": "Due by (optional)",
+      "showSettled": "Show settled and cancelled debts",
+      "total": "Left to pay: {{amount}}",
+      "none": "No open debt.",
+      "detail": "{{category}} · {{amount}}, paid {{paid}}",
+      "dueOn": "due {{day}}",
+      "cancelled": "cancelled: {{reason}}",
+      "overdue": "Overdue",
+      "pay": "Pay",
+      "cancelDebt": "Cancel the debt",
+      "paidLine": "Paid {{amount}} on {{day}}",
+      "cancelPayment": "Cancel this payment",
+      "cancelReason": "Reason for cancelling"
+    },
+    "results": {
+      "title": "Results",
+      "hint": "This month against the previous one. Amounts cover all points of sale.",
+      "revenue": "Sales",
+      "margin": "Gross margin",
+      "expenses": "Expenses",
+      "losses": "Losses",
+      "net": "Result",
+      "month": "Month",
+      "previous": "(previous month: {{amount}})",
+      "breakEven": "Break-even for the month",
+      "breakEvenUnknown": "Enter your fixed charges (Payroll page) and make sales to compute it.",
+      "reached": "Reached: {{sold}} sold for {{needed}} needed.",
+      "toReach": "{{needed}} to sell this month; {{sold}} sold.",
+      "fixedWithSalaries": "Fixed charges and salaries: {{amount}} a month",
+      "fixedOnly": "Fixed charges: {{amount}} a month (without salaries)",
+      "marginRate": "margin {{percent}} % of sales"
+    },
+    "search": {
+      "title": "Search",
+      "placeholder": "Customer, phone, sale number, neighbourhood, brand…",
+      "nothing": "Nothing found.",
+      "open": "Open screen",
+      "kind": {
+        "customer": "Customer",
+        "sale": "Sale",
+        "delivery": "Delivery",
+        "expense": "Expense",
+        "bottle": "Cylinder"
+      }
+    },
+    "empties": {
+      "title": "Empties return slip",
+      "hint": "A document to be signed: stock does not change (empties leave at reception).",
+      "supplier": "Supplier (optional)",
+      "print": "Create the slip (PDF)"
     }
   },
   "supermarche": {
@@ -7976,5 +8236,10 @@
     "eggHint": "Keep 1 egg per unit to sell single eggs, then add a tray of 30 and its price under “Trays and bulk”. Past the date, the till will not sell the eggs without a manager.",
     "resultHint": "Sales before tax of this flock's eggs and birds, credit included. The result to date takes off the whole cost: it rises as sales come in.",
     "expenseDeleted": "Expense deleted: it no longer counts."
+  },
+  "mobileAccount": {
+    "account": "Mobile account",
+    "reference": "Reference (optional)",
+    "unchanged": "Account unchanged"
   }
 }
