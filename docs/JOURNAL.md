@@ -5911,3 +5911,8 @@ une écriture ancienne modifiée après un solde constaté ne le change pas.
 Prix convenus par client, prix de gros par modèle, relances avec date promise, consignes de plus de 60 jours.
 Migration 100 (dernier numéro réservé au gaz : les lots 3 et 4 devront prendre des numéros au-delà de ceux des autres
 branches). Limites : voir CLAUDE.md, section Gaz.
+
+## 2026-12-27 — Gaz : livraisons (lot 3 inspiré de GazPro)
+
+Acompte à la commande, commandes regroupées par quartier, feuille de route imprimable. Migration 140 (au-delà des numéros
+des autres branches ; `integrity.test.ts` déclare 101 à 139 réservés, à retirer après fusion). Limites : voir CLAUDE.md.

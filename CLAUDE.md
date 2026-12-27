@@ -884,6 +884,15 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   message WhatsApp préparé (rien n'est envoyé seul). Limites : l'écran Ventes, la caisse simplifiée et les devis ne
   proposent pas ces prix d'eux-mêmes ; pas d'approbation au-delà d'un seuil pour un prix convenu.
 
+  **Livraisons (lot 3 GazPro, migration 140)** : **acompte à la commande** (`gas_deliveries.advance` / `advance_method`, au plus
+  gaz + frais, jamais la consigne) = paiement `gas_delivery_advance` (tiroir, trésorerie, pas du chiffre d'affaires, dette au
+  bilan, journal, dossier comptable ; `GasDeliveryAdvance.ts`) ; la vente de livraison le déduit par `registerSalePrepayment("gaz")`,
+  le livreur n'encaisse que le reste ; annulation ou échec le rend par le même moyen (`manage_refunds`, plafond de
+  remboursement). Commandes en attente **regroupées par quartier** (`area`, repris de la dernière commande du client) et
+  **feuille de route** A4 ([deliveryRoute.ts](packages/printer/src/deliveryRoute.ts), par livreur) avec le montant à encaisser
+  (`getDeliveryAmounts`, aux prix du jour). Limites : acompte non modifiable (annuler et ressaisir), pas d'acompte conservé ; la
+  demande d'approbation d'un remboursement n'a pas de saisie de PIN sur cet écran (refus).
+
 ## Environnement de dev (spécifique à cette machine)
 
 - Le projet a été renommé depuis `C:\Users\djaka\APPLI GESTION BOUT` vers

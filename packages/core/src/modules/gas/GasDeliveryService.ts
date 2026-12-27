@@ -8,6 +8,12 @@ import { requirePermission, type PermissionSet } from "../../domain/permissions"
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { assertValidAmount } from "../../domain/validation";
 import "./GasPaymentKinds";
+import { GAS_ADVANCE_KIND, GAS_ADVANCE_REFUND_KIND, type GasAdvanceMethod } from "./GasDeliveryAdvance";
+import { todayISO } from "../../domain/expiry";
+import { roundMoney } from "../../domain/money";
+import { checkApproval } from "../../services/ApprovalService";
+import { assertDayOpen } from "../../services/dayLocks";
+import { recordPaymentChannel, type MobileChannel } from "../../services/paymentChannels";
 import { logAction } from "../../services/AuditService";
 import { createSale } from "../../services/SalesService";
 import { ensureLocationsForStore } from "../../services/StockService";
@@ -87,7 +93,48 @@ export interface CreateDeliveryInput {
   driverId?: number;
   /** Frais de livraison facultatifs (TTC), encaissés avec la vente à la validation. 0 ou absent = aucun. */
   deliveryFee?: number;
+  /** Acompte encaissé à la commande, déduit à la livraison. 0 ou absent = aucun. */
+  advance?: number;
+  advanceMethod?: GasAdvanceMethod;
+  /** Compte mobile qui reçoit l'acompte. */
+  mobile?: MobileChannel;
   userId: number;
+}
+
+/** Prix d'une commande au jour le jour : prix du client, supplément de troc, et consignes à part. */
+export async function quoteDelivery(db: Database, storeId: number, customerId: number, items: DeliveryItem[], orderMode: string) {
+  const [stock, pricing] = await Promise.all([listGasStock(db, storeId), getGasCustomerPricing(db, customerId)]);
+  const lines = [];
+  for (const item of items) {
+    const row = stock.find((r) => r.productId === item.productId) as GasStockRow;
+    const mode = itemMode(item, orderMode);
+    // Troc : le supplément du modèle RENDU est compris dans le prix unitaire (le crochet de vente le vérifie).
+    const surcharge =
+      mode === "troc" && item.trocProductId
+        ? ((await db.select().from(schema.gasProfiles).where(eq(schema.gasProfiles.productId, item.trocProductId)).get())?.trocSurcharge ?? 0)
+        : 0;
+    lines.push({ item, row, mode, unitPrice: gasUnitPrice(row, item.quantity, pricing).price + surcharge });
+  }
+  return {
+    lines,
+    gasTotal: lines.reduce((n, l) => n + l.unitPrice * l.item.quantity, 0),
+    depositTotal: lines.filter((l) => l.mode === "deposit").reduce((n, l) => n + l.row.depositAmount * l.item.quantity, 0),
+  };
+}
+
+/** Pour la feuille de route : ce que le livreur doit encaisser à chaque commande en attente (0 à crédit, consigne à part). */
+export async function getDeliveryAmounts(db: Database, storeId: number): Promise<Map<number, number>> {
+  const rows = await db
+    .select()
+    .from(schema.gasDeliveries)
+    .where(and(eq(schema.gasDeliveries.storeId, storeId), eq(schema.gasDeliveries.status, "pending")));
+  const amounts = new Map<number, number>();
+  for (const row of rows.map(parse)) {
+    const { gasTotal, depositTotal } = await quoteDelivery(db, storeId, row.customerId, row.items, row.mode);
+    const gas = row.paymentMethod === "credit" ? 0 : Math.max(0, gasTotal + row.deliveryFee - row.advance);
+    amounts.set(row.id, roundMoney(gas + depositTotal));
+  }
+  return amounts;
 }
 
 export async function createDelivery(db: Database, input: CreateDeliveryInput, actingPermissions: PermissionSet) {
@@ -98,6 +145,9 @@ export async function createDelivery(db: Database, input: CreateDeliveryInput, a
   assertValidAmount(deliveryFee, { allowZero: true });
   // Une variante ne figure qu'une fois par vente (le crochet gaz lit une entrée par variante).
   if (new Set(input.items.map((i) => i.productId)).size !== input.items.length) throw new Error(t("gas.errors.deliveryDuplicateLine"));
+  const advance = roundMoney(input.advance ?? 0);
+  assertValidAmount(advance, { allowZero: true });
+  const advanceMethod = input.advanceMethod ?? "cash";
   return withTransaction(async () => {
     const stock = await listGasStock(db, input.storeId);
     const tour = input.tourId != null ? await db.select().from(schema.gasTours).where(eq(schema.gasTours.id, input.tourId)).get() : undefined;
@@ -131,12 +181,26 @@ export async function createDelivery(db: Database, input: CreateDeliveryInput, a
         driverId: tour ? tour.driverId : (input.driverId ?? null),
         tourId: tour?.id ?? null,
         deliveryFee,
+        advance,
+        advanceMethod: advance > 0 ? advanceMethod : null,
         items: JSON.stringify(items),
         createdBy: input.userId,
       })
       .returning()
       .get();
-    await logAction(db, { userId: input.userId, action: "gas_create_delivery", entity: "gas_delivery", entityId: created.id, metadata: { customerId: input.customerId, items } });
+    if (advance > 0) {
+      await assertDayOpen(db, todayISO(), input.storeId);
+      const { gasTotal } = await quoteDelivery(db, input.storeId, input.customerId, items, input.mode);
+      // Jamais plus que le gaz et les frais : la consigne se paie à la livraison.
+      if (advance > roundMoney(gasTotal + deliveryFee)) throw new Error(t("gas.errors.advanceTooHigh"));
+      const paid = await db
+        .insert(schema.payments)
+        .values({ referenceType: GAS_ADVANCE_KIND, referenceId: created.id, method: advanceMethod, amount: advance, receivedBy: input.userId, storeId: input.storeId })
+        .returning({ id: schema.payments.id })
+        .get();
+      await recordPaymentChannel(db, advanceMethod, { source: "payment", sourceId: paid.id, channel: input.mobile, userId: input.userId });
+    }
+    await logAction(db, { userId: input.userId, action: "gas_create_delivery", entity: "gas_delivery", entityId: created.id, metadata: { customerId: input.customerId, items, ...(advance > 0 ? { advance } : {}) } });
     return parse(created);
   });
 }
@@ -156,27 +220,40 @@ export async function listDeliveries(db: Database, storeId: number, statuses?: D
   return rows.map((r) => ({ ...parse(r), customerName: customerName.get(r.customerId) ?? "", driverName: r.driverId ? (userName.get(r.driverId) ?? null) : null }));
 }
 
-async function closePending(db: Database, id: number, status: "cancelled" | "failed", reason: string | undefined, userId: number) {
+async function closePending(db: Database, id: number, status: "cancelled" | "failed", reason: string | undefined, userId: number, actingPermissions: PermissionSet) {
+  let refunded = 0;
   // L'état est relu et écrit dans la même transaction : une livraison déjà validée ne peut plus être annulée.
   await withTransaction(async () => {
     const row = await db.select().from(schema.gasDeliveries).where(eq(schema.gasDeliveries.id, id)).get();
     if (!row || row.status !== "pending") throw new Error(t("gas.errors.deliveryNotPending"));
+    // L'acompte retourne au client par le même moyen, avec les droits d'un remboursement.
+    if (row.advance > 0) {
+      requirePermission(actingPermissions, "manage_refunds");
+      await checkApproval(db, { kind: "refund", amount: row.advance, userId, actingPermissions, verifiedApproverId: null });
+      await assertDayOpen(db, todayISO(), row.storeId);
+      await db
+        .insert(schema.payments)
+        .values({ referenceType: GAS_ADVANCE_REFUND_KIND, referenceId: row.id, method: row.advanceMethod ?? "cash", amount: row.advance, receivedBy: userId, storeId: row.storeId })
+        .run();
+      refunded = row.advance;
+    }
     await db.update(schema.gasDeliveries).set({ status, failedReason: reason ?? null }).where(eq(schema.gasDeliveries.id, id)).run();
   });
-  await logAction(db, { userId, action: `gas_delivery_${status}`, entity: "gas_delivery", entityId: id, metadata: { reason } });
+  await logAction(db, { userId, action: `gas_delivery_${status}`, entity: "gas_delivery", entityId: id, metadata: { reason, ...(refunded > 0 ? { amount: refunded } : {}) } });
+  return refunded;
 }
 
 export async function cancelDelivery(db: Database, id: number, userId: number, actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
-  await closePending(db, id, "cancelled", undefined, userId);
+  return closePending(db, id, "cancelled", undefined, userId, actingPermissions);
 }
 
 export async function failDelivery(db: Database, id: number, reason: string, userId: number, actingPermissions: PermissionSet) {
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   if (!reason.trim()) throw new Error(t("gas.errors.reasonRequired"));
-  await closePending(db, id, "failed", reason.trim(), userId);
+  return closePending(db, id, "failed", reason.trim(), userId, actingPermissions);
 }
 
 /** Espèces que le livreur détient pour cette livraison : gaz payé en espèces + consigne (jamais à crédit). */
@@ -199,26 +276,15 @@ export async function completeDelivery(db: Database, input: { deliveryId: number
   });
   // 2) La vente a sa propre transaction (non réentrante) : elle ne peut donc pas être imbriquée dans la précédente.
   try {
-    const stock = await listGasStock(db, claimed.storeId);
-    const lines = claimed.items.map((item) => ({ item, row: stock.find((r) => r.productId === item.productId) as GasStockRow, mode: itemMode(item, claimed.mode) }));
-    // Troc : le supplément du modèle RENDU est compris dans le prix unitaire (le crochet de vente le vérifie).
-    for (const l of lines) {
-      if (l.mode !== "troc") continue;
-      await assertTrocAllowed(db, l.item.productId, l.item.trocProductId);
-    }
-    const surcharge = new Map<number, number>();
-    for (const l of lines) {
-      if (l.mode === "troc") surcharge.set(l.item.productId, (await db.select().from(schema.gasProfiles).where(eq(schema.gasProfiles.productId, l.item.trocProductId!)).get())!.trocSurcharge);
-    }
-    // Prix du client au jour de la validation (négocié, de gros, sinon catalogue), supplément de troc en plus.
-    const pricing = await getGasCustomerPricing(db, claimed.customerId);
-    const unitPrice = (l: (typeof lines)[number]) => gasUnitPrice(l.row, l.item.quantity, pricing).price + (surcharge.get(l.item.productId) ?? 0);
-    const gasTotal = lines.reduce((n, l) => n + unitPrice(l) * l.item.quantity, 0);
-    const depositTotal = lines.filter((l) => l.mode === "deposit").reduce((n, l) => n + l.row.depositAmount * l.item.quantity, 0);
+    // Troc : revérifié à la validation. Prix du client au jour de la livraison.
+    for (const item of claimed.items) if (itemMode(item, claimed.mode) === "troc") await assertTrocAllowed(db, item.productId, item.trocProductId);
+    const { lines, gasTotal, depositTotal } = await quoteDelivery(db, claimed.storeId, claimed.customerId, claimed.items, claimed.mode);
+    // Un prix baissé depuis la commande ne doit pas faire garder plus que la vente.
+    if (claimed.advance > roundMoney(gasTotal + claimed.deliveryFee)) throw new Error(t("gas.errors.advanceTooHigh"));
     const driverId = claimed.driverId ?? input.userId;
     const locations = await ensureLocationsForStore(db, claimed.storeId);
     // Les frais de livraison font partie de la vente : espèces du livreur si payé en espèces, jamais à crédit.
-    const cashDue = computeCashDue(claimed.paymentMethod, "deposit", gasTotal + claimed.deliveryFee, depositTotal);
+    const cashDue = computeCashDue(claimed.paymentMethod, "deposit", gasTotal + claimed.deliveryFee - claimed.advance, depositTotal);
     const gas: GasSaleData = {
       lines: lines.map((l) => ({ variantId: l.item.variantId, mode: l.mode, ...(l.mode === "troc" ? { trocProductId: l.item.trocProductId } : {}) })),
       delivery: { id: claimed.id, driverId, collectedCash: cashDue },
@@ -231,7 +297,7 @@ export async function completeDelivery(db: Database, input: { deliveryId: number
         userId: driverId,
         customerId: claimed.customerId,
         saleMode: "pos",
-        items: lines.map((l) => ({ variantId: l.item.variantId, quantity: l.item.quantity, unitPrice: unitPrice(l) })),
+        items: lines.map((l) => ({ variantId: l.item.variantId, quantity: l.item.quantity, unitPrice: l.unitPrice })),
         paymentMethod: claimed.paymentMethod as "cash" | "card" | "mobile_money" | "credit",
         amountPaid: claimed.paymentMethod === "credit" ? 0 : undefined,
         deliveryFee: claimed.deliveryFee,
@@ -354,7 +420,7 @@ export async function recoverDelivery(db: Database, input: RecoverDeliveryInput,
         status: "delivered",
         saleId: sale.id,
         driverId: sale.userId,
-        collectedCash: computeCashDue(row.paymentMethod, "deposit", sale.total, depositTotal),
+        collectedCash: computeCashDue(row.paymentMethod, "deposit", sale.total - row.advance, depositTotal),
         // Horodatage UTC « AAAA-MM-JJ HH:MM:SS » de la vente, au format ISO des validations normales.
         deliveredAt: sale.createdAt.includes("T") ? sale.createdAt : `${sale.createdAt.replace(" ", "T")}Z`,
       })

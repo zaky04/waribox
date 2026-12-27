@@ -3085,6 +3085,14 @@
       "deposit": "Acompte du {{date}} : {{amount}}",
       "balance": "Reste à payer : {{amount}}",
       "keep": "Reçu à présenter au retrait."
+    },
+    "route": {
+      "title": "Feuille de route du {{date}}",
+      "driver": "Livreur : {{name}}",
+      "total": "{{count}} arrêt(s), {{amount}} à encaisser",
+      "noArea": "Sans quartier",
+      "collect": "À encaisser : {{amount}}",
+      "advance": "acompte déjà versé : {{amount}}"
     }
   },
   "roles": {
@@ -5266,7 +5274,7 @@
       "staffName": "Indiquez le nom de l'employé.",
       "salaryInvalid": "Le salaire de base doit être un nombre positif ou nul.",
       "percentInvalid": "Le pourcentage doit être compris entre 0 et 100.",
-      "advanceTooHigh": "Avance impossible : elle dépasserait le salaire et les primes du mois (reste possible : {{left}}).",
+      "advanceTooHigh": "L'acompte dépasse le prix du gaz et des frais de cette commande.",
       "advanceOverCap": "Cette avance dépasse {{percent}} % du salaire de base : un responsable doit la saisir ou l'approuver.",
       "advanceNotFound": "Avance introuvable.",
       "bonusNotFound": "Prime introuvable.",
@@ -5506,7 +5514,18 @@
       "tourOf": "Tournée {{id}}",
       "lineTrocFrom": "troc contre {{model}}",
       "pickTroc": "Vide rendue par le client",
-      "noTrocModel": "Aucune autre marque de même contenance n'est acceptée au troc."
+      "noTrocModel": "Aucune autre marque de même contenance n'est acceptée au troc.",
+      "area": "Quartier",
+      "advance": "Acompte reçu à la commande (facultatif)",
+      "advanceMethod": "Moyen de l'acompte",
+      "advancePaid": "Acompte versé : {{amount}}",
+      "advanceBack": "Rendre l'acompte de {{amount}} au client et fermer la commande ?",
+      "toCollect": "À encaisser : {{amount}}",
+      "noArea": "Sans quartier",
+      "routeSheet": "Feuille de route (PDF)",
+      "routeDriver": "Livreur de la feuille de route",
+      "routeAll": "Toutes les commandes",
+      "routeEmpty": "Aucune commande en attente pour ce livreur."
     },
     "accountant": {
       "sheet": "Consignes",
@@ -5968,6 +5987,16 @@
       "model": "Bouteille",
       "price": "Prix convenu",
       "noPrice": "Aucun prix convenu."
+    },
+    "advance": {
+      "balanceLiability": "Acomptes sur livraisons de gaz",
+      "journalReceived": "Acompte de livraison : {{customer}}",
+      "journalRefund": "Acompte rendu : {{customer}}",
+      "totalReceived": "Acomptes de livraison reçus",
+      "totalRefunded": "Acomptes de livraison rendus",
+      "sheet": "Acomptes livraisons",
+      "received": "Reçu",
+      "refunded": "Rendu"
     }
   },
   "supermarche": {

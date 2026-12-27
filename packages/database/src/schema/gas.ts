@@ -114,6 +114,9 @@ export const gasDeliveries = sqliteTable("gas_deliveries", {
   collectedCash: real("collected_cash").notNull().default(0),
   // Frais de livraison facultatifs (0 = aucun) : compris dans la vente, recette, jamais une consigne.
   deliveryFee: real("delivery_fee").notNull().default(0),
+  // Acompte encaissé à la commande (0 = aucun) et son moyen : déduit de la vente, rendu si la commande n'aboutit pas.
+  advance: real("advance").notNull().default(0),
+  advanceMethod: text("advance_method"),
   deliveredAt: text("delivered_at"),
   settlementId: integer("settlement_id"),
   // Tournée (gas_tours) dont cette commande fait partie : ses bouteilles sont déjà sur le véhicule.

@@ -107,7 +107,7 @@ export async function listMobileMovements(db: Database, storeId?: number): Promi
     db.select({ id: schema.expenses.id, reverses: schema.expenses.reversesExpenseId }).from(schema.expenses).where(inArray(schema.expenses.id, ids)),
   );
   const reversedExpense = new Map(expenses.filter((e) => e.reverses != null).map((e) => [e.id, e.reverses!]));
-  const CANCELS: Record<string, string> = { owner_withdrawal_cancel: "owner_withdrawal", vat_payment_cancel: "vat_payment" };
+  const CANCELS: Record<string, string> = { owner_withdrawal_cancel: "owner_withdrawal", vat_payment_cancel: "vat_payment", gas_delivery_advance_refund: "gas_delivery_advance" };
   const paymentByRef = new Map(payments.map((p) => [`${p.referenceType}:${p.referenceId}`, p.id]));
 
   const transferIds = payments.filter((p) => p.referenceType.startsWith("gas_mobile_")).map((p) => p.referenceId);

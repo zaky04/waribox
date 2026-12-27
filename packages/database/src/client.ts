@@ -2268,6 +2268,14 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX idx_gas_customer_reminders_customer ON gas_customer_reminders(customer_id)",
     ],
   },
+  {
+    // Gaz, livraisons : acompte à la commande. Numéro au-delà de ceux des branches des autres métiers.
+    id: 140,
+    statements: [
+      `ALTER TABLE gas_deliveries ADD COLUMN advance REAL NOT NULL DEFAULT 0`,
+      `ALTER TABLE gas_deliveries ADD COLUMN advance_method TEXT`,
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

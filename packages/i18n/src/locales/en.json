@@ -3085,6 +3085,14 @@
       "deposit": "Deposit on {{date}}: {{amount}}",
       "balance": "Balance due: {{amount}}",
       "keep": "Please bring this slip on collection."
+    },
+    "route": {
+      "title": "Route sheet, {{date}}",
+      "driver": "Driver: {{name}}",
+      "total": "{{count}} stop(s), {{amount}} to collect",
+      "noArea": "No neighbourhood",
+      "collect": "To collect: {{amount}}",
+      "advance": "advance already paid: {{amount}}"
     }
   },
   "roles": {
@@ -5266,7 +5274,7 @@
       "staffName": "Enter the employee's name.",
       "salaryInvalid": "The base salary must be zero or more.",
       "percentInvalid": "The percentage must be between 0 and 100.",
-      "advanceTooHigh": "Advance not possible: it would exceed the month's salary and bonuses (possible: {{left}}).",
+      "advanceTooHigh": "The advance is more than the gas and fee of this order.",
       "advanceOverCap": "This advance is above {{percent}}% of the base salary: a manager must enter or approve it.",
       "advanceNotFound": "Advance not found.",
       "bonusNotFound": "Bonus not found.",
@@ -5506,7 +5514,18 @@
       "tourOf": "Tour {{id}}",
       "lineTrocFrom": "swap against {{model}}",
       "pickTroc": "Empty returned by the customer",
-      "noTrocModel": "No other brand of the same size is accepted for swaps."
+      "noTrocModel": "No other brand of the same size is accepted for swaps.",
+      "area": "Neighbourhood",
+      "advance": "Advance received with the order (optional)",
+      "advanceMethod": "Advance payment method",
+      "advancePaid": "Advance paid: {{amount}}",
+      "advanceBack": "Return the {{amount}} advance to the customer and close the order?",
+      "toCollect": "To collect: {{amount}}",
+      "noArea": "No neighbourhood",
+      "routeSheet": "Route sheet (PDF)",
+      "routeDriver": "Driver for the route sheet",
+      "routeAll": "All orders",
+      "routeEmpty": "No pending order for this driver."
     },
     "accountant": {
       "sheet": "Deposits",
@@ -5968,6 +5987,16 @@
       "model": "Cylinder",
       "price": "Agreed price",
       "noPrice": "No agreed price."
+    },
+    "advance": {
+      "balanceLiability": "Gas delivery deposits (advance payments)",
+      "journalReceived": "Delivery advance: {{customer}}",
+      "journalRefund": "Advance returned: {{customer}}",
+      "totalReceived": "Delivery advances received",
+      "totalRefunded": "Delivery advances returned",
+      "sheet": "Delivery advances",
+      "received": "Received",
+      "refunded": "Returned"
     }
   },
   "supermarche": {

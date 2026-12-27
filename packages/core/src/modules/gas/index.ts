@@ -18,3 +18,4 @@ export * from "./GasStockAlerts";
 export * from "./GasCart";
 export * from "./gasPricing";
 export * from "./GasClients";
+export * from "./GasDeliveryAdvance";
