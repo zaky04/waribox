@@ -71,6 +71,7 @@ export interface UpdateSettingsInput {
   expressSurchargePercent?: number;
   serviceReminderDays?: number;
   butcherLossTolerancePercent?: number;
+  pharmacyPrescriptionValidityDays?: number;
   locationLatePercent?: number;
   autoLockMinutes?: number;
   enableSales?: boolean;
@@ -228,6 +229,9 @@ export async function updateSettings(db: Database, input: UpdateSettingsInput, a
   }
   if (values.locationLatePercent !== undefined && !(values.locationLatePercent >= 0 && values.locationLatePercent <= 1000)) {
     throw new Error(t("location.errors.latePercent"));
+  }
+  if (values.pharmacyPrescriptionValidityDays !== undefined && !(Number.isInteger(values.pharmacyPrescriptionValidityDays) && values.pharmacyPrescriptionValidityDays >= 0)) {
+    throw new Error(t("coreErrors.pharmacy.validityDaysInvalid"));
   }
   if (values.butcherLossTolerancePercent !== undefined && !(values.butcherLossTolerancePercent >= 0 && values.butcherLossTolerancePercent <= 100)) {
     throw new Error(t("coreErrors.settings.lossTolerance"));

@@ -14,7 +14,7 @@ import { requireAnyPermission, requirePermission, type PermissionSet } from "../
 import { checkApprovalDeferrable, createApprovalRequest, verifyApprovalInput, type ApprovalInput } from "./ApprovalService";
 import { getSettings } from "./SettingsService";
 import { isExpired, todayISO } from "../domain/expiry";
-import { createBatch, listLocations, recordMovement } from "./StockService";
+import { createBatch, getExpiryRequiredVariants, listLocations, recordMovement } from "./StockService";
 import { isRelayDevice } from "../domain/relayGuard";
 import { loadActorPermissions } from "../sync/workerApproval";
 import { assertReplayTime } from "../sync/replay";
@@ -32,21 +32,6 @@ export interface PurchaseItemInput {
   expiryDate?: string;
   /** Ligne facturée en conditionnement (`quantity`/`unitCost` déjà en unité de base) : gardé pour l'historique. */
   pack?: PackInput;
-}
-
-// Variantes dont le produit est suivi en péremption → nom du produit.
-async function getTrackedVariants(db: Database, variantIds: number[]): Promise<Map<number, string>> {
-  const tracked = new Map<number, string>();
-  for (const variantId of new Set(variantIds)) {
-    const row = await db
-      .select({ name: schema.products.name, trackExpiry: schema.products.trackExpiry })
-      .from(schema.productVariants)
-      .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
-      .where(eq(schema.productVariants.id, variantId))
-      .get();
-    if (row?.trackExpiry) tracked.set(variantId, row.name);
-  }
-  return tracked;
 }
 
 // Un produit suivi en péremption ne rentre jamais en stock sans date : sinon il
@@ -187,7 +172,7 @@ async function purchaseInTransaction(
     const twoStep = settings.requirePurchaseReceipt;
     // En deux temps, lot et péremption se saisissent à la réception, pas ici.
     if (!twoStep) {
-      assertExpiryProvided(await getTrackedVariants(db, input.items.map((i) => i.variantId)), input.items);
+      assertExpiryProvided(await getExpiryRequiredVariants(db, input.items.map((i) => i.variantId)), input.items);
     }
     const priceRefs = await getPriceReferences(db, input.items.map((i) => i.variantId));
     const at = replay ? { createdAt: replay.createdAt } : {};
@@ -447,7 +432,7 @@ async function receiveInTransaction(
   }
   // Seules les lignes réellement reçues ont besoin d'une date de péremption.
   assertExpiryProvided(
-    await getTrackedVariants(db, items.map((i) => i.variantId)),
+    await getExpiryRequiredVariants(db, items.map((i) => i.variantId)),
     items.filter((i) => (receivedById.get(i.id) ?? 0) > 0).map((i) => ({ variantId: i.variantId, expiryDate: lineById.get(i.id)?.expiryDate })),
   );
 

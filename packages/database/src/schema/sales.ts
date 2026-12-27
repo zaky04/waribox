@@ -68,6 +68,8 @@ export const saleItems = sqliteTable("sale_items", {
   // Ligne vendue en conditionnement (voir core domain/pack.ts) : `quantity` et `unitPrice` restent en unité de base.
   packName: text("pack_name"),
   packFactor: real("pack_factor"),
+  // Pharmacie : quantité totale prescrite (unité de la ligne), saisie par le vendeur. NULL = non précisée.
+  prescribedQuantity: real("prescribed_quantity"),
   // Identifiant DGI de la ligne sur la facture certifiée (`invoice.items[].id`), exigé par l'appel d'avoir.
   fneItemId: text("fne_item_id"),
 });

@@ -307,3 +307,46 @@ export async function getRefundThirdPartyShare(ctx: RefundPayerContext): Promise
   for (const payer of refundPayers.values()) amount += await payer(ctx);
   return amount;
 }
+
+// Vente de lots périmés : la dérogation d'un responsable est permise par défaut. Un module peut l'interdire pour son
+// activité (pharmacie) : `createSale` refuse alors, sans proposer de code.
+const expiredSaleBans = new Map<string, (db: Database) => Promise<boolean>>();
+
+export function registerExpiredSaleBan(moduleId: string, ban: (db: Database) => Promise<boolean>): void {
+  expiredSaleBans.set(moduleId, ban);
+}
+
+export async function isExpiredSaleForbidden(db: Database): Promise<boolean> {
+  for (const ban of expiredSaleBans.values()) {
+    if (await ban(db)) return true;
+  }
+  return false;
+}
+
+// Variantes qu'un module soumet à une règle : date de péremption obligatoire à l'entrée en stock, ou « Remettre en
+// stock » décoché par défaut au remboursement.
+type VariantRule = (db: Database, variantIds: number[]) => Promise<number[]>;
+
+const expiryRules = new Map<string, VariantRule>();
+const restockOffRules = new Map<string, VariantRule>();
+
+async function collectVariants(rules: Map<string, VariantRule>, db: Database, variantIds: number[]): Promise<Set<number>> {
+  const found = new Set<number>();
+  if (variantIds.length === 0) return found;
+  for (const rule of rules.values()) {
+    for (const id of await rule(db, variantIds)) found.add(id);
+  }
+  return found;
+}
+
+export function registerExpiryRequirement(moduleId: string, rule: VariantRule): void {
+  expiryRules.set(moduleId, rule);
+}
+
+export const getModuleExpiryRequiredVariants = (db: Database, variantIds: number[]) => collectVariants(expiryRules, db, variantIds);
+
+export function registerRestockOffByDefault(moduleId: string, rule: VariantRule): void {
+  restockOffRules.set(moduleId, rule);
+}
+
+export const getRestockOffByDefaultVariants = (db: Database, variantIds: number[]) => collectVariants(restockOffRules, db, variantIds);

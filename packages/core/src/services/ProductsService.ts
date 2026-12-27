@@ -82,6 +82,8 @@ export interface ProductInput {
   dosageForm?: string | null;
   laboratory?: string | null;
   requiresPrescription?: boolean;
+  notMedicine?: boolean;
+  isControlled?: boolean;
   // Vignette (URL de données) ; vide/null = pas de photo.
   imageDataUrl?: string | null;
 }
@@ -127,6 +129,9 @@ export async function createProductInTransaction(
       dosageForm: cleanText(input.dosageForm),
       laboratory: cleanText(input.laboratory),
       requiresPrescription: input.requiresPrescription ?? false,
+      notMedicine: input.notMedicine ?? false,
+      isControlled: input.isControlled ?? false,
+      controlledSince: input.isControlled ? new Date().toISOString() : null,
       imageDataUrl: cleanProductImage(input.imageDataUrl),
     })
     .returning()
@@ -171,6 +176,8 @@ export interface UpdateProductInput {
   dosageForm?: string | null;
   laboratory?: string | null;
   requiresPrescription?: boolean;
+  notMedicine?: boolean;
+  isControlled?: boolean;
   imageDataUrl?: string | null;
 }
 
@@ -215,6 +222,11 @@ export async function updateProduct(
   if (input.dosageForm !== undefined) updates.dosageForm = cleanText(input.dosageForm);
   if (input.laboratory !== undefined) updates.laboratory = cleanText(input.laboratory);
   if (input.requiresPrescription !== undefined) updates.requiresPrescription = input.requiresPrescription;
+  if (input.notMedicine !== undefined) updates.notMedicine = input.notMedicine;
+  if (input.isControlled !== undefined) {
+    updates.isControlled = input.isControlled;
+    if (input.isControlled && !before?.controlledSince) updates.controlledSince = new Date().toISOString();
+  }
   if (input.imageDataUrl !== undefined) updates.imageDataUrl = cleanProductImage(input.imageDataUrl);
 
   const updated = await db
@@ -239,7 +251,7 @@ export async function updateProduct(
         name: updated.name,
         salePrice: updated.salePrice,
         ...(priceApprovedBy != null ? { approvedBy: priceApprovedBy } : {}),
-        changes: diffFields(before, updated, ["name", "categoryId", "unit", "purchasePrice", "salePrice", "taxRate", "lowStockThreshold", "trackExpiry", "dci", "dosage", "dosageForm", "laboratory", "requiresPrescription"]),
+        changes: diffFields(before, updated, ["name", "categoryId", "unit", "purchasePrice", "salePrice", "taxRate", "lowStockThreshold", "trackExpiry", "dci", "dosage", "dosageForm", "laboratory", "requiresPrescription", "notMedicine", "isControlled"]),
       },
     });
   }

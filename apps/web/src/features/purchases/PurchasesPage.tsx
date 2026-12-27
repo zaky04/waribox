@@ -18,6 +18,7 @@ import {
   priceIncreasePercent,
   receivePurchase,
   getSalesVelocity,
+  getExpiryRequiredVariants,
   seasonalOutlook,
   suggestRestockQuantity,
   listAllVariants,
@@ -145,10 +146,9 @@ export function PurchasesPage() {
   const [receivedSerials, setReceivedSerials] = useState<Record<number, string>>({});
   const [receivedLots, setReceivedLots] = useState<Record<number, { lotNumber: string; expiryDate: string }>>({});
 
-  const isExpiryTracked = (variantId: number): boolean => {
-    const variant = variants.find((v) => v.id === variantId);
-    return products.find((p) => p.id === variant?.productId)?.trackExpiry ?? false;
-  };
+  // Articles qui exigent une date de péremption (produit suivi, ou médicament en pharmacie).
+  const [expiryRequired, setExpiryRequired] = useState<Set<number>>(new Set());
+  const isExpiryTracked = (variantId: number): boolean => expiryRequired.has(variantId);
 
   const refresh = useCallback(async () => {
     const [supplierRows, productRows, variantRows, purchaseRows, lowStockRows, velocityMap] = await Promise.all([
@@ -160,6 +160,7 @@ export function PurchasesPage() {
       getSalesVelocity(db, REORDER_WINDOW_DAYS, currentStoreId ?? undefined),
     ]);
     const settings = await getSettings(db);
+    setExpiryRequired(new Set((await getExpiryRequiredVariants(db, variantRows.map((v) => v.id))).keys()));
     setPurchaseUnits(await listPurchaseUnits(db));
     setTrackedProducts(
       new Set(settings.sectorType === "telephonie" ? (await listSerialProfiles(db)).filter((p) => p.trackSerial).map((p) => p.productId) : []),

@@ -86,6 +86,8 @@ export function ProductsPage() {
   const [dosageForm, setDosageForm] = useState("");
   const [laboratory, setLaboratory] = useState("");
   const [requiresPrescription, setRequiresPrescription] = useState(false);
+  const [notMedicine, setNotMedicine] = useState(false);
+  const [isControlled, setIsControlled] = useState(false);
   // Vignette du produit ; `imageTouched` évite de renvoyer au service une photo qu'on n'a pas changée.
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
   const [imageTouched, setImageTouched] = useState(false);
@@ -149,6 +151,8 @@ export function ProductsPage() {
     setDosageForm("");
     setLaboratory("");
     setRequiresPrescription(false);
+    setNotMedicine(false);
+    setIsControlled(false);
     setImageDataUrl(null);
     setImageTouched(false);
     setError(null);
@@ -209,6 +213,8 @@ export function ProductsPage() {
     setDosageForm(product.dosageForm ?? "");
     setLaboratory(product.laboratory ?? "");
     setRequiresPrescription(product.requiresPrescription);
+    setNotMedicine(product.notMedicine);
+    setIsControlled(product.isControlled);
     setImageDataUrl(product.imageDataUrl ?? null);
     setImageTouched(false);
     setError(null);
@@ -257,6 +263,8 @@ export function ProductsPage() {
           dosageForm,
           laboratory,
           requiresPrescription,
+          notMedicine,
+          isControlled,
           imageDataUrl: imageTouched ? imageDataUrl : undefined,
           updatedBy: user?.id,
           approval: a,
@@ -281,6 +289,8 @@ export function ProductsPage() {
           dosageForm,
           laboratory,
           requiresPrescription,
+          notMedicine,
+          isControlled,
           imageDataUrl,
           createdBy: user?.id,
         }, permissions);
@@ -493,6 +503,22 @@ export function ProductsPage() {
               <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <input type="checkbox" checked={requiresPrescription} onChange={(e) => setRequiresPrescription(e.target.checked)} />
                 {t("pharmacy.requiresPrescription")}
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={isControlled}
+                  onChange={(e) => {
+                    setIsControlled(e.target.checked);
+                    // Proposition seulement : le pharmacien peut décocher « sur ordonnance ».
+                    if (e.target.checked) setRequiresPrescription(true);
+                  }}
+                />
+                {t("pharmacy.isControlled")}
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input type="checkbox" checked={notMedicine} onChange={(e) => setNotMedicine(e.target.checked)} />
+                {t("pharmacy.notMedicine")}
               </label>
             </fieldset>
           )}
