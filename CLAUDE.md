@@ -801,14 +801,22 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   Tailleurs, migration 81). **Mesures** : une fiche par client et par personne habillée ; la pièce commandée en garde une copie
   texte (`measurements`), corriger la fiche ne change pas les commandes prises. **Commande** (`couture_orders` + `couture_order_items`) :
   date promise, vêtements (photo du modèle, tissu du client) et tissu de l'atelier (variantes du catalogue). Étapes **par pièce**
-  (à couper → couture → essayage → retouches → prêt) ; la commande est prête quand toutes le sont. **Livraison**
-  (`deliverCoutureOrder`) = `createSale` + extension `couture` qui relit la commande : le tissu sort du stock à ce moment-là (pas
-  avant), la confection est vendue sous un article interne sans stock (`business_settings.couture_labor_variant_id`). **Acompte**
-  (`couture_order_deposit`) : mêmes règles que le garage. **Paie à la pièce** (`CoutureWages.ts`, grand livre
+  (à couper → couture → essayage → retouches → prêt) ; la commande est prête quand toutes le sont. **Livraison**, entière ou
+  **partielle** (`deliverCoutureOrder` avec `lines`, migration 142) = `createSale` + extension `couture` qui relit la commande :
+  seul ce qui part est vendu et son tissu sort du stock à ce moment-là, la confection sous un article interne sans stock
+  (`business_settings.couture_labor_variant_id`). Une ligne `couture_deliveries` par vente porte la part d'**acompte**
+  (`couture_order_deposit`, mêmes règles que le garage) : au prorata de la valeur livrée, tout le reste à la dernière
+  (`planDelivery`, [coutureDelivery.ts](packages/core/src/modules/couture/coutureDelivery.ts), partagé écran / service) ; le
+  dernier vêtement emporte tout le tissu restant. Ce qui est livré ne se modifie plus (prix, article, étape). La commande reste
+  ouverte tant qu'il reste à livrer. **Tissu coupé** : `cut_at` est posé quand une pièce quitte « à couper » (jamais effacé) ;
+  annuler exige alors de dire combien de tissu est coupé (`cutFabric`, 0 permis), qui sort en perte `couture_cut` (surface puis
+  réserve, droit `record_stock_losses`, seuil d'approbation stock) ; réduire le tissu de la commande demande `approve_actions`. **Paie à la pièce** (`CoutureWages.ts`, grand livre
   `couture_tailor_entries`) : acquise quand la pièce passe à « prêt » (charge et dette à ce moment), gardée en retouches,
   reprise si la pièce recule autrement ; une pièce payée ne change plus de tailleur, tarif ni quantité. Versement = dépense
-  « Salaires » verrouillée, annulable avec motif. Bilan : deux dettes, sous des identifiants distincts (`couture`,
-  `couture-wages`). Écran : retard et échéance à 3 jours, message WhatsApp préparé. Limites : Maître seulement (tables hors
+  « Salaires » verrouillée, annulable avec motif. **Avance** (`couture_tailor_payouts.kind = 'advance'`, migration 145) : même
+  dépense, sans plafond au dû (seuil d'approbation dépense) ; le solde devient négatif et les pièces suivantes la retiennent.
+  Bilan : acomptes non imputés (`couture`) et paie due (`couture-wages`) au passif, avances non retenues (`couture-advances`) à
+  l'actif, tailleur par tailleur. Écran : retard et échéance à 3 jours, message WhatsApp préparé. Limites : Maître seulement (tables hors
   instantané), le tissu promis à une commande n'est pas réservé, pas d'étiquettes, de fiche de travail pour le tailleur ni de devis PDF.
   **Suivi** (migration 86) : rendez-vous d'essayage (`fitting_date`, au plus tard à la date promise, signalé le jour même
   puis dépassé tant qu'une pièce attend) ; `ready_at` posé quand tout est prêt, effacé si une pièce recule ou s'ajoute ;

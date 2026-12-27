@@ -2879,6 +2879,46 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    // Couture : livraisons partielles (une vente par livraison) et tissu coupé.
+    id: 142,
+    statements: [
+      "ALTER TABLE couture_orders ADD COLUMN deposit_applied REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE couture_order_items ADD COLUMN delivered_quantity REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE couture_order_items ADD COLUMN cut_at TEXT",
+      `CREATE TABLE couture_deliveries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL REFERENCES couture_orders(id),
+        sale_id INTEGER NOT NULL UNIQUE,
+        deposit_applied REAL NOT NULL DEFAULT 0,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE couture_delivery_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        delivery_id INTEGER NOT NULL REFERENCES couture_deliveries(id),
+        item_id INTEGER NOT NULL,
+        quantity REAL NOT NULL
+      )`,
+      "CREATE INDEX idx_couture_deliveries_order ON couture_deliveries(order_id)",
+      "CREATE INDEX idx_couture_delivery_items ON couture_delivery_items(delivery_id)",
+      // Les commandes déjà vendues (livrées, ou acompte conservé) deviennent une livraison unique.
+      `INSERT INTO couture_deliveries (order_id, sale_id, deposit_applied, created_by, created_at)
+        SELECT id, sale_id, deposit, closed_by, COALESCE(closed_at, created_at) FROM couture_orders WHERE sale_id IS NOT NULL`,
+      `INSERT INTO couture_delivery_items (delivery_id, item_id, quantity)
+        SELECT d.id, i.id, i.quantity FROM couture_deliveries d
+        JOIN couture_orders o ON o.id = d.order_id AND o.status = 'delivered'
+        JOIN couture_order_items i ON i.order_id = o.id`,
+      "UPDATE couture_orders SET deposit_applied = deposit WHERE sale_id IS NOT NULL",
+      "UPDATE couture_order_items SET delivered_quantity = quantity WHERE order_id IN (SELECT id FROM couture_orders WHERE status = 'delivered')",
+      "UPDATE couture_order_items SET cut_at = CURRENT_TIMESTAMP WHERE kind = 'garment' AND stage <> 'to_cut'",
+    ],
+  },
+  {
+    // Couture : avances aux tailleurs, retenues sur leur paie à la pièce.
+    id: 145,
+    statements: ["ALTER TABLE couture_tailor_payouts ADD COLUMN kind TEXT NOT NULL DEFAULT 'wage'"],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

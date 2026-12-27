@@ -795,7 +795,8 @@
       "rental_damage": "Location : cassé ou non rendu",
       "restaurant_cancel": "Plat préparé annulé",
       "repair_abandoned": "Pièces posées sur une réparation annulée",
-      "repair_cancelled": "Pièces montées (réparation annulée)"
+      "repair_cancelled": "Pièces montées (réparation annulée)",
+      "couture_cut": "Couture : tissu coupé perdu"
     },
     "actionLabels": {
       "create_sale": "Vente enregistrée",
@@ -1077,7 +1078,8 @@
       "save_wash_size": "Gabarit de véhicule ajouté",
       "remove_wash_size": "Gabarit de véhicule retiré",
       "set_wash_size_price": "Tarif par gabarit modifié",
-      "set_wash_loyalty": "Lavage offert réglé"
+      "set_wash_loyalty": "Lavage offert réglé",
+      "pay_tailor_advance": "Avance à un tailleur"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -3238,7 +3240,9 @@
       "total": "Total : {{amount}}",
       "deposit": "Acompte du {{date}} : {{amount}}",
       "balance": "Reste à payer : {{amount}}",
-      "keep": "Reçu à présenter au retrait."
+      "keep": "Reçu à présenter au retrait.",
+      "delivered": "  déjà livré : {{count}}",
+      "paidAtDelivery": "Réglé à la livraison : {{amount}}"
     },
     "route": {
       "title": "Feuille de route du {{date}}",
@@ -8435,7 +8439,14 @@
       "reason": "Indiquez le motif.",
       "payoutNotFound": "Versement introuvable ou déjà annulé.",
       "expenseLocked": "Cette dépense est un versement à un tailleur : annulez-le dans Tailleurs.",
-      "fittingDateInvalid": "La date d'essayage doit précéder la date promise."
+      "fittingDateInvalid": "La date d'essayage doit précéder la date promise.",
+      "nothingToDeliver": "Choisissez ce qui part avec cette livraison.",
+      "quantityTooHigh": "Quantité supérieure à ce qui reste à livrer.",
+      "fabricLeft": "La dernière pièce part avec tout le tissu restant : ajoutez-le, ou retirez-le d'abord de la commande.",
+      "alreadyDelivered": "« {{label}} » est déjà livrée en partie : ce qui est livré ne se modifie plus.",
+      "nothingLeft": "Il ne resterait rien à livrer : annulez la commande à la place.",
+      "fabricCut": "La coupe a commencé : réduire « {{label}} » demande un responsable.",
+      "cutFabricRequired": "Indiquez la quantité de tissu déjà coupée (0 si aucune)."
     },
     "journal": {
       "deposit": "Acompte couture {{customer}}",
@@ -8452,7 +8463,8 @@
     },
     "accounting": {
       "payableAccount": "Personnel, rémunérations dues",
-      "balance": "Paie à la pièce due aux tailleurs"
+      "balance": "Paie à la pièce due aux tailleurs",
+      "advances": "Avances aux tailleurs"
     },
     "stage": {
       "to_cut": "À couper",
@@ -8467,7 +8479,7 @@
     },
     "orders": {
       "title": "Commandes de couture",
-      "hint": "Le tissu de l'atelier sort du stock à la livraison, pas à la commande.",
+      "hint": "Le tissu de l'atelier sort du stock à la livraison, pas à la commande ; à l'annulation, ce qui est déjà coupé sort en perte.",
       "relay": "Les commandes de couture se saisissent sur le poste principal.",
       "new": "Nouvelle commande",
       "empty": "Aucune commande en cours.",
@@ -8550,7 +8562,18 @@
       "typeMeasures": "Saisir les mesures",
       "editMeasures": "Modifier les mesures",
       "dropMeasures": "Abandonner la saisie",
-      "measuresSaved": "La fiche de cette personne sera enregistrée avec la commande."
+      "measuresSaved": "La fiche de cette personne sera enregistrée avec la commande.",
+      "deliverWhat": "Ce qui part maintenant",
+      "deliverLine": "{{label}} (reste {{count}})",
+      "notReadyLine": "pas prêt",
+      "depositUsed": "Acompte imputé sur cette livraison : {{amount}}",
+      "deliveredQuantity": "Livré : {{count}}",
+      "deliveredPart": "Livraison du {{date}}",
+      "partSummary": "Total {{total}} · déjà livré {{delivered}} · acompte restant {{deposit}} · reste {{balance}}",
+      "cutTitle": "Tissu déjà coupé : il sort du stock en perte",
+      "cutQuantity": "{{label}} coupé (sur {{count}})",
+      "cutNoRight": "Déclarer une perte de tissu demande un responsable.",
+      "partDelivered": "Livraison enregistrée sur {{number}} : des pièces restent à livrer."
     },
     "measures": {
       "title": "Mesures des clients",
@@ -8588,7 +8611,13 @@
       "reason": "Motif",
       "confirmCancel": "Confirmer l'annulation",
       "cancelled": "Annulé : {{reason}}",
-      "expenseNote": "Paie à la pièce — {{name}}"
+      "expenseNote": "Paie à la pièce — {{name}}",
+      "advance": "Avance",
+      "advanceConfirm": "Verser l'avance",
+      "advanceDue": "Avance à retenir : {{amount}}",
+      "advanceHint": "Elle sera retenue sur ses prochaines pièces.",
+      "advanceNote": "Avance — {{name}}",
+      "advanceTag": "Avance"
     }
   },
   "auberge": {

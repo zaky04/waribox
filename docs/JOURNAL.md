@@ -6197,3 +6197,16 @@ Vérifié : `WashExtensions.test.ts` (12 tests) ; par mutation, retirer le parta
 français et anglais, largeur téléphone. Non essayé : application installée, impression sur une vraie imprimante.
 Non fait : l'écran Ventes ne propose que le prix de base et n'offre pas le lavage ; pas d'écran pour suivre le compteur d'un
 véhicule hors de la file.
+## 2026-12-27 — Couture : livraison partielle, avance au tailleur, tissu coupé
+
+Trois constats d'audit, vérifiés dans le code. **Livraison partielle** (migration 142) : une vente par livraison
+(`couture_deliveries`), acompte imputé au prorata de la valeur livrée ; les commandes déjà vendues sont reprises par la
+migration. **Avance au tailleur** (migration 145) : même versement qu'une paie, sans plafond au dû ; le solde négatif se
+rembourse avec les pièces suivantes, et devient une créance au bilan. **Tissu coupé** : à l'annulation d'une commande dont
+une pièce a quitté « à couper », la quantité coupée est demandée et sort en perte. (Numéros changés à la fusion : 140 et 141 appartiennent au gaz.)
+
+Vérifié : tests couture (chaque correction retirée les fait échouer), build, types ; dans le navigateur sur une base neuve :
+avance, commande, acompte, livraison d'un vêtement et de 3 m, annulation avec 3 m coupés (stock 20 → 14), tailleur
+(avance 3 000, paie 4 000, reste dû 1 000) ; panneau d'annulation en largeur téléphone. Non essayé : anglais à l'écran,
+impression du ticket et du reçu, application installée. Limites : les avances n'ont pas de plafond propre ; le tissu n'est
+toujours pas réservé à la commande ; rembourser la vente d'une livraison ne rouvre pas la commande.
