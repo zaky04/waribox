@@ -2788,6 +2788,24 @@ export const MIGRATIONS: Migration[] = [
     statements: ["ALTER TABLE business_settings ADD COLUMN exchange_delay_days INTEGER NOT NULL DEFAULT 0"],
   },
   {
+    // Salon et lavage : produits consommés par prestation.
+    id: 134,
+    statements: [
+      `CREATE TABLE salon_service_products (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        service_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        product_variant_id INTEGER NOT NULL REFERENCES product_variants(id),
+        quantity REAL NOT NULL,
+        UNIQUE(service_variant_id, product_variant_id)
+      )`,
+    ],
+  },
+  {
+    // Salon : rappel de rendez-vous préparé.
+    id: 135,
+    statements: ["ALTER TABLE salon_appointments ADD COLUMN reminded_at TEXT"],
+  },
+  {
     // Gaz, livraisons : acompte à la commande. Numéro au-delà de ceux des branches des autres métiers.
     id: 140,
     statements: [

@@ -1071,7 +1071,9 @@
       "boisson_tab_cancel": "Addition fermée sans encaissement (boissons)",
       "boisson_tab_line_cancel": "Boisson servie annulée",
       "clothing_voucher_issued": "Avoir émis (habillement)",
-      "clothing_voucher_used": "Avoir utilisé (habillement)"
+      "clothing_voucher_used": "Avoir utilisé (habillement)",
+      "set_salon_service_products": "Produits d'une prestation modifiés",
+      "remind_salon_appointment": "Rappel de rendez-vous préparé"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -7373,7 +7375,10 @@
       "payTooMuch": "Le versement dépasse le montant dû ({{due}}).",
       "reason": "Indiquez le motif de l'annulation.",
       "payoutNotFound": "Versement introuvable ou déjà annulé.",
-      "expenseLocked": "Cette dépense est une commission versée : annulez le versement depuis l'onglet Commissions."
+      "expenseLocked": "Cette dépense est une commission versée : annulez le versement depuis l'onglet Commissions.",
+      "consumedQuantity": "Indiquez une quantité positive pour chaque produit.",
+      "consumedDuplicate": "Un produit ne figure qu'une fois dans la liste.",
+      "consumedNotStocked": "Choisissez un produit qui a un stock (pas une prestation)."
     },
     "common": {
       "cancel": "Annuler",
@@ -7390,7 +7395,16 @@
       "duration": "Durée (minutes)",
       "minutes": "{{count}} min",
       "empty": "Aucune prestation pour le moment.",
-      "failed": "Impossible d'enregistrer la prestation."
+      "failed": "Impossible d'enregistrer la prestation.",
+      "products": "Produits consommés",
+      "editProducts": "Produits consommés",
+      "productsOf": "Produits consommés — {{name}}",
+      "productsHint": "Quantités pour UNE prestation, dans l'unité du produit (0,1 = un dixième de flacon). Chaque vente les sort du stock (réserve puis rayon) et leur coût entre dans les marges.",
+      "pickProduct": "Choisir un produit…",
+      "quantity": "Quantité",
+      "addProduct": "Ajouter un produit",
+      "removeProduct": "Retirer",
+      "estimatedCost": "Coût estimé : {{amount}}"
     },
     "appointments": {
       "title": "Rendez-vous",
@@ -7497,6 +7511,14 @@
     "accounting": {
       "payableAccount": "Personnel, rémunérations dues",
       "balance": "Commissions dues aux employés"
+    },
+    "reminders": {
+      "title_one": "{{count}} rappel à préparer",
+      "title_other": "{{count}} rappels à préparer",
+      "hint": "Rendez-vous d'aujourd'hui et de demain. Le message s'ouvre dans WhatsApp : rien n'est envoyé tout seul.",
+      "prepare": "Préparer le rappel",
+      "prepared": "Rappel préparé le {{date}}",
+      "message": "Bonjour{{name}}, nous vous rappelons votre rendez-vous du {{date}} à {{time}} ({{services}}) chez {{business}}. Prévenez-nous en cas d'empêchement. Merci !"
     }
   },
   "telephonie": {

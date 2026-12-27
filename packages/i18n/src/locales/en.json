@@ -1071,7 +1071,9 @@
       "boisson_tab_cancel": "Bill closed without payment (drinks)",
       "boisson_tab_line_cancel": "Served drink cancelled",
       "clothing_voucher_issued": "Store credit issued (clothing)",
-      "clothing_voucher_used": "Store credit used (clothing)"
+      "clothing_voucher_used": "Store credit used (clothing)",
+      "set_salon_service_products": "Service products changed",
+      "remind_salon_appointment": "Appointment reminder prepared"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -7373,7 +7375,10 @@
       "payTooMuch": "The payment exceeds the amount due ({{due}}).",
       "reason": "Enter the reason for cancelling.",
       "payoutNotFound": "Payment not found or already cancelled.",
-      "expenseLocked": "This expense is a commission payment: cancel it from the Commissions tab."
+      "expenseLocked": "This expense is a commission payment: cancel it from the Commissions tab.",
+      "consumedQuantity": "Enter a positive quantity for each product.",
+      "consumedDuplicate": "A product can only be listed once.",
+      "consumedNotStocked": "Choose a product that has stock (not a service)."
     },
     "common": {
       "cancel": "Cancel",
@@ -7390,7 +7395,16 @@
       "duration": "Duration (minutes)",
       "minutes": "{{count}} min",
       "empty": "No services yet.",
-      "failed": "The service could not be saved."
+      "failed": "The service could not be saved.",
+      "products": "Products used",
+      "editProducts": "Products used",
+      "productsOf": "Products used — {{name}}",
+      "productsHint": "Quantities for ONE service, in the product's unit (0.1 = a tenth of a bottle). Each sale takes them out of stock (storeroom, then shelf) and their cost counts in margins.",
+      "pickProduct": "Choose a product…",
+      "quantity": "Quantity",
+      "addProduct": "Add a product",
+      "removeProduct": "Remove",
+      "estimatedCost": "Estimated cost: {{amount}}"
     },
     "appointments": {
       "title": "Appointments",
@@ -7497,6 +7511,14 @@
     "accounting": {
       "payableAccount": "Staff, wages payable",
       "balance": "Commissions owed to staff"
+    },
+    "reminders": {
+      "title_one": "{{count}} reminder to prepare",
+      "title_other": "{{count}} reminders to prepare",
+      "hint": "Today's and tomorrow's appointments. The message opens in WhatsApp: nothing is sent on its own.",
+      "prepare": "Prepare reminder",
+      "prepared": "Reminder prepared on {{date}}",
+      "message": "Hello{{name}}, a reminder of your appointment on {{date}} at {{time}} ({{services}}) at {{business}}. Let us know if you can't make it. Thank you!"
     }
   },
   "telephonie": {

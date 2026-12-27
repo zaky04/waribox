@@ -707,6 +707,14 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   ([checkoutPricing.ts](packages/core/src/modules/salon/checkoutPricing.ts), partagé écran / service). **Ticket** : depuis
   Rendez-vous (PDF ou imprimante), par le constructeur commun ci-dessous. Limite : une prestation ne se retire pas du
   catalogue.
+  **Produits consommés** (`SalonConsumables.ts`, migration 134, `salon_service_products`, écran Prestations, lavage
+  compris) : quantités PAR prestation, dans l'unité du produit. `registerSaleHook` les sort à CHAQUE vente (réserve puis
+  surface, FEFO, jamais bloquant, solde négatif si manque) ; mouvements `salon_consumption` notés `service:<variante>`,
+  coût dans les marges (`registerSaleCostSource`). Un remboursement ne les rend pas. Vente d'un appareil relié : c'est le
+  Maître qui sort les produits en l'appliquant (`registerRelayedSaleHook`, neutre, saleExtensions.ts). Fiches hors
+  instantané, réservées au Maître ; l'estimation à l'écran est au prix d'achat.
+  **Rappel de rendez-vous** (`reminded_at`, migration 135) : liste « à préparer » (prévus aujourd'hui à venir et demain,
+  avec un numéro), message WhatsApp prérempli, rien n'est envoyé seul ; déplacer, annuler ou marquer absent efface la date.
 - **Lavage auto** ([modules/lavage](packages/core/src/modules/lavage), activité `lavage`, onglets File des véhicules /
   Prestations / Commissions, migration 80) : **reprend le salon** pour les prestations sans stock, les laveurs (« employés »),
   les commissions, versements et écritures (mêmes tables `salon_*`, mêmes écrans). Propre au métier : `wash_tickets` +
@@ -714,7 +722,8 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   obligatoire pour démarrer et encaisser). États en attente → en lavage → prêt → encaissé (ou annulé) ; un même véhicule
   n'est pas deux fois dans la file. `checkoutWashTicket` = `sellBookedServices`
   ([serviceCheckout.ts](packages/core/src/modules/salon/serviceCheckout.ts), partagé avec le rendez-vous du salon) +
-  extension `lavage` qui relit le ticket dans la transaction. L'immatriculation figure sur le ticket de caisse ; un véhicule
+  extension `lavage` qui relit le ticket dans la transaction. Les produits consommés par prestation du salon valent aussi
+  pour le lavage. L'immatriculation figure sur le ticket de caisse ; un véhicule
   déjà venu préremplit le client. Maître seulement (tables hors instantané). Limites : un seul laveur par véhicule (pas de
   partage de commission), pas de tarif par gabarit (une prestation par gabarit), pas de fidélité « Nᵉ lavage offert ».
   **Contrôles d'argent** (migration 84) : annuler exige un **motif**, et `approve_actions` dès que le lavage a commencé

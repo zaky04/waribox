@@ -6163,3 +6163,17 @@ d'habillement se font désormais sur le Maître. Migrations 89 à 130 réservée
 Vérifié : tests (`HabillementVouchers.test.ts`), build, et dans le navigateur sur une base neuve à 375 px et en bureau (vente,
 remboursement en avoir avec message de délai, bon, paiement par avoir, échange), FR et un passage en anglais. Non essayé :
 impression sur imprimante, accord par PIN d'un second compte à l'écran, application installée.
+## 2026-12-26 — Salon et lavage : produits consommés par prestation, rappel de rendez-vous
+
+Deux manques relevés par l'audit métier, vérifiés dans le code : une prestation n'avait aucun lien avec le stock (la
+marge d'une coloration ignorait la teinture) et rien ne permettait de rappeler un rendez-vous.
+
+- **Produits consommés** (migration 134, `SalonConsumables.ts`) : fiche par prestation, sortie à chaque vente, coût dans
+  les marges, non bloquant, pas de retour au remboursement. Même principe que les fiches du restaurant. Le lavage en
+  profite (mêmes prestations) ; sans fiche, rien ne change. Pour une vente d'appareil relié (permise, contrairement aux
+  plats), nouveau point d'extension neutre `registerRelayedSaleHook` : le Maître sort les produits en l'appliquant.
+- **Rappel** (migration 135) : liste « à préparer » et bouton sur la carte ; WhatsApp prérempli, jamais envoyé seul ; noté
+  seulement si le numéro est utilisable.
+- Les migrations 89 à 133 sont réservées à d'autres branches (`integrity.test.ts`).
+- Non fait : pas de consommation variable à l'encaissement (quantité fixe par prestation), pas d'alerte avant vente quand
+  un produit manque, rappel non automatique, et les ventes d'avant la fiche gardent un coût sans produits.
