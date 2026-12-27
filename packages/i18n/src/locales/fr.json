@@ -1060,7 +1060,14 @@
       "consignment_receive": "Réception en dépôt-vente",
       "consignment_return": "Invendus rendus au déposant",
       "consignment_payment": "Paiement d'un déposant",
-      "consignment_payment_cancel": "Paiement d'un déposant annulé"
+      "consignment_payment_cancel": "Paiement d'un déposant annulé",
+      "plan_poultry_care": "Soin d'élevage prévu",
+      "complete_poultry_care": "Soin d'élevage fait",
+      "reopen_poultry_care": "Soin d'élevage remis à faire",
+      "cancel_poultry_care": "Soin d'élevage retiré",
+      "record_poultry_weighing": "Pesée d'une bande",
+      "set_poultry_egg_products": "Calibres d'œufs modifiés",
+      "set_poultry_feed_weight": "Poids d'aliment complété"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1418,7 +1425,10 @@
       "repaired": "Réparé",
       "scrapped": "Irréparable",
       "requireIdentity": "Identité exigée au retrait",
-      "lowCashThreshold": "Seuil de caisse basse"
+      "lowCashThreshold": "Seuil de caisse basse",
+      "weight": "Poids (kg)",
+      "dueDay": "Date prévue",
+      "eggProducts": "Calibres"
     },
     "detailValues": {
       "yes": "Oui",
@@ -4036,7 +4046,8 @@
       "restaurantCorrected": "Table {{table}} : {{product}} passé de {{before}} à {{after}} après envoi en cuisine, par {{who}}. Motif : {{reason}}",
       "expiredIngredient": "Ingrédient périmé utilisé : {{product}} ({{quantity}}) — vente encaissée par {{who}}.",
       "mobileMoneyLowFloat": "Solde bas : {{operator}} à {{balance}} (seuil {{threshold}}), {{store}}.",
-      "mobileMoneyLowCash": "Caisse basse : {{cash}} en espèces (seuil {{threshold}}), caisse de {{who}}, {{store}}."
+      "mobileMoneyLowCash": "Caisse basse : {{cash}} en espèces (seuil {{threshold}}), caisse de {{who}}, {{store}}.",
+      "poultryCare": "Élevage, {{flock}} : « {{name}} » prévu le {{date}}, pas encore noté comme fait."
     },
     "test": "Test d'alerte WariBox : si vous lisez ce message, l'envoi automatique fonctionne.",
     "backupNotRestorable": "ATTENTION : la sauvegarde {{file}} a été écrite mais le test de restauration a échoué ({{reason}}). Ne comptez pas dessus ; relancez une sauvegarde."
@@ -8704,7 +8715,10 @@
       "revenue": "Ventes de la bande",
       "soldMargin": "Marge sur ce qui est vendu",
       "unsold": "Invendu en stock (au coût)",
-      "result": "Résultat à ce jour"
+      "result": "Résultat à ce jour",
+      "averageWeight": "Poids moyen (dernière pesée)",
+      "conversion": "Indice de consommation",
+      "feedPerEgg": "Aliment par œuf bon"
     },
     "actions": {
       "chicks": "Poussins",
@@ -8713,7 +8727,8 @@
       "mortality": "Mortalité",
       "eggs": "Ponte",
       "birds": "Sortie pour la vente",
-      "expense": "Dépense"
+      "expense": "Dépense",
+      "weighing": "Pesée"
     },
     "hints": {
       "feed": "L'aliment sort du stock et son coût s'ajoute à la bande.",
@@ -8721,7 +8736,8 @@
       "mortality": "Le coût de la bande se répartit sur les sujets qui restent.",
       "eggs": "Les œufs bons entrent en stock. Ils portent l'aliment et les soins consommés depuis le début de la ponte.",
       "birds": "Les sujets quittent la bande et entrent en stock avec leur part du coût. Vendez-les ensuite sur l'écran Ventes.",
-      "expense": "Rattachez une dépense déjà saisie (électricité, main-d'œuvre). Elle compte dans le coût total, pas dans la valeur des œufs ni des volailles."
+      "expense": "Rattachez une dépense déjà saisie (électricité, main-d'œuvre). Elle compte dans le coût total, pas dans la valeur des œufs ni des volailles.",
+      "weighing": "Pesez un échantillon de sujets : le poids moyen et l'indice de consommation s'en déduisent. Ni le stock ni le coût ne changent."
     },
     "product": "Produit",
     "quantity": "Quantité",
@@ -8747,7 +8763,8 @@
     "lines": {
       "mortality": "{{heads}} sujet(s) mort(s)",
       "eggs": "{{eggs}} œufs, dont {{broken}} cassés",
-      "birds": "{{heads}} sujet(s) → {{quantity}} {{product}}"
+      "birds": "{{heads}} sujet(s) → {{quantity}} {{product}}",
+      "weighing": "{{heads}} sujet(s) pesé(s) : {{total}} kg, soit {{average}} kg en moyenne"
     },
     "cancelEntry": "Annuler la saisie",
     "reason": "Motif",
@@ -8784,12 +8801,61 @@
       "outputUsed": "Impossible d'annuler : une partie de ce qui est entré en stock a déjà été vendue ou déplacée.",
       "stillAlive": "Il reste {{headcount}} sujet(s) : sortez-les ou déclarez la mortalité avant de clôturer.",
       "shelfInvalid": "La durée de conservation doit être un nombre entier de jours.",
-      "expenseOtherStore": "Cette dépense est celle d'une autre boutique."
+      "expenseOtherStore": "Cette dépense est celle d'une autre boutique.",
+      "eggProductsInvalid": "Choisissez au moins un produit œufs, chacun une seule fois.",
+      "eggProductUnknown": "Ce calibre n'est pas celui de la bande.",
+      "weightInvalid": "Le poids doit être supérieur à 0.",
+      "careNameRequired": "Donnez le nom du vaccin ou du soin.",
+      "careDayInvalid": "La date prévue est invalide.",
+      "careNotFound": "Soin introuvable.",
+      "careAlreadyDone": "Ce soin est déjà noté comme fait."
     },
     "eggShelfDays": "Les œufs se gardent (jours, vide = sans date)",
     "eggHint": "Laissez 1 œuf par unité pour vendre à l'unité, puis ajoutez un plateau de 30 et son prix dans « Plateaux et gros ». Passé la date limite, la caisse ne vend plus les œufs sans un responsable.",
     "resultHint": "Ventes hors taxe des œufs et volailles de cette bande, crédit compris. Le résultat à ce jour retire tout le coût : il monte à mesure des ventes.",
-    "expenseDeleted": "Dépense supprimée : elle ne compte plus."
+    "expenseDeleted": "Dépense supprimée : elle ne compte plus.",
+    "sample": "Sujets pesés",
+    "sampleWeight": "Poids total de l'échantillon (kg)",
+    "feedWeight": "Poids de cet aliment (kg)",
+    "liveWeight": "Poids vif total (kg, facultatif)",
+    "addWeight": "Saisir le poids",
+    "goodEggsOf": "Œufs bons : {{name}}",
+    "brokenExtra": "Œufs cassés (en plus)",
+    "conversionHint": "Indice de consommation = kg d'aliment par kg de poids vif, à la dernière pesée (ou sur toute la bande quand tout est sorti avec son poids). Le poids des poussins n'est retiré que s'ils sont pesés le jour de l'arrivée.",
+    "feedPerEggHint": "Aliment par œuf = aliment distribué depuis le premier jour de ponte ÷ œufs bons.",
+    "weightMissing": "Un aliment n'a pas son poids : saisissez-le dans le carnet.",
+    "grades": {
+      "title": "Calibres d'œufs",
+      "hint": "Un produit par calibre (petit, moyen, gros…). Le coût d'un ramassage se répartit selon la valeur de vente de chacun ; au nombre d'œufs si un calibre n'a pas de prix à l'unité.",
+      "add": "Autre calibre",
+      "addButton": "Ajouter un calibre",
+      "remove": "Retirer",
+      "other": "Calibre {{number}}"
+    },
+    "care": {
+      "title": "Vaccination et soins prévus",
+      "hint": "Saisissez votre propre calendrier, avec votre vétérinaire. L'application ne propose aucun protocole : elle rappelle la veille et signale les retards.",
+      "empty": "Aucun soin prévu.",
+      "name": "Vaccin ou soin",
+      "age": "À l'âge de (jours)",
+      "date": "Date prévue",
+      "add": "Ajouter au calendrier",
+      "added": "Soin ajouté.",
+      "due": "Prévu le {{date}} (jour {{age}})",
+      "doneOn": "Fait le {{date}}",
+      "status": {
+        "late": "En retard",
+        "today": "À faire aujourd'hui",
+        "tomorrow": "À faire demain",
+        "planned": "Prévu"
+      },
+      "markDone": "Fait aujourd'hui",
+      "done": "Soin noté comme fait.",
+      "reopen": "Marquer non fait",
+      "remove": "Retirer",
+      "confirmRemove": "Confirmer le retrait"
+    },
+    "cancelGroupHint": "Tous les calibres de ce ramassage seront annulés."
   },
   "mobileAccount": {
     "account": "Compte mobile",

@@ -6120,3 +6120,18 @@ règlement et tiroir, annulation, retour des invendus, perte, trop-payé, journa
 
 Pas fait : bon de dépôt imprimé, commission en pourcentage, réplication vers un appareil relié, choix du lot à la vente.
 
+## 2026-12-26 — Volailles : calibres d'œufs, calendrier de soins, pesées et indice de consommation
+
+Trois manques de l'audit, vérifiés dans le code : un seul produit œuf par bande, aucun calendrier, aucune pesée.
+
+- **Calibres** : un produit par calibre ; un ramassage écrit une saisie par calibre (lots `VL-<saisie>` inchangés, le
+  résultat par bande n'a pas changé), annulées ensemble. Coût réparti par la valeur de vente ; au nombre d'œufs si un
+  calibre n'a pas de prix à l'unité (vendu au plateau seulement), sinon il ne porterait aucun coût.
+- **Calendrier** : saisi par l'éleveur, aucun protocole vétérinaire dans l'application. Badge à l'écran et alerte la veille.
+- **Pesées et indice** : définitions écrites sous les chiffres à l'écran. Pas de poids de poussin supposé, pas d'indice tant
+  qu'un aliment n'a pas son poids. La migration 127 reprend le poids des aliments déjà comptés en kg.
+- Migrations 125 à 127 (89 à 124 réservées à d'autres branches, déclarées dans `integrity.test.ts`).
+
+Vérifié : `PoultryTracking.test.ts` (12 tests), build, et dans le navigateur (bande, deux calibres, aliment en sac,
+ramassage, pesée, vaccin en retard, poids complété après coup), bureau et 375 px, FR et EN (liste). Non essayé : envoi réel
+d'une alerte, reprise de la migration 127 sur une vraie base, application installée.
