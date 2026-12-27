@@ -5877,3 +5877,17 @@ initiales du commerce découpées sur les espaces.
 Vérifié : build web ; dans le navigateur à 375, 768, 812 × 375 et 1280 px : menu, Échap, appui à côté, Retour et Suivant,
 défilement. Non essayé : le bouton Retour sur un appareil Android (ni compilation Kotlin), l’application installée.
 Retour change d’écran même si une fenêtre est ouverte dessus : elle se ferme avec l’écran.
+
+## 2026-12-27 — Couture : livraison partielle, avance au tailleur, tissu coupé
+
+Trois constats d'audit, vérifiés dans le code. **Livraison partielle** (migration 140) : une vente par livraison
+(`couture_deliveries`), acompte imputé au prorata de la valeur livrée ; les commandes déjà vendues sont reprises par la
+migration. **Avance au tailleur** (migration 141) : même versement qu'une paie, sans plafond au dû ; le solde négatif se
+rembourse avec les pièces suivantes, et devient une créance au bilan. **Tissu coupé** : à l'annulation d'une commande dont
+une pièce a quitté « à couper », la quantité coupée est demandée et sort en perte. Migration 142 non utilisée.
+
+Vérifié : tests couture (chaque correction retirée les fait échouer), build, types ; dans le navigateur sur une base neuve :
+avance, commande, acompte, livraison d'un vêtement et de 3 m, annulation avec 3 m coupés (stock 20 → 14), tailleur
+(avance 3 000, paie 4 000, reste dû 1 000) ; panneau d'annulation en largeur téléphone. Non essayé : anglais à l'écran,
+impression du ticket et du reçu, application installée. Limites : les avances n'ont pas de plafond propre ; le tissu n'est
+toujours pas réservé à la commande ; rembourser la vente d'une livraison ne rouvre pas la commande.

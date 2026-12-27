@@ -1,4 +1,5 @@
-import { schema } from "@gestion-boutique/database";
+import { MIGRATIONS, schema } from "@gestion-boutique/database";
+import { sql } from "drizzle-orm";
 import { t } from "@gestion-boutique/i18n";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedBusiness, type SeededBusiness } from "../../test/seed";
@@ -7,6 +8,7 @@ import { todayISO } from "../../domain/expiry";
 import { MasterOnlyError, setRelayDevice } from "../../domain/relayGuard";
 import { getBalanceSheet, getIncomeStatement } from "../../services/AccountingService";
 import { getExpectedCashAmount, openSession } from "../../services/CashSessionService";
+import { getStockLosses } from "../../services/LossesService";
 import { deleteExpense } from "../../services/ExpensesService";
 import { createProduct } from "../../services/ProductsService";
 import { createPurchase } from "../../services/PurchasesService";
@@ -21,6 +23,7 @@ import "./CoutureExtensions";
 import {
   addCoutureDeposit,
   cancelCoutureOrder,
+  coutureBalance,
   deliverCoutureOrder,
   dueState,
   getCoutureInvoice,
@@ -280,3 +283,162 @@ describe("couture — essayage, mesures à la commande, commandes non retirées"
   });
 });
 
+
+// Commande de deux boubous (25 000 pièce, paie 4 000) et 6 m de tissu à 2 000 : 62 000, acompte 31 000.
+const two = async () => {
+  const created = await order({
+    items: [
+      { kind: "garment", label: "Boubou A", quantity: 1, unitPrice: 25000, tailorId, pieceRate: 4000 },
+      { kind: "garment", label: "Boubou B", quantity: 1, unitPrice: 25000, tailorId, pieceRate: 4000 },
+      { kind: "fabric", variantId: clothId, quantity: 6, unitPrice: 2000 },
+    ],
+  });
+  return { id: created.id, a: created.items[0]!.id, b: created.items[1]!.id, cloth: created.items[2]!.id };
+};
+const deliverPart = (orderId: number, lines: [number, number][]) =>
+  deliverCoutureOrder(db(), { orderId, lines: lines.map(([itemId, quantity]) => ({ itemId, quantity })), paymentMethod: "cash", userId: biz.admin.id }, admin());
+
+describe("couture — livraison partielle", () => {
+  it("vend ce qui part, sort son tissu seulement et impute l'acompte au prorata", async () => {
+    const o = await two();
+    await deposit(o.id, 31000);
+    const before = { drawer: await drawer(), stock: await stock(), due: await liabilities() };
+    await stage(o.a, "ready");
+
+    await expect(deliverPart(o.id, [[o.b, 1]])).rejects.toThrow(t("couture.errors.notReady"));
+    const first = await deliverPart(o.id, [[o.a, 1], [o.cloth, 3]]);
+    // La moitié de la valeur part : la moitié de l'acompte est imputée.
+    expect(first.total).toBe(31000);
+    expect(await getPrepaidAmountForSale(db(), first.id)).toBe(15500);
+    expect(await drawer()).toBe(before.drawer + 15500);
+    expect(await stock()).toBe(before.stock - 3);
+    let current = await reload(o.id);
+    expect(current.status).toBe("open");
+    expect(coutureBalance(current)).toBe(15500);
+    expect((await getCoutureInvoice(db(), o.id))!.lines.map((l) => [l.label, l.quantity])).toEqual([["Boubou A", 1], ["Bazin", 3]]);
+    // La paie de la première pièce s'ajoute à la dette ; l'acompte imputé n'y est plus.
+    expect(await liabilities()).toBe(before.due - 15500 + 4000);
+    expect((await balance()).equityGap).toBeCloseTo(0, 0);
+
+    // Ce qui est parti ne se modifie plus.
+    await expect(stage(o.a, "sewing")).rejects.toThrow(t("couture.errors.alreadyDelivered", { label: "Boubou A" }));
+    await expect(deliverPart(o.id, [[o.a, 1]])).rejects.toThrow(t("couture.errors.quantityTooHigh"));
+    await expect(order({ orderId: o.id, items: [{ id: o.b, kind: "garment", label: "Boubou B", quantity: 1, unitPrice: 25000 }] })).rejects.toThrow(
+      t("couture.errors.alreadyDelivered", { label: "Boubou A" }),
+    );
+    await expect(deposit(o.id, 16000)).rejects.toThrow(t("couture.errors.depositTooHigh"));
+
+    await stage(o.b, "ready");
+    await expect(deliverPart(o.id, [[o.b, 1], [o.cloth, 1]])).rejects.toThrow(t("couture.errors.fabricLeft"));
+    const drawerBefore = await drawer();
+    const last = await deliver(o.id);
+    expect(await drawer()).toBe(drawerBefore + 15500);
+    expect(await getPrepaidAmountForSale(db(), last.id)).toBe(15500);
+    expect(await getPrepaidAmountForSale(db(), first.id)).toBe(15500);
+    expect(await stock()).toBe(before.stock - 6);
+    current = await reload(o.id);
+    expect([current.status, current.depositApplied, current.saleId]).toEqual(["delivered", 31000, last.id]);
+    expect(await liabilities()).toBe(before.due - 31000 + 8000);
+    expect((await balance()).equityGap).toBeCloseTo(0, 0);
+  });
+
+  it("annuler après une livraison ne rend que l'acompte non imputé", async () => {
+    const o = await two();
+    await deposit(o.id, 20000);
+    await stage(o.a, "ready");
+    await deliverPart(o.id, [[o.a, 1]]);
+    const applied = (await reload(o.id)).depositApplied;
+    const before = await drawer();
+    // La coupe a commencé et le tissu est encore sur la commande : il faut le déclarer, ici aucun.
+    await cancelCoutureOrder(db(), { orderId: o.id, deposit: "refund", cutFabric: [], userId: biz.admin.id }, admin());
+    expect(await drawer()).toBe(before - (20000 - applied));
+    expect(applied).toBeGreaterThan(0);
+    expect((await balance()).equityGap).toBeCloseTo(0, 0);
+  });
+});
+
+describe("couture — reprise des commandes livrées avant les livraisons partielles", () => {
+  it("la migration leur crée leur livraison : acompte, ticket et lignes retrouvés", async () => {
+    const o = await two();
+    await deposit(o.id, 3000);
+    await stage(o.a, "ready");
+    await stage(o.b, "ready");
+    const sale = await deliver(o.id);
+    // État d'avant la migration 140 : rien que la commande livrée et sa vente.
+    await db().run(sql`DELETE FROM couture_delivery_items`);
+    await db().run(sql`DELETE FROM couture_deliveries`);
+    await db().run(sql`UPDATE couture_orders SET deposit_applied = 0`);
+    await db().run(sql`UPDATE couture_order_items SET delivered_quantity = 0`);
+    const backfill = MIGRATIONS.find((m) => m.id === 140)!.statements.filter((s) => /^(INSERT|UPDATE couture_orders|UPDATE couture_order_items SET delivered)/.test(s));
+    for (const statement of backfill) await db().run(sql.raw(statement));
+    expect(await getPrepaidAmountForSale(db(), sale.id)).toBe(3000);
+    const invoice = (await getCoutureInvoice(db(), o.id))!;
+    expect([invoice.lines.length, invoice.amountPaid]).toEqual([3, 62000]);
+  });
+});
+
+describe("couture — avance au tailleur", () => {
+  it("dépasse le dû, puis est retenue sur les pièces suivantes", async () => {
+    const start = await due();
+    const advance = (amount: number) => payTailor(db(), { tailorId, kind: "advance", amount, method: "cash", userId: biz.admin.id }, admin());
+    const before = { drawer: await drawer(), net: await net(), liabilities: await liabilities() };
+    const paid = await advance(start + 10000);
+    expect(paid.kind).toBe("advance");
+    expect(await drawer()).toBeCloseTo(before.drawer - start - 10000, 2);
+    // Pas encore une charge : la charge vient quand la pièce est gagnée.
+    expect(await net()).toBe(before.net);
+    expect(await due()).toBe(-10000);
+    expect((await balance()).moduleAssets.find((a) => a.id === "couture-advances")?.amount).toBe(10000);
+    expect((await balance()).equityGap).toBeCloseTo(0, 0);
+
+    const o = await two();
+    await stage(o.a, "ready");
+    expect(await due()).toBe(-6000);
+    await expect(payTailor(db(), { tailorId, amount: 1, method: "cash", userId: biz.admin.id }, admin())).rejects.toThrow(t("couture.errors.payTooMuch", { due: 0 }));
+    await stage(o.b, "ready");
+    await stage((await two()).a, "ready");
+    expect(await due()).toBe(2000);
+    expect((await balance()).moduleAssets.some((a) => a.id === "couture-advances")).toBe(false);
+    expect((await balance()).equityGap).toBeCloseTo(0, 0);
+  });
+});
+
+describe("couture — tissu coupé d'une commande annulée", () => {
+  const cancel = (orderId: number, extra: Partial<Parameters<typeof cancelCoutureOrder>[1]> = {}, permissions = admin()) =>
+    cancelCoutureOrder(db(), { orderId, userId: biz.admin.id, ...extra }, permissions);
+  const losses = async () => (await getStockLosses(db(), range)).byReason.find((r) => r.reason === "couture_cut")?.amount ?? 0;
+
+  it("sort du stock en perte, au coût des lots", async () => {
+    const o = await two();
+    await stage(o.a, "sewing");
+    const before = { stock: await stock(), losses: await losses(), drawer: await drawer() };
+    await expect(cancel(o.id)).rejects.toThrow(t("couture.errors.cutFabricRequired"));
+    await expect(cancel(o.id, { cutFabric: [{ itemId: o.cloth, quantity: 7 }] })).rejects.toThrow(t("couture.errors.quantityTooHigh"));
+    await expect(cancel(o.id, { cutFabric: [{ itemId: o.cloth, quantity: 4 }] }, { manage_sales: true })).rejects.toThrow();
+    expect(await stock()).toBe(before.stock);
+    await cancel(o.id, { cutFabric: [{ itemId: o.cloth, quantity: 4 }] });
+    expect(await stock()).toBe(before.stock - 4);
+    expect((await losses()) - before.losses).toBe(4 * 1200);
+    expect(await drawer()).toBe(before.drawer);
+    expect((await balance()).equityGap).toBeCloseTo(0, 0);
+  });
+
+  it("aussi quand l'acompte est conservé, et le tissu ne se retire pas en douce après la coupe", async () => {
+    const o = await two();
+    await deposit(o.id, 5000);
+    await stage(o.a, "sewing");
+    await stage(o.a, "to_cut");
+    const reduced: CoutureItemInput[] = [
+      { id: o.a, kind: "garment", label: "Boubou A", quantity: 1, unitPrice: 25000, tailorId, pieceRate: 4000 },
+      { id: o.b, kind: "garment", label: "Boubou B", quantity: 1, unitPrice: 25000, tailorId, pieceRate: 4000 },
+    ];
+    await expect(saveCoutureOrder(db(), { orderId: o.id, promisedDate: day, items: reduced, userId: biz.admin.id }, { manage_sales: true })).rejects.toThrow(
+      t("couture.errors.fabricCut", { label: "Bazin" }),
+    );
+    const before = await stock();
+    await cancel(o.id, { deposit: "keep", cutFabric: [{ itemId: o.cloth, quantity: 2 }] });
+    expect(await stock()).toBe(before - 2);
+    expect((await reload(o.id)).depositOutcome).toBe("kept");
+    expect((await balance()).equityGap).toBeCloseTo(0, 0);
+  });
+});

@@ -789,7 +789,8 @@
       "other": "Other",
       "inventory": "Stock count gap",
       "cutting": "Cutting loss",
-      "rental_damage": "Rental: broken or not returned"
+      "rental_damage": "Rental: broken or not returned",
+      "couture_cut": "Tailoring: cut fabric lost"
     },
     "actionLabels": {
       "create_sale": "Sale recorded",
@@ -1007,7 +1008,8 @@
       "upsert_gas_profile": "Gas cylinder profile saved",
       "wash_ticket_status": "Vehicle status changed",
       "wash_ticket_update": "Vehicle services or washer changed",
-      "grossiste_tour_repayment": "Debt collected on tour"
+      "grossiste_tour_repayment": "Debt collected on tour",
+      "pay_tailor_advance": "Advance to a tailor"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -3064,7 +3066,9 @@
       "total": "Total: {{amount}}",
       "deposit": "Deposit on {{date}}: {{amount}}",
       "balance": "Balance due: {{amount}}",
-      "keep": "Please bring this slip on collection."
+      "keep": "Please bring this slip on collection.",
+      "delivered": "  already delivered: {{count}}",
+      "paidAtDelivery": "Paid at delivery: {{amount}}"
     }
   },
   "roles": {
@@ -7464,7 +7468,14 @@
       "reason": "Give a reason.",
       "payoutNotFound": "Payment not found or already cancelled.",
       "expenseLocked": "This expense is a tailor payment: cancel it under Tailors.",
-      "fittingDateInvalid": "The fitting date must not be after the promised date."
+      "fittingDateInvalid": "The fitting date must not be after the promised date.",
+      "nothingToDeliver": "Choose what leaves with this delivery.",
+      "quantityTooHigh": "Quantity is higher than what is left to deliver.",
+      "fabricLeft": "The last garment takes all the remaining fabric: add it, or remove it from the order first.",
+      "alreadyDelivered": "“{{label}}” is already partly delivered: what was delivered can no longer change.",
+      "nothingLeft": "Nothing would be left to deliver: cancel the order instead.",
+      "fabricCut": "Cutting has started: reducing “{{label}}” needs a manager.",
+      "cutFabricRequired": "Enter how much fabric has already been cut (0 if none)."
     },
     "journal": {
       "deposit": "Tailoring deposit {{customer}}",
@@ -7481,7 +7492,8 @@
     },
     "accounting": {
       "payableAccount": "Staff, wages payable",
-      "balance": "Piece wages owed to tailors"
+      "balance": "Piece wages owed to tailors",
+      "advances": "Advances to tailors"
     },
     "stage": {
       "to_cut": "To cut",
@@ -7496,7 +7508,7 @@
     },
     "orders": {
       "title": "Tailoring orders",
-      "hint": "Shop fabric leaves stock on delivery, not when the order is taken.",
+      "hint": "Workshop fabric leaves stock on delivery, not when ordered; on cancellation, what is already cut leaves stock as a loss.",
       "relay": "Tailoring orders are managed on the main device.",
       "new": "New order",
       "empty": "No open orders.",
@@ -7579,7 +7591,18 @@
       "typeMeasures": "Enter measurements",
       "editMeasures": "Edit measurements",
       "dropMeasures": "Discard entry",
-      "measuresSaved": "This person's sheet will be saved with the order."
+      "measuresSaved": "This person's sheet will be saved with the order.",
+      "deliverWhat": "What leaves now",
+      "deliverLine": "{{label}} ({{count}} left)",
+      "notReadyLine": "not ready",
+      "depositUsed": "Deposit applied to this delivery: {{amount}}",
+      "deliveredQuantity": "Delivered: {{count}}",
+      "deliveredPart": "Delivery of {{date}}",
+      "partSummary": "Total {{total}} · already delivered {{delivered}} · deposit left {{deposit}} · balance {{balance}}",
+      "cutTitle": "Fabric already cut: it leaves stock as a loss",
+      "cutQuantity": "{{label}} cut (out of {{count}})",
+      "cutNoRight": "Recording a fabric loss needs a manager.",
+      "partDelivered": "Delivery recorded on {{number}}: some pieces are still to be delivered."
     },
     "measures": {
       "title": "Customer measurements",
@@ -7617,7 +7640,13 @@
       "reason": "Reason",
       "confirmCancel": "Confirm cancellation",
       "cancelled": "Cancelled: {{reason}}",
-      "expenseNote": "Piece wages — {{name}}"
+      "expenseNote": "Piece wages — {{name}}",
+      "advance": "Advance",
+      "advanceConfirm": "Pay the advance",
+      "advanceDue": "Advance to deduct: {{amount}}",
+      "advanceHint": "It will be deducted from their next pieces.",
+      "advanceNote": "Advance — {{name}}",
+      "advanceTag": "Advance"
     }
   },
   "auberge": {

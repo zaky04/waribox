@@ -140,6 +140,7 @@ export const AUDIT_ACTIONS = [
   "pay_gas_driver_commission",
   "pay_salon_commission",
   "pay_tailor",
+  "pay_tailor_advance",
   "plan_bakery_production",
   "quincaillerie_packaging",
   "quincaillerie_packaging_removed",

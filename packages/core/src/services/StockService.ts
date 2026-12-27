@@ -111,7 +111,7 @@ export async function recordMovement(db: Database, input: RecordMovementInput) {
 }
 
 // Solde d'une variante à un emplacement (somme du grand livre).
-async function getLocationBalance(db: Database, variantId: number, locationId: number): Promise<number> {
+export async function getLocationBalance(db: Database, variantId: number, locationId: number): Promise<number> {
   const row = await db
     .select({ total: sql<number>`COALESCE(SUM(${schema.stockMovements.quantityDelta}), 0)` })
     .from(schema.stockMovements)
@@ -134,7 +134,7 @@ export async function valueAtCost(db: Database, variantId: number, quantity: num
 
 // Valeur de ce qu’une perte va sortir : les lots dans l’ordre où elle les consomme (périmés compris), chacun à son coût ;
 // à défaut de coût sur le lot, et pour le reliquat sans lot, le prix d’achat de la fiche.
-async function lossValueAtLotCost(db: Database, variantId: number, locationId: number, quantity: number): Promise<number> {
+export async function lossValueAtLotCost(db: Database, variantId: number, locationId: number, quantity: number): Promise<number> {
   const unit = await valueAtCost(db, variantId, 1);
   const batches = await db
     .select()
