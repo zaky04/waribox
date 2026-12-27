@@ -40,6 +40,13 @@ export const businessSettings = sqliteTable("business_settings", {
   // Auberge : articles internes sans stock sous lesquels nuitées et passages sont vendus.
   aubergeNightVariantId: integer("auberge_night_variant_id"),
   aubergePassageVariantId: integer("auberge_passage_variant_id"),
+  // Départ (heure locale « HH:MM », NULL = pas d'heure), supplément de départ tardif et taxe de séjour par personne et
+  // par nuit (0 = aucun) ; articles internes sous lesquels le supplément et la taxe sont facturés.
+  aubergeCheckoutTime: text("auberge_checkout_time"),
+  aubergeLateFee: real("auberge_late_fee").notNull().default(0),
+  aubergeTouristTax: real("auberge_tourist_tax").notNull().default(0),
+  aubergeLateVariantId: integer("auberge_late_variant_id"),
+  aubergeTaxVariantId: integer("auberge_tax_variant_id"),
   // Indicatif pays (ex: "225") utilisé pour compléter les numéros locaux des
   // clients lors de la génération d'un lien wa.me (voir lib/whatsapp.ts).
   // Lavage auto : tous les N lavages un offert (0 = non), à compter des ventes qui suivent `washFreeAfterSaleId`.

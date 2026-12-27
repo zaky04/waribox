@@ -1079,7 +1079,13 @@
       "remove_wash_size": "Gabarit de véhicule retiré",
       "set_wash_size_price": "Tarif par gabarit modifié",
       "set_wash_loyalty": "Lavage offert réglé",
-      "pay_tailor_advance": "Avance à un tailleur"
+      "pay_tailor_advance": "Avance à un tailleur",
+      "auberge_book": "Chambre réservée",
+      "auberge_update_booking": "Réservation modifiée",
+      "auberge_cancel_booking": "Réservation annulée",
+      "auberge_convert_stay": "Passage devenu nuitée",
+      "auberge_settings": "Réglages de l'auberge modifiés",
+      "auberge_export_register": "Registre des clients exporté"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1441,7 +1447,10 @@
       "weight": "Poids (kg)",
       "dueDay": "Date prévue",
       "eggProducts": "Calibres",
-      "coldPrice": "Prix frais"
+      "coldPrice": "Prix frais",
+      "checkoutTime": "Heure de départ",
+      "lateFee": "Supplément de départ tardif",
+      "touristTax": "Taxe de séjour"
     },
     "detailValues": {
       "yes": "Oui",
@@ -8623,11 +8632,14 @@
   "auberge": {
     "nav": {
       "rooms": "Chambres",
-      "register": "Registre"
+      "register": "Registre",
+      "bookings": "Réservations"
     },
     "lodgingProduct": {
       "night": "Nuitée",
-      "passage": "Passage"
+      "passage": "Passage",
+      "late": "Départ tardif",
+      "tax": "Taxe de séjour"
     },
     "balanceLiability": "Avances reçues sur les séjours en cours",
     "journal": {
@@ -8641,7 +8653,8 @@
       "applied": "Avance imputée",
       "kept": "Avance conservée",
       "totalReceived": "Avances de séjour reçues",
-      "totalRefunded": "Avances de séjour rendues"
+      "totalRefunded": "Avances de séjour rendues",
+      "touristTax": "Taxe de séjour facturée (à reverser)"
     },
     "receipt": {
       "room": "Chambre {{room}}",
@@ -8673,13 +8686,23 @@
       "reasonRequired": "Indiquez le motif de l'annulation.",
       "cancelWithItems": "La note porte des consommations : encaissez-la, ou faites-les retirer par un responsable.",
       "depositChoiceRequired": "Choisissez ce que devient l'avance : rendue ou conservée.",
-      "heldOnNotes": "{{name}} : {{quantity}} porté(s) sur des notes de chambre ouvertes. Vendez moins, ou encaissez d'abord la note."
+      "heldOnNotes": "{{name}} : {{quantity}} porté(s) sur des notes de chambre ouvertes. Vendez moins, ou encaissez d'abord la note.",
+      "booked": "La chambre est réservée du {{from}} au {{to}} ({{number}}).",
+      "stayUntil": "La chambre est occupée jusqu'au {{to}}.",
+      "bookingClosed": "Cette réservation est introuvable, déjà honorée ou annulée.",
+      "arrivalDay": "Saisissez la date d'arrivée.",
+      "arrivalPast": "La date d'arrivée est passée.",
+      "arrivalEarly": "L'arrivée n'est prévue qu'à une date ultérieure : modifiez d'abord la réservation.",
+      "arrivalOver": "Les dates de cette réservation sont passées : annulez-la ou changez ses dates.",
+      "notPassage": "Seul un passage peut devenir une nuitée.",
+      "checkoutTime": "Heure de départ invalide (exemple : 12:00)."
     },
     "common": {
       "save": "Enregistrer",
       "cancel": "Annuler",
       "close": "Fermer",
-      "back": "Retour"
+      "back": "Retour",
+      "edit": "Modifier"
     },
     "rooms": {
       "title": "Chambres",
@@ -8748,7 +8771,22 @@
       "cancelChoose": "Une avance de {{amount}} a été reçue :",
       "cancelRefund": "La rendre au client",
       "cancelKeep": "La conserver",
-      "cancelConfirm": "Confirmer l'annulation"
+      "cancelConfirm": "Confirmer l'annulation",
+      "reservedToday": "Réservée aujourd'hui : {{name}} ({{number}})",
+      "reservedFrom": "Réservée à partir du {{date}} : {{name}}",
+      "settings": "Réglages de l'auberge",
+      "checkoutTime": "Heure de départ (vide = aucune)",
+      "lateFee": "Supplément de départ tardif (0 = aucun)",
+      "touristTax": "Taxe de séjour par personne et par nuit (0 = aucune)",
+      "taxHint": "La taxe s'ajoute aux nuitées ouvertes ou réservées après l'enregistrement, sans TVA. Elle est comptée dans les ventes : saisissez son reversement en dépense. Montant et règles à confirmer auprès de la mairie et de votre comptable.",
+      "convert": "Passer en nuitée",
+      "convertHint": "La nuitée remplace le passage, au prix de la nuit : {{price}}.",
+      "convertConfirm": "Passer en nuitée",
+      "departureBy": "Départ prévu le {{date}} avant {{time}}",
+      "departureOn": "Départ prévu le {{date}}",
+      "lateDeparture": "Départ tardif",
+      "chargeLate": "Facturer le supplément de départ tardif ({{price}})",
+      "taxLine": "Taxe de séjour : {{amount}}"
     },
     "register": {
       "title": "Registre des clients",
@@ -8765,10 +8803,52 @@
       "total": "Total",
       "open": "En cours",
       "done": "Encaissé",
-      "cancelled": "Annulé"
+      "cancelled": "Annulé",
+      "exportTitle": "Exporter le registre",
+      "from": "Du",
+      "to": "Au",
+      "export": "Exporter (Excel)",
+      "exportHint": "Liste des clients présents sur la période, avec ce que l'application relève. Ce n'est pas un formulaire officiel de police : vérifiez les informations exigées.",
+      "exportEmpty": "Aucun client sur cette période."
     },
     "inventory": {
       "onNotes": "{{quantity}} sur des notes de chambre ouvertes : plus en rayon, à ajouter au comptage."
+    },
+    "bookings": {
+      "title": "Réservations",
+      "hint": "Promettez une chambre pour des nuits à venir, avec ou sans avance. Le jour venu, « Arrivée » ouvre le séjour.",
+      "add": "Nouvelle réservation",
+      "edit": "Modifier la réservation",
+      "arrivalDay": "Date d'arrivée",
+      "departure": "Départ le {{date}}",
+      "deposit": "Avance (facultative)",
+      "addDeposit": "Encaisser une avance",
+      "total": "Total prévu : {{total}} · Avance : {{deposit}}",
+      "arrive": "Arrivée",
+      "arrived": "Honorée",
+      "cancelled": "Annulée",
+      "booked": "En attente",
+      "late": "Arrivée attendue",
+      "over": "Dates passées",
+      "empty": "Aucune réservation en attente.",
+      "history": "Dernières réservations terminées",
+      "confirm": "Réserver",
+      "cancel": "Annuler la réservation",
+      "noRoom": "Ajoutez d'abord une chambre proposée à la nuit (onglet Chambres).",
+      "relay": "Appareil relié : les réservations se gèrent sur l'appareil principal."
+    },
+    "registerExport": {
+      "sheet": "Registre",
+      "number": "N°",
+      "room": "Chambre",
+      "name": "Nom du client",
+      "phone": "Téléphone",
+      "identity": "Pièce d'identité",
+      "guests": "Personnes",
+      "kind": "Formule",
+      "arrival": "Arrivée",
+      "departure": "Départ",
+      "status": "État"
     }
   },
   "lavage": {

@@ -2915,6 +2915,50 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
+    // Auberge : heure de départ, supplément de départ tardif et taxe de séjour (0 = aucune).
+    id: 143,
+    statements: [
+      "ALTER TABLE business_settings ADD COLUMN auberge_checkout_time TEXT",
+      "ALTER TABLE business_settings ADD COLUMN auberge_late_fee REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE business_settings ADD COLUMN auberge_tourist_tax REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE business_settings ADD COLUMN auberge_late_variant_id INTEGER",
+      "ALTER TABLE business_settings ADD COLUMN auberge_tax_variant_id INTEGER",
+      "ALTER TABLE auberge_stays ADD COLUMN tourist_tax REAL NOT NULL DEFAULT 0",
+      "ALTER TABLE auberge_stays ADD COLUMN late_fee REAL NOT NULL DEFAULT 0",
+    ],
+  },
+  {
+    // Auberge : réservations à l'avance (nuitées), avec avance.
+    id: 144,
+    statements: [
+      `CREATE TABLE auberge_bookings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        number TEXT NOT NULL UNIQUE,
+        store_id INTEGER NOT NULL REFERENCES stores(id),
+        room_id INTEGER NOT NULL REFERENCES auberge_rooms(id),
+        arrival_day TEXT NOT NULL,
+        nights INTEGER NOT NULL,
+        guest_name TEXT NOT NULL,
+        guest_phone TEXT,
+        guest_id_number TEXT,
+        guests INTEGER NOT NULL DEFAULT 1,
+        unit_price REAL NOT NULL,
+        tourist_tax REAL NOT NULL DEFAULT 0,
+        deposit REAL NOT NULL DEFAULT 0,
+        deposit_outcome TEXT,
+        status TEXT NOT NULL DEFAULT 'booked',
+        note TEXT,
+        stay_id INTEGER REFERENCES auberge_stays(id),
+        sale_id INTEGER,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        closed_by INTEGER REFERENCES users(id),
+        closed_at TEXT
+      )`,
+      "CREATE INDEX idx_auberge_bookings_room ON auberge_bookings(room_id, status)",
+    ],
+  },
+  {
     // Couture : avances aux tailleurs, retenues sur leur paie à la pièce.
     id: 145,
     statements: ["ALTER TABLE couture_tailor_payouts ADD COLUMN kind TEXT NOT NULL DEFAULT 'wage'"],

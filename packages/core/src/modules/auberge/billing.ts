@@ -25,6 +25,30 @@ export function elapsedUnits(kind: StayKind, checkInAt: string, passageHours: nu
   return Math.max(1, Math.ceil(minutes / (Math.max(1, passageHours) * 60)));
 }
 
+/** Jour « AAAA-MM-JJ » décalé de `days` jours. */
+export function shiftDay(day: string, days: number): string {
+  return new Date((dayNumber(day) + days) * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Nuits entre deux jours. */
+export const nightsBetween = (from: string, to: string) => dayNumber(to) - dayNumber(from);
+
+/**
+ * Départ tardif d'une nuitée : on est un autre jour que l'arrivée et l'heure de départ (locale, « HH:MM ») est passée.
+ * Sans heure de départ réglée, et pour un passage, jamais.
+ */
+export function isLateDeparture(kind: StayKind, checkInAt: string, checkoutTime: string | null | undefined, now: Date = new Date()): boolean {
+  if (kind !== "night" || !checkoutTime) return false;
+  const today = utcToLocalDay(now.toISOString().replace("T", " ").slice(0, 19));
+  if (today <= utcToLocalDay(checkInAt)) return false;
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` > checkoutTime;
+}
+
+/** Taxe de séjour : par personne et par nuit ; rien sur un passage. */
+export function touristTaxTotal(kind: StayKind, rate: number, guests: number, units: number): number {
+  return kind === "night" ? roundMoney(guests * units * rate) : 0;
+}
+
 /** Total TTC de la note : le même arrondi par ligne que la vente. */
 export function stayTotal(units: number, unitPrice: number, items: { quantity: number; unitPrice: number }[]): number {
   return roundMoney(items.reduce((sum, l) => sum + roundMoney(l.quantity * l.unitPrice), roundMoney(units * unitPrice)));
