@@ -5905,3 +5905,9 @@ une écriture ancienne modifiée après un solde constaté ne le change pas.
 - Essayé au navigateur (bureau et 375 px) : vente à deux modèles avec consigne, monnaie, réception, couleur, tuile « Fermer la journée » (mène à Ventes, où est « Fermer la caisse »). Non essayés à l'écran : troc, prêt, crédit et mobile money depuis le nouveau panier.
 - Cinq tests de `GasAudit.test.ts` échouent le dimanche 2026-12-27, avec ou sans ce lot : ils dépendent de la date du jour (à corriger).
 - Reste : lots 2 (clients), 3 (livraisons), 4 (pilotage).
+
+## 2026-12-27 — Gaz : clients (lot 2 inspiré de GazPro)
+
+Prix convenus par client, prix de gros par modèle, relances avec date promise, consignes de plus de 60 jours.
+Migration 100 (dernier numéro réservé au gaz : les lots 3 et 4 devront prendre des numéros au-delà de ceux des autres
+branches). Limites : voir CLAUDE.md, section Gaz.

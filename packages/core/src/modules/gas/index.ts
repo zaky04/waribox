@@ -16,3 +16,5 @@ export * from "./GasManagerRights";
 export * from "./GasCashClosing";
 export * from "./GasStockAlerts";
 export * from "./GasCart";
+export * from "./gasPricing";
+export * from "./GasClients";

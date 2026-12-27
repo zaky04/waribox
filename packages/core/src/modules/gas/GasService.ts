@@ -30,6 +30,9 @@ export interface GasProfileInput {
   trocRefused?: boolean;
   /** Couleur de la marque (« #rrggbb ») sur les tuiles de vente. Absent = inchangée, "" = automatique. */
   color?: string;
+  /** Prix de gros (0 = aucun) et nombre de bouteilles à partir duquel il vaut (0 = clients professionnels seuls). Absent = inchangé. */
+  wholesalePrice?: number;
+  wholesaleMinQty?: number;
   userId?: number;
 }
 
@@ -43,6 +46,15 @@ export async function upsertGasProfile(db: Database, input: GasProfileInput, act
   const product = await db.select().from(schema.products).where(eq(schema.products.id, input.productId)).get();
   if (!product) throw new Error(t("gas.errors.productNotFound"));
 
+  const current = await db.select().from(schema.gasProfiles).where(eq(schema.gasProfiles.productId, input.productId)).get();
+  const wholesalePrice = input.wholesalePrice === undefined ? undefined : roundMoney(input.wholesalePrice);
+  if (wholesalePrice !== undefined && (!Number.isFinite(wholesalePrice) || wholesalePrice < 0)) throw new Error(t("gas.errors.priceInvalid"));
+  if (input.wholesaleMinQty !== undefined && (!Number.isInteger(input.wholesaleMinQty) || input.wholesaleMinQty < 0)) throw new Error(t("gas.errors.quantityPositive"));
+  // Un prix de gros baisse des prix : mêmes droits que sur le catalogue, seulement quand il change.
+  const pricingChanged =
+    (wholesalePrice !== undefined && wholesalePrice !== (current?.wholesalePrice ?? 0)) ||
+    (input.wholesaleMinQty !== undefined && input.wholesaleMinQty !== (current?.wholesaleMinQty ?? 0));
+  if (pricingChanged) requirePermission(actingPermissions, "edit_product_prices");
   const values = {
     productId: input.productId,
     brand: input.brand.trim(),
@@ -51,6 +63,8 @@ export async function upsertGasProfile(db: Database, input: GasProfileInput, act
     ...(input.trocSurcharge === undefined ? {} : { trocSurcharge: roundMoney(input.trocSurcharge) }),
     ...(input.trocRefused === undefined ? {} : { trocRefused: input.trocRefused }),
     ...(input.color === undefined ? {} : { color: input.color.toLowerCase() || null }),
+    ...(wholesalePrice === undefined ? {} : { wholesalePrice }),
+    ...(input.wholesaleMinQty === undefined ? {} : { wholesaleMinQty: input.wholesaleMinQty }),
   };
   const profile = await db
     .insert(schema.gasProfiles)
@@ -71,6 +85,7 @@ export async function removeGasProfile(db: Database, productId: number, actingPe
     (await db.select({ id: schema.gasDefectiveMovements.id }).from(schema.gasDefectiveMovements).where(eq(schema.gasDefectiveMovements.productId, productId)).get()) ||
     (await db.select({ id: schema.gasLoanMovements.id }).from(schema.gasLoanMovements).where(eq(schema.gasLoanMovements.productId, productId)).get());
   if (hasHistory) throw new Error(t("gas.errors.profileHasHistory"));
+  await db.delete(schema.gasCustomerPrices).where(eq(schema.gasCustomerPrices.productId, productId)).run();
   await db.delete(schema.gasProfiles).where(eq(schema.gasProfiles.productId, productId)).run();
 }
 
@@ -100,6 +115,8 @@ export interface GasStockRow {
   surface: number;
   empty: number;
   lowStockThreshold: number;
+  wholesalePrice: number;
+  wholesaleMinQty: number;
   /** Couleur choisie pour la marque ; null = automatique. */
   color: string | null;
   /** Photo du produit (vignette), si elle existe. */
@@ -147,6 +164,8 @@ export async function listGasStock(db: Database, storeId: number): Promise<GasSt
         depositAmount: profile.depositAmount,
         trocSurcharge: profile.trocSurcharge,
         trocRefused: profile.trocRefused,
+        wholesalePrice: profile.wholesalePrice,
+        wholesaleMinQty: profile.wholesaleMinQty,
         color: profile.color,
         imageDataUrl: product?.imageDataUrl ?? null,
         variantId: variants.filter((v) => v.productId === profile.productId).sort((a, b) => a.id - b.id)[0]?.id ?? null,

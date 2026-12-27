@@ -1,4 +1,4 @@
-import { buildGasCart, createSale, ensureLocationsForStore, listCustomers, listGasStock, type GasCartLine, type GasCartMode, type GasSaleData, type GasStockRow } from "@gestion-boutique/core";
+import { buildGasCart, createSale, ensureLocationsForStore, gasUnitPrice, listCustomers, listGasCustomerPrices, listGasStock, type GasCartLine, type GasCartMode, type GasCustomerPriceRow, type GasSaleData, type GasStockRow } from "@gestion-boutique/core";
 import { schema } from "@gestion-boutique/database";
 import { getCurrency } from "@gestion-boutique/i18n";
 import { buildReceipt, buildReceiptPdf } from "@gestion-boutique/printer";
@@ -33,6 +33,7 @@ export function GasSalePage() {
   const [rows, setRows] = useState<GasStockRow[]>([]);
   const [mobile, setMobile] = useState<MobileFieldsValue>(EMPTY_MOBILE);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [agreed, setAgreed] = useState<GasCustomerPriceRow[]>([]);
   const [cart, setCart] = useState<GasCartLine[]>([]);
   const [received, setReceived] = useState("");
   const [customerId, setCustomerId] = useState("");
@@ -47,7 +48,8 @@ export function GasSalePage() {
 
   const refresh = useCallback(async () => {
     if (currentStoreId == null) return;
-    const [stock, people] = await Promise.all([listGasStock(db, currentStoreId), listCustomers(db)]);
+    const [stock, people, prices] = await Promise.all([listGasStock(db, currentStoreId), listCustomers(db), listGasCustomerPrices(db)]);
+    setAgreed(prices);
     setRows(stock.filter((r) => r.variantId != null));
     setCustomers(people);
   }, [db, currentStoreId]);
@@ -76,12 +78,17 @@ export function GasSalePage() {
   const change = (index: number, patch: Partial<GasCartLine>) => setCart((lines) => lines.map((l, i) => (i === index ? { ...l, ...patch } : l)));
   const removeLine = (index: number) => setCart((lines) => lines.filter((_, i) => i !== index));
 
+  // Prix du client choisi (négocié, de gros pour un professionnel) : le même calcul que le contrôle de la vente.
+  const pricing = {
+    professional: customers.find((c) => String(c.id) === customerId)?.isProfessional ?? false,
+    negotiated: new Map(agreed.filter((p) => String(p.customerId) === customerId).map((p) => [p.productId, p.price])),
+  };
   // Le panier est recalculé à chaque changement ; tant qu'il est incomplet (troc sans vide choisie), il dit pourquoi.
   let draft: ReturnType<typeof buildGasCart> | null = null;
   let draftError: string | null = null;
   if (cart.length > 0) {
     try {
-      draft = buildGasCart(cart, rows);
+      draft = buildGasCart(cart, rows, pricing);
     } catch (err) {
       draftError = err instanceof Error ? err.message : String(err);
     }
@@ -186,6 +193,7 @@ export function GasSalePage() {
               if (!model) return null;
               const name = nameOf(model);
               const others = trocModels(model);
+              const own = gasUnitPrice(model, inCart(line.productId), pricing);
               return (
                 <div key={index} style={{ display: "flex", flexDirection: "column", gap: 6, borderLeft: `6px solid ${gasBrandColor(model.brand || model.name, model.color)}`, paddingLeft: 8 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -195,6 +203,7 @@ export function GasSalePage() {
                     <button type="button" style={squareButton} aria-label={t("gas.sale.more", { name })} disabled={inCart(line.productId) >= model.surface} onClick={() => change(index, { quantity: line.quantity + 1 })}>+</button>
                     <button type="button" style={squareButton} aria-label={t("gas.sale.remove", { name })} onClick={() => removeLine(index)}>×</button>
                   </div>
+                  {own.tier !== "retail" && <small style={{ fontWeight: 600 }}>{t(own.tier === "custom" ? "gas.sale.customPrice" : "gas.sale.wholesalePrice", { amount: formatMoney(own.price) })}</small>}
                   <select style={{ ...inputStyle, marginTop: 0 }} aria-label={t("gas.sale.howSold", { name })} value={line.mode} onChange={(e) => change(index, { mode: e.target.value as GasCartMode, trocProductId: undefined })}>
                     {MODES.map((m) => <option key={m} value={m}>{t(MODE_KEY[m])}</option>)}
                   </select>

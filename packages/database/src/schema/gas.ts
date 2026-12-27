@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { integer, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 import { customers } from "./customers";
 import { products } from "./products";
 import { stores } from "./stores";
@@ -23,6 +23,8 @@ export const gasProfiles = sqliteTable("gas_profiles", {
   trocSurcharge: real("troc_surcharge").notNull().default(0),
   trocRefused: integer("troc_refused", { mode: "boolean" }).notNull().default(false),
   color: text("color"),
+  wholesalePrice: real("wholesale_price").notNull().default(0),
+  wholesaleMinQty: integer("wholesale_min_qty").notNull().default(0),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 
@@ -464,4 +466,28 @@ export const gasLoanReminders = sqliteTable("gas_loan_reminders", {
   note: text("note"),
   handledBy: integer("handled_by"),
   handledAt: text("handled_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Prix négocié avec un client pour un modèle : prioritaire sur le prix de gros et le catalogue.
+export const gasCustomerPrices = sqliteTable(
+  "gas_customer_prices",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    customerId: integer("customer_id").notNull(),
+    productId: integer("product_id").notNull(),
+    price: real("price").notNull(),
+    updatedBy: integer("updated_by"),
+  },
+  (table) => [unique().on(table.customerId, table.productId)],
+);
+
+// Relance d'un client (dette ou consigne ancienne) et date de paiement promise. Rien n'est envoyé par l'application.
+export const gasCustomerReminders = sqliteTable("gas_customer_reminders", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  customerId: integer("customer_id").notNull(),
+  channel: text("channel").notNull(), // 'whatsapp' | 'sms' | 'call' | 'visit'
+  promisedDate: text("promised_date"),
+  note: text("note"),
+  createdBy: integer("created_by"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });

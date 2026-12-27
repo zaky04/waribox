@@ -2242,6 +2242,32 @@ export const MIGRATIONS: Migration[] = [
     id: 99,
     statements: [`ALTER TABLE gas_profiles ADD COLUMN color TEXT`],
   },
+  {
+    // Gaz, clients : prix de gros par modèle, prix négociés, relances avec date promise.
+    id: 100,
+    statements: [
+      `ALTER TABLE gas_profiles ADD COLUMN wholesale_price REAL NOT NULL DEFAULT 0`,
+      `ALTER TABLE gas_profiles ADD COLUMN wholesale_min_qty INTEGER NOT NULL DEFAULT 0`,
+      `CREATE TABLE gas_customer_prices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL,
+        product_id INTEGER NOT NULL,
+        price REAL NOT NULL,
+        updated_by INTEGER,
+        UNIQUE(customer_id, product_id)
+      )`,
+      `CREATE TABLE gas_customer_reminders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL,
+        channel TEXT NOT NULL,
+        promised_date TEXT,
+        note TEXT,
+        created_by INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      "CREATE INDEX idx_gas_customer_reminders_customer ON gas_customer_reminders(customer_id)",
+    ],
+  },
 ];
 
 async function runMigrations(): Promise<void> {

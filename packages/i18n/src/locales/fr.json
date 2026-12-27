@@ -1013,7 +1013,10 @@
       "gas_mobile_balance": "Solde d'un compte mobile constaté",
       "gas_mobile_transfer": "Passage entre compte mobile et caisse",
       "gas_mobile_transfer_cancel": "Passage compte mobile / caisse annulé",
-      "gas_transfer_empties": "Vides transférées entre boutiques"
+      "gas_transfer_empties": "Vides transférées entre boutiques",
+      "gas_customer_price": "Prix négocié avec un client",
+      "gas_customer_price_remove": "Prix négocié retiré",
+      "gas_customer_reminder": "Relance d'un client"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1347,7 +1350,10 @@
       "zone": "Zone",
       "fromStoreId": "Boutique de départ",
       "toStoreId": "Boutique d'arrivée",
-      "color": "Couleur"
+      "color": "Couleur",
+      "channel": "Moyen",
+      "wholesalePrice": "Prix de gros",
+      "wholesaleMinQty": "Gros à partir de"
     },
     "detailValues": {
       "yes": "Oui",
@@ -5287,7 +5293,10 @@
       "mobileTransferNotFound": "Passage introuvable ou déjà annulé.",
       "sameStore": "Choisissez deux boutiques différentes.",
       "colorInvalid": "Couleur invalide.",
-      "trocAlone": "Un troc se vend seul pour ce modèle : une seule marque rendue, sans autre ligne du même modèle. Faites deux ventes."
+      "trocAlone": "Un troc se vend seul pour ce modèle : une seule marque rendue, sans autre ligne du même modèle. Faites deux ventes.",
+      "priceInvalid": "Prix invalide.",
+      "channelInvalid": "Moyen de relance inconnu.",
+      "promisePast": "La date promise est déjà passée."
     },
     "nav": {
       "stock": "Bouteilles",
@@ -5299,7 +5308,8 @@
       "tours": "Tournées",
       "treasury": "Trésorerie",
       "payroll": "Paie",
-      "audit": "Audits"
+      "audit": "Audits",
+      "clients": "Relances et prix"
     },
     "common": {
       "close": "Fermer",
@@ -5357,7 +5367,9 @@
       "transferTitle": "Vides vers une autre boutique — {{name}}",
       "toStore": "Boutique d'arrivée",
       "color": "Couleur de la marque",
-      "colorAuto": "Couleur automatique"
+      "colorAuto": "Couleur automatique",
+      "wholesalePrice": "Prix de gros (0 = aucun)",
+      "wholesaleMinQty": "Gros à partir de (bouteilles ; 0 = clients professionnels seuls)"
     },
     "deposits": {
       "title": "Consignes en circulation",
@@ -5425,7 +5437,9 @@
       "changeToGive": "À rendre",
       "addToCart": "Ajouter {{name}}",
       "change": "Monnaie à rendre : {{amount}}",
-      "pickBottle": "Choisir la bouteille"
+      "pickBottle": "Choisir la bouteille",
+      "customPrice": "Prix convenu avec ce client : {{amount}}",
+      "wholesalePrice": "Prix de gros : {{amount}}"
     },
     "receive": {
       "title": "Réception de gaz",
@@ -5922,6 +5936,38 @@
       "receive": "J'ai reçu du gaz",
       "collect": "On me paie une dette",
       "close": "Fermer la journée"
+    },
+    "clients": {
+      "title": "Clients : relances et prix",
+      "followUp": "À relancer",
+      "followUpHint": "Dettes en cours et bouteilles consignées depuis plus de {{days}} jours. L'encaissement d'une dette se fait dans Créances.",
+      "nobody": "Personne à relancer.",
+      "promiseBroken": "Promesse non tenue",
+      "overdue": "Échu depuis {{count}} j",
+      "debtAge": "Dette de {{count}} j",
+      "oldBottles": "{{count}} bouteille(s) gardée(s) depuis {{days}} j",
+      "lastReminder": "Dernière relance le {{day}} ({{channel}})",
+      "promised": "promis pour le {{day}}",
+      "whatsapp": "Message WhatsApp",
+      "note": "Noter la relance",
+      "how": "Comment",
+      "promiseDate": "Paiement ou retour promis le (facultatif)",
+      "noteText": "Ce qu'a dit le client",
+      "channel": {
+        "whatsapp": "WhatsApp",
+        "sms": "SMS",
+        "call": "Appel",
+        "visit": "Visite"
+      },
+      "msgHello": "Bonjour {{name}}, ici {{business}}.",
+      "msgDebt": "Il reste {{amount}} à régler.",
+      "msgBottles": "Vous avez encore {{count}} bouteille(s) consignée(s) à rapporter ou à garder : dites-nous.",
+      "prices": "Prix convenus",
+      "pricesHint": "Un prix convenu passe avant le prix de gros et le catalogue, à la vente de gaz et à la livraison. Le gros sans minimum se donne sur la fiche client (client professionnel).",
+      "customer": "Client",
+      "model": "Bouteille",
+      "price": "Prix convenu",
+      "noPrice": "Aucun prix convenu."
     }
   },
   "supermarche": {

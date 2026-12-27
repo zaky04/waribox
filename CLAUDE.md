@@ -875,6 +875,15 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   lots suivants prévus : prix négocié et gros, relances suivies ; acompte, feuille de route, quartiers ; objectifs des
   vendeurs, résultats comparés, dettes saisies à la main, recherche, bon des vides, prix officiel.
 
+  **Clients (lot 2 GazPro, migration 100)** : prix d'une bouteille = **prix convenu avec le client** (`gas_customer_prices`),
+  sinon **gros** (`gas_profiles.wholesale_price`, dès `wholesale_min_qty` bouteilles du modèle, ou sans minimum pour un
+  client professionnel ; 0 = aucun), sinon catalogue (`gasUnitPrice`, pur, partagé par le panier, la livraison et le crochet de
+  vente ; `registerPriceRule("gaz")` évite l'accord d'un responsable). Fixer ces prix exige `edit_product_prices`. Page
+  « Relances et prix » (`manage_credits`, Maître seulement) : dettes en cours et consignes de plus de 60 jours
+  (`OLD_DEPOSIT_DAYS`, les retours soldent les plus anciennes), relance notée avec date promise (`gas_customer_reminders`),
+  message WhatsApp préparé (rien n'est envoyé seul). Limites : l'écran Ventes, la caisse simplifiée et les devis ne
+  proposent pas ces prix d'eux-mêmes ; pas d'approbation au-delà d'un seuil pour un prix convenu.
+
 ## Environnement de dev (spécifique à cette machine)
 
 - Le projet a été renommé depuis `C:\Users\djaka\APPLI GESTION BOUT` vers

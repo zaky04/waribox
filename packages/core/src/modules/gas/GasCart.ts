@@ -1,5 +1,6 @@
 import { t } from "@gestion-boutique/i18n";
 import { roundMoney } from "../../domain/money";
+import { gasUnitPrice, type GasCustomerPricing } from "./gasPricing";
 import type { GasSaleData } from "./GasSaleExtension";
 
 // Panier de l'écran Vente gaz : des lignes (modèle, façon de vendre, quantité) deviennent les articles de la vente et la
@@ -21,6 +22,8 @@ export interface GasCartModel {
   salePrice: number;
   depositAmount: number;
   trocSurcharge: number;
+  wholesalePrice?: number;
+  wholesaleMinQty?: number;
 }
 
 export interface GasCartSale {
@@ -33,7 +36,7 @@ export interface GasCartSale {
   needsCustomer: boolean;
 }
 
-export function buildGasCart(cart: GasCartLine[], models: GasCartModel[]): GasCartSale {
+export function buildGasCart(cart: GasCartLine[], models: GasCartModel[], pricing: GasCustomerPricing = {}): GasCartSale {
   const sale: GasCartSale = { items: [], lines: [], gasTotal: 0, depositTotal: 0, needsCustomer: false };
   for (const productId of new Set(cart.map((l) => l.productId))) {
     const model = models.find((m) => m.productId === productId);
@@ -46,7 +49,7 @@ export function buildGasCart(cart: GasCartLine[], models: GasCartModel[]): GasCa
     const loans = count("loan");
     const troc = count("troc");
 
-    let unitPrice = model.salePrice;
+    let unitPrice = gasUnitPrice(model, quantity, pricing).price;
     if (troc > 0) {
       const given = new Set(mine.map((l) => (l.mode === "troc" ? l.trocProductId : undefined)));
       // Le prix unitaire porte le supplément du modèle rendu : un seul modèle rendu, et rien d'autre sur ce modèle.

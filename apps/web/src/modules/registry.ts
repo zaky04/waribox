@@ -535,6 +535,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
     id: "gaz",
     labelKey: "settings.business.sectorGaz",
     SalePanel: lazy(() => import("../features/gas/GasSalePanel").then((m) => ({ default: m.GasSalePanel }))),
+    professionalCustomers: true,
     mobileAccounts: MOBILE_OPERATORS.map((op) => ({ id: op, labelKey: `gas.treasury.operator.${op}` })),
     shortcuts: [
       { labelKey: "gas.home.sell", icon: IconCart, target: "module:gaz:sale", permission: "manage_sales" },
@@ -614,6 +615,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         icon: IconBag,
         permission: "manage_purchases",
         Page: lazy(() => import("../features/gas/GasReceivePage").then((m) => ({ default: m.GasReceivePage }))),
+      },
+      {
+        key: "module:gaz:clients",
+        labelKey: "gas.nav.clients",
+        icon: IconUsers,
+        permission: "manage_credits",
+        Page: lazy(() => import("../features/gas/GasClientsPage").then((m) => ({ default: m.GasClientsPage }))),
       },
       {
         key: "module:gaz:deposits",

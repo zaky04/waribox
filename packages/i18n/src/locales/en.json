@@ -1013,7 +1013,10 @@
       "gas_mobile_balance": "Mobile account balance recorded",
       "gas_mobile_transfer": "Transfer between mobile account and till",
       "gas_mobile_transfer_cancel": "Mobile account / till transfer cancelled",
-      "gas_transfer_empties": "Empties moved between stores"
+      "gas_transfer_empties": "Empties moved between stores",
+      "gas_customer_price": "Customer price agreed",
+      "gas_customer_price_remove": "Customer price removed",
+      "gas_customer_reminder": "Customer followed up"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1347,7 +1350,10 @@
       "zone": "Zone",
       "fromStoreId": "From store",
       "toStoreId": "To store",
-      "color": "Colour"
+      "color": "Colour",
+      "channel": "Channel",
+      "wholesalePrice": "Wholesale price",
+      "wholesaleMinQty": "Wholesale from"
     },
     "detailValues": {
       "yes": "Yes",
@@ -5287,7 +5293,10 @@
       "mobileTransferNotFound": "Transfer not found or already cancelled.",
       "sameStore": "Choose two different stores.",
       "colorInvalid": "Invalid colour.",
-      "trocAlone": "A swap is sold on its own for this model: one brand handed back, with no other line for the same model. Record two sales."
+      "trocAlone": "A swap is sold on its own for this model: one brand handed back, with no other line for the same model. Record two sales.",
+      "priceInvalid": "Invalid price.",
+      "channelInvalid": "Unknown follow-up channel.",
+      "promisePast": "The promised date is already past."
     },
     "nav": {
       "stock": "Bottles",
@@ -5299,7 +5308,8 @@
       "tours": "Tours",
       "treasury": "Treasury",
       "payroll": "Payroll",
-      "audit": "Audits"
+      "audit": "Audits",
+      "clients": "Follow-ups and prices"
     },
     "common": {
       "close": "Close",
@@ -5357,7 +5367,9 @@
       "transferTitle": "Empties to another store — {{name}}",
       "toStore": "Destination store",
       "color": "Brand colour",
-      "colorAuto": "Automatic colour"
+      "colorAuto": "Automatic colour",
+      "wholesalePrice": "Wholesale price (0 = none)",
+      "wholesaleMinQty": "Wholesale from (cylinders; 0 = trade customers only)"
     },
     "deposits": {
       "title": "Deposits in circulation",
@@ -5425,7 +5437,9 @@
       "changeToGive": "Change to give",
       "addToCart": "Add {{name}}",
       "change": "Change to give: {{amount}}",
-      "pickBottle": "Choose the cylinder"
+      "pickBottle": "Choose the cylinder",
+      "customPrice": "Price agreed with this customer: {{amount}}",
+      "wholesalePrice": "Wholesale price: {{amount}}"
     },
     "receive": {
       "title": "Gas receiving",
@@ -5922,6 +5936,38 @@
       "receive": "Gas received",
       "collect": "Debt being paid",
       "close": "Close the day"
+    },
+    "clients": {
+      "title": "Customers: follow-ups and prices",
+      "followUp": "To follow up",
+      "followUpHint": "Open debts and cylinders held on deposit for more than {{days}} days. Debts are collected under Receivables.",
+      "nobody": "Nobody to follow up.",
+      "promiseBroken": "Promise not kept",
+      "overdue": "Overdue by {{count}} d",
+      "debtAge": "Debt {{count}} d old",
+      "oldBottles": "{{count}} cylinder(s) kept for {{days}} d",
+      "lastReminder": "Last follow-up {{day}} ({{channel}})",
+      "promised": "promised for {{day}}",
+      "whatsapp": "WhatsApp message",
+      "note": "Note the follow-up",
+      "how": "How",
+      "promiseDate": "Payment or return promised on (optional)",
+      "noteText": "What the customer said",
+      "channel": {
+        "whatsapp": "WhatsApp",
+        "sms": "SMS",
+        "call": "Call",
+        "visit": "Visit"
+      },
+      "msgHello": "Hello {{name}}, this is {{business}}.",
+      "msgDebt": "{{amount}} is still due.",
+      "msgBottles": "You still hold {{count}} cylinder(s) on deposit: please bring them back or tell us.",
+      "prices": "Agreed prices",
+      "pricesHint": "An agreed price comes before the wholesale and list prices, for gas sales and deliveries. Wholesale with no minimum is set on the customer record (trade customer).",
+      "customer": "Customer",
+      "model": "Cylinder",
+      "price": "Agreed price",
+      "noPrice": "No agreed price."
     }
   },
   "supermarche": {

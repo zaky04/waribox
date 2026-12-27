@@ -20,6 +20,8 @@ import { getCustomerLoan, recordLoanMovementInTx } from "./GasLoanService";
 import { recordDeliveryCommission } from "./GasDriverCommissions";
 import { recordMobilePaymentInTx } from "./GasTreasuryService";
 import "./GasMobileAccounts";
+import { getGasCustomerPricing } from "./GasClients";
+import { gasUnitPrice } from "./gasPricing";
 
 export const GAS_MODULE_ID = "gaz";
 
@@ -124,7 +126,10 @@ registerSaleHook(GAS_MODULE_ID, async (ctx) => {
         const product = await ctx.db.select().from(schema.products).where(eq(schema.products.id, productId)).get();
         const sold = await ctx.db.select().from(schema.saleItems).where(and(eq(schema.saleItems.saleId, ctx.saleId), eq(schema.saleItems.variantId, variantId)));
         const gross = sold.reduce((n, i) => n + i.quantity * i.unitPrice, 0);
-        const expected = (variant!.priceOverride ?? product!.salePrice) * bottles + fee;
+        // Le prix de ce client (négocié ou de gros) sert de base s'il est sous le catalogue.
+        const list = variant!.priceOverride ?? product!.salePrice;
+        const own = gasUnitPrice({ ...profile, salePrice: list }, bottles, await getGasCustomerPricing(ctx.db, ctx.customerId)).price;
+        const expected = Math.min(list, own) * bottles + fee;
         if (gross < expected - 0.005) throw new Error(t("gas.errors.trocFeeMissing", { amount: fee }));
       }
       await recordEmptyMovementInTx(ctx.db, {

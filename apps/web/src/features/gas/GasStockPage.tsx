@@ -38,6 +38,8 @@ export function GasStockPage() {
   const [refused, setRefused] = useState(false);
   // "" = couleur automatique.
   const [color, setColor] = useState("");
+  const [wholesale, setWholesale] = useState("0");
+  const [wholesaleQty, setWholesaleQty] = useState("0");
   const [qty, setQty] = useState("1");
   const [reason, setReason] = useState("");
   const [sign, setSign] = useState<1 | -1>(1);
@@ -89,6 +91,8 @@ export function GasStockPage() {
     setSurcharge(String(row.trocSurcharge));
     setRefused(row.trocRefused);
     setColor(row.color ?? "");
+    setWholesale(String(row.wholesalePrice));
+    setWholesaleQty(String(row.wholesaleMinQty));
     setShowForm(true);
   };
 
@@ -96,7 +100,7 @@ export function GasStockPage() {
     <div style={pageStyle}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <h2 style={{ margin: 0 }}>{t("gas.stock.title")}</h2>
-        <button type="button" style={primaryButtonStyle} onClick={() => { if (!showForm) { setProductId(""); setBrand(""); setSurcharge("0"); setRefused(false); setColor(""); } setShowForm((v) => !v); }}>
+        <button type="button" style={primaryButtonStyle} onClick={() => { if (!showForm) { setProductId(""); setBrand(""); setSurcharge("0"); setRefused(false); setColor(""); setWholesale("0"); setWholesaleQty("0"); } setShowForm((v) => !v); }}>
           {showForm ? t("gas.common.close") : t("gas.stock.addProduct")}
         </button>
       </div>
@@ -109,7 +113,7 @@ export function GasStockPage() {
           onSubmit={(e) => {
             e.preventDefault();
             void run(
-              () => upsertGasProfile(db, { productId: Number(productId), brand, sizeKg: Number(sizeKg), depositAmount: Number(deposit), trocSurcharge: Number(surcharge), trocRefused: refused, color, userId: user?.id }, permissions),
+              () => upsertGasProfile(db, { productId: Number(productId), brand, sizeKg: Number(sizeKg), depositAmount: Number(deposit), trocSurcharge: Number(surcharge), trocRefused: refused, color, wholesalePrice: Number(wholesale), wholesaleMinQty: Number(wholesaleQty), userId: user?.id }, permissions),
               () => { setShowForm(false); setProductId(""); setBrand(""); },
             );
           }}
@@ -134,6 +138,14 @@ export function GasStockPage() {
           <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
             {t("gas.stock.deposit")}
             <input style={inputStyle} type="number" min="0" step="1" value={deposit} onChange={(e) => setDeposit(e.target.value)} required />
+          </label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+            {t("gas.stock.wholesalePrice")}
+            <input style={inputStyle} type="number" min="0" step="1" value={wholesale} onChange={(e) => setWholesale(e.target.value)} required />
+          </label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+            {t("gas.stock.wholesaleMinQty")}
+            <input style={inputStyle} type="number" min="0" step="1" value={wholesaleQty} onChange={(e) => setWholesaleQty(e.target.value)} required />
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
             {t("gas.stock.trocSurcharge")}

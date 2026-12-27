@@ -1,3 +1,5 @@
+import { getGasCustomerPricing } from "./GasClients";
+import { gasUnitPrice } from "./gasPricing";
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
@@ -208,7 +210,9 @@ export async function completeDelivery(db: Database, input: { deliveryId: number
     for (const l of lines) {
       if (l.mode === "troc") surcharge.set(l.item.productId, (await db.select().from(schema.gasProfiles).where(eq(schema.gasProfiles.productId, l.item.trocProductId!)).get())!.trocSurcharge);
     }
-    const unitPrice = (l: (typeof lines)[number]) => l.row.salePrice + (surcharge.get(l.item.productId) ?? 0);
+    // Prix du client au jour de la validation (négocié, de gros, sinon catalogue), supplément de troc en plus.
+    const pricing = await getGasCustomerPricing(db, claimed.customerId);
+    const unitPrice = (l: (typeof lines)[number]) => gasUnitPrice(l.row, l.item.quantity, pricing).price + (surcharge.get(l.item.productId) ?? 0);
     const gasTotal = lines.reduce((n, l) => n + unitPrice(l) * l.item.quantity, 0);
     const depositTotal = lines.filter((l) => l.mode === "deposit").reduce((n, l) => n + l.row.depositAmount * l.item.quantity, 0);
     const driverId = claimed.driverId ?? input.userId;
