@@ -6135,3 +6135,18 @@ Trois manques de l'audit, vérifiés dans le code : un seul produit œuf par ban
 Vérifié : `PoultryTracking.test.ts` (12 tests), build, et dans le navigateur (bande, deux calibres, aliment en sac,
 ramassage, pesée, vaccin en retard, poids complété après coup), bureau et 375 px, FR et EN (liste). Non essayé : envoi réel
 d'une alerte, reprise de la migration 127 sur une vraie base, application installée.
+## 2026-12-26 — Boissons / buvette : casier panaché, prix frais, tables et ardoises
+
+Trois manques d'un audit métier, confirmés dans le code avant correction.
+- **Casier panaché** : un casier ne pouvait porter qu'une boisson (la consigne de casier était comptée par variante). Nouveau
+  groupe `mixed` dans la vente ; `PriceRule` reçoit désormais le conditionnement de la ligne (`PriceLine.pack`), pour
+  n'accorder le prix casier qu'à des casiers entiers.
+- **Prix frais / ambiant** : migration 128. La trace « Frais » a une contenance de 1 : le remboursement ne compte un casier
+  que si la contenance dépasse 1.
+- **Tables et ardoises** : migration 129. Encaissement par `createSale`, annulations avec motif et responsable.
+- Ticket : une part de conditionnement non entière s'imprime en unités (`saleReceipt.ts`).
+- `integrity.test.ts` : 89 à 127 déclarés comme réservés (branches parallèles ; 130 non utilisé) ; à la fusion, ne garder que les vrais
+  trous et trier `MIGRATIONS` par id.
+- Preuves : `BoissonsBuvette.test.ts` (parcours sur base SQLite) ; écrans essayés dans le navigateur, bureau et 375 px.
+- Non fait : partage d'addition, transfert de table, panaché / frais sur l'écran Ventes normal, essai sur un appareil
+  physique.

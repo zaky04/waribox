@@ -1067,7 +1067,9 @@
       "cancel_poultry_care": "Soin d'élevage retiré",
       "record_poultry_weighing": "Pesée d'une bande",
       "set_poultry_egg_products": "Calibres d'œufs modifiés",
-      "set_poultry_feed_weight": "Poids d'aliment complété"
+      "set_poultry_feed_weight": "Poids d'aliment complété",
+      "boisson_tab_cancel": "Addition fermée sans encaissement (boissons)",
+      "boisson_tab_line_cancel": "Boisson servie annulée"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1428,7 +1430,8 @@
       "lowCashThreshold": "Seuil de caisse basse",
       "weight": "Poids (kg)",
       "dueDay": "Date prévue",
-      "eggProducts": "Calibres"
+      "eggProducts": "Calibres",
+      "coldPrice": "Prix frais"
     },
     "detailValues": {
       "yes": "Oui",
@@ -6805,7 +6808,8 @@
       "sale": "Vente boissons",
       "receive": "Réception boissons",
       "containers": "Emballages",
-      "deposits": "Consignes"
+      "deposits": "Consignes",
+      "tabs": "Tables et ardoises"
     },
     "errors": {
       "depositMethod": "Mode de paiement de la consigne non accepté.",
@@ -6826,7 +6830,22 @@
       "tooManyCrates": "Plus de casiers que la vente n'en contient.",
       "returnedExceedsSold": "Plus d'emballages rendus que vendus.",
       "customerRequired": "Choisissez un client : la consigne doit être à son nom.",
-      "noEmptyToGiveBack": "Il faut rendre {{needed}} vide(s) au client mais le magasin n'en a que {{available}}. Ajustez les vides puis recommencez."
+      "noEmptyToGiveBack": "Il faut rendre {{needed}} vide(s) au client mais le magasin n'en a que {{available}}. Ajustez les vides puis recommencez.",
+      "coldBelowUnit": "Le prix frais ne peut pas être inférieur au prix ambiant.",
+      "mixedDifferent": "Un casier panaché ne mélange que des boissons au même type de casier et à la même contenance.",
+      "mixedIncomplete": "Un casier panaché doit être complet : {{capacity}} bouteilles par casier.",
+      "tableRequired": "Indiquez le nom de la table.",
+      "tabCustomerRequired": "Choisissez le client de l'ardoise.",
+      "tabBusy": "Une addition est déjà ouverte pour « {{label}} ».",
+      "tabNotFound": "Addition introuvable.",
+      "tabClosed": "Cette addition est déjà fermée.",
+      "tabChanged": "L'addition a changé entre-temps : rouvrez-la et recommencez.",
+      "tabEmpty": "Cette addition est vide.",
+      "tabStock": "« {{name}} » : {{available}} bouteille(s) disponible(s) en surface de vente.",
+      "servedOnTabs": "« {{name}} » : {{count}} bouteille(s) sont servies sur des additions ouvertes. Encaissez-les avant de vendre ce stock.",
+      "cancelReason": "Indiquez le motif de l'annulation.",
+      "cancelQuantity": "Quantité à annuler incorrecte.",
+      "takenExceedsServed": "Plus de bouteilles emportées que de bouteilles servies."
     },
     "common": {
       "save": "Enregistrer",
@@ -6867,7 +6886,9 @@
       "crateContainer": "Casier consigné",
       "perCrate": "Bouteilles par casier (0 = pas de casier)",
       "cratePrice": "Prix du casier de boisson (0 = prix à la bouteille × nombre)",
-      "noDrinks": "Aucune boisson configurée."
+      "noDrinks": "Aucune boisson configurée.",
+      "coldPrice": "Prix d'une bouteille fraîche (0 = pas de prix frais)",
+      "coldColumn": "Frais : {{amount}}"
     },
     "sale": {
       "title": "Vente de boissons",
@@ -6890,7 +6911,18 @@
       "submit": "Encaisser",
       "done": "Vente enregistrée : boissons {{drinks}}, consigne {{deposit}}.",
       "crateSummary": "{{count}} casier(s)",
-      "bottleSummary": "{{count}} bouteille(s)"
+      "bottleSummary": "{{count}} bouteille(s)",
+      "cold": "Servi frais ({{amount}} la bouteille)",
+      "coldMark": "frais",
+      "mixedTitle": "Casier panaché",
+      "mixedHint": "Composez un casier avec plusieurs boissons qui partagent le même type de casier : {{capacity}} bouteilles par casier.",
+      "mixedType": "Type de casier",
+      "mixedCrates": "Nombre de casiers",
+      "mixedBottles": "Bouteilles",
+      "mixedReturned": "dont rendues",
+      "mixedCount": "{{count}} / {{total}} bouteilles",
+      "mixedAdd": "Ajouter le casier panaché",
+      "mixedSummary": "Casier panaché × {{count}} : {{detail}}"
     },
     "receive": {
       "depositTotal": "Consigne à verser : {{amount}}",
@@ -6942,6 +6974,45 @@
     "balance": {
       "supplierDeposits": "Consignes versées aux fournisseurs",
       "deposits": "Consignes d'emballages à rendre"
+    },
+    "cold": "Frais",
+    "mixedCrate": "Casier panaché",
+    "tabs": {
+      "title": "Tables et ardoises",
+      "hint": "Servez à une table ou sur l'ardoise d'un client, puis encaissez. Le stock sort à l'encaissement ; ce qui est servi ne peut plus être vendu ailleurs.",
+      "table": "Table",
+      "ardoise": "Ardoise",
+      "tableName": "Nom ou numéro de la table",
+      "customer": "Client de l'ardoise",
+      "pickCustomer": "Choisir un client",
+      "open": "Ouvrir",
+      "none": "Aucune addition ouverte.",
+      "add": "Servir",
+      "quantity": "Quantité",
+      "coldOption": "Frais",
+      "empty": "Rien de servi pour l'instant.",
+      "total": "Total : {{amount}}",
+      "cancelLine": "Annuler",
+      "cancelTab": "Fermer sans encaisser",
+      "cancelTitle": "Annuler {{name}}",
+      "cancelTabTitle": "Fermer l'addition « {{label}} » sans encaisser",
+      "cancelQuantity": "Quantité à annuler",
+      "reason": "Motif (obligatoire)",
+      "confirmCancel": "Confirmer l'annulation",
+      "cancelHint": "Réservé à un responsable ; l'annulation est journalisée. Le stock n'a pas bougé : une boisson bue et non payée se déclare en perte.",
+      "pay": "Encaisser",
+      "taken": "Bouteilles emportées — {{name}}",
+      "takenHint": "Les bouteilles restées sur place vont dans les vides ; celles emportées sont consignées.",
+      "tableCustomer": "Client (obligatoire : consigne ou crédit)",
+      "optionalCustomer": "Client (facultatif)",
+      "paid": "Addition encaissée : {{amount}}.",
+      "back": "Retour aux additions",
+      "deposit": "Consigne : {{amount}}",
+      "toCollect": "À encaisser : {{amount}}"
+    },
+    "coldCrate": "Casier frais",
+    "inventory": {
+      "onTabs": "{{quantity}} servies sur des additions ouvertes : à ajouter au comptage."
     }
   },
   "garage": {

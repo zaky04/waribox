@@ -28,7 +28,7 @@ type Product = typeof schema.products.$inferSelect;
 type Stocked = Container & { empty: number };
 
 const emptyContainer = { id: undefined as number | undefined, name: "", kind: "bottle" as ContainerKind, deposit: "0" };
-const emptyProfile = { productId: "", bottle: "", crate: "", perCrate: "0", cratePrice: "0" };
+const emptyProfile = { productId: "", bottle: "", crate: "", perCrate: "0", cratePrice: "0", coldPrice: "0" };
 
 // Types d'emballages consignés, vides en magasin, et la fiche emballages de chaque boisson.
 export function BoissonsContainersPage() {
@@ -94,6 +94,7 @@ export function BoissonsContainersPage() {
               crateContainerId: profile.crate ? Number(profile.crate) : null,
               bottlesPerCrate: count(profile.perCrate),
               cratePrice: Number(profile.cratePrice) || 0,
+              coldPrice: Number(profile.coldPrice) || 0,
               userId: user?.id,
               approval: a,
             },
@@ -136,6 +137,7 @@ export function BoissonsContainersPage() {
             crate: found.crateContainerId ? String(found.crateContainerId) : "",
             perCrate: String(found.bottlesPerCrate),
             cratePrice: String(found.cratePrice),
+            coldPrice: String(found.coldPrice),
           }
         : { ...emptyProfile, productId },
     );
@@ -293,7 +295,10 @@ export function BoissonsContainersPage() {
                   <td style={tdStyle}>{nameOf(p.bottleContainerId)}</td>
                   <td style={tdStyle}>{nameOf(p.crateContainerId)}</td>
                   <td style={tdStyle}>{p.bottlesPerCrate}</td>
-                  <td style={tdStyle}>{p.cratePrice > 0 ? formatMoney(p.cratePrice) : "—"}</td>
+                  <td style={tdStyle}>
+                    {p.cratePrice > 0 ? formatMoney(p.cratePrice) : "—"}
+                    {p.coldPrice > 0 && <div style={hintStyle}>{t("boissons.containers.coldColumn", { amount: formatMoney(p.coldPrice) })}</div>}
+                  </td>
                   <td style={{ ...tdStyle, display: "flex", gap: 6 }}>
                     {canSetUp && (
                       <>
@@ -345,6 +350,10 @@ export function BoissonsContainersPage() {
           <label style={fieldStyle}>
             {t("boissons.containers.cratePrice")}
             <input style={inputStyle} type="number" min="0" step="any" value={profile.cratePrice} onChange={(e) => setProfile({ ...profile, cratePrice: e.target.value })} />
+          </label>
+          <label style={fieldStyle}>
+            {t("boissons.containers.coldPrice")}
+            <input style={inputStyle} type="number" min="0" step="any" value={profile.coldPrice} onChange={(e) => setProfile({ ...profile, coldPrice: e.target.value })} />
           </label>
           <button type="submit" style={primaryButtonStyle}>{t("boissons.common.save")}</button>
           {profile.productId && (

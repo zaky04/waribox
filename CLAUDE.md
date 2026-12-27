@@ -549,6 +549,11 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   (rembourser la vente ne rouvre pas la réservation).
 - **Dépôt de boissons / buvette** ([modules/boissons](packages/core/src/modules/boissons), activité `boissons`, onglets Vente /
   Réception / Emballages / Consignes, migration 44) : stock **en bouteilles** ; des **types d'emballages**
+  Maître seulement (tables hors instantané). Limites : casse = sortie du stock même si réparable, pas de livraison ni de
+  bon de sortie imprimé avant la sortie, le comptage ne sait pas de quel emplacement le matériel est parti, une clôture
+  ou une sortie ne s'annule pas (rembourser la vente ne rouvre pas la réservation).
+- **Dépôt de boissons / buvette** ([modules/boissons](packages/core/src/modules/boissons), activité `boissons`, onglets Vente / Tables et ardoises /
+  Réception / Emballages / Consignes, migrations 44, 128, 129) : stock **en bouteilles** ; des **types d'emballages**
   (`boisson_containers` : bouteille ou casier, consigne) partagés par plusieurs boissons, une **fiche** par produit
   (`boisson_profiles` : bouteille, casier, bouteilles par casier, prix du casier). Vides en magasin et consignes par client =
   grands livres `boisson_empty_movements` / `boisson_deposit_movements` (par type d'emballage, pas par produit).
@@ -560,6 +565,22 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   remboursées ; emballage échangé rendu au client si la boisson est remise en stock. **Achat** : vides rendues dans la
   transaction. Bilan (`registerBalanceLiability`) et feuille « Consignes emballages » du dossier comptable
   (`registerAccountantSection`). Fiches et types dans l'instantané, écritures de grands livres réservées au Maître.
+  **Casier panaché** (`mixKeyOf` : même type de casier ET même contenance) : `extensions.boissons.mixed[] = { crates,
+  cratesReturned, parts[] }`, des casiers entiers ; les lignes de vente portent la trace « Casier panaché » avec une quantité
+  partielle au prix casier de CHAQUE boisson / contenance (la règle de prix les compte ensemble). Au remboursement, une ligne
+  dont la quantité vendue n'est pas un compte rond de casiers se cumule avec les autres du même casier : le casier revient
+  avec sa dernière bouteille. **Prix frais** (`boisson_profiles.cold_price`, 0 = aucun, jamais sous le prix ambiant, droit
+  `edit_product_prices`) : bouteille au frais = max(prix frais, prix du produit) ; ligne tracée « Frais » (contenance 1, donc
+  pas un casier). Le stock ne distingue pas frais et ambiant, et rien n'empêche de vendre du frais au prix ambiant.
+  **Tables et ardoises** (`BoissonsTabs.ts`, `boisson_tabs` / `boisson_tab_lines`) : une addition par table (nom libre) ou par
+  client (ardoise). **Rien ne sort avant l'encaissement** (`payTab` = `createSale` + extension `boissons-tab` qui relit
+  l'addition) ; ce qui est servi n'est plus vendable ailleurs (crochet `boissons-tab`, surface de vente) et l'inventaire
+  indique de l'ajouter au comptage. À l'encaissement, les bouteilles restées vont dans les vides, les emportées sont
+  consignées. **Annuler** (ligne, tout ou partie, ou addition) : motif, `approve_actions` ou le code d'un responsable
+  (`requireApproval`, seuil 0), ligne gardée, actions d'audit `boisson_tab_line_cancel` / `boisson_tab_cancel`. Prix du
+  moment de l'encaissement, pas du service. Maître seulement (tables hors instantané). Limites : pas de casier sur une
+  addition, pas de partage d'addition ni de transfert de table, casier panaché et prix frais absents de l'écran Ventes
+  normal, une boisson bue jamais payée se déclare en perte (page Stock, puis ajuster les vides).
   Rien n'est partagé avec le gaz au-delà des points d'extension du cœur. **Écran Ventes normal, caisse simplifiée, devis converti** : la consigne est un **crochet** de vente (`registerSaleHook`) : sans
   saisie, les bouteilles partent avec le client, consigne encaissée et client obligatoire ; le panneau « Emballages consignés »
   (`SalePanel` du registre web, [salePanel.ts](apps/web/src/modules/salePanel.ts), neutre) permet « bu sur place / rendu » et les

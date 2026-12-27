@@ -36,7 +36,7 @@ const REF_KEYS: Record<string, AuditRefKind> = {
 
 const MONEY_KEYS = new Set([
   "advance", "amount", "cashDue", "cashRefund", "caution", "cautionPerUnit", "closingAmount", "compensation",
-  "convertedToCredit", "cost", "cratePrice", "creditLimit", "creditReduced", "dailyRate", "damages", "deliveryFee",
+  "convertedToCredit", "cost", "coldPrice", "cratePrice", "creditLimit", "creditReduced", "dailyRate", "damages", "deliveryFee",
   "deposit", "depositAmount", "discount", "expectedAmount", "expectedCash", "expressSurcharge", "fee", "ingredientCost",
   "inputCost", "lossCost", "wholesalePrice", "officialPrice", "lowBalanceThreshold", "missingValue", "nightPrice", "openBalance", "openingAmount",
   "lowCashThreshold",
