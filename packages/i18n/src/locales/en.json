@@ -519,6 +519,7 @@
       },
       "heading": "Electronic invoicing (FNE)",
       "hint": "Côte d'Ivoire — mandatory since December 1, 2025. Activatable shell: has no effect until a real DGI API key is entered below. A sale always completes immediately, even if certification fails or is offline.",
+      "serviceOrdersNotCertified": "Service tickets are not certified by the FNE: only sales are. For a certified invoice of a service, issue it on the FNE platform.",
       "enable": "Enable FNE",
       "environment": "Environment",
       "environmentTest": "Test (DGI sandbox)",
@@ -1362,7 +1363,8 @@
       "wholesalePrice": "Wholesale price",
       "wholesaleMinQty": "Wholesale from",
       "target": "Target",
-      "officialPrice": "Official price"
+      "officialPrice": "Official price",
+      "pointsReversed": "Points taken back"
     },
     "detailValues": {
       "yes": "Yes",
@@ -2286,6 +2288,7 @@
     "cumulative": "Cumulative",
     "netTaxCollected": "Net VAT collected",
     "salesTax": "VAT on sales",
+    "serviceTax": "VAT on service tickets",
     "refundedTax": "Refunded VAT",
     "taxableRevenue": "Taxable revenue (net incl. tax)",
     "taxByDay": "VAT collected by day",
@@ -2986,6 +2989,7 @@
       "tax": {
         "title": "VAT collected report",
         "subtitle": "From {{from}} to {{to}} — Sales VAT: {{salesTaxTotal}} — Refunded VAT: {{refundsTaxTotal}} — Net VAT: {{totalTaxCollected}}",
+        "subtitleWithServices": "From {{from}} to {{to}} — Sales VAT: {{salesTaxTotal}} — Ticket VAT: {{serviceTaxTotal}} — Refunded VAT: {{refundsTaxTotal}} — Net VAT: {{totalTaxCollected}}",
         "columnDate": "Date",
         "columnTaxCollected": "VAT collected",
         "excel": {
@@ -2993,6 +2997,7 @@
           "byDaySheet": "By day",
           "period": "Period",
           "salesTax": "Sales VAT",
+          "serviceTax": "Service ticket VAT",
           "refundsTax": "Refunded VAT",
           "netTax": "Net VAT collected",
           "taxableRevenue": "Taxable revenue (net incl. tax)",

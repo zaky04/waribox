@@ -2,8 +2,9 @@
  "TVA mars": {
   "totalTaxCollected": 165,
   "salesTaxTotal": 450,
+  "serviceTaxTotal": 0,
   "refundsTaxTotal": 285,
-  "taxableRevenue": 2080,
+  "taxableRevenue": 3780,
   "byDay": [
    {
     "date": "2026-03-01",
@@ -12,6 +13,10 @@
    {
     "date": "2026-03-02",
     "taxCollected": 165
+   },
+   {
+    "date": "2026-03-03",
+    "taxCollected": 0
    },
    {
     "date": "2026-03-05",
@@ -22,8 +27,9 @@
  "TVA mars boutique": {
   "totalTaxCollected": 90,
   "salesTaxTotal": 360,
+  "serviceTaxTotal": 0,
   "refundsTaxTotal": 270,
-  "taxableRevenue": 1590,
+  "taxableRevenue": 2390,
   "byDay": [
    {
     "date": "2026-03-01",
@@ -34,6 +40,10 @@
     "taxCollected": 90
    },
    {
+    "date": "2026-03-03",
+    "taxCollected": 0
+   },
+   {
     "date": "2026-03-05",
     "taxCollected": -180
    }
@@ -42,8 +52,9 @@
  "TVA mars autre boutique": {
   "totalTaxCollected": 75,
   "salesTaxTotal": 90,
+  "serviceTaxTotal": 0,
   "refundsTaxTotal": 15,
-  "taxableRevenue": 490,
+  "taxableRevenue": 1390,
   "byDay": [
    {
     "date": "2026-03-02",
@@ -54,8 +65,9 @@
  "TVA un jour": {
   "totalTaxCollected": 165,
   "salesTaxTotal": 270,
+  "serviceTaxTotal": 0,
   "refundsTaxTotal": 105,
-  "taxableRevenue": 2080,
+  "taxableRevenue": 3680,
   "byDay": [
    {
     "date": "2026-03-02",
@@ -66,6 +78,7 @@
  "TVA février": {
   "totalTaxCollected": 360,
   "salesTaxTotal": 360,
+  "serviceTaxTotal": 0,
   "refundsTaxTotal": 0,
   "taxableRevenue": 2360,
   "byDay": [
@@ -78,6 +91,7 @@
  "TVA vide": {
   "totalTaxCollected": 0,
   "salesTaxTotal": 0,
+  "serviceTaxTotal": 0,
   "refundsTaxTotal": 0,
   "taxableRevenue": 0,
   "byDay": []

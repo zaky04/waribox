@@ -1519,6 +1519,7 @@ export function SettingsPage({ section = "config" }: { section?: SettingsSection
       <div style={cardStyle}>
         <strong>{t("settings.fne.heading")}</strong>
         <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: 0 }}>{t("settings.fne.hint")}</p>
+        {enableServiceOrders && <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: 0 }}>{t("settings.fne.serviceOrdersNotCertified")}</p>}
         <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <input type="checkbox" checked={fneEnabled} onChange={(e) => setFneEnabled(e.target.checked)} />
           {t("settings.fne.enable")}
