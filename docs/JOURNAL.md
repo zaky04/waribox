@@ -6059,3 +6059,18 @@ branches, déclarées dans `integrity.test.ts` : à nettoyer à la fusion).
 
 Essayé dans le navigateur (dont largeur téléphone) : devis, refus sans motif, facture avec garantie et rappel, annulation
 avec pièces posées, rappels, commissions. Non essayé : impression thermique, envoi WhatsApp réel, appareil relié.
+## 2026-12-26 — Téléphonie : devis, annulation, rachats d’occasion, garantie et techniciens
+
+Constats de l’audit, vérifiés dans le code : un vendeur baissait un devis sans accord ; l’annulation ne demandait aucun motif ;
+les pièces ne sortant qu’à la remise, une annulation laissait en stock des pièces déjà montées ; ni rachat d’occasion, ni
+relance, ni garantie sur réparation, ni technicien. Tout est ajouté (migrations 113 à 115, détail dans CLAUDE.md).
+
+Choix à revoir si besoin : toute baisse d’un devis donné demande l’accord « remise », sans seuil ; la commission porte sur le
+prix moins les pièces (au salon : sur le montant payé) ; l’identité exigée au rachat (nom, numéro de pièce) est un choix
+produit, aucune règle légale n’a été recherchée ni affirmée.
+
+Vérifié : build et 134 fichiers de tests ; chaque correction désactivée une à une fait échouer `Corrections.test.ts`. Dans le
+navigateur, compte Admin : suivi IMEI, rachat en reprise, technicien, réparation (devis baissé, prêt, remise avec garantie),
+caisse avec « Reprise à déduire » ; nouvelles pages à 375 px sans débordement. Non essayé à l’écran : la demande d’accord d’un
+vendeur (couverte par les tests), la vente avec reprise jusqu’au bout, l’annulation avec pièces, le versement d’une
+commission, le message WhatsApp, l’anglais.

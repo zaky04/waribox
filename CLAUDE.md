@@ -610,6 +610,22 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   puis surface) à la remise seulement, tout ou rien ; leur coût entre dans les marges (`registerSaleCostSource`) ;
   réparation offerte = perte `repair_free` (droit `record_stock_losses`). Limites : acompte conservé après annulation = aucune pièce sortie,
   pertes et inventaires ne retirent pas les numéros (l'écran signale l'excédent).
+  **Devis et annulation** (migration 113) : baisser un devis déjà donné demande l'accord « remise » quel que soit le montant
+  (un devis donné ne s'efface pas) ; annuler exige un **motif**, et, si la réparation a des pièces, la **quantité montée** de
+  chacune : elles sortent du stock en perte `repair_cancelled` (droit `record_stock_losses` s'il y en a). **Retrait** :
+  `ready_at` posé à « prêt » (effacé sinon), « non retiré » après 7 jours (`UNCOLLECTED_REPAIR_DAYS`), message WhatsApp
+  préparé, date notée (`reminded_at`), rien n'est envoyé seul. **Garantie sur réparation** en jours, datée à la remise,
+  imprimée sur le ticket ; « Retour sous garantie » crée une réparation liée à devis 0.
+  **Rachats d'occasion** (onglet « Rachats », migration 114, `BuybackService.ts`, droit `manage_purchases`) : nom et numéro de
+  pièce du vendeur obligatoires (choix produit, **aucune règle légale n'est affirmée**), IMEI, article suivi. C'est un
+  `createPurchase` au fournisseur interne « Rachats d'occasion », reçu tout de suite (`immediate`), au coût du rachat. Un
+  appareil déjà vendu peut revenir (`bought_back_at` : garantie de vente close). **Reprise (troc)** : mode `trade_in`, déduite
+  à l'écran Ventes (« Reprise à déduire », extension `telephonie-tradein`, `registerSalePrepayment`), dette au bilan tant
+  qu'elle n'est ni déduite ni payée au vendeur. **Techniciens** (onglet, migration 115, `TechnicianService.ts`, modèle salon) :
+  commission = % du prix **moins le coût des pièces**, gagnée à la remise, reprise au prorata au remboursement ; versement =
+  dépense « Salaires » verrouillée, annulable avec motif ; dette 422 et au bilan. Limites : un devis bas saisi dès la création
+  n'est pas contrôlé ; les pièces montées sont déclarées par qui annule ; un rachat ne s'annule pas, et un achat de rachat
+  retourné ou rejeté ne met pas sa fiche à jour ; pas de reprise en caisse simplifiée ni sur appareil relié.
 - **Salon de coiffure / beauté** ([modules/salon](packages/core/src/modules/salon), activité `salon`, onglets Rendez-vous /
   Prestations / Commissions, migration 49) : une **prestation** = un produit ordinaire + `salon_services` (durée), **sans
   stock** (`registerStockExemption`) ; les produits vendus gardent leur stock. **Employés** (`salon_staff`, pas forcément

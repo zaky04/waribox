@@ -794,7 +794,8 @@
       "cutting": "Cutting loss",
       "rental_damage": "Rental: broken or not returned",
       "restaurant_cancel": "Cancelled prepared dish",
-      "repair_abandoned": "Parts fitted on a cancelled repair"
+      "repair_abandoned": "Parts fitted on a cancelled repair",
+      "repair_cancelled": "Fitted parts (cancelled repair)"
     },
     "actionLabels": {
       "create_sale": "Sale recorded",
@@ -1045,7 +1046,13 @@
       "grossiste_driver_writeoff": "Driver shortfall written off",
       "grossiste_driver_debt_cancel": "Driver shortfall entry cancelled",
       "reduce_repair_order": "Line removed from a started repair order",
-      "set_service_reminder": "Service reminder"
+      "set_service_reminder": "Service reminder",
+      "cancel_repair_commission": "Technician commission payment cancelled",
+      "create_buyback": "Used device bought back",
+      "pay_out_trade_in": "Trade-in paid to the seller",
+      "pay_repair_commission": "Technician commission paid",
+      "remind_repair": "Reminder for an uncollected device",
+      "save_repair_technician": "Technician record saved"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1394,7 +1401,9 @@
       "payQuantity": "Paid units",
       "liveWeight": "Live weight",
       "totalBefore": "Total before",
-      "totalAfter": "Total after"
+      "totalAfter": "Total after",
+      "technician": "Technician",
+      "warrantyOf": "Warranty of"
     },
     "detailValues": {
       "yes": "Yes",
@@ -1486,7 +1495,8 @@
       "orange": "Orange Money",
       "mtn": "MTN MoMo",
       "to_cash": "To the till",
-      "from_cash": "From the till"
+      "from_cash": "From the till",
+      "trade_in": "Trade-in"
     }
   },
   "pharmacy": {
@@ -7317,7 +7327,9 @@
     "nav": {
       "repairs": "Repair shop",
       "warranty": "Warranty",
-      "serials": "IMEI and serials"
+      "serials": "IMEI and serials",
+      "buybacks": "Buy-backs",
+      "technicians": "Technicians"
     },
     "common": {
       "save": "Save",
@@ -7360,7 +7372,23 @@
       "repairClosed": "This repair has already been delivered or cancelled.",
       "repairNotReady": "The device must be “ready” before delivery.",
       "repairSaleMismatch": "The repair changed meanwhile: reload and try again.",
-      "depositChoiceRequired": "Say what happens to the deposit: refund it or keep it."
+      "depositChoiceRequired": "Say what happens to the deposit: refund it or keep it.",
+      "quoteCannotBeErased": "A quote already given cannot be erased: enter its new amount.",
+      "cancelReasonRequired": "Enter the reason for cancelling.",
+      "mountedPartsRequired": "Say which parts stayed fitted on the device (0 if none).",
+      "mountedPartsInvalid": "Fitted parts: the quantity exceeds what was planned.",
+      "repairWarrantyInvalid": "The warranty is a whole number of days, from 0 to 3650.",
+      "notUnderWarranty": "This repair is not (or no longer) under warranty.",
+      "sellerNameRequired": "Enter the seller's name.",
+      "sellerIdRequired": "Enter the seller's ID document number.",
+      "tradeInClosed": "This trade-in is no longer available.",
+      "tradeInTooHigh": "The trade-in exceeds the amount due: the customer only pays the difference.",
+      "technicianNotFound": "Technician not found or inactive.",
+      "technicianName": "Enter the technician's name.",
+      "commissionPercent": "The commission is a percentage from 0 to 100.",
+      "payTooMuch": "The amount exceeds what is owed ({{due}}).",
+      "payoutNotFound": "Payment not found or already cancelled.",
+      "expenseLocked": "Technician commission: cancel it from the Technicians tab."
     },
     "picker": {
       "title": "IMEI / serial numbers sold",
@@ -7420,7 +7448,9 @@
       "covered": "Under warranty until {{date}}",
       "expired": "Warranty ended on {{date}}",
       "noWarranty": "No warranty",
-      "refunded": "Sale refunded"
+      "refunded": "Sale refunded",
+      "boughtBack": "Bought back by the shop",
+      "repairWarranty": "repair warranty until {{date}}"
     },
     "repairs": {
       "inStock": "{{count}} in stock",
@@ -7485,7 +7515,93 @@
         "kept": "Deposit kept",
         "totalReceived": "Repair deposits received",
         "totalRefunded": "Repair deposits refunded"
+      },
+      "cancelReason": "Reason for cancelling",
+      "mountedParts": "Parts left fitted on the device (they leave stock as a loss)",
+      "mountedOf": "{{part}}: fitted (of {{quantity}})",
+      "warrantyDays": "Repair warranty (days, 0 = none)",
+      "technician": "Technician",
+      "noTechnician": "Nobody",
+      "technicianShort": "Technician: {{name}}",
+      "readySince": "Ready since {{date}}",
+      "uncollected": "Not collected",
+      "uncollectedTitle": "{{count}} device(s) not collected for {{days}} days or more",
+      "remind": "Message the customer",
+      "reminded": "Message prepared on {{date}}",
+      "whatsapp": "Hello {{name}}, your device ({{device}}, ticket {{number}}) is ready for collection. {{business}}",
+      "warrantyUntil": "Under warranty until {{date}}",
+      "warrantyEnded": "Warranty ended on {{date}}",
+      "warrantyReturn": "Warranty return",
+      "warrantyReturnTitle": "Warranty return for {{number}}",
+      "warrantyOf": "Warranty return for {{number}}",
+      "cancelledBecause": "Cancelled: {{reason}}",
+      "reductionHint": "Lowering a quote already given needs a manager's approval.",
+      "receiptWarranty": "Repair {{number}} - warranty until {{date}}"
+    },
+    "buybacks": {
+      "title": "Used-device buy-backs and trade-ins",
+      "new": "New buy-back",
+      "hint": "The device enters the back stock under an IMEI-tracked item (for instance a \"Used\" item created in Products). The buy-back price is its cost.",
+      "noTracked": "No IMEI-tracked item: turn tracking on for an item in \"IMEI and serials\".",
+      "product": "Item",
+      "chooseProduct": "Choose an item",
+      "serial": "IMEI / serial number (dual SIM: IMEI1 + IMEI2)",
+      "sellerName": "Seller's name",
+      "sellerPhone": "Seller's phone",
+      "sellerIdType": "ID document type",
+      "sellerIdNumber": "ID document number",
+      "condition": "Condition and accessories",
+      "price": "Buy-back price",
+      "method": "Settlement",
+      "tradeIn": "Trade-in: to deduct from a purchase",
+      "save": "Record the buy-back",
+      "saved": "Buy-back {{number}} recorded.",
+      "savedTradeIn": "Trade-in {{number}} recorded: pick it at the till, under \"Trade-in to deduct\".",
+      "list": "Latest buy-backs",
+      "empty": "No buy-back yet.",
+      "pending": "To deduct",
+      "used": "Deducted from a sale",
+      "paidOut": "Paid to the seller",
+      "payOut": "Pay the seller",
+      "sellerLine": "Seller: {{name}} · {{idType}} {{idNumber}}",
+      "saleLabel": "Trade-in to deduct",
+      "saleNone": "None",
+      "saleOption": "{{number}} — {{seller}} ({{amount}})",
+      "saleDue": "Trade-in deducted: {{amount}} · left to pay: {{due}}",
+      "supplierName": "Used-device buy-backs",
+      "balanceLiability": "Trade-ins to deduct",
+      "receiptNote": "Trade-in {{number}} deducted: {{amount}}",
+      "journal": {
+        "tradeIn": "Device trade-in {{number}}",
+        "payout": "Trade-in paid out {{number}}"
       }
+    },
+    "technicians": {
+      "title": "Technicians and commissions",
+      "new": "New technician",
+      "name": "Name",
+      "phone": "Phone",
+      "percent": "Commission (%)",
+      "percentHint": "Percentage of the repair price, parts deducted, earned when the device is handed back.",
+      "active": "Active",
+      "inactive": "Inactive",
+      "edit": "Edit",
+      "empty": "No technician.",
+      "from": "From",
+      "to": "To",
+      "earned": "Earned over the period: {{amount}}",
+      "due": "Still owed: {{amount}}",
+      "detail": "Details",
+      "line": "{{number}} · {{device}}: {{commission}} (on {{base}})",
+      "pay": "Pay",
+      "amount": "Amount",
+      "payouts": "Payments",
+      "cancelPayout": "Cancel this payment",
+      "reason": "Reason",
+      "cancelled": "cancelled: {{reason}}",
+      "expenseNote": "Technician commission {{name}}",
+      "payableAccount": "Staff, pay owed",
+      "balance": "Commissions owed to technicians"
     }
   },
   "mobileMoney": {

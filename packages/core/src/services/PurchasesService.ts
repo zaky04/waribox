@@ -103,6 +103,8 @@ export interface CreatePurchaseInput {
   extensions?: Record<string, unknown>;
   /** Compte mobile qui paie (voir paymentChannels.ts). */
   mobile?: MobileChannel;
+  /** La marchandise est déjà en main (rachat au comptoir) : entrée en stock même si les achats se font en deux temps. */
+  immediate?: boolean;
 }
 
 export async function createPurchase(
@@ -169,7 +171,7 @@ async function purchaseInTransaction(
     const settings = await getSettings(db);
     // Achats en deux temps : la facture est saisie ici, le stock n'entre qu'à la
     // réception contrôlée (receivePurchase).
-    const twoStep = settings.requirePurchaseReceipt;
+    const twoStep = settings.requirePurchaseReceipt && !input.immediate;
     // En deux temps, lot et péremption se saisissent à la réception, pas ici.
     if (!twoStep) {
       assertExpiryProvided(await getExpiryRequiredVariants(db, input.items.map((i) => i.variantId)), input.items);

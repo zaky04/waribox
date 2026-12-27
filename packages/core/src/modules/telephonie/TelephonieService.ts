@@ -1,7 +1,7 @@
 import type { Database } from "@gestion-boutique/database";
 import { schema, withTransaction } from "@gestion-boutique/database";
 import { t } from "@gestion-boutique/i18n";
-import { and, asc, desc, eq, inArray, like, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { todayISO } from "../../domain/expiry";
 import { requireAnyPermission, requirePermission, type PermissionSet } from "../../domain/permissions";
 import { inChunks } from "../../domain/periodReads";
@@ -104,7 +104,14 @@ export async function findUnit(db: Database, serial: string): Promise<Telephonie
  */
 export async function registerUnitsInTx(
   db: Database,
-  input: { variantId: number; serials: string[]; userId: number; purchaseId?: number },
+  input: {
+    variantId: number;
+    serials: string[];
+    userId: number;
+    purchaseId?: number;
+    /** Rachat : un appareil que nous avons vendu peut revenir en stock. */
+    buyback?: boolean;
+  },
 ): Promise<void> {
   // Un jeton par appareil, « IMEI1+IMEI2 » pour un double SIM.
   const devices = input.serials.map((s) => splitDualSerial(normalizeSerial(s))).filter((d) => d.length > 0);
@@ -126,12 +133,24 @@ export async function registerUnitsInTx(
     for (const number of device) {
       const owner = await findUnit(db, number);
       if (!owner) continue;
-      if (owner.status !== "removed") throw new Error(t(`telephonie.errors.serialAlready_${owner.status}`, { serial: number }));
+      if (owner.status !== "removed" && !(input.buyback && owner.status === "sold")) {
+        throw new Error(t(`telephonie.errors.serialAlready_${owner.status}`, { serial: number }));
+      }
       owners.set(owner.id, owner);
     }
     const [existing, other] = [...owners.values()];
     if (other) throw new Error(t("telephonie.errors.serialsTwoDevices", { serial: device.join("+") }));
-    const values = { serial, serial2, variantId: input.variantId, status: "in_stock", purchaseId: input.purchaseId ?? null, note: null, createdBy: input.userId };
+    // Racheté : la vente d'origine garde son article, sa garantie ne court plus et elle ne reprendra plus l'appareil.
+    if (existing?.status === "sold") {
+      await db
+        .update(schema.telephonieUnitSales)
+        .set({ boughtBackAt: sql`CURRENT_TIMESTAMP`, variantId: existing.variantId })
+        .where(and(eq(schema.telephonieUnitSales.unitId, existing.id), isNull(schema.telephonieUnitSales.refundId), isNull(schema.telephonieUnitSales.boughtBackAt)))
+        .run();
+    }
+    // Un seul des deux IMEI ressaisi : le second reste connu.
+    const second = serial2 ?? (existing?.serial === serial ? existing.serial2 : null);
+    const values = { serial, serial2: second, variantId: input.variantId, status: "in_stock", purchaseId: input.purchaseId ?? null, note: null, createdBy: input.userId };
     if (existing) await db.update(schema.telephonieUnits).set(values).where(eq(schema.telephonieUnits.id, existing.id)).run();
     else await db.insert(schema.telephonieUnits).values(values).run();
   }
@@ -214,7 +233,7 @@ export interface SaleSerial {
 export async function listSaleSerials(db: Database, saleId: number): Promise<SaleSerial[]> {
   const rows = await db
     .select({
-      variantId: schema.telephonieUnits.variantId,
+      variantId: sql<number>`COALESCE(${schema.telephonieUnitSales.variantId}, ${schema.telephonieUnits.variantId})`,
       serial: schema.telephonieUnits.serial,
       serial2: schema.telephonieUnits.serial2,
       warrantyEnd: schema.telephonieUnitSales.warrantyEnd,
@@ -235,6 +254,8 @@ export interface SerialSaleHistory {
   warrantyMonths: number;
   warrantyEnd: string | null;
   refunded: boolean;
+  /** La boutique a racheté l'appareil à ce client. */
+  boughtBack: boolean;
   /** Vrai si l'appareil est chez le client et la garantie court encore. */
   underWarranty: boolean;
 }
@@ -245,7 +266,7 @@ export interface SerialSearchResult {
   productName: string | null;
   status: UnitStatus | null;
   sales: SerialSaleHistory[];
-  repairs: { number: string; device: string; problem: string; status: string; createdAt: string }[];
+  repairs: { number: string; device: string; problem: string; status: string; createdAt: string; warrantyEnd: string | null }[];
 }
 
 /** Recherche par IMEI ou numéro de série (fragment d'au moins 4 caractères) : ventes, garantie, réparations. */
@@ -299,7 +320,8 @@ export async function searchSerial(db: Database, query: string, today: string = 
         warrantyMonths: r.link.warrantyMonths,
         warrantyEnd: r.link.warrantyEnd,
         refunded: r.link.refundId != null,
-        underWarranty: r.link.refundId == null && r.link.warrantyEnd != null && today <= r.link.warrantyEnd,
+        boughtBack: r.link.boughtBackAt != null,
+        underWarranty: r.link.refundId == null && r.link.boughtBackAt == null && r.link.warrantyEnd != null && today <= r.link.warrantyEnd,
       }));
     }
     results.push({
@@ -310,7 +332,7 @@ export async function searchSerial(db: Database, query: string, today: string = 
       sales,
       repairs: repairs
         .filter((r) => r.serial === serial || splitDualSerial(r.serial!).some((n) => n === serial || (unit?.serial2 != null && n === unit.serial2)))
-        .map((r) => ({ number: r.number, device: r.device, problem: r.problem, status: r.status, createdAt: r.createdAt })),
+        .map((r) => ({ number: r.number, device: r.device, problem: r.problem, status: r.status, createdAt: r.createdAt, warrantyEnd: r.warrantyEnd })),
     });
   }
   return results;
