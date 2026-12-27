@@ -516,9 +516,23 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   rendue) et casse vendues sans TVA, imputées sur la caution, reste rendu. Avance et caution ne sont **pas du chiffre
   d'affaires** (dette au bilan, tiroir, trésorerie, dossier comptable). Ventes sous trois articles internes sans stock ;
   un crochet refuse de vendre ce qui est chez un client ; l'inventaire indique les quantités dehors à ajouter au comptage.
-  Maître seulement (tables hors instantané). Limites : casse = sortie du stock même si réparable, pas de livraison ni de
-  bon de sortie imprimé avant la sortie, le comptage ne sait pas de quel emplacement le matériel est parti, une clôture
-  ou une sortie ne s'annule pas (rembourser la vente ne rouvre pas la réservation).
+  Maître seulement (tables hors instantané).
+  **Modification et avance** (`updateBooking`, `addBookingAdvance`, réservation pas encore sortie) : la réservation ignore sa
+  propre quantité ; le tarif figé d'une ligne reste acquis ; si le total passe sous l'avance, le trop-perçu est rendu dans la
+  même transaction (droit et plafond de remboursement). Au bilan, l'avance se lit dans les paiements **datés**, pas dans
+  `location_bookings.advance`. Le client d'une réservation ne se change pas.
+  **Frais** (migration 116) : livraison et installation, compris dans `rental_total`, vendus au départ sous deux articles
+  internes, avec la TVA de la location ; non facturés si la réservation est annulée.
+  **Documents** ([rentalDocuments.ts](packages/printer/src/rentalDocuments.ts)) : contrat A4 (PDF, signatures) et bon de sortie
+  (PDF ou imprimante, sans prix, à pointer), disponibles dès la réservation. **Pièce d'identité** facultative
+  (`id_document`) : sur le contrat seulement, **jamais sur le ticket, le bon ni à l'audit**.
+  **Réparation** (migration 117) : au retour, « à réparer » (avec réparation facturée facultative, ajoutée à la casse) ne sort
+  rien du stock mais le matériel est **indisponible sur toutes les dates**, non vendable, jusqu'à « réparé » ou
+  « irréparable » (`resolveRepair`, perte `rental_damage`, sans facturation automatique au client). Un retard sur une pièce à
+  réparer est pénalisé comme les autres.
+  Limites : pas de bon de retour imprimé, pas de mise en réparation hors retour de location, le coût payé au réparateur se saisit
+  dans Dépenses, le comptage ne sait pas de quel emplacement le matériel est parti, une clôture ou une sortie ne s'annule pas
+  (rembourser la vente ne rouvre pas la réservation).
 - **Dépôt de boissons / buvette** ([modules/boissons](packages/core/src/modules/boissons), activité `boissons`, onglets Vente /
   Réception / Emballages / Consignes, migration 44) : stock **en bouteilles** ; des **types d'emballages**
   (`boisson_containers` : bouteille ou casier, consigne) partagés par plusieurs boissons, une **fiche** par produit

@@ -6074,3 +6074,16 @@ navigateur, compte Admin : suivi IMEI, rachat en reprise, technicien, réparatio
 caisse avec « Reprise à déduire » ; nouvelles pages à 375 px sans débordement. Non essayé à l’écran : la demande d’accord d’un
 vendeur (couverte par les tests), la vente avec reprise jusqu’au bout, l’annulation avec pièces, le versement d’une
 commission, le message WhatsApp, l’anglais.
+## 2026-12-26 — Location de matériel : modification, avance, frais, contrat, réparation
+
+Quatre manques vérifiés dans le code, corrigés (branche `claude/location-corrections-75a18d`, migrations 116 et 117 ; 118 non
+utilisée ; 89 à 115 déclarées réservées dans `integrity.test.ts`).
+- Réservation modifiable (`updateBooking`) et avance ajoutable ensuite (`addBookingAdvance`). Le trop-perçu est rendu si le total baisse.
+  Le passif des avances au bilan vient désormais des paiements datés : lire la fiche aurait changé les bilans passés.
+- Frais de livraison et d'installation, vendus au départ.
+- Contrat A4 et bon de sortie ; pièce d'identité facultative, imprimée sur le contrat seulement, absente du ticket et de l'audit.
+- « À réparer » au retour : reste au stock, indisponible (toutes dates) jusqu'à « réparé » ou « irréparable ». Choix prudent : une
+  date de retour d'atelier n'est pas connue.
+- `packages/printer` a des tests (même ajout de vitest que la branche grossiste).
+- Essayé dans le navigateur (base neuve, FR et EN, 375 px). Pas essayé : impression sur une vraie imprimante, lecture visuelle
+  des PDF (seulement leur génération et le contenu des lignes).

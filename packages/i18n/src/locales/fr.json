@@ -1052,7 +1052,10 @@
       "pay_out_trade_in": "Reprise payée au vendeur",
       "pay_repair_commission": "Commission technicien versée",
       "remind_repair": "Relance d'un appareil non retiré",
-      "save_repair_technician": "Fiche technicien enregistrée"
+      "save_repair_technician": "Fiche technicien enregistrée",
+      "location_update": "Réservation de location modifiée",
+      "location_advance": "Avance de location ajoutée",
+      "location_repair": "Matériel sorti de réparation"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -1403,7 +1406,12 @@
       "totalBefore": "Total avant",
       "totalAfter": "Total après",
       "technician": "Technicien",
-      "warrantyOf": "Garantie de"
+      "warrantyOf": "Garantie de",
+      "setupFee": "Frais d'installation",
+      "repair": "À réparer",
+      "repairFee": "Réparation facturée",
+      "repaired": "Réparé",
+      "scrapped": "Irréparable"
     },
     "detailValues": {
       "yes": "Oui",
@@ -3226,6 +3234,34 @@
       "driver": "Livreur : {{name}}",
       "total": "Total à payer : {{amount}}",
       "signature": "Reçu en bon état — signature :"
+    },
+    "rentalSlip": {
+      "title": "BON DE SORTIE",
+      "period": "Du {{start}} au {{end}}",
+      "signStore": "Remis par :",
+      "signCustomer": "Reçu par :"
+    },
+    "rentalContract": {
+      "title": "Contrat de location {{number}}",
+      "idDocument": "Pièce d'identité : {{value}}",
+      "period": "Période : du {{start}} au {{end}} ({{days}} jour(s) facturé(s))",
+      "equipment": "Matériel loué",
+      "line": "{{quantity}} x {{name}} — {{rate}} par jour et par pièce ; {{replacement}} si perdu ou irréparable",
+      "amounts": "Montants",
+      "delivery": "Livraison : {{amount}}",
+      "setup": "Installation : {{amount}}",
+      "total": "Total de la location : {{amount}}",
+      "advance": "Avance versée : {{amount}} — reste à payer : {{balance}}",
+      "caution": "Caution demandée au départ : {{amount}}",
+      "terms": "Conditions",
+      "termReturn": "Le matériel est rendu au plus tard le {{end}}, complet et en état.",
+      "termLate": "Chaque jour de retard est facturé {{percent}} % du tarif du jour par pièce.",
+      "termDamage": "Le matériel perdu ou irréparable est facturé au prix indiqué ci-dessus ; une réparation est facturée au client.",
+      "termCaution": "La caution est rendue au retour, déduction faite des sommes dues.",
+      "note": "Note : {{note}}",
+      "signatures": "Signatures (lu et approuvé)",
+      "signStore": "Le loueur",
+      "signCustomer": "Le client"
     }
   },
   "roles": {
@@ -8007,17 +8043,21 @@
       "method": "Mode de paiement invalide.",
       "notHere": "{{name}} : seulement {{available}} en magasin aujourd'hui (le reste n'est pas encore revenu).",
       "saleMismatch": "La vente ne correspond pas à la réservation.",
-      "nothingToReturn": "Saisissez au moins une quantité rendue, cassée ou manquante.",
+      "nothingToReturn": "Saisissez au moins une quantité rendue, à réparer, cassée ou manquante.",
       "tooMuch": "Plus que ce qui est encore dehors.",
       "stockMissing": "Le stock ne contient plus ces articles : vérifiez le stock avant de pointer le retour.",
-      "stillOut": "Du matériel est encore dehors : pointez-le comme rendu, cassé ou manquant.",
-      "soldWhileOut": "Cette quantité est chez un client en location : elle ne peut pas être vendue.",
-      "latePercent": "La pénalité de retard doit être entre 0 et 1000 %."
+      "stillOut": "Du matériel est encore dehors : pointez-le comme rendu, à réparer, cassé ou manquant.",
+      "soldWhileOut": "Cette quantité est chez un client en location ou en réparation : elle ne peut pas être vendue.",
+      "latePercent": "La pénalité de retard doit être entre 0 et 1000 %.",
+      "advanceSurplus": "L'avance dépasse le nouveau total de {{amount}} : choisissez comment la rendre.",
+      "tooMuchRepair": "Plus que ce qui est en réparation."
     },
     "products": {
       "rental": "Location de matériel",
       "penalty": "Pénalité de retard",
-      "damage": "Casse et pièces manquantes"
+      "damage": "Casse et pièces manquantes",
+      "delivery": "Livraison du matériel",
+      "setup": "Installation du matériel"
     },
     "journal": {
       "location_advance": "Avance de location — {{customer}}",
@@ -8085,7 +8125,7 @@
     "returnAction": "Pointer un retour",
     "returnTitle": "Retour : ce qui est revenu aujourd'hui",
     "good": "Rendu en bon état",
-    "broken": "Cassé",
+    "broken": "Cassé, irréparable",
     "missing": "Manquant",
     "stillOut": "Encore dehors",
     "allGood": "Tout est revenu en bon état",
@@ -8093,7 +8133,7 @@
     "close": "Clôturer",
     "closeTitle": "Clôture de {{number}}",
     "penalty": "Pénalité de retard",
-    "damages": "Casse et manquants",
+    "damages": "Casse, manquants et réparations",
     "fromCaution": "Pris sur la caution : {{amount}}",
     "refundCaution": "Caution à rendre : {{amount}}",
     "collect": "Reste à encaisser : {{amount}}",
@@ -8113,7 +8153,7 @@
       "cancelled": "Annulée"
     },
     "lineSummary": "{{name}} × {{quantity}}",
-    "backSummary": "rendu {{good}} · cassé {{broken}} · manquant {{missing}}",
+    "backSummary": "rendu {{good}} · à réparer {{repair}} · cassé {{broken}} · manquant {{missing}}",
     "receiptTitle": "Ticket de la location",
     "items": {
       "title": "Matériel à louer",
@@ -8132,11 +8172,36 @@
       "latePercent": "Pénalité de retard (% du tarif par jour et par pièce)",
       "noProducts": "Aucun produit. Ajoutez-les d'abord dans Produits.",
       "edit": "Modifier",
-      "create": "Créer la fiche"
+      "create": "Créer la fiche",
+      "inRepair": "En réparation : {{count}}"
     },
     "inventory": {
-      "out": "{{quantity}} en location : à ajouter au comptage, une seule fois (ils sont toujours à vous)."
-    }
+      "out": "{{quantity}} en location : à ajouter au comptage, une seule fois (ils sont toujours à vous).",
+      "repair": "{{quantity}} en réparation : à ajouter au comptage s'ils ne sont pas sur place."
+    },
+    "deliveryFee": "Frais de livraison",
+    "setupFee": "Frais d'installation",
+    "idDocument": "Pièce d'identité (facultatif)",
+    "idHint": "Imprimée sur le contrat seulement.",
+    "fees": "Livraison {{delivery}} · installation {{setup}}",
+    "edit": "Modifier",
+    "editTitle": "Modifier {{number}}",
+    "addAdvance": "Ajouter une avance",
+    "addAdvanceTitle": "Avance sur {{number}} : reste {{rest}}",
+    "amount": "Montant",
+    "advanceConfirm": "Enregistrer l'avance",
+    "surplus": "Trop-perçu à rendre au client : {{amount}}",
+    "contract": "Contrat",
+    "slip": "Bon de sortie",
+    "slipPrint": "Imprimer le bon de sortie",
+    "repair": "À réparer",
+    "repairFee": "Réparation facturée",
+    "repairs": "En réparation",
+    "repairLine": "{{name}} × {{quantity}} — {{number}} · {{customer}}",
+    "repaired": "Réparé",
+    "scrap": "Irréparable",
+    "repairQuantity": "Quantité",
+    "repairHint": "Indisponible à la location et à la vente tant qu'il n'est pas déclaré réparé."
   },
   "couture": {
     "laborProductName": "Confection",

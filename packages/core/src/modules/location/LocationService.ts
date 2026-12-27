@@ -19,6 +19,8 @@ import { getSettings } from "../../services/SettingsService";
 import { consumeStockFefo, ensureLocationsForStore } from "../../services/StockService";
 import { billedDays, daysBetween, isDay, peakCommitted, type Commitment } from "./availability";
 import {
+  getInRepairQuantities,
+  getOpenRepairs,
   getOutQuantities,
   getOwnedQuantities,
   LOCATION_ADVANCE_KIND,
@@ -37,6 +39,8 @@ export type LocationBooking = typeof schema.locationBookings.$inferSelect;
 export type LocationItem = typeof schema.locationItems.$inferSelect;
 
 const EPSILON = 1e-9;
+const ID_DOCUMENT_MAX = 80;
+const cleanIdDocument = (value: string | null | undefined) => value?.trim().slice(0, ID_DOCUMENT_MAX) || null;
 const METHODS: LocationPaymentMethod[] = ["cash", "card", "mobile_money"];
 
 function assertMethod(method: LocationPaymentMethod) {
@@ -111,7 +115,7 @@ async function lineStates(db: Database, bookings: LocationBooking[]): Promise<Li
   const byId = new Map(bookings.map((b) => [b.id, b] as const));
   return lines.map((line) => {
     const own = returns.filter((r) => r.lineId === line.id);
-    const back = own.reduce((n, r) => n + r.good + r.broken + r.missing, 0);
+    const back = own.reduce((n, r) => n + r.good + r.broken + r.missing + r.repair, 0);
     return { line, booking: byId.get(line.bookingId)!, returns: own, outstanding: Math.max(0, line.quantity - back) };
   });
 }
@@ -122,12 +126,19 @@ async function commitments(db: Database, storeId: number, today: string, exceptB
   const table = schema.locationBookings;
   const open = await db.select().from(table).where(and(eq(table.storeId, storeId), inArray(table.status, ["reserved", "out"])));
   const states = await lineStates(db, open.filter((b) => b.id !== exceptBookingId));
-  return states.flatMap(({ line, booking, outstanding }) => {
+  // En réparation : on ne sait pas quand il reviendra, il n'est promis à personne tant qu'il n'est pas déclaré réparé.
+  const repairs = [...(await getInRepairQuantities(db, storeId))].map(([variantId, quantity]) => ({
+    variantId,
+    from: "0000-01-01",
+    to: "9999-12-31",
+    quantity,
+  }));
+  return repairs.concat(states.flatMap(({ line, booking, outstanding }) => {
     const out = booking.status === "out";
     const to = out && booking.endDate < today ? today : booking.endDate;
     const from = out && booking.startDate > today ? today : booking.startDate;
     return outstanding > EPSILON ? [{ variantId: line.variantId, from, to, quantity: outstanding }] : [];
-  });
+  }));
 }
 
 export interface Availability {
@@ -169,9 +180,67 @@ export interface CreateBookingInput {
   lines: { variantId: number; quantity: number; dailyRate?: number }[];
   advance?: number;
   advanceMethod?: LocationPaymentMethod;
+  /** Livraison et installation, comprises dans le total de la location. */
+  deliveryFee?: number;
+  setupFee?: number;
+  idDocument?: string;
   note?: string;
   userId: number;
   today?: string;
+}
+
+interface LineInput {
+  variantId: number;
+  quantity: number;
+  dailyRate?: number;
+}
+
+function checkLines(input: LineInput[]): LineInput[] {
+  const lines = input.filter((l) => l.quantity !== 0);
+  if (lines.length === 0) throw new Error(t("location.errors.noLines"));
+  if (new Set(lines.map((l) => l.variantId)).size !== lines.length || lines.some((l) => !(l.quantity > 0))) throw new Error(t("location.errors.quantity"));
+  return lines;
+}
+
+function checkFee(value: number | undefined): number {
+  const fee = roundMoney(value ?? 0);
+  assertValidAmount(fee, { allowZero: true });
+  return fee;
+}
+
+// Contrôle des lignes et calcul, dans la transaction. `kept` = lignes déjà réservées : leur tarif figé reste acquis et
+// elles peuvent rester même si la fiche a été retirée depuis.
+async function prepareLines(
+  db: Database,
+  input: { storeId: number; from: string; to: string; lines: LineInput[]; today: string; exceptBookingId?: number },
+  kept: (typeof schema.locationBookingLines.$inferSelect)[],
+  actingPermissions: PermissionSet,
+) {
+  const variantIds = input.lines.map((l) => l.variantId);
+  const items = await db.select().from(schema.locationItems).where(inArray(schema.locationItems.variantId, variantIds));
+  const availability = await getAvailability(db, { ...input, variantIds });
+  const names = await variantNames(db, variantIds);
+  return input.lines.map((l) => {
+    const old = kept.find((k) => k.variantId === l.variantId);
+    const item = items.find((i) => i.variantId === l.variantId && (i.active || old));
+    if (!item) throw new Error(t("location.errors.notRentable"));
+    const dailyRate = roundMoney(l.dailyRate ?? old?.dailyRate ?? item.dailyRate);
+    assertValidAmount(dailyRate, { allowZero: true });
+    if (dailyRate < Math.min(item.dailyRate, old?.dailyRate ?? item.dailyRate)) requirePermission(actingPermissions, "approve_actions");
+    const free = availability.get(l.variantId)!.available;
+    if (l.quantity > free + EPSILON) throw new Error(t("location.errors.unavailable", { name: names.get(l.variantId), available: free }));
+    return { variantId: l.variantId, quantity: l.quantity, dailyRate, replacementPrice: old?.replacementPrice ?? item.replacementPrice };
+  });
+}
+
+function totalOf(lines: { quantity: number; dailyRate: number }[], days: number, deliveryFee: number, setupFee: number): number {
+  const total = roundMoney(roundMoney(lines.reduce((n, l) => n + l.quantity * l.dailyRate * days, 0)) + deliveryFee + setupFee);
+  if (!(total > 0)) throw new Error(t("location.errors.totalZero"));
+  return total;
+}
+
+async function payAdvance(db: Database, booking: { id: number; storeId: number }, kind: string, method: LocationPaymentMethod, amount: number, userId: number) {
+  await db.insert(schema.payments).values({ referenceType: kind, referenceId: booking.id, method, amount, receivedBy: userId, storeId: booking.storeId });
 }
 
 export async function createBooking(db: Database, input: CreateBookingInput, actingPermissions: PermissionSet): Promise<LocationBooking> {
@@ -182,9 +251,9 @@ export async function createBooking(db: Database, input: CreateBookingInput, act
   if (input.startDate < today) throw new Error(t("location.errors.datePast"));
   const days = input.days ?? billedDays(input.startDate, input.endDate);
   if (!Number.isInteger(days) || days < 1) throw new Error(t("location.errors.dates"));
-  const lines = input.lines.filter((l) => l.quantity !== 0);
-  if (lines.length === 0) throw new Error(t("location.errors.noLines"));
-  if (new Set(lines.map((l) => l.variantId)).size !== lines.length || lines.some((l) => !(l.quantity > 0))) throw new Error(t("location.errors.quantity"));
+  const lines = checkLines(input.lines);
+  const deliveryFee = checkFee(input.deliveryFee);
+  const setupFee = checkFee(input.setupFee);
   const advance = roundMoney(input.advance ?? 0);
   assertValidAmount(advance, { allowZero: true });
   const method = input.advanceMethod ?? "cash";
@@ -199,22 +268,8 @@ export async function createBooking(db: Database, input: CreateBookingInput, act
         : undefined;
     if (!customer) throw new Error(t("location.errors.customerRequired"));
 
-    const variantIds = lines.map((l) => l.variantId);
-    const items = await db.select().from(schema.locationItems).where(inArray(schema.locationItems.variantId, variantIds));
-    const availability = await getAvailability(db, { storeId: input.storeId, from: input.startDate, to: input.endDate, variantIds, today });
-    const names = await variantNames(db, variantIds);
-    const prepared = lines.map((l) => {
-      const item = items.find((i) => i.variantId === l.variantId && i.active);
-      if (!item) throw new Error(t("location.errors.notRentable"));
-      const dailyRate = roundMoney(l.dailyRate ?? item.dailyRate);
-      assertValidAmount(dailyRate, { allowZero: true });
-      if (dailyRate < item.dailyRate) requirePermission(actingPermissions, "approve_actions");
-      const free = availability.get(l.variantId)!.available;
-      if (l.quantity > free + EPSILON) throw new Error(t("location.errors.unavailable", { name: names.get(l.variantId), available: free }));
-      return { variantId: l.variantId, quantity: l.quantity, dailyRate, replacementPrice: item.replacementPrice };
-    });
-    const rentalTotal = roundMoney(prepared.reduce((n, l) => n + l.quantity * l.dailyRate * days, 0));
-    if (!(rentalTotal > 0)) throw new Error(t("location.errors.totalZero"));
+    const prepared = await prepareLines(db, { storeId: input.storeId, from: input.startDate, to: input.endDate, lines, today }, [], actingPermissions);
+    const rentalTotal = totalOf(prepared, days, deliveryFee, setupFee);
     if (advance > rentalTotal) throw new Error(t("location.errors.advanceTooHigh"));
 
     const booking = await db
@@ -232,22 +287,17 @@ export async function createBooking(db: Database, input: CreateBookingInput, act
         advance,
         advanceMethod: advance > 0 ? method : null,
         note: input.note?.trim() || null,
+        deliveryFee,
+        setupFee,
+        idDocument: cleanIdDocument(input.idDocument),
         createdBy: input.userId,
       })
       .returning()
       .get();
     for (const line of prepared) await db.insert(schema.locationBookingLines).values({ bookingId: booking.id, ...line });
-    if (advance > 0) {
-      await db.insert(schema.payments).values({
-        referenceType: LOCATION_ADVANCE_KIND,
-        referenceId: booking.id,
-        method,
-        amount: advance,
-        receivedBy: input.userId,
-        storeId: input.storeId,
-      });
-    }
-    await logAction(db, { userId: input.userId, action: "location_booking", entity: "location_booking", entityId: booking.id, metadata: { number: booking.number, rentalTotal, advance } });
+    if (advance > 0) await payAdvance(db, booking, LOCATION_ADVANCE_KIND, method, advance, input.userId);
+    const metadata = { number: booking.number, rentalTotal, advance, deliveryFee, setupFee };
+    await logAction(db, { userId: input.userId, action: "location_booking", entity: "location_booking", entityId: booking.id, metadata });
     return booking;
   });
 }
@@ -258,14 +308,113 @@ async function requireBooking(db: Database, id: number, status: LocationBooking[
   return booking;
 }
 
+// --- Modification d'une réservation pas encore sortie ---------------------
+
+export interface UpdateBookingInput {
+  bookingId: number;
+  startDate: string;
+  endDate: string;
+  days?: number;
+  /** `dailyRate` absent = tarif figé de la ligne, sinon celui de la fiche. */
+  lines: LineInput[];
+  deliveryFee?: number;
+  setupFee?: number;
+  idDocument?: string;
+  note?: string;
+  /** Si le nouveau total passe sous l'avance : mode de restitution du trop-perçu (droit de remboursement). */
+  refundMethod?: LocationPaymentMethod;
+  userId: number;
+  today?: string;
+  approval?: ApprovalInput;
+}
+
+export async function updateBooking(db: Database, input: UpdateBookingInput, actingPermissions: PermissionSet): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  const today = input.today ?? todayISO();
+  if (!isDay(input.startDate) || !isDay(input.endDate) || input.endDate < input.startDate) throw new Error(t("location.errors.dates"));
+  const days = input.days ?? billedDays(input.startDate, input.endDate);
+  if (!Number.isInteger(days) || days < 1) throw new Error(t("location.errors.dates"));
+  const lines = checkLines(input.lines);
+  const deliveryFee = checkFee(input.deliveryFee);
+  const setupFee = checkFee(input.setupFee);
+  // Responsable vérifié hors transaction (son compteur d'essais doit survivre à un refus).
+  const verifiedApproverId = input.approval ? await verifyApprovalInput(db, input.userId, input.approval) : null;
+
+  await withTransaction(async () => {
+    const booking = await requireBooking(db, input.bookingId, "reserved");
+    // Une date de sortie déjà passée peut rester telle quelle (client en retard), pas être choisie.
+    if ((input.startDate !== booking.startDate && input.startDate < today) || input.endDate < today) throw new Error(t("location.errors.datePast"));
+    const table = schema.locationBookingLines;
+    const kept = await db.select().from(table).where(eq(table.bookingId, booking.id));
+    const prepared = await prepareLines(
+      db,
+      { storeId: booking.storeId, from: input.startDate, to: input.endDate, lines, today, exceptBookingId: booking.id },
+      kept,
+      actingPermissions,
+    );
+    const rentalTotal = totalOf(prepared, days, deliveryFee, setupFee);
+    const surplus = roundMoney(Math.max(0, booking.advance - rentalTotal));
+    if (surplus > 0) {
+      if (!input.refundMethod) throw new Error(t("location.errors.advanceSurplus", { amount: surplus }));
+      requirePermission(actingPermissions, "manage_refunds");
+      assertMethod(input.refundMethod);
+      await checkApproval(db, { kind: "refund", amount: surplus, userId: input.userId, actingPermissions, verifiedApproverId });
+      await payAdvance(db, booking, LOCATION_ADVANCE_REFUND_KIND, input.refundMethod, surplus, input.userId);
+    }
+    await db.delete(table).where(eq(table.bookingId, booking.id)).run();
+    for (const line of prepared) await db.insert(table).values({ bookingId: booking.id, ...line });
+    await db
+      .update(schema.locationBookings)
+      .set({
+        startDate: input.startDate,
+        endDate: input.endDate,
+        days,
+        rentalTotal,
+        advance: roundMoney(booking.advance - surplus),
+        deliveryFee,
+        setupFee,
+        idDocument: input.idDocument === undefined ? booking.idDocument : cleanIdDocument(input.idDocument),
+        note: input.note === undefined ? booking.note : input.note.trim() || null,
+      })
+      .where(eq(schema.locationBookings.id, booking.id))
+      .run();
+    const metadata = { number: booking.number, rentalTotal, advance: roundMoney(booking.advance - surplus), deliveryFee, setupFee, refunded: surplus };
+    await logAction(db, { userId: input.userId, action: "location_update", entity: "location_booking", entityId: booking.id, metadata });
+  });
+}
+
+/** Avance versée après la réservation, jamais au-delà du total. */
+export async function addBookingAdvance(
+  db: Database,
+  input: { bookingId: number; amount: number; method: LocationPaymentMethod; userId: number },
+  actingPermissions: PermissionSet,
+): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  assertMethod(input.method);
+  const amount = roundMoney(input.amount);
+  assertValidAmount(amount);
+  await withTransaction(async () => {
+    const booking = await requireBooking(db, input.bookingId, "reserved");
+    const advance = roundMoney(booking.advance + amount);
+    if (advance > booking.rentalTotal) throw new Error(t("location.errors.advanceTooHigh"));
+    await payAdvance(db, booking, LOCATION_ADVANCE_KIND, input.method, amount, input.userId);
+    await db.update(schema.locationBookings).set({ advance, advanceMethod: input.method }).where(eq(schema.locationBookings.id, booking.id)).run();
+    await logAction(db, { userId: input.userId, action: "location_advance", entity: "location_booking", entityId: booking.id, metadata: { number: booking.number, amount, advance } });
+  });
+}
+
 // --- Vente interne (location, pénalité, casse) ----------------------------
 
-type ServiceKind = "rental" | "penalty" | "damage";
+type ServiceKind = "rental" | "delivery" | "setup" | "penalty" | "damage";
 
 const SERVICE_COLUMNS = {
   rental: "locationRentalVariantId",
   penalty: "locationPenaltyVariantId",
   damage: "locationDamageVariantId",
+  delivery: "locationDeliveryVariantId",
+  setup: "locationSetupVariantId",
 } as const;
 
 // Articles sans stock sous lesquels l'argent de la location est vendu : créés à la première utilisation.
@@ -327,6 +476,8 @@ export interface DepartBookingInput {
   paymentMethod: LocationPaymentMethod;
   /** Encaissé maintenant sur le solde de la location (défaut : tout ; moins = crédit au client). */
   amountPaid?: number;
+  /** Pièce d'identité présentée au départ (facultative). */
+  idDocument?: string;
   userId: number;
   today?: string;
 }
@@ -348,9 +499,10 @@ export async function departBooking(db: Database, input: DepartBookingInput, act
   const variantIds = lines.map((l) => l.variantId);
   const owned = await getOwnedQuantities(db, booking.storeId, variantIds);
   const out = await getOutQuantities(db, booking.storeId);
+  const repair = await getInRepairQuantities(db, booking.storeId);
   const names = await variantNames(db, variantIds);
   for (const line of lines) {
-    const here = (owned.get(line.variantId) ?? 0) - (out.get(line.variantId) ?? 0);
+    const here = (owned.get(line.variantId) ?? 0) - (out.get(line.variantId) ?? 0) - (repair.get(line.variantId) ?? 0);
     if (line.quantity > here + EPSILON) throw new Error(t("location.errors.notHere", { name: names.get(line.variantId), available: Math.max(0, here) }));
   }
   // Partir avant la date réservée ne doit pas prendre le matériel promis à un autre.
@@ -365,12 +517,19 @@ export async function departBooking(db: Database, input: DepartBookingInput, act
   const sale = await sellService(
     db,
     booking,
-    [{ kind: "rental", amount: booking.rentalTotal }],
+    [
+      { kind: "rental", amount: roundMoney(booking.rentalTotal - booking.deliveryFee - booking.setupFee) },
+      { kind: "delivery", amount: booking.deliveryFee },
+      { kind: "setup", amount: booking.setupFee },
+    ],
     { bookingId: booking.id, kind: "rental", caution, cautionMethod },
     { method: input.paymentMethod, amountPaid: input.amountPaid },
     input.userId,
     actingPermissions,
   );
+  if (input.idDocument !== undefined) {
+    await db.update(schema.locationBookings).set({ idDocument: cleanIdDocument(input.idDocument) }).where(eq(schema.locationBookings.id, booking.id)).run();
+  }
   await logAction(db, { userId: input.userId, action: "location_departure", entity: "location_booking", entityId: booking.id, metadata: { number: booking.number, caution } });
   return sale;
 }
@@ -379,7 +538,8 @@ export async function departBooking(db: Database, input: DepartBookingInput, act
 
 export interface RecordReturnInput {
   bookingId: number;
-  lines: { lineId: number; good: number; broken: number; missing: number }[];
+  /** `repair` = abîmé mais réparable ; `repairFee` = réparation facturée au client à la clôture. */
+  lines: { lineId: number; good: number; broken: number; missing: number; repair?: number; repairFee?: number }[];
   userId: number;
   today?: string;
 }
@@ -392,7 +552,9 @@ export async function recordReturn(db: Database, input: RecordReturnInput, actin
   assertMasterOnly("operation");
   requirePermission(actingPermissions, "manage_sales");
   const today = input.today ?? todayISO();
-  const lines = input.lines.filter((l) => l.good !== 0 || l.broken !== 0 || l.missing !== 0);
+  const lines = input.lines
+    .map((l) => ({ ...l, repair: l.repair ?? 0, repairFee: checkFee(l.repairFee) }))
+    .filter((l) => l.good !== 0 || l.broken !== 0 || l.missing !== 0 || l.repair !== 0);
   if (lines.length === 0) throw new Error(t("location.errors.nothingToReturn"));
   if (new Set(lines.map((l) => l.lineId)).size !== lines.length) throw new Error(t("location.errors.quantity"));
 
@@ -402,8 +564,9 @@ export async function recordReturn(db: Database, input: RecordReturnInput, actin
     const locations = await ensureLocationsForStore(db, booking.storeId);
     for (const line of lines) {
       const state = states.find((s) => s.line.id === line.lineId);
-      const total = line.good + line.broken + line.missing;
-      if (!state || line.good < 0 || line.broken < 0 || line.missing < 0 || !(total > 0) || total > state.outstanding + EPSILON) {
+      const total = line.good + line.broken + line.missing + line.repair;
+      if (line.repairFee > 0 && !(line.repair > 0)) throw new Error(t("location.errors.quantity"));
+      if (!state || line.good < 0 || line.broken < 0 || line.missing < 0 || line.repair < 0 || !(total > 0) || total > state.outstanding + EPSILON) {
         throw new Error(t("location.errors.tooMuch"));
       }
       await db.insert(schema.locationReturns).values({
@@ -412,12 +575,42 @@ export async function recordReturn(db: Database, input: RecordReturnInput, actin
         good: line.good,
         broken: line.broken,
         missing: line.missing,
+        repair: line.repair,
+        repairFee: line.repairFee,
         lateDays: Math.max(0, daysBetween(booking.endDate, today)),
         createdBy: input.userId,
       });
       await writeOff(db, state.line.variantId, line.broken + line.missing, [locations.surface_vente, locations.reserve], booking, input.userId);
     }
     await logAction(db, { userId: input.userId, action: "location_return", entity: "location_booking", entityId: booking.id, metadata: { number: booking.number, lines } });
+  });
+}
+
+/** Sortie d'atelier : réparé (de nouveau disponible) ou irréparable (sorti du stock en perte). */
+export async function resolveRepair(
+  db: Database,
+  input: { returnId: number; repaired: number; scrapped: number; userId: number },
+  actingPermissions: PermissionSet,
+): Promise<void> {
+  assertMasterOnly("operation");
+  requirePermission(actingPermissions, "manage_sales");
+  const { repaired, scrapped } = input;
+  if (!(repaired >= 0 && scrapped >= 0 && repaired + scrapped > 0)) throw new Error(t("location.errors.quantity"));
+  await withTransaction(async () => {
+    const back = await db.select().from(schema.locationReturns).where(eq(schema.locationReturns.id, input.returnId)).get();
+    const booking = back && (await db.select().from(schema.locationBookings).where(eq(schema.locationBookings.id, back.bookingId)).get());
+    const open = booking && (await getOpenRepairs(db, booking.storeId)).find((r) => r.returnId === input.returnId);
+    if (!booking || !open || repaired + scrapped > open.quantity + EPSILON) throw new Error(t("location.errors.tooMuchRepair"));
+    await db.insert(schema.locationRepairOutcomes).values({ returnId: input.returnId, repaired, scrapped, createdBy: input.userId });
+    const locations = await ensureLocationsForStore(db, booking.storeId);
+    if (scrapped > 0) await writeOff(db, open.variantId, scrapped, [locations.surface_vente, locations.reserve], booking, input.userId);
+    await logAction(db, {
+      userId: input.userId,
+      action: "location_repair",
+      entity: "location_booking",
+      entityId: booking.id,
+      metadata: { number: booking.number, variantId: open.variantId, repaired, scrapped },
+    });
   });
 }
 
@@ -457,7 +650,7 @@ async function writeOff(db: Database, variantId: number, quantity: number, locat
 export interface ReturnCharges {
   /** Pénalité calculée : tarif du jour × quantité rendue en retard × jours × pourcentage réglé. */
   penalty: number;
-  /** Casse et manquants au prix de remplacement. */
+  /** Casse et manquants au prix de remplacement, plus les réparations facturées. */
   damages: number;
 }
 
@@ -467,8 +660,8 @@ function computeCharges(states: LineState[], latePercent: number): ReturnCharges
   for (const { line, returns } of states) {
     for (const r of returns) {
       // Le manquant est payé au prix de remplacement, pas en plus en retard.
-      penalty += (r.good + r.broken) * line.dailyRate * r.lateDays * (latePercent / 100);
-      damages += (r.broken + r.missing) * line.replacementPrice;
+      penalty += (r.good + r.broken + r.repair) * line.dailyRate * r.lateDays * (latePercent / 100);
+      damages += (r.broken + r.missing) * line.replacementPrice + r.repairFee;
     }
   }
   return { penalty: roundMoney(penalty), damages: roundMoney(damages) };
@@ -617,6 +810,8 @@ export interface BookingLineView {
   good: number;
   broken: number;
   missing: number;
+  /** Envoyé en réparation à un retour (sorti d'atelier compris). */
+  repair: number;
   outstanding: number;
 }
 
@@ -635,7 +830,7 @@ async function views(db: Database, bookings: LocationBooking[], today: string): 
   const latePercent = (await getSettings(db)).locationLatePercent;
   return bookings.map((booking) => {
     const own = states.filter((s) => s.line.bookingId === booking.id);
-    const sum = (s: LineState, key: "good" | "broken" | "missing") => s.returns.reduce((n, r) => n + r[key], 0);
+    const sum = (s: LineState, key: "good" | "broken" | "missing" | "repair") => s.returns.reduce((n, r) => n + r[key], 0);
     const stillOut = booking.status === "out" && own.some((s) => s.outstanding > EPSILON);
     return {
       ...booking,
@@ -650,6 +845,7 @@ async function views(db: Database, bookings: LocationBooking[], today: string): 
         good: sum(s, "good"),
         broken: sum(s, "broken"),
         missing: sum(s, "missing"),
+        repair: sum(s, "repair"),
         outstanding: s.outstanding,
       })),
       lateDays: stillOut ? Math.max(0, daysBetween(booking.endDate, today)) : 0,
@@ -664,6 +860,8 @@ export interface BookingList {
   reserved: BookingView[];
   /** Les 30 dernières clôturées ou annulées. */
   done: BookingView[];
+  /** Matériel en réparation, y compris de réservations clôturées. */
+  repairs: (Awaited<ReturnType<typeof getOpenRepairs>>[number] & { label: string })[];
 }
 
 export async function listBookings(db: Database, storeId: number, today: string = todayISO()): Promise<BookingList> {
@@ -680,7 +878,10 @@ export async function listBookings(db: Database, storeId: number, today: string 
     .orderBy(desc(table.id))
     .limit(30);
   const all = await views(db, [...open, ...done], today);
+  const repairs = await getOpenRepairs(db, storeId);
+  const names = await variantNames(db, repairs.map((r) => r.variantId));
   return {
+    repairs: repairs.map((r) => ({ ...r, label: names.get(r.variantId) ?? "" })),
     out: all.filter((b) => b.status === "out").sort((a, b) => a.endDate.localeCompare(b.endDate)),
     reserved: all.filter((b) => b.status === "reserved"),
     done: all.filter((b) => b.status === "closed" || b.status === "cancelled"),

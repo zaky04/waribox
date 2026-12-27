@@ -1052,7 +1052,10 @@
       "pay_out_trade_in": "Trade-in paid to the seller",
       "pay_repair_commission": "Technician commission paid",
       "remind_repair": "Reminder for an uncollected device",
-      "save_repair_technician": "Technician record saved"
+      "save_repair_technician": "Technician record saved",
+      "location_update": "Rental booking changed",
+      "location_advance": "Rental advance added",
+      "location_repair": "Equipment back from repair"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1403,7 +1406,12 @@
       "totalBefore": "Total before",
       "totalAfter": "Total after",
       "technician": "Technician",
-      "warrantyOf": "Warranty of"
+      "warrantyOf": "Warranty of",
+      "setupFee": "Set-up fee",
+      "repair": "To repair",
+      "repairFee": "Repair charged",
+      "repaired": "Repaired",
+      "scrapped": "Beyond repair"
     },
     "detailValues": {
       "yes": "Yes",
@@ -3226,6 +3234,34 @@
       "driver": "Driver: {{name}}",
       "total": "Total due: {{amount}}",
       "signature": "Received in good order — signature:"
+    },
+    "rentalSlip": {
+      "title": "RELEASE SLIP",
+      "period": "From {{start}} to {{end}}",
+      "signStore": "Handed over by:",
+      "signCustomer": "Received by:"
+    },
+    "rentalContract": {
+      "title": "Rental contract {{number}}",
+      "idDocument": "ID document: {{value}}",
+      "period": "Period: from {{start}} to {{end}} ({{days}} day(s) billed)",
+      "equipment": "Rented equipment",
+      "line": "{{quantity}} x {{name}} — {{rate}} per day per unit; {{replacement}} if lost or beyond repair",
+      "amounts": "Amounts",
+      "delivery": "Delivery: {{amount}}",
+      "setup": "Set-up: {{amount}}",
+      "total": "Rental total: {{amount}}",
+      "advance": "Advance paid: {{amount}} — left to pay: {{balance}}",
+      "caution": "Deposit required at departure: {{amount}}",
+      "terms": "Terms",
+      "termReturn": "Equipment must be returned by {{end}} at the latest, complete and in good condition.",
+      "termLate": "Each day late is charged {{percent}}% of the daily rate per unit.",
+      "termDamage": "Lost or unrepairable equipment is charged at the price above; repairs are charged to the customer.",
+      "termCaution": "The deposit is returned after deducting any amount due.",
+      "note": "Note: {{note}}",
+      "signatures": "Signatures (read and approved)",
+      "signStore": "The lessor",
+      "signCustomer": "The customer"
     }
   },
   "roles": {
@@ -8007,17 +8043,21 @@
       "method": "Invalid payment method.",
       "notHere": "{{name}}: only {{available}} in store today (the rest is not back yet).",
       "saleMismatch": "The sale does not match the booking.",
-      "nothingToReturn": "Enter at least one returned, broken or missing quantity.",
+      "nothingToReturn": "Enter at least one returned, to repair, broken or missing quantity.",
       "tooMuch": "More than what is still out.",
       "stockMissing": "The stock no longer holds these items: check the stock before recording the return.",
-      "stillOut": "Some equipment is still out: record it as returned, broken or missing.",
-      "soldWhileOut": "This quantity is out on rental: it cannot be sold.",
-      "latePercent": "The late penalty must be between 0 and 1000%."
+      "stillOut": "Some equipment is still out: record it as returned, to repair, broken or missing.",
+      "soldWhileOut": "This quantity is out on rental or under repair: it cannot be sold.",
+      "latePercent": "The late penalty must be between 0 and 1000%.",
+      "advanceSurplus": "The advance exceeds the new total by {{amount}}: choose how to give it back.",
+      "tooMuchRepair": "More than what is under repair."
     },
     "products": {
       "rental": "Equipment rental",
       "penalty": "Late return penalty",
-      "damage": "Broken and missing items"
+      "damage": "Broken and missing items",
+      "delivery": "Equipment delivery",
+      "setup": "Equipment set-up"
     },
     "journal": {
       "location_advance": "Rental advance — {{customer}}",
@@ -8085,7 +8125,7 @@
     "returnAction": "Record a return",
     "returnTitle": "Return: what came back today",
     "good": "Returned in good state",
-    "broken": "Broken",
+    "broken": "Broken beyond repair",
     "missing": "Missing",
     "stillOut": "Still out",
     "allGood": "Everything came back in good state",
@@ -8093,7 +8133,7 @@
     "close": "Close",
     "closeTitle": "Closing {{number}}",
     "penalty": "Late penalty",
-    "damages": "Broken and missing",
+    "damages": "Broken, missing and repairs",
     "fromCaution": "Taken from the deposit: {{amount}}",
     "refundCaution": "Deposit to give back: {{amount}}",
     "collect": "Left to collect: {{amount}}",
@@ -8113,7 +8153,7 @@
       "cancelled": "Cancelled"
     },
     "lineSummary": "{{name}} × {{quantity}}",
-    "backSummary": "returned {{good}} · broken {{broken}} · missing {{missing}}",
+    "backSummary": "returned {{good}} · to repair {{repair}} · broken {{broken}} · missing {{missing}}",
     "receiptTitle": "Rental receipt",
     "items": {
       "title": "Rental equipment",
@@ -8132,11 +8172,36 @@
       "latePercent": "Late penalty (% of the daily rate per unit)",
       "noProducts": "No product. Add them in Products first.",
       "edit": "Edit",
-      "create": "Create sheet"
+      "create": "Create sheet",
+      "inRepair": "Under repair: {{count}}"
     },
     "inventory": {
-      "out": "{{quantity}} out on rental: add them to your count, once (they are still yours)."
-    }
+      "out": "{{quantity}} out on rental: add them to your count, once (they are still yours).",
+      "repair": "{{quantity}} under repair: add them to your count if they are not on site."
+    },
+    "deliveryFee": "Delivery fee",
+    "setupFee": "Set-up fee",
+    "idDocument": "ID document (optional)",
+    "idHint": "Printed on the contract only.",
+    "fees": "Delivery {{delivery}} · set-up {{setup}}",
+    "edit": "Edit",
+    "editTitle": "Edit {{number}}",
+    "addAdvance": "Add an advance",
+    "addAdvanceTitle": "Advance on {{number}}: {{rest}} remaining",
+    "amount": "Amount",
+    "advanceConfirm": "Save the advance",
+    "surplus": "Overpayment to give back to the customer: {{amount}}",
+    "contract": "Contract",
+    "slip": "Release slip",
+    "slipPrint": "Print release slip",
+    "repair": "To repair",
+    "repairFee": "Repair charged",
+    "repairs": "Under repair",
+    "repairLine": "{{name}} × {{quantity}} — {{number}} · {{customer}}",
+    "repaired": "Repaired",
+    "scrap": "Beyond repair",
+    "repairQuantity": "Quantity",
+    "repairHint": "Not available to rent or sell until marked as repaired."
   },
   "couture": {
     "laborProductName": "Tailoring",

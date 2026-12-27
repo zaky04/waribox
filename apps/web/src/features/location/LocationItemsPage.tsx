@@ -1,5 +1,6 @@
 import {
   getAvailability,
+  getInRepairQuantities,
   getSettings,
   hasPermission,
   isRelayDevice,
@@ -37,6 +38,7 @@ export function LocationItemsPage() {
   const [free, setFree] = useState<Map<number, Availability>>(new Map());
   const [from, setFrom] = useState(todayISO());
   const [to, setTo] = useState(todayISO());
+  const [inRepair, setInRepair] = useState<Map<number, number>>(new Map());
   const [latePercent, setLatePercent] = useState("100");
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +57,7 @@ export function LocationItemsPage() {
       .sort((a, b) => a.label.localeCompare(b.label));
     setArticles(list);
     setItems(rows);
+    setInRepair(await getInRepairQuantities(db, currentStoreId));
     setLatePercent(String(settings.locationLatePercent));
   }, [db, currentStoreId]);
   useEffect(() => {
@@ -137,6 +140,7 @@ export function LocationItemsPage() {
               {item && stock && (
                 <span style={hint}>
                   {t("location.items.owned")} : {stock.owned} · {t("location.items.free")} : <strong>{stock.available}</strong>
+                  {inRepair.has(variantId) ? ` · ${t("location.items.inRepair", { count: inRepair.get(variantId) })}` : ""}
                 </span>
               )}
             </div>

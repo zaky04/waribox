@@ -213,6 +213,8 @@ export const businessSettings = sqliteTable("business_settings", {
   locationRentalVariantId: integer("location_rental_variant_id"),
   locationPenaltyVariantId: integer("location_penalty_variant_id"),
   locationDamageVariantId: integer("location_damage_variant_id"),
+  locationDeliveryVariantId: integer("location_delivery_variant_id"),
+  locationSetupVariantId: integer("location_setup_variant_id"),
   // Seuils de signalement du tableau de bord Contrôles (en %).
   alertRefundPercent: real("alert_refund_percent").notNull().default(5),
   alertLossPercent: real("alert_loss_percent").notNull().default(2),
