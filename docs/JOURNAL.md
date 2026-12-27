@@ -6229,3 +6229,17 @@ Le supplément de départ tardif n'a pas été essayé à l'écran (il faut un c
 **Limites** : Maître seulement (tables hors instantané) ; pas de réservation de passage ; pas d'annulation automatique des
 non-venus ; pas de reçu imprimé de réservation ; les remboursements ne diminuent pas le total de taxe du dossier comptable.
 **Non vérifié** : montant et règles de la taxe de séjour, exigences du registre de police.
+## 2026-12-27 — Matériaux : frais de camion et commandes avant arrivage
+
+- **Constats vérifiés** : un enlèvement n'avait aucun montant ; `createSale` refuse une quantité supérieure au stock, donc
+  aucune vente avant arrivage.
+- **Frais de camion** (migration 146) : par passage, encaissés par une vente à part (article interne sans stock), passage écrit
+  dans la transaction de cette vente. Un passage facturé ne s'annule qu'après remboursement de la vente.
+- **Commandes avant arrivage** (migration 147, onglet « Commandes ») : avance hors chiffre d'affaires et hors stock, vente à
+  la réception (« Servir »). Choix : ne pas vendre « à découvert » (stock négatif), ce qui fausserait lots, coûts et
+  inventaire. Reçu imprimable ou PDF.
+- `integrity.test.ts` : 89 à 145 déclarés réservés à d'autres branches.
+- **Essayé** dans le navigateur (ordinateur et 375 px) : commande avec avance, entrée de stock, service, enlèvement avec frais.
+  L'arrivage a été simulé par une entrée de stock manuelle, pas par la page Achats. Non essayé : impression sur imprimante,
+  annulation d'une commande à l'écran, interface en anglais, appareil relié.
+- **Limites** : stock non réservé, pas de service partiel, pas de correction d'une commande, pas de frais de camion à la caisse.

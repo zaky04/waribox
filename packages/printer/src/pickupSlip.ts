@@ -1,4 +1,4 @@
-import { t } from "@gestion-boutique/i18n";
+import { formatMoneyPlain, t } from "@gestion-boutique/i18n";
 import type { TicketLine } from "./bakeryOrderTicket";
 import { EscPosBuilder } from "./escpos";
 
@@ -15,6 +15,8 @@ export interface PickupSlipData {
   customerName: string;
   takerName?: string;
   vehicle?: string;
+  /** Frais de camion payés pour ce passage. */
+  deliveryFee?: number;
   taken: { name: string; quantity: number }[];
   remaining: { name: string; quantity: number }[];
 }
@@ -42,6 +44,7 @@ export function pickupSlipLines(data: PickupSlipData): TicketLine[] {
     lines.push({ text: data.duplicateOn ? t("materiaux.slip.remainingOn", { date: data.duplicateOn }) : t("materiaux.slip.remaining"), bold: true });
     for (const line of data.remaining) lines.push({ text: t("materiaux.receipt.line", line) });
   }
+  if (data.deliveryFee) lines.push({ text: t("materiaux.slip.fee", { amount: formatMoneyPlain(data.deliveryFee) }), bold: true });
   lines.push({ text: "" });
   lines.push({ text: t("materiaux.slip.signature") });
   lines.push({ text: "" });

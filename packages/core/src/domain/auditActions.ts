@@ -182,6 +182,7 @@ export const AUDIT_ACTIONS = [
   "location_repair",
   "location_return",
   "location_update",
+  "materiaux_order_cancel", "materiaux_order_create", "materiaux_order_serve",
   "materiaux_pickup",
   "materiaux_pickup_cancel",
   "consignment_receive",

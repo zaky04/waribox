@@ -6,9 +6,14 @@ import { inChunks } from "../../domain/periodReads";
 import { requirePermission, type PermissionSet } from "../../domain/permissions";
 import { assertMasterOnly } from "../../domain/relayGuard";
 import { variantDisplayName } from "../../domain/variantGrid";
+import { roundMoney } from "../../domain/money";
+import { assertValidAmount } from "../../domain/validation";
+import { createSale } from "../../services/SalesService";
+import { ensureLocationsForStore } from "../../services/StockService";
+import { ensureInternalVariant, internalSaleTaxRate } from "./internalArticles";
 import { logAction } from "../../services/AuditService";
 import { registerReceiptExtras } from "../../services/receiptExtensions";
-import { getStockExemptVariants, registerRefundExtension, registerSaleHook } from "../../services/saleExtensions";
+import { getStockExemptVariants, registerRefundExtension, registerSaleExtension, registerSaleHook } from "../../services/saleExtensions";
 
 // Matériaux de construction : le client paie, puis enlève en plusieurs fois.
 //
@@ -105,7 +110,7 @@ export async function getHeldQuantities(db: Database, storeId: number): Promise<
   return held;
 }
 
-async function variantLabels(db: Database, variantIds: number[]): Promise<Map<number, string>> {
+export async function variantLabels(db: Database, variantIds: number[]): Promise<Map<number, string>> {
   const variants = await inChunks([...new Set(variantIds)], (chunk) => db.select().from(schema.productVariants).where(inArray(schema.productVariants.id, chunk)));
   const products = await inChunks([...new Set(variants.map((v) => v.productId))], (chunk) =>
     db.select({ id: schema.products.id, name: schema.products.name }).from(schema.products).where(inArray(schema.products.id, chunk)),
@@ -201,8 +206,54 @@ export interface RecordPickupInput {
   takerName?: string;
   vehicle?: string;
   note?: string;
+  /** Frais de camion de ce passage, TTC (0 ou absent = aucun) : encaissés par une vente à part. */
+  deliveryFee?: number;
+  paymentMethod?: "cash" | "card" | "mobile_money";
   userId: number;
 }
+
+export const MATERIAUX_DELIVERY_ID = "materiaux_delivery";
+
+// Dans une transaction : contrôle le reste puis écrit le passage.
+async function writePickup(db: Database, input: RecordPickupInput, delivery?: { fee: number; saleId: number }): Promise<number> {
+  const lines = input.lines.filter((l) => l.quantity !== 0);
+  const holds = await saleHolds(db, input.saleId);
+  for (const line of lines) {
+    const hold = holds.find((h) => h.id === line.holdId);
+    if (!hold || !(line.quantity > 0) || line.quantity > hold.remaining + EPSILON) throw new Error(t("materiaux.errors.tooMuch"));
+  }
+  const pickup = await db
+    .insert(schema.materiauxPickups)
+    .values({
+      storeId: holds[0]!.storeId,
+      saleId: input.saleId,
+      takerName: input.takerName?.trim() || null,
+      vehicle: input.vehicle?.trim() || null,
+      note: input.note?.trim() || null,
+      deliveryFee: delivery?.fee ?? 0,
+      deliverySaleId: delivery?.saleId ?? null,
+      createdBy: input.userId,
+    })
+    .returning()
+    .get();
+  for (const line of lines) {
+    await db.insert(schema.materiauxPickupLines).values({ pickupId: pickup.id, holdId: line.holdId, quantity: line.quantity });
+  }
+  await logAction(db, {
+    userId: input.userId,
+    action: "materiaux_pickup",
+    entity: "materiaux_pickup",
+    entityId: pickup.id,
+    metadata: { saleId: input.saleId, ...(delivery ? { deliveryFee: delivery.fee } : {}) },
+  });
+  return pickup.id;
+}
+
+// La vente des frais de camion écrit le passage dans SA transaction : pas de frais sans passage, ni l'inverse.
+registerSaleExtension(MATERIAUX_DELIVERY_ID, async (ctx) => {
+  const input = ctx.data as RecordPickupInput;
+  await writePickup(ctx.db, input, { fee: roundMoney(input.deliveryFee ?? 0), saleId: ctx.saleId });
+});
 
 export async function recordPickup(db: Database, input: RecordPickupInput, actingPermissions: PermissionSet): Promise<number> {
   requirePermission(actingPermissions, "manage_sales");
@@ -210,30 +261,30 @@ export async function recordPickup(db: Database, input: RecordPickupInput, actin
   const lines = input.lines.filter((l) => l.quantity !== 0);
   if (lines.length === 0) throw new Error(t("materiaux.errors.nothingToPick"));
   if (new Set(lines.map((l) => l.holdId)).size !== lines.length) throw new Error(t("materiaux.errors.quantity"));
-  return withTransaction(async () => {
-    const holds = await saleHolds(db, input.saleId);
-    for (const line of lines) {
-      const hold = holds.find((h) => h.id === line.holdId);
-      if (!hold || !(line.quantity > 0) || line.quantity > hold.remaining + EPSILON) throw new Error(t("materiaux.errors.tooMuch"));
-    }
-    const pickup = await db
-      .insert(schema.materiauxPickups)
-      .values({
-        storeId: holds[0]!.storeId,
-        saleId: input.saleId,
-        takerName: input.takerName?.trim() || null,
-        vehicle: input.vehicle?.trim() || null,
-        note: input.note?.trim() || null,
-        createdBy: input.userId,
-      })
-      .returning()
-      .get();
-    for (const line of lines) {
-      await db.insert(schema.materiauxPickupLines).values({ pickupId: pickup.id, holdId: line.holdId, quantity: line.quantity });
-    }
-    await logAction(db, { userId: input.userId, action: "materiaux_pickup", entity: "materiaux_pickup", entityId: pickup.id, metadata: { saleId: input.saleId } });
-    return pickup.id;
-  });
+  if (input.deliveryFee !== undefined) assertValidAmount(input.deliveryFee, { allowZero: true });
+  const fee = roundMoney(input.deliveryFee ?? 0);
+  if (fee === 0) return withTransaction(() => writePickup(db, input));
+
+  const hold = (await db.select().from(schema.materiauxHolds).where(eq(schema.materiauxHolds.saleId, input.saleId)))[0];
+  if (!hold) throw new Error(t("materiaux.errors.tooMuch"));
+  const variantId = await withTransaction(() => ensureInternalVariant(db, "materiauxDeliveryVariantId", t("materiaux.delivery.productName")));
+  const locations = await ensureLocationsForStore(db, hold.storeId);
+  const sale = await createSale(
+    db,
+    {
+      userId: input.userId,
+      customerId: hold.customerId,
+      saleMode: "form",
+      items: [{ variantId, quantity: 1, unitPrice: fee, taxRate: await internalSaleTaxRate(db, variantId) }],
+      paymentMethod: input.paymentMethod ?? "cash",
+      surfaceLocationId: locations.surface_vente,
+      storeId: hold.storeId,
+      extensions: { [MATERIAUX_DELIVERY_ID]: { ...input, deliveryFee: fee } satisfies RecordPickupInput },
+    },
+    actingPermissions,
+  );
+  const pickup = await db.select({ id: schema.materiauxPickups.id }).from(schema.materiauxPickups).where(eq(schema.materiauxPickups.deliverySaleId, sale.id)).get();
+  return pickup!.id;
 }
 
 /** Saisie erronée : le reste à enlever remonte. Motif obligatoire, rien n'est supprimé. */
@@ -245,6 +296,12 @@ export async function cancelPickup(db: Database, input: { pickupId: number; reas
   await withTransaction(async () => {
     const pickup = await db.select().from(schema.materiauxPickups).where(eq(schema.materiauxPickups.id, input.pickupId)).get();
     if (!pickup || pickup.cancelledAt) throw new Error(t("materiaux.errors.alreadyCancelled"));
+    // Les frais encaissés d'un passage annulé seraient gardés sans livraison : rembourser leur vente d'abord.
+    if (pickup.deliverySaleId != null) {
+      const sale = await db.select({ total: schema.sales.total }).from(schema.sales).where(eq(schema.sales.id, pickup.deliverySaleId)).get();
+      const refunds = await db.select({ total: schema.refunds.total }).from(schema.refunds).where(eq(schema.refunds.saleId, pickup.deliverySaleId));
+      if (refunds.reduce((n, r) => n + r.total, 0) < (sale?.total ?? 0) - 0.005) throw new Error(t("materiaux.errors.refundDeliveryFirst"));
+    }
     await db
       .update(schema.materiauxPickups)
       .set({ cancelledBy: input.userId, cancelledAt: new Date().toISOString(), cancelReason: reason })
@@ -270,6 +327,8 @@ export interface PickupRecord {
   note: string | null;
   cancelReason: string | null;
   cancelled: boolean;
+  deliveryFee: number;
+  deliverySaleId: number | null;
   lines: { holdId: number; label: string; quantity: number }[];
 }
 
@@ -291,6 +350,8 @@ export async function listPickups(db: Database, saleId: number): Promise<PickupR
     note: p.note,
     cancelled: !!p.cancelledAt,
     cancelReason: p.cancelReason,
+    deliveryFee: p.deliveryFee,
+    deliverySaleId: p.deliverySaleId,
     lines: lines
       .filter((l) => l.pickupId === p.id)
       .map((l) => ({ holdId: l.holdId, label: labels.get(holds.find((h) => h.id === l.holdId)?.variantId ?? 0) ?? "", quantity: l.quantity })),

@@ -1085,7 +1085,10 @@
       "auberge_cancel_booking": "Réservation annulée",
       "auberge_convert_stay": "Passage devenu nuitée",
       "auberge_settings": "Réglages de l'auberge modifiés",
-      "auberge_export_register": "Registre des clients exporté"
+      "auberge_export_register": "Registre des clients exporté",
+      "materiaux_order_create": "Commande avant arrivage enregistrée",
+      "materiaux_order_serve": "Commande servie",
+      "materiaux_order_cancel": "Commande annulée"
     },
     "sales": {
       "searchPlaceholder": "Numéro de vente...",
@@ -8151,7 +8154,8 @@
   },
   "materiaux": {
     "nav": {
-      "pickups": "Enlèvements"
+      "pickups": "Enlèvements",
+      "orders": "Commandes"
     },
     "title": "Reste à livrer",
     "intro": "Ce que les clients ont acheté et pas encore enlevé. Le stock est déjà sorti à la vente : ces quantités sont encore sur votre parc et ne se revendent pas.",
@@ -8213,7 +8217,8 @@
       "signature": "Signature :",
       "duplicate": "DUPLICATA du {{date}}",
       "takenThen": "Enlevé à ce passage",
-      "remainingOn": "Reste à enlever au {{date}}"
+      "remainingOn": "Reste à enlever au {{date}}",
+      "fee": "Frais de camion payés : {{amount}}"
     },
     "errors": {
       "customerRequired": "Choisissez un client : ce qui reste à enlever doit être à son nom.",
@@ -8224,7 +8229,109 @@
       "alreadyCancelled": "Cet enlèvement est déjà annulé.",
       "pickupReturned": "Impossible : ces marchandises ont depuis été rapportées et remboursées.",
       "returnedTooMuch": "Le client ne détient pas autant : une partie n'a jamais été enlevée.",
-      "mustRestock": "La marchandise non enlevée est toujours sur le parc : cochez « Remettre en stock »."
+      "mustRestock": "La marchandise non enlevée est toujours sur le parc : cochez « Remettre en stock ».",
+      "refundDeliveryFirst": "Des frais de camion ont été encaissés : remboursez d'abord leur vente (Historique des ventes), puis annulez."
+    },
+    "delivery": {
+      "productName": "Livraison par camion",
+      "fee": "Frais de camion (facultatif)",
+      "method": "Paiement des frais",
+      "hint": "Des frais saisis sont encaissés tout de suite, par une vente à part.",
+      "line": "Frais de camion : {{amount}}",
+      "needSession": "Ouvrez d'abord la caisse (page Ventes) pour encaisser des frais en espèces."
+    },
+    "orders": {
+      "title": "Commandes avant arrivage",
+      "hint": "La commande et l'avance ne touchent pas au stock. Quand la marchandise est reçue (page Achats), servez la commande : la vente est créée, avance déduite. Le stock n'est pas réservé : une vente au comptoir peut le prendre.",
+      "relay": "Les commandes se gèrent sur l'appareil principal.",
+      "new": "Nouvelle commande",
+      "customer": "Client",
+      "newCustomer": "Nouveau client…",
+      "customerName": "Nom du client",
+      "phone": "Téléphone",
+      "article": "Article",
+      "chooseArticle": "Choisir un article",
+      "quantity": "Quantité",
+      "unitPrice": "Prix unitaire",
+      "addLine": "Ajouter un article",
+      "removeLine": "Retirer",
+      "expectedDate": "Arrivage attendu",
+      "note": "Note",
+      "deposit": "Avance",
+      "method": "Moyen de paiement",
+      "total": "Total : {{amount}}",
+      "save": "Enregistrer la commande",
+      "cancel": "Annuler",
+      "back": "Retour",
+      "close": "Fermer",
+      "saved": "Commande {{number}} enregistrée.",
+      "empty": "Aucune commande en attente.",
+      "summary": "Total {{total}} · avance {{deposit}} · solde {{balance}}",
+      "lineStock": "{{name}} × {{quantity}} : {{available}} disponible(s)",
+      "ready": "Marchandise arrivée",
+      "waiting": "En attente d'arrivage",
+      "expected": "Attendu le {{date}}",
+      "serve": "Servir",
+      "serveTitle": "Solde à encaisser : {{balance}}",
+      "later": "Le client enlève plus tard (reste sur le parc)",
+      "serveConfirm": "Créer la vente",
+      "served": "Commande servie : vente {{number}}.",
+      "cancelOrder": "Annuler la commande",
+      "cancelTitle": "Annuler la commande {{number}}",
+      "cancelChoose": "Que devient l'avance de {{amount}} ?",
+      "cancelRefund": "La rendre au client",
+      "cancelNoRefundRight": "Vous n'avez pas le droit de rembourser.",
+      "cancelKeep": "La garder",
+      "cancelNoDeposit": "Aucune avance n'a été versée.",
+      "cancelConfirm": "Confirmer l'annulation",
+      "history": "Commandes closes",
+      "status": {
+        "served": "Servie",
+        "cancelled": "Annulée"
+      },
+      "outcome": {
+        "refunded": "avance rendue",
+        "kept": "avance gardée"
+      },
+      "slipPrint": "Imprimer le reçu",
+      "slipPdf": "Reçu en PDF",
+      "slip": {
+        "title": "BON DE COMMANDE",
+        "number": "Commande {{number}}",
+        "line": "{{name}} : {{quantity}} × {{price}}",
+        "total": "Total : {{amount}}",
+        "deposit": "Avance versée : {{amount}}",
+        "balance": "Solde à payer : {{amount}}",
+        "expected": "Arrivage attendu : {{date}}"
+      },
+      "keptProductName": "Avance de commande gardée",
+      "balanceLiability": "Avances sur commandes de matériaux",
+      "journal": {
+        "deposit": "Avance sur commande — {{customer}}",
+        "refund": "Avance rendue — {{customer}}"
+      },
+      "export": {
+        "sheet": "Avances commandes",
+        "received": "Avance reçue",
+        "refunded": "Avance rendue",
+        "applied": "Avance imputée sur la vente",
+        "kept": "Avance gardée",
+        "totalReceived": "Avances de commandes reçues",
+        "totalRefunded": "Avances de commandes rendues"
+      },
+      "errors": {
+        "notPending": "Cette commande n'est plus en attente.",
+        "saleMismatch": "La vente ne correspond pas à la commande.",
+        "method": "Moyen de paiement incorrect.",
+        "linesRequired": "Ajoutez au moins un article.",
+        "duplicateLine": "Un article ne figure qu'une fois par commande.",
+        "depositTooHigh": "L'avance ne peut pas dépasser le total.",
+        "date": "Date d'arrivage incorrecte ou passée.",
+        "customerRequired": "Indiquez le client de la commande.",
+        "noStockArticle": "Cet article n'a pas de stock : il ne se commande pas ici.",
+        "notArrived": "La marchandise n'est pas encore toute là : enregistrez d'abord la réception.",
+        "depositChoiceRequired": "Choisissez ce que devient l'avance."
+      }
     }
   },
   "location": {
