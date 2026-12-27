@@ -6243,3 +6243,28 @@ non-venus ; pas de reçu imprimé de réservation ; les remboursements ne diminu
   L'arrivage a été simulé par une entrée de stock manuelle, pas par la page Achats. Non essayé : impression sur imprimante,
   annulation d'une commande à l'écran, interface en anglais, appareil relié.
 - **Limites** : stock non réservé, pas de service partiel, pas de correction d'une commande, pas de frais de camion à la caisse.
+### 2026-12-23 — Plafonds personnels (suite de l'audit)
+
+`auth/limitRules.ts` : modifier un plafond (création ou édition d'un compte) est refusé si c'est le sien (sauf droit
+d'approbation générale) ou s'il est plus large que celui de la personne qui le donne (vide = seuil général des réglages,
+ou illimité sans seuil). Qui détient le droit d'approuver le domaine n'est pas borné par son propre seuil. Une valeur
+renvoyée inchangée par l'écran ne compte pas. Sans identifiant de l'auteur (`updatedBy`), le contrôle « le sien » ne
+peut pas se faire (l'écran le fournit). Les tests du cœur passent avec un délai allongé : la machine était chargée.
+
+### 2026-12-24 — Google Drive : plus de sauvegarde en clair (suite de l'audit)
+
+`runGoogleDriveBackup` refuse tout envoi sans mot de passe de sauvegarde (avant toute demande de jeton). Le
+planificateur ne tente rien et met une alerte dans la file (une seule fois) ; Paramètres affiche pourquoi et désactive
+le bouton. Un commerce qui envoyait en clair voit donc ses envois suspendus jusqu'au choix d'un mot de passe. Les
+sauvegardes locales et téléchargées restent chiffrées seulement si un mot de passe existe. Vérifié dans le navigateur
+(bouton désactivé sans mot de passe, activé ensuite) ; aucun appel à Google.
+
+### 2026-12-24 — Permissions de l'application de bureau (suite de l'audit)
+
+`capabilities/default.json` : `opener:allow-open-path` limité à `**/*WariBox*` / `**/*waribox*` en `.exe`/`.msi` (l'écran
+refuse le même nom avec un message clair) ; HTTP natif : `https://**` et seulement `http://54.247.95.108` (bac à sable
+FNE) ; `opener:default` → `allow-default-urls`, `process:default` retiré. Une adresse FNE de production en `http://`
+serait donc bloquée. Motifs vérifiés avec les bibliothèques de correspondance de Tauri (test temporaire, retiré) et
+`cargo check` ; la fausse application Tauri ne démarre pas dans les tests sous Windows. Non essayé dans une application
+installée (mise à jour, FNE).
+

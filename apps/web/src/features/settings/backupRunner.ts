@@ -126,6 +126,8 @@ export async function runLocalBackup(db: Database): Promise<void> {
 
 export async function runGoogleDriveBackup(db: Database, clientId: string): Promise<void> {
   try {
+    // Un fichier qui part hors de l'appareil est toujours chiffré : sans mot de passe, rien n'est envoyé.
+    if (!getBackupPassphrase()) throw new Error(t("settings.backups.errors.drivePassphraseRequired"));
     const accessToken = await requestGoogleDriveAccessToken(clientId);
     const { file, verdict } = await createVerifiedBackupFile();
     await uploadToGoogleDrive(accessToken, file.filename, file.bytes);

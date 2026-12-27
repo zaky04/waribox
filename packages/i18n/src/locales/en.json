@@ -450,7 +450,8 @@
       "androidAutoLocation": "Saved automatically to the device's Downloads folder.",
       "errors": {
         "noFolderChosen": "No backup folder chosen.",
-        "writePermissionDenied": "Write permission denied for the backup folder."
+        "writePermissionDenied": "Write permission denied for the backup folder.",
+        "drivePassphraseRequired": "Choose a backup password first: nothing is sent to Google Drive unencrypted."
       },
       "encryption": {
         "heading": "Backup encryption",
@@ -458,7 +459,7 @@
         "passphrase": "Encryption password (8 characters minimum)",
         "enable": "Turn on encryption",
         "disable": "Turn off encryption",
-        "disableConfirm": "Future backups will no longer be encrypted. Continue?",
+        "disableConfirm": "Future backups will no longer be encrypted. Continue? Uploads to Google Drive will stop.",
         "active": "Encryption is on: backups are protected by your password.",
         "warning": "Write this password down somewhere safe: without it an encrypted backup is permanently unreadable (nobody can recover it).",
         "tooShort": "The password must be at least 8 characters.",
@@ -475,7 +476,8 @@
         "decrypt": "cannot be decrypted",
         "reread": "the written file is not identical",
         "probe": "cannot be reopened"
-      }
+      },
+      "driveNeedsPassphrase": "Uploads to Google Drive are paused until a backup password is chosen (above, under encryption)."
     },
     "maintenance": {
       "heading": "Maintenance",
@@ -581,7 +583,8 @@
       "updateWrongCode": "Incorrect maintenance code.",
       "updateFailed": "Update failed.",
       "backupSkippedUnknown": "unknown error",
-      "fneMissingBaseUrl": "Enter the production URL provided by the DGI."
+      "fneMissingBaseUrl": "Enter the production URL provided by the DGI.",
+      "updateNotInstaller": "This file is not a WariBox installer: its name must contain “WariBox” and end in .exe or .msi."
     },
     "updateStep": {
       "backingUp": "Local backup in progress...",
@@ -2720,7 +2723,8 @@
       "userNotFound": "User not found.",
       "accountDisabled": "This account is disabled.",
       "permissionDenied": "Action not authorized for this role.",
-      "pinsMustDiffer": "The unlock PIN and the approval PIN must be different."
+      "pinsMustDiffer": "The unlock PIN and the approval PIN must be different.",
+      "limitDenied": "You cannot change your own limits or grant limits wider than yours."
     },
     "backup": {
       "fileTooSmall": "This file is too small to be a valid backup.",
@@ -4083,7 +4087,8 @@
       "poultryCare": "Poultry, {{flock}}: “{{name}}” due {{date}}, not yet marked as done."
     },
     "test": "WariBox alert test: if you read this message, automatic sending works.",
-    "backupNotRestorable": "WARNING: backup {{file}} was written but the restore test failed ({{reason}}). Do not rely on it; run another backup."
+    "backupNotRestorable": "WARNING: backup {{file}} was written but the restore test failed ({{reason}}). Do not rely on it; run another backup.",
+    "driveNeedsPassphrase": "Google Drive backup paused: choose a backup password in Settings."
   },
   "alertsSettings": {
     "title": "Owner alerts",
