@@ -3,6 +3,7 @@ import {
   collectEventAlerts,
   collectGasLowStockAlerts,
   collectLoanReminderAlerts,
+  collectMobileMoneyAlerts,
   getSettings,
   isAlertSeverity,
   isRelayDevice,
@@ -56,6 +57,7 @@ export function useAlertDispatcher(db: Database): void {
             await collectLoanReminderAlerts(db, options);
             await collectGasLowStockAlerts(db, options);
           }
+          if (settings.enableMobileMoney) await collectMobileMoneyAlerts(db, options);
           await queueDailySummaryIfDue(db, { time: settings.dailySummaryTime, businessName: settings.businessName });
           await queueReminderDigest(db, new Date(), settings.businessName);
         }

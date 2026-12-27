@@ -205,6 +205,7 @@ export const AUDIT_ACTIONS = [
   "save_measurements",
   "save_mobile_money_operator",
   "save_repair_technician",
+  "save_mobile_money_settings",
   "save_restaurant_table",
   "save_salon_staff",
   "save_tailor",

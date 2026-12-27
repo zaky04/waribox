@@ -60,6 +60,8 @@ export const businessSettings = sqliteTable("business_settings", {
   enableControls: integer("enable_controls", { mode: "boolean" }).notNull().default(true),
   // Module Mobile Money (dépôts et retraits) : facultatif, coupé par défaut.
   enableMobileMoney: integer("enable_mobile_money", { mode: "boolean" }).notNull().default(false),
+  mobileMoneyRequireIdentity: integer("mobile_money_require_identity", { mode: "boolean" }).notNull().default(false),
+  mobileMoneyLowCashThreshold: real("mobile_money_low_cash_threshold").notNull().default(0), // 0 = pas d'alerte
   printPromisedDateOnTicket: integer("print_promised_date_on_ticket", { mode: "boolean" })
     .notNull()
     .default(true),

@@ -1,6 +1,13 @@
 import {
+  AIRTIME_FLOAT_OPERATIONS,
   CLIENT_OPERATIONS,
   FLOAT_OPERATIONS,
+  getMobileMoneyCashStatus,
+  getSettings,
+  recordAirtimeSale,
+  saveMobileMoneySettings,
+  type AccountKind,
+  type MobileMoneyCashStatus,
   cancelMobileMoneyOperation,
   type CloseSessionResult,
   getMobileMoneyDaySummary,
@@ -39,9 +46,10 @@ const control = { ...inputStyle, marginTop: 0 } as const;
 const panelStyle = { ...cardStyle, alignItems: "stretch", gap: 8 } as const;
 
 type Row = MobileMoneyOperation & { operatorName: string };
-type Panel = "operator" | "float" | "check" | "closeCash" | null;
+type Panel = "operator" | "float" | "check" | "settings" | "closeCash" | null;
+type FormType = ClientOperationType | "airtime_sale";
 
-const emptyOperation = { amount: "", fee: "", phone: "", reference: "" };
+const emptyOperation = { amount: "", fee: "", phone: "", reference: "", customerName: "", idDocument: "", units: "", label: "" };
 
 export function MobileMoneyPage() {
   const { t } = useTranslation();
@@ -52,7 +60,14 @@ export function MobileMoneyPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [summary, setSummary] = useState<MobileMoneyDaySummary | null>(null);
   const [operatorId, setOperatorId] = useState("");
-  const [type, setType] = useState<ClientOperationType>("deposit");
+  const [formType, setFormType] = useState<FormType>("deposit");
+  const [panelOperatorId, setPanelOperatorId] = useState("");
+  const [kind, setKind] = useState<AccountKind>("money");
+  const [cost, setCost] = useState("");
+  const [requireIdentity, setRequireIdentity] = useState(false);
+  const [lowCashThreshold, setLowCashThreshold] = useState("");
+  const [savedSettings, setSavedSettings] = useState({ requireIdentity: false, lowCashThreshold: 0 });
+  const [cashStatus, setCashStatus] = useState<MobileMoneyCashStatus | null>(null);
   const [operation, setOperation] = useState(emptyOperation);
   const [panel, setPanel] = useState<Panel>(null);
   const [editing, setEditing] = useState<MobileMoneyOperator | null>(null);
@@ -84,11 +99,25 @@ export function MobileMoneyPage() {
     setOperators(accounts);
     setRows(operations);
     setSummary(day);
-  }, [db, currentStoreId]);
+    const settings = await getSettings(db);
+    setSavedSettings({ requireIdentity: settings.mobileMoneyRequireIdentity, lowCashThreshold: settings.mobileMoneyLowCashThreshold });
+    setCashStatus(session ? await getMobileMoneyCashStatus(db, session) : null);
+  }, [db, currentStoreId, session]);
   useEffect(() => { void refresh(); }, [refresh]);
 
   const usable = operators.filter((o) => o.isActive);
-  const selected = usable.find((o) => String(o.id) === operatorId) ?? usable[0];
+  const moneyAccounts = usable.filter((o) => o.kind !== "airtime");
+  const airtimeAccounts = usable.filter((o) => o.kind === "airtime");
+  // Les types proposés suivent les comptes existants : pas de dépôt sans compte d'argent, pas de vente sans compte crédit.
+  const formTypes: FormType[] = [...(moneyAccounts.length ? CLIENT_OPERATIONS : []), ...(airtimeAccounts.length ? (["airtime_sale"] as const) : [])];
+  const type: FormType = formTypes.includes(formType) ? formType : (formTypes[0] ?? "deposit");
+  const formAccounts = type === "airtime_sale" ? airtimeAccounts : moneyAccounts;
+  const selected = formAccounts.find((o) => String(o.id) === operatorId) ?? formAccounts[0];
+  const panelAccount = usable.find((o) => String(o.id) === panelOperatorId) ?? selected ?? usable[0];
+  const floatTypes: readonly FloatOperationType[] = panelAccount?.kind === "airtime" ? AIRTIME_FLOAT_OPERATIONS : FLOAT_OPERATIONS;
+  const activeFloatType = floatTypes.includes(floatType) ? floatType : floatTypes[0]!;
+  const airtimePurchase = panelAccount?.kind === "airtime";
+  const identityRequired = type === "withdrawal" && savedSettings.requireIdentity;
 
   const run = async (action: () => Promise<unknown>, done: () => void) => {
     setError(null);
@@ -117,6 +146,10 @@ export function MobileMoneyPage() {
     setAmount("");
     setNote("");
     setMethod("cash");
+    setCost("");
+    setKind("money");
+    setRequireIdentity(savedSettings.requireIdentity);
+    setLowCashThreshold(savedSettings.lowCashThreshold ? String(savedSettings.lowCashThreshold) : "");
   };
 
   if (!user || !currentStoreId) return null;
@@ -142,19 +175,35 @@ export function MobileMoneyPage() {
     if (!selected) return;
     void run(
       () =>
-        recordClientOperation(
-          db,
-          {
-            operatorId: selected.id,
-            type,
-            amount: Number(operation.amount),
-            fee: Number(operation.fee) || 0,
-            phone: operation.phone,
-            reference: operation.reference,
-            userId: user.id,
-          },
-          permissions,
-        ),
+        type === "airtime_sale"
+          ? recordAirtimeSale(
+              db,
+              {
+                operatorId: selected.id,
+                price: Number(operation.amount),
+                units: operation.units ? Number(operation.units) : undefined,
+                label: operation.label,
+                phone: operation.phone,
+                reference: operation.reference,
+                userId: user.id,
+              },
+              permissions,
+            )
+          : recordClientOperation(
+              db,
+              {
+                operatorId: selected.id,
+                type,
+                amount: Number(operation.amount),
+                fee: Number(operation.fee) || 0,
+                phone: operation.phone,
+                reference: operation.reference,
+                customerName: operation.customerName,
+                idDocument: operation.idDocument,
+                userId: user.id,
+              },
+              permissions,
+            ),
       () => setOperation(emptyOperation),
     );
   };
@@ -164,22 +213,50 @@ export function MobileMoneyPage() {
     const done = () => openPanel(null);
     if (panel === "operator") {
       void run(
-        () => saveMobileMoneyOperator(db, { operatorId: editing?.id, storeId: currentStoreId, name, lowBalanceThreshold: Number(threshold) || 0, isActive: active, userId: user.id }, permissions),
+        () => saveMobileMoneyOperator(db, { operatorId: editing?.id, storeId: currentStoreId, name, kind, lowBalanceThreshold: Number(threshold) || 0, isActive: active, userId: user.id }, permissions),
         done,
       );
-    } else if (panel === "float" && selected) {
-      void run(() => recordFloatOperation(db, { operatorId: selected.id, type: floatType, amount: Number(amount), method, note, userId: user.id }, permissions), done);
-    } else if (panel === "check" && selected) {
-      void run(() => recordBalanceCheck(db, { operatorId: selected.id, actualBalance: Number(amount), note, userId: user.id }, permissions), done);
+    } else if (panel === "float" && panelAccount) {
+      void run(
+        () =>
+          recordFloatOperation(
+            db,
+            {
+              operatorId: panelAccount.id,
+              type: activeFloatType,
+              amount: Number(amount),
+              cost: airtimePurchase && cost !== "" ? Number(cost) : undefined,
+              method,
+              note,
+              userId: user.id,
+            },
+            permissions,
+          ),
+        done,
+      );
+    } else if (panel === "check" && panelAccount) {
+      void run(() => recordBalanceCheck(db, { operatorId: panelAccount.id, actualBalance: Number(amount), note, userId: user.id }, permissions), done);
+    } else if (panel === "settings") {
+      void run(
+        () => saveMobileMoneySettings(db, { requireIdentity, lowCashThreshold: Number(lowCashThreshold) || 0, userId: user.id }, permissions),
+        done,
+      );
     }
   };
 
-  const operatorSelect = (
+  const accountSelect = (accounts: MobileMoneyOperatorWithBalance[], value: MobileMoneyOperatorWithBalance | undefined, set: (v: string) => void) => (
     <label style={fieldStyle}>
       {t("mobileMoney.operator")}
-      <select style={control} value={selected ? String(selected.id) : ""} onChange={(e) => setOperatorId(e.target.value)}>
-        {usable.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+      <select style={control} value={value ? String(value.id) : ""} onChange={(e) => set(e.target.value)}>
+        {accounts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
       </select>
+    </label>
+  );
+
+  const textField = (label: string, key: keyof typeof emptyOperation, extra: { type?: string; required?: boolean; maxLength?: number } = {}) => (
+    <label style={fieldStyle}>
+      {label}
+      <input style={control} {...extra} value={operation[key]} onChange={(e) => setOperation((s) => ({ ...s, [key]: e.target.value }))} />
     </label>
   );
 
@@ -203,6 +280,7 @@ export function MobileMoneyPage() {
         {operators.map((o) => (
           <div key={o.id} style={{ ...panelStyle, flex: "1 1 180px", opacity: o.isActive ? 1 : 0.6 }}>
             <span style={{ color: "var(--color-text-muted)" }}>{o.name}{!o.isActive && ` (${t("mobileMoney.inactive")})`}</span>
+            {o.kind === "airtime" && <small style={{ color: "var(--color-text-muted)" }}>{t("mobileMoney.kindAirtime")}</small>}
             <strong style={{ fontSize: 22 }}>{formatMoney(o.balance)}</strong>
             {o.low && <span style={badgeStyle("warning")}>{t("mobileMoney.low")}</span>}
             {!relay && supervisor && (
@@ -221,31 +299,46 @@ export function MobileMoneyPage() {
           })}
         </p>
       )}
+      {summary && !relay && (summary.airtimeSales > 0 || airtimeAccounts.length > 0) && (
+        <p style={{ margin: 0 }}>{t("mobileMoney.todayAirtime", { sales: formatMoney(summary.airtimeSales), margin: formatMoney(summary.airtimeMargin) })}</p>
+      )}
+      {!relay && cashStatus?.low && <p role="status" style={{ margin: 0 }}><span style={badgeStyle("warning")}>{t("mobileMoney.lowCash", { amount: formatMoney(cashStatus.cash) })}</span></p>}
 
       {!relay && selected && (
         <form style={panelStyle} onSubmit={submitOperation}>
           <strong>{t("mobileMoney.newOperation")}</strong>
           <div role="group" style={rowStyle}>
-            {CLIENT_OPERATIONS.map((value) => (
-              <button key={value} type="button" aria-pressed={type === value} style={type === value ? primaryButtonStyle : secondaryButton} onClick={() => setType(value)}>
+            {formTypes.map((value) => (
+              <button key={value} type="button" aria-pressed={type === value} style={type === value ? primaryButtonStyle : secondaryButton} onClick={() => setFormType(value)}>
                 {t(`mobileMoney.types.${value}`)}
               </button>
             ))}
           </div>
           <div style={rowStyle}>
-            {operatorSelect}
-            {amountField(t("mobileMoney.amount"), operation.amount, (v) => setOperation((s) => ({ ...s, amount: v })))}
-            {amountField(t("mobileMoney.fee"), operation.fee, (v) => setOperation((s) => ({ ...s, fee: v })), false)}
+            {accountSelect(formAccounts, selected, setOperatorId)}
+            {type === "airtime_sale" ? (
+              <>
+                {amountField(t("mobileMoney.pricePaid"), operation.amount, (v) => setOperation((s) => ({ ...s, amount: v })))}
+                {amountField(t("mobileMoney.units"), operation.units, (v) => setOperation((s) => ({ ...s, units: v })), false)}
+              </>
+            ) : (
+              <>
+                {amountField(t("mobileMoney.amount"), operation.amount, (v) => setOperation((s) => ({ ...s, amount: v })))}
+                {amountField(t("mobileMoney.fee"), operation.fee, (v) => setOperation((s) => ({ ...s, fee: v })), false)}
+              </>
+            )}
           </div>
+          {type !== "airtime_sale" && (
+            <div style={rowStyle}>
+              {textField(t("mobileMoney.customerName"), "customerName", { required: identityRequired, maxLength: 80 })}
+              {textField(t("mobileMoney.idDocument"), "idDocument", { required: identityRequired, maxLength: 60 })}
+            </div>
+          )}
+          {identityRequired && <small>{t("mobileMoney.requiredHint")}</small>}
           <div style={rowStyle}>
-            <label style={fieldStyle}>
-              {t("mobileMoney.phone")}
-              <input style={control} type="tel" value={operation.phone} onChange={(e) => setOperation((s) => ({ ...s, phone: e.target.value }))} />
-            </label>
-            <label style={fieldStyle}>
-              {t("mobileMoney.reference")}
-              <input style={control} value={operation.reference} onChange={(e) => setOperation((s) => ({ ...s, reference: e.target.value }))} />
-            </label>
+            {textField(t("mobileMoney.phone"), "phone", { type: "tel" })}
+            {type === "airtime_sale" && textField(t("mobileMoney.bundle"), "label")}
+            {textField(t("mobileMoney.reference"), "reference")}
           </div>
           <div><button type="submit" style={primaryButtonStyle} disabled={busy}>{t("mobileMoney.save")}</button></div>
         </form>
@@ -256,7 +349,8 @@ export function MobileMoneyPage() {
           {supervisor && (
             <>
               <button type="button" style={secondaryButton} onClick={() => openPanel("operator")}>{t("mobileMoney.addOperator")}</button>
-              {selected && (
+              <button type="button" style={secondaryButton} onClick={() => openPanel("settings")}>{t("mobileMoney.settings")}</button>
+              {usable.length > 0 && (
                 <>
                   <button type="button" style={secondaryButton} onClick={() => openPanel("float")}>{t("mobileMoney.floatOperation")}</button>
                   <button type="button" style={secondaryButton} onClick={() => openPanel("check")}>{t("mobileMoney.check")}</button>
@@ -278,6 +372,15 @@ export function MobileMoneyPage() {
                   {t("mobileMoney.operatorName")}
                   <input style={control} value={name} onChange={(e) => setName(e.target.value)} required />
                 </label>
+                {!editing && (
+                  <label style={fieldStyle}>
+                    {t("mobileMoney.accountKind")}
+                    <select style={control} value={kind} onChange={(e) => setKind(e.target.value as AccountKind)}>
+                      <option value="money">{t("mobileMoney.kindMoney")}</option>
+                      <option value="airtime">{t("mobileMoney.kindAirtime")}</option>
+                    </select>
+                  </label>
+                )}
                 {amountField(t("mobileMoney.threshold"), threshold, setThreshold, false)}
               </div>
               <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -286,19 +389,20 @@ export function MobileMoneyPage() {
               </label>
             </>
           )}
-          {panel === "float" && (
+          {panel === "float" && panelAccount && (
             <>
               <strong>{t("mobileMoney.floatOperation")}</strong>
               <div style={rowStyle}>
-                {operatorSelect}
+                {accountSelect(usable, panelAccount, setPanelOperatorId)}
                 <label style={fieldStyle}>
                   {t("mobileMoney.floatOperation")}
-                  <select style={control} value={floatType} onChange={(e) => setFloatType(e.target.value as FloatOperationType)}>
-                    {FLOAT_OPERATIONS.map((value) => <option key={value} value={value}>{t(`mobileMoney.types.${value}`)}</option>)}
+                  <select style={control} value={activeFloatType} onChange={(e) => setFloatType(e.target.value as FloatOperationType)}>
+                    {floatTypes.map((value) => <option key={value} value={value}>{t(`mobileMoney.types.${value}`)}</option>)}
                   </select>
                 </label>
                 {amountField(t("mobileMoney.amount"), amount, setAmount)}
-                {(floatType === "supply" || floatType === "cashout") && (
+                {airtimePurchase && amountField(t("mobileMoney.costPaid"), cost, setCost)}
+                {(activeFloatType === "supply" || activeFloatType === "cashout") && (
                   <label style={fieldStyle}>
                     {t("mobileMoney.method")}
                     <select style={control} value={method} onChange={(e) => setMethod(e.target.value as MobileMoneyMethod)}>
@@ -314,19 +418,29 @@ export function MobileMoneyPage() {
               </label>
             </>
           )}
-          {panel === "check" && selected && (
+          {panel === "check" && panelAccount && (
             <>
               <strong>{t("mobileMoney.check")}</strong>
               <div style={rowStyle}>
-                {operatorSelect}
+                {accountSelect(usable, panelAccount, setPanelOperatorId)}
                 {amountField(t("mobileMoney.actualBalance"), amount, setAmount)}
               </div>
-              <span>{t("mobileMoney.expected", { amount: formatMoney(selected.balance) })}</span>
-              {amount !== "" && <strong>{t("mobileMoney.difference", { amount: formatMoney(Number(amount) - selected.balance) })}</strong>}
+              <span>{t("mobileMoney.expected", { amount: formatMoney(panelAccount.balance) })}</span>
+              {amount !== "" && <strong>{t("mobileMoney.difference", { amount: formatMoney(Number(amount) - panelAccount.balance) })}</strong>}
               <label style={fieldStyle}>
                 {t("mobileMoney.note")}
                 <input style={control} value={note} onChange={(e) => setNote(e.target.value)} />
               </label>
+            </>
+          )}
+          {panel === "settings" && (
+            <>
+              <strong>{t("mobileMoney.settings")}</strong>
+              <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input type="checkbox" checked={requireIdentity} onChange={(e) => setRequireIdentity(e.target.checked)} />
+                {t("mobileMoney.requireIdentity")}
+              </label>
+              <div style={rowStyle}>{amountField(t("mobileMoney.lowCashThreshold"), lowCashThreshold, setLowCashThreshold, false)}</div>
             </>
           )}
           <div style={rowStyle}>
@@ -355,12 +469,14 @@ export function MobileMoneyPage() {
             <span>
               {formatDateTime(r.createdAt)} · <strong>{t(`mobileMoney.types.${r.type}`)}</strong> · {r.operatorName}
               {r.phone ? ` · ${r.phone}` : ""}{r.reference ? ` · ${r.reference}` : ""}
+              {r.customerName ? ` · ${r.customerName}` : ""}{r.idDocument && supervisor ? ` · ${r.idDocument}` : ""}
             </span>
             <strong style={{ textDecoration: r.cancelledAt ? "line-through" : undefined }}>
               {formatMoney(r.type === "count" ? r.floatDelta : r.amount)}{r.fee ? ` + ${formatMoney(r.fee)}` : ""}
             </strong>
           </div>
           {r.note && <small>{r.note}</small>}
+          {r.type === "airtime_sale" && supervisor && <small>{t("mobileMoney.saleMargin", { amount: formatMoney(r.amount + r.valueDelta) })}</small>}
           {r.cancelledAt && <span style={badgeStyle("warning")}>{t("mobileMoney.cancelledBadge", { reason: r.cancelReason })}</span>}
           {!r.cancelledAt && supervisor && !relay && cancelling !== r.id && (
             <div><button type="button" style={secondaryButton} onClick={() => { setCancelling(r.id); setReason(""); setError(null); }}>{t("mobileMoney.cancelOperation")}</button></div>

@@ -2606,6 +2606,19 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
+    // Mobile Money : identité du client, crédit téléphonique et forfaits (au coût), alerte de caisse basse.
+    id: 119,
+    statements: [
+      "ALTER TABLE mobile_money_operators ADD COLUMN kind TEXT NOT NULL DEFAULT 'money'",
+      "ALTER TABLE mobile_money_operations ADD COLUMN value_delta REAL NOT NULL DEFAULT 0",
+      "UPDATE mobile_money_operations SET value_delta = float_delta",
+      "ALTER TABLE mobile_money_operations ADD COLUMN customer_name TEXT",
+      "ALTER TABLE mobile_money_operations ADD COLUMN id_document TEXT",
+      "ALTER TABLE business_settings ADD COLUMN mobile_money_require_identity INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE business_settings ADD COLUMN mobile_money_low_cash_threshold REAL NOT NULL DEFAULT 0",
+    ],
+  },
+  {
     // Gaz, livraisons : acompte à la commande. Numéro au-delà de ceux des branches des autres métiers.
     id: 140,
     statements: [

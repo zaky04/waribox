@@ -8,7 +8,7 @@ import { localDateTime } from "../../services/AccountantExportService";
 import { registerAccountantSection } from "../../services/accountantExtensions";
 import { registerBalanceAsset, registerOtherIncome } from "../../services/balanceExtensions";
 import { registerMiscEntries, registerTreasuryEntries, type JournalAccount } from "../../services/journalExtensions";
-import { CASH_SIGN, type MobileMoneyOperationType } from "./operations";
+import { AIRTIME_SALE, CASH_SIGN, cashMovement, type AccountKind, type MobileMoneyOperationType } from "./operations";
 
 // Tout ce que le Mobile Money déclare au cœur (voir MobileMoneyService).
 
@@ -23,6 +23,7 @@ registerPaymentKind({ referenceType: MOBILE_MONEY_OUT, drawer: -1, cashFlow: "ou
 interface Event {
   operation: typeof schema.mobileMoneyOperations.$inferSelect;
   operator: string;
+  kind: AccountKind;
   at: string;
   /** -1 pour l'annulation, qui refait le mouvement à l'envers à sa propre date. */
   sign: 1 | -1;
@@ -41,13 +42,14 @@ async function events(db: Database, utcFrom: string, utcTo: string, storeId?: nu
       ),
     )
     .orderBy(asc(table.id));
-  const names = new Map((await db.select().from(schema.mobileMoneyOperators)).map((o) => [o.id, o.name] as const));
+  const accounts = new Map((await db.select().from(schema.mobileMoneyOperators)).map((o) => [o.id, o] as const));
   const inPeriod = (at: string | null): at is string => at != null && at >= utcFrom && at <= utcTo;
   const result: Event[] = [];
   for (const operation of rows) {
-    const operator = names.get(operation.operatorId) ?? "";
-    if (inPeriod(operation.createdAt)) result.push({ operation, operator, at: operation.createdAt, sign: 1 });
-    if (inPeriod(operation.cancelledAt)) result.push({ operation, operator, at: operation.cancelledAt, sign: -1 });
+    const account = accounts.get(operation.operatorId);
+    const base = { operation, operator: account?.name ?? "", kind: (account?.kind ?? "money") as AccountKind };
+    if (inPeriod(operation.createdAt)) result.push({ ...base, at: operation.createdAt, sign: 1 });
+    if (inPeriod(operation.cancelledAt)) result.push({ ...base, at: operation.cancelledAt, sign: -1 });
   }
   return result;
 }
@@ -62,14 +64,28 @@ const commissionAccount = (): JournalAccount => ({ code: "7072", label: t("mobil
 const lossAccount = (): JournalAccount => ({ code: "658", label: t("mobileMoney.accounts.shortfall") });
 const gainAccount = (): JournalAccount => ({ code: "758", label: t("mobileMoney.accounts.surplus") });
 const openingAccount = (): JournalAccount => ({ code: "471", label: t("mobileMoney.accounts.opening") });
+const airtimeAccount = (): JournalAccount => ({ code: "3112", label: t("mobileMoney.accounts.airtime") });
+const marginAccount = (): JournalAccount => ({ code: "7073", label: t("mobileMoney.accounts.airtimeMargin") });
+/** Marge d'une vente de crédit : prix encaissé moins le coût du crédit sorti. */
+const airtimeMargin = (e: Event) => (e.operation.type === AIRTIME_SALE ? e.operation.amount + e.operation.valueDelta : 0);
 
 // Journal de trésorerie : espèces (ou banque) contre le solde électronique ; les frais sont un produit.
 registerTreasuryEntries(MOBILE_MONEY_MODULE_ID, async ({ db, utcFrom, utcTo, storeId }) =>
   (await events(db, utcFrom, utcTo, storeId)).flatMap((e) => {
-    const cash = CASH_SIGN[e.operation.type as MobileMoneyOperationType] * e.operation.amount * e.sign;
+    const cash = cashMovement(e.operation) * e.sign;
     const base = { at: e.at, piece: piece(e), label: label(e) };
+    // Vente de crédit : le coût sort du compte de crédit, le reste est la marge.
+    const lines =
+      e.operation.type === AIRTIME_SALE
+        ? [
+            { ...base, method: e.operation.method, amount: -e.operation.valueDelta * e.sign, counterpart: airtimeAccount() },
+            { ...base, method: e.operation.method, amount: roundMoney(airtimeMargin(e) * e.sign), counterpart: marginAccount() },
+          ].filter((l) => l.amount !== 0)
+        : cash !== 0
+          ? [{ ...base, method: e.operation.method, amount: cash, counterpart: e.kind === "airtime" ? airtimeAccount() : ("mobileMoney" as const) }]
+          : [];
     return [
-      ...(cash !== 0 ? [{ ...base, method: e.operation.method, amount: cash, counterpart: "mobileMoney" as const }] : []),
+      ...lines,
       ...(e.operation.fee ? [{ ...base, method: "cash", amount: e.operation.fee * e.sign, counterpart: commissionAccount() }] : []),
     ];
   }),
@@ -78,11 +94,11 @@ registerTreasuryEntries(MOBILE_MONEY_MODULE_ID, async ({ db, utcFrom, utcTo, sto
 // Opérations diverses : ce qui change le solde électronique sans argent en caisse.
 registerMiscEntries(MOBILE_MONEY_MODULE_ID, async ({ db, utcFrom, utcTo, storeId }) =>
   (await events(db, utcFrom, utcTo, storeId)).flatMap((e) => {
-    const { type, floatDelta } = e.operation;
-    const delta = floatDelta * e.sign;
+    const { type, valueDelta } = e.operation;
+    const delta = valueDelta * e.sign;
     if (CASH_SIGN[type as MobileMoneyOperationType] !== 0 || delta === 0) return [];
-    const other = type === "commission" ? commissionAccount() : type === "opening" ? openingAccount() : floatDelta > 0 ? gainAccount() : lossAccount();
-    const electronic = "mobileMoney" as const;
+    const other = type === "commission" ? commissionAccount() : type === "opening" ? openingAccount() : valueDelta > 0 ? gainAccount() : lossAccount();
+    const electronic = e.kind === "airtime" ? airtimeAccount() : ("mobileMoney" as const);
     return [{ at: e.at, piece: piece(e), label: label(e), debit: delta > 0 ? electronic : other, credit: delta > 0 ? other : electronic, amount: Math.abs(delta) }];
   }),
 );
@@ -94,20 +110,27 @@ registerOtherIncome(MOBILE_MONEY_MODULE_ID, async ({ db, utcFrom, utcTo }) => {
   return [
     { label: t("mobileMoney.income.fees"), amount: total((e) => e.operation.fee) },
     { label: t("mobileMoney.income.commissions"), amount: total((e) => (e.operation.type === "commission" ? e.operation.amount : 0)) },
-    { label: t("mobileMoney.income.differences"), amount: total((e) => (e.operation.type === "count" ? e.operation.floatDelta : 0)) },
+    { label: t("mobileMoney.income.differences"), amount: total((e) => (e.operation.type === "count" ? e.operation.valueDelta : 0)) },
+    { label: t("mobileMoney.income.airtimeMargin"), amount: total(airtimeMargin) },
   ].filter((line) => line.amount !== 0);
 });
 
-// Au bilan, le solde électronique est un avoir de l'agent, à la date demandée.
-registerBalanceAsset(MOBILE_MONEY_MODULE_ID, async ({ db, utcTo }) => {
-  const table = schema.mobileMoneyOperations;
-  const rows = await db
-    .select({ delta: table.floatDelta })
-    .from(table)
-    .where(and(lte(table.createdAt, utcTo), or(isNull(table.cancelledAt), gt(table.cancelledAt, utcTo))));
-  const amount = roundMoney(rows.reduce((sum, r) => sum + r.delta, 0));
-  return amount === 0 ? null : { label: t("mobileMoney.balanceAsset"), amount };
-});
+// Au bilan, le solde électronique et le crédit (à son coût) sont des avoirs de l'agent, à la date demandée.
+function registerAccountAsset(id: string, kind: AccountKind, labelKey: string) {
+  registerBalanceAsset(id, async ({ db, utcTo }) => {
+    const table = schema.mobileMoneyOperations;
+    const accounts = schema.mobileMoneyOperators;
+    const rows = await db
+      .select({ delta: table.valueDelta })
+      .from(table)
+      .innerJoin(accounts, eq(accounts.id, table.operatorId))
+      .where(and(eq(accounts.kind, kind), lte(table.createdAt, utcTo), or(isNull(table.cancelledAt), gt(table.cancelledAt, utcTo))));
+    const amount = roundMoney(rows.reduce((sum, r) => sum + r.delta, 0));
+    return amount === 0 ? null : { label: t(labelKey), amount };
+  });
+}
+registerAccountAsset(MOBILE_MONEY_MODULE_ID, "money", "mobileMoney.balanceAsset");
+registerAccountAsset("mobile_money_airtime", "airtime", "mobileMoney.airtimeAsset");
 
 registerAccountantSection(MOBILE_MONEY_MODULE_ID, async ({ db, utcFrom, utcTo, storeId }) => {
   const list = await events(db, utcFrom, utcTo, storeId);
@@ -120,6 +143,8 @@ registerAccountantSection(MOBILE_MONEY_MODULE_ID, async ({ db, utcFrom, utcTo, s
       { label: t("mobileMoney.export.deposits"), amount: total("deposit") },
       { label: t("mobileMoney.export.withdrawals"), amount: total("withdrawal") },
       { label: t("mobileMoney.income.commissions"), amount: total("commission") },
+      { label: t("mobileMoney.export.airtimeSales"), amount: total(AIRTIME_SALE) },
+      { label: t("mobileMoney.income.airtimeMargin"), amount: roundMoney(list.reduce((sum, e) => sum + airtimeMargin(e) * e.sign, 0)) },
     ],
     sheets: [
       {

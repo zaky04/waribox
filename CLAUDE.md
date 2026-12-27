@@ -774,8 +774,19 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   l'actif du bilan. Journaux : contrepartie au compte Mobile Money des réglages SYSCOHADA, commissions 7072, écarts 658/758,
   solde de départ 471 (**comptes non validés par un comptable**). Annuler = motif, rien n'est supprimé, mouvements inverses
   datés du jour dans la caisse de qui annule. Droits `manage_mobile_money` (dépôt, retrait) et `supervise_mobile_money`
-  (tout le reste). La page exige une caisse ouverte. Limites : Maître seulement (tables hors instantané), aucun barème de
-  commission calculé, les ventes payées « mobile money » n'entrent pas dans le solde de l'agent, pas de ticket.
+  (tout le reste). La page exige une caisse ouverte.
+  **Identité** (migration 119) : `customer_name` / `id_document` facultatifs ; `mobile_money_require_identity` les exige au
+  **retrait**. La pièce ne va **ni à l'audit, ni sur un ticket, ni dans un export**. Aucun seuil légal codé.
+  **Crédit et forfaits** (compte `kind = airtime`) : solde en valeur faciale, `value_delta` = valeur au coût (égal à
+  `float_delta` pour l'argent). Achat au prix payé (`cost`), vente en espèces (`recordAirtimeSale`, prix et crédit sorti
+  distincts pour un forfait), coût moyen pondéré figé à la vente ; seule la **marge** est un « Autre revenu » (le prix n'est
+  pas du chiffre d'affaires). Actif au bilan au coût, comptes 3112 / 7073 (non validés). Un achat ou solde de départ de crédit
+  ne s'annule plus après une vente ou un contrôle. Tout mouvement d'argent passe par `cashMovement` (`operations.ts`).
+  **Alertes** (`MobileMoneyAlerts.ts`, appelé par `useAlertDispatcher`, Maître ou Solo) : solde sous le seuil du compte, et
+  caisse ouverte sous `mobile_money_low_cash_threshold` (hors activité `mobile_money` : seulement la caisse de qui a saisi
+  une opération) ; une alerte par passage (`__alert_state`, préfixe `mm:`).
+  Limites : Maître seulement (tables hors instantané), aucun barème de commission calculé, les ventes payées « mobile money »
+  n'entrent pas dans le solde de l'agent, pas de ticket ni de catalogue de forfaits.
 - **Grossiste / demi-gros** ([modules/grossiste](packages/core/src/modules/grossiste), activité `grossiste`, onglets Encours
   clients / Commandes / Tournées / Commerciaux, migrations 81 et 88). **Crédit** : le plafond reste celui du cœur ; une créance
   échue (date de la créance + délai du client, sinon réglage, 30 j) fait tomber le droit à zéro, donc **accord d'un
