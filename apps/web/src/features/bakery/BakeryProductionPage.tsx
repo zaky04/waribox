@@ -1,9 +1,10 @@
-import { cancelProduction, completeProduction, getSuggestedPlan, listProductions, listRecipes, planProduction, type ProductionView, type RecipeView, type SuggestedPlanRow } from "@gestion-boutique/core";
+import { ExpiredIngredientsError, cancelDoneProduction, cancelProduction, completeProduction, getSuggestedPlan, listProductions, listRecipes, planProduction, type ProductionView, type RecipeView, type SuggestedPlanRow } from "@gestion-boutique/core";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDatabase } from "../../app/DatabaseProvider";
 import { badgeStyle, cardStyle, inputStyle, pageStyle, primaryButtonStyle } from "../../components/sharedStyles";
 import { formatMoney } from "../../lib/format";
+import { useApproval } from "../approval/ApprovalProvider";
 import { useAuth } from "../auth/useAuth";
 import { unitLabel } from "../../lib/unitLabel";
 
@@ -23,6 +24,11 @@ export function BakeryProductionPage() {
   const [productions, setProductions] = useState<ProductionView[]>([]);
   const [suggestions, setSuggestions] = useState<SuggestedPlanRow[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const approval = useApproval();
+  // Fournée bloquée faute d'ingrédients frais : ce qui manque, à compléter avec du périmé sur accord.
+  const [expired, setExpired] = useState<{ id: number; message: string } | null>(null);
+  const [undo, setUndo] = useState<{ id: number; replan: boolean } | null>(null);
+  const [reason, setReason] = useState("");
   const [recipeId, setRecipeId] = useState("");
   const [batches, setBatches] = useState("1");
   const [plannedFor, setPlannedFor] = useState(today());
@@ -51,6 +57,22 @@ export function BakeryProductionPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
+  };
+
+  const complete = (p: ProductionView, useExpired: boolean) => run(async () => {
+    setExpired(null);
+    const input = { productionId: p.id, producedQuantity: Number(produced[p.id] ?? p.plannedQuantity), userId: user?.id, useExpired };
+    try {
+      await approval.run((granted) => completeProduction(db, { ...input, approval: granted }, permissions));
+    } catch (err) {
+      if (!(err instanceof ExpiredIngredientsError)) throw err;
+      setExpired({ id: p.id, message: err.message });
+    }
+  });
+  const openUndo = (id: number, replan: boolean) => {
+    setError(null);
+    setReason("");
+    setUndo({ id, replan });
   };
 
   const selected = recipes.find((r) => String(r.id) === recipeId);
@@ -199,13 +221,22 @@ export function BakeryProductionPage() {
               value={produced[p.id] ?? String(p.plannedQuantity)}
               onChange={(e) => setProduced((m) => ({ ...m, [p.id]: e.target.value }))}
             />
-            <button type="button" style={primaryButtonStyle} onClick={() => void run(() => completeProduction(db, { productionId: p.id, producedQuantity: Number(produced[p.id] ?? p.plannedQuantity), userId: user?.id }, permissions))}>
+            <button type="button" style={primaryButtonStyle} onClick={() => void complete(p, false)}>
               {t("bakery.production.complete")}
             </button>
             <button type="button" style={secondaryButton} onClick={() => void run(() => cancelProduction(db, p.id, user?.id, permissions))}>
               {t("bakery.production.cancel")}
             </button>
           </div>
+          {expired?.id === p.id && (
+            <div role="alert" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <span style={{ color: "var(--color-danger, #b00020)" }}>{expired.message}</span>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button type="button" style={secondaryButton} onClick={() => void complete(p, true)}>{t("bakery.production.useExpired")}</button>
+                <button type="button" style={secondaryButton} onClick={() => setExpired(null)}>{t("bakery.common.cancel")}</button>
+              </div>
+            </div>
+          )}
         </div>
       ))}
 
@@ -213,7 +244,8 @@ export function BakeryProductionPage() {
         <>
           <h3 style={{ marginTop: 24 }}>{t("bakery.production.history")}</h3>
           {history.map((p) => (
-            <div key={p.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", padding: "8px 0", borderBottom: "1px solid var(--color-border)" }}>
+            <div key={p.id}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", padding: "8px 0", borderBottom: "1px solid var(--color-border)" }}>
               <span style={{ paddingLeft: p.parentProductionId != null ? 16 : 0 }}>
                 {p.parentProductionId != null && "↳ "}
                 {p.recipeName}{p.sizeName ? ` — ${p.sizeName}` : ""} × {p.batches} <span style={statusBadge(p.status)}>{t(`bakery.production.${p.status}`)}</span>
@@ -225,7 +257,35 @@ export function BakeryProductionPage() {
                 {p.status === "done" && p.producedQuantity != null
                   ? `${t("bakery.production.obtained", { count: p.producedQuantity })} · ${t("bakery.production.cost", { cost: formatMoney(p.ingredientCost ?? 0), unit: formatMoney(p.unitCost ?? 0) })}`
                   : p.plannedFor}
+                {p.cancelReason && ` · ${p.cancelReason}`}
               </span>
+              {p.status === "done" && undo?.id !== p.id && (
+                <span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap" }}>
+                  <button type="button" style={secondaryButton} onClick={() => openUndo(p.id, true)}>{t("bakery.production.fixDone")}</button>
+                  <button type="button" style={secondaryButton} onClick={() => openUndo(p.id, false)}>{t("bakery.production.cancelDone")}</button>
+                </span>
+              )}
+            </div>
+            {undo?.id === p.id && (
+              <form
+                style={{ ...cardStyle, alignItems: "stretch", gap: 8, marginTop: 8 }}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void run(async () => {
+                    await approval.run((granted) => cancelDoneProduction(db, { productionId: p.id, reason, replan: undo.replan, userId: user?.id, approval: granted }, permissions));
+                    setUndo(null);
+                  });
+                }}
+              >
+                <small>{t(undo.replan ? "bakery.production.fixHint" : "bakery.production.cancelDoneHint")}</small>
+                <input style={{ ...inputStyle, marginTop: 0 }} aria-label={t("bakery.production.cancelReason")} placeholder={t("bakery.production.cancelReason")} value={reason} onChange={(e) => setReason(e.target.value)} required />
+                {error && <span role="alert" style={{ color: "var(--color-danger, #b00020)" }}>{error}</span>}
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button type="submit" style={primaryButtonStyle}>{t("bakery.production.confirmCancel")}</button>
+                  <button type="button" style={secondaryButton} onClick={() => { setError(null); setUndo(null); }}>{t("bakery.common.close")}</button>
+                </div>
+              </form>
+            )}
             </div>
           ))}
         </>

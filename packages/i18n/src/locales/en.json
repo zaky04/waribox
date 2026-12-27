@@ -1031,7 +1031,11 @@
       "restaurant_dish_available": "Dish available again",
       "restaurant_dish_unavailable": "Dish marked unavailable",
       "restaurant_expired_ingredient": "Expired ingredient used",
-      "set_restaurant_dish_options": "Sides of a dish saved"
+      "set_restaurant_dish_options": "Sides of a dish saved",
+      "add_bakery_order_deposit": "Deposit added to an order",
+      "cancel_done_bakery_production": "Completed batch cancelled",
+      "save_bakery_reseller": "Reseller saved",
+      "set_bakery_reseller_active": "Reseller enabled / disabled"
     },
     "sales": {
       "searchPlaceholder": "Sale number...",
@@ -1374,7 +1378,9 @@
       "pointsReversed": "Points taken back",
       "dishVariantId": "Dish",
       "serverId": "Server",
-      "table": "Table"
+      "table": "Table",
+      "expiredIngredients": "Expired ingredients used",
+      "discountPercent": "Commission (%)"
     },
     "detailValues": {
       "yes": "Yes",
@@ -5045,7 +5051,8 @@
       "recipes": "Recipes",
       "production": "Production",
       "endOfDay": "End of day",
-      "orders": "Special orders"
+      "orders": "Special orders",
+      "resellers": "Resellers"
     },
     "common": {
       "save": "Save",
@@ -5073,7 +5080,12 @@
       "cycle": "Recipe loop: a product cannot depend on itself, even through a sub-recipe.",
       "duplicateSize": "Each size must be a different product from the main one.",
       "sizeIntermediate": "An intermediate product has no sizes.",
-      "sizeNotFound": "This size does not belong to the recipe."
+      "sizeNotFound": "This size does not belong to the recipe.",
+      "reasonRequired": "Enter the reason for the cancellation.",
+      "expired": "Not enough fresh ingredients. Expired stock needed: {{lines}}.",
+      "expiredLine": "{{name}}: {{quantity}}",
+      "productionNotDone": "This batch is not marked as done.",
+      "outputUsed": "Cannot cancel: part of this product has already been sold, thrown away, moved or used."
     },
     "recipes": {
       "title": "Recipes",
@@ -5146,7 +5158,14 @@
       "size": "Size to make",
       "useSeasons": "Take holidays into account",
       "suggestUnsold": "Usual unsold: {{quantity}} per day.",
-      "suggestUnsoldDown": "Usual unsold: {{quantity}} per day. Rounded down to the half batch below."
+      "suggestUnsoldDown": "Usual unsold: {{quantity}} per day. Rounded down to the half batch below.",
+      "useExpired": "Use expired stock (manager approval)",
+      "fixDone": "Correct",
+      "cancelDone": "Cancel this batch",
+      "fixHint": "The batch is cancelled and planned again: confirm it again with the right quantity.",
+      "cancelDoneHint": "Ingredients return to the storeroom and the finished product leaves stock. Not possible if it was already sold or thrown away.",
+      "cancelReason": "Reason (required)",
+      "confirmCancel": "Confirm cancellation"
     },
     "endOfDay": {
       "title": "End of day",
@@ -5244,6 +5263,67 @@
         "customerRequired": "Enter the customer.",
         "priceBelowDeposit": "The price cannot go below the deposit already paid.",
         "depositChoiceRequired": "Choose: give the deposit back or keep it."
+      },
+      "ingredients": "Ingredients used",
+      "ingredientsHint": "Taken out of stock at handover; their cost counts in the margin.",
+      "fromRecipe": "Copy ingredients from a recipe…",
+      "noIngredients": "No ingredients entered: the cost of this order is unknown.",
+      "priceHint": "Lowering the price needs a manager's approval.",
+      "addDeposit": "Add a deposit",
+      "depositAmount": "Amount",
+      "addDepositConfirm": "Take the deposit",
+      "reason": "Cancellation reason (required)"
+    },
+    "resellers": {
+      "title": "Resellers and drop-off points",
+      "hint": "Deliver on credit at the reseller price, take unsold items back (the debt goes down), collect when they pay.",
+      "relay": "Resellers are managed on the main device.",
+      "add": "New reseller",
+      "edit": "Edit",
+      "empty": "No resellers yet.",
+      "customer": "Customer",
+      "newCustomer": "New customer…",
+      "name": "Name",
+      "phone": "Phone",
+      "discount": "Commission (% off the public price)",
+      "discountShort": "commission {{percent}}%",
+      "prices": "Agreed prices (empty = public price minus commission)",
+      "priceLine": "{{name}} (public {{price}})",
+      "noProducts": "No active recipe: first create the products to deliver in Recipes.",
+      "due": "Owes {{amount}}",
+      "nothingDue": "Nothing owed",
+      "deliver": "Deliver",
+      "deliverLine": "{{name}} at {{price}}",
+      "total": "Delivery total: {{amount}}",
+      "paidNow": "Paid now (empty = all on credit)",
+      "method": "Payment method",
+      "deliverConfirm": "Save delivery",
+      "delivered": "Delivery {{number}} saved.",
+      "collect": "Collect payment",
+      "amount": "Amount received",
+      "collectConfirm": "Save payment",
+      "history": "Deliveries and unsold",
+      "noDelivery": "No deliveries.",
+      "lineSummary": "{{name}}: {{quantity}} at {{price}} · returned {{returned}}",
+      "returnQty": "Unsold returned",
+      "returnConfirm": "Take back unsold",
+      "returned": "Unsold items taken back. They return to stock: remove them in End of day if they can no longer be sold.",
+      "returnHint": "The debt goes down first. Money is only given back if the delivery was already paid.",
+      "returnReason": "Unsold items taken back from reseller",
+      "owes": "still owed {{amount}}",
+      "disable": "Disable",
+      "enable": "Enable",
+      "inactive": "disabled",
+      "save": "Save",
+      "errors": {
+        "notFound": "Reseller not found.",
+        "discountInvalid": "The commission must be between 0 and 99%.",
+        "customerRequired": "Enter the customer.",
+        "exists": "This customer is already a reseller.",
+        "inactive": "This reseller is disabled.",
+        "linesRequired": "Enter at least one quantity.",
+        "deliveryNotFound": "Delivery not found.",
+        "tooMuch": "The amount is more than what is owed."
       }
     }
   },

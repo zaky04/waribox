@@ -347,9 +347,9 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   or un ticket se corrige et s'annule ; le moment de certification reste à décider. Limites : corriger le prix d'une ligne
   ne recalcule pas les points ; une ligne libre sous un autre nom n'a pas de prix de référence.
 - **Boulangerie** ([BakeryService.ts](packages/core/src/modules/bakery/BakeryService.ts), onglets Commandes spéciales / Recettes /
-  Production / Fin de journée) : une **recette** = un produit fini (variante) + ingrédients PAR FOURNÉE + pièces par fournée + jours de vente.
+  Revendeurs / Production / Fin de journée) : une **recette** = un produit fini (variante) + ingrédients PAR FOURNÉE + pièces par fournée + jours de vente.
   `completeProduction` (transaction propre, non réentrante) vérifie TOUS les ingrédients en réserve avant de toucher au stock
-  (tout ou rien), les sort en FEFO, puis entre le produit fini en surface de vente dans un lot au **coût de revient réel**
+  (tout ou rien), les sort **lots frais d'abord** en FEFO, puis entre le produit fini en surface de vente dans un lot au **coût de revient réel**
   (coût des lots sortis ÷ pièces obtenues) avec sa date limite (`shelf_life_days`, 0 = jour même) — la marge des rapports en
   profite. Modifier une recette ne change pas le coût des fournées passées. **Fin de journée** : produit / vendu (net des
   retours) / reste, et `recordUnsold` sort les invendus en perte (motif `unsold`). Stock verrouillé « toujours actif » pour
@@ -364,6 +364,18 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   pâte, un rendement par taille, une fournée fabrique une taille. Le plan corrige des fêtes (`seasonality.ts`, désactivable),
   descend d'une demi-fournée quand les invendus habituels couvrent le manque et ignore le stock périmé. Limites : ni météo
   ni jours fériés civils, invendus non répliqués.
+  **Périmés** : si le frais ne suffit pas, `completeProduction` lève `ExpiredIngredientsError` ; `useExpired` demande un
+  responsable (approbation stock, seuil forcé à 0). Un intermédiaire périmé est refait ; la réserve du plan suggéré exclut
+  le périmé. Seul ce chemin change : les autres appelants de `consumeStockFefo` non. **Annuler une fournée faite**
+  (`cancelDoneProduction`, migration 95) : motif, refus dès que le produit a bougé, mouvements inverses
+  `bakery_production_cancel`, sous-fournées intactes annulées avec ; « Corriger » replanifie la même.
+- **Revendeurs / dépôts de pain** ([BakeryResellersService.ts](packages/core/src/modules/bakery/BakeryResellersService.ts),
+  migration 97) : rien de parallèle au cœur. Revendeur = client + commission (% sur le prix public) ou prix convenu par
+  produit (droit `edit_product_prices`), autorisé à la vente par `registerPriceRule` pour lui seul. **Livraison** =
+  `createSale` (à crédit par défaut, plafond et droits habituels) ; **invendus repris** = `createRefund` avec remise en stock
+  (la dette baisse d'abord ; le pain repassera par la fin de journée) ; **encaissement** = règlements de créance, les plus
+  anciennes d'abord. Maître seulement (tables hors instantané). Limites : pas de bon de livraison propre (ticket de vente),
+  points de fidélité comme tout client, « vendu » du jour diminué des invendus repris ce jour-là.
 - **Supermarché** ([SupermarcheService.ts](packages/core/src/modules/supermarche/SupermarcheService.ts), onglets Balance / Réassort /
   Démarque) : trois outils sur le stock du cœur. **Balance** : PLU par variante (`supermarket_plu`) + lecture de l'étiquette EAN-13
   « 2 PPPPP VVVVVV C » (poids en g ou montant) ; `SalesPage` ne tente `resolveScaleBarcode` qu'en activité supermarché et après la
@@ -381,7 +393,11 @@ Un métier = un **module** ; le cœur reste neutre. Activé par `business_settin
   de trésorerie) ; la **remise** crée la vente du prix entier par `createSale` sous un article interne sans stock
   (`business_settings.bakery_order_variant_id`) et n'encaisse que le solde. Annuler avec acompte exige de choisir : le rendre
   (droit et plafond de remboursement) ou le conserver (vente sans TVA ni client). Déclarations au cœur dans
-  `BakeryOrderExtensions.ts`. Instantané réseau ; écritures réservées au Maître. Limite : aucun ingrédient ne sort du stock.
+  `BakeryOrderExtensions.ts`. Instantané réseau ; écritures réservées au Maître. **Ingrédients** (`bakery_order_items`,
+  migration 96, reprise d'une recette possible) : sortis à la remise, lots frais, réserve puis surface, jamais bloquants ; leur
+  coût entre dans les marges (`registerSaleCostSource`). `addBakeryOrderDeposit` ajoute un acompte (dette au bilan lue dans les
+  paiements datés). Baisser le prix exige un responsable (approbation prix, seuil forcé à 0) ; annuler exige un motif. Limite :
+  annulée après fabrication, aucun ingrédient ne sort (à déclarer en perte à la main).
 - **Argent encaissé avant la vente** : `registerSalePrepayment` (saleExtensions.ts) — `createSale` relit le montant dans sa
   transaction et n'encaisse que le reste ; une réimpression ajoute `getPrepaidAmountForSale`. Écritures de trésorerie d'un
   module : `registerTreasuryEntries` ([journalExtensions.ts](packages/core/src/services/journalExtensions.ts)).

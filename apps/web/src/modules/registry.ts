@@ -129,6 +129,13 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
         Page: lazy(() => import("../features/bakery/BakeryOrdersPage").then((m) => ({ default: m.BakeryOrdersPage }))),
       },
       {
+        key: "module:boulangerie:resellers",
+        labelKey: "bakery.nav.resellers",
+        icon: IconBag,
+        permission: "manage_sales",
+        Page: lazy(() => import("../features/bakery/BakeryResellersPage").then((m) => ({ default: m.BakeryResellersPage }))),
+      },
+      {
         key: "module:boulangerie:recipes",
         labelKey: "bakery.nav.recipes",
         icon: IconLayers,
