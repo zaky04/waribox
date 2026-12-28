@@ -5,6 +5,7 @@ import { schema } from "@gestion-boutique/database";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { isTauri } from "@tauri-apps/api/core";
 import { UpdateBanner } from "../components/UpdateBanner";
 import { applyAppearance } from "../lib/appearance";
 import { useLanguageStore } from "../stores/language";
@@ -229,7 +230,8 @@ export function App() {
 
   return (
     <I18nextProvider i18n={i18next}>
-      <UpdateBanner />
+      {/* Pas de service worker dans l'application installée (voir vite.config.ts). */}
+      {!isTauri() && <UpdateBanner />}
       <ErrorBoundary>
         <DatabaseProvider>
           <FocusProvider>

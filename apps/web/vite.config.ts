@@ -37,6 +37,9 @@ function copySqliteWasmAssets() {
   return { name: "copy-sqlite-wasm-assets" };
 }
 
+// Application installée (bureau et Android) : la CLI Tauri pose cette variable pendant son build.
+const isTauriBuild = Boolean(process.env.TAURI_ENV_PLATFORM);
+
 // Les en-têtes COOP/COEP sont requis pour que SQLite WASM puisse utiliser
 // SharedArrayBuffer + persister via OPFS (Origin Private File System).
 // configureServer (dev) et configurePreviewServer (`vite preview`) sont deux
@@ -65,6 +68,8 @@ function crossOriginIsolationPlugin() {
 }
 
 export default defineConfig({
+  // Dossier à part : un build Tauri ne doit pas écraser la PWA de dist/ (releases/pwa en est la copie).
+  build: { outDir: isTauriBuild ? "dist-tauri" : "dist" },
   plugins: [
     react(),
     copySqliteWasmAssets(),
@@ -73,6 +78,10 @@ export default defineConfig({
       // "prompt" plutôt que "autoUpdate" : une vente en cours ne doit pas être
       // interrompue par un rechargement automatique de l'app.
       registerType: "prompt",
+      // Dans l'application installée, les fichiers sont déjà locaux et un service worker continuerait de servir
+      // l'ancienne version après une mise à jour. Celui-ci remplace le précédent, vide son cache et se retire.
+      // Les données (OPFS) ne sont pas touchées.
+      selfDestroying: isTauriBuild,
       manifest: {
         name: "WariBox",
         short_name: "WariBox",
