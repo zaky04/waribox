@@ -1,13 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "WariBox",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "identifier": "com.waribox.app",
   "build": {
     "beforeDevCommand": "pnpm --filter @gestion-boutique/web dev",
     "beforeBuildCommand": "pnpm --filter @gestion-boutique/web build",
     "devUrl": "http://localhost:5173",
-    "frontendDist": "../../web/dist"
+    "frontendDist": "../../web/dist-tauri"
   },
   "app": {
     "windows": [

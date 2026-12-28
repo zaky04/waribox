@@ -6268,3 +6268,10 @@ serait donc bloquée. Motifs vérifiés avec les bibliothèques de correspondanc
 `cargo check` ; la fausse application Tauri ne démarre pas dans les tests sous Windows. Non essayé dans une application
 installée (mise à jour, FNE).
 
+### 2026-12-28 — Mise à jour installée sans effet
+
+Signalé : la mise à jour passe mais l'ancienne version reste, sauf après désinstallation. Deux causes probables : le
+service worker (`registerType: "prompt"`) continuait de servir l'ancien JavaScript dans l'application installée ;
+plusieurs installeurs différents portaient le même numéro (0.1.8). Correctif côté web seulement (voir « Mises à jour »
+dans CLAUDE.md), version 0.1.10. Le correctif du 28/08, annulé le jour même (« cassait le fichier de mise à jour »),
+recréait la fenêtre en Rust : ce chemin n'est pas repris.

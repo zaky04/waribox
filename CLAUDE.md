@@ -227,6 +227,15 @@ promotions, etc.), miroir des services de `packages/core`.
   [BackToHomeButton](apps/web/src/components/BackToHomeButton.tsx) (via `NavigationContext`) ; pour un panneau ou
   un éditeur, un bouton Annuler/Fermer dans le panneau. À vérifier dans le navigateur à chaque nouvel écran.
 
+## Mises à jour de l'application installée
+
+- **Tout installeur livré a un nouveau numéro de version** (les trois `package.json`, `tauri.conf.json`, `Cargo.toml`,
+  `Cargo.lock`). Sous le même numéro, le `.msi` peut « réussir » sans remplacer l'exécutable.
+- **Pas de service worker dans l'application installée** : un build Tauri (`TAURI_ENV_PLATFORM`) sort dans
+  `apps/web/dist-tauri` avec un service worker qui se retire (`selfDestroying`), et `UpdateBanner` n'est pas monté. La PWA
+  (`dist/`) garde sa bannière.
+- Rester sur le même type d'installeur qu'à la première installation (`.msi` ou `.exe`) : l'un n'écrase pas l'autre.
+
 ## Thèmes d'apparence
 
 Paramètres → Apparence propose douze thèmes ([themes.ts](apps/web/src/lib/themes.ts) ; « Ticket » = défaut d'index.css).
